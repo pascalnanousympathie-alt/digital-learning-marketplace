@@ -1,8 +1,8 @@
 # PROJECT_STATUS — Académie Numérique
 
 ## Snapshot (2026-12-02)
-- GitHub: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (private).
-- Branch: main.
+- GitHub: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public; visibility verified during this session).
+- Default branch: main.
 - Latest verified main HEAD: 6b49e1f20dba1070f97421cb8a8d8d655b1680c7 — Linux GitHub Actions CI merged. Current feature branch feature/live-catalogue-api is under PR #2.
 - Local path on Android/Termux: ~/learning-marketplace.
 - At the pre-documentation check: working tree clean; dist/ is gitignored build output.
@@ -168,11 +168,11 @@
 - Evidence: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/46933212437
 
 ## 2026-12-02 — API-backed catalogue and BNB checkout safety gate (PR #2)
-- Branch: feature/live-catalogue-api; feature branch feature/live-catalogue-api; PR #2 remains open and is not merged.
+- Branch: feature/live-catalogue-api; PR #2 remains open and is not merged.
 - Catalogue UI now requests the first 50 approved records from GET /api/products, maps server-provided video/document counts, duration and byte size, and labels online catalogue versus local demo fallback. The fallback remains for environments without configured Pages Functions/D1.
 - Added pure normalization and regression tests for valid API rows, aggregate statistics, malformed counters, invalid price and unsupported category.
 - Added a strict default-off gate to POST /api/checkout: BNB checkout returns 503 unless BSC_CHECKOUT_ENABLED is exactly true, even if rate and receiving address exist. Existing positive checkout tests explicitly opt into the flag; a regression test checks false/missing flag behavior.
 - Updated README and Cloudflare setup guide; migration 0005 is optional and must not be applied blindly.
 - Latest CI run on PR #2 head 8be48682d919734538b5a1fb1a7d7b2bc5f94670: 68/68 tests PASS, 0 failures; npm run build PASS; check conclusion success, 0 annotations. Evidence: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/46933862026
 - No production settings, remote D1/R2 resources, wallet signatures, payments, or deployments were changed.
-- Remaining: current PR fresh CI; catalogue pagination/detail and checkout UI; order-to-commission posting and refund reversal; Cloudflare OAuth/D1/R2 configuration and Preview E2E. BNB checkout remains disabled by default.
+- Remaining: catalogue pagination/detail and checkout UI; order-to-commission posting and refund reversal; Cloudflare OAuth/D1/R2 configuration and Preview E2E. BNB checkout remains disabled by default.
