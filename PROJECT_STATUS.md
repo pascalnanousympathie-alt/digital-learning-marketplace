@@ -45,13 +45,18 @@
 - Build/test pass is not equivalent to production readiness.
 
 ## Next engineering steps
-1. Restore a responsive ChatGPT Projects UI and create a dedicated Project named Académie Numérique.
-2. Set Project instructions from CHATGPT_PROJECT_INSTRUCTIONS.md and add this status file as a source.
-3. Review the existing UI and API, then plan persistent auth/RBAC + private storage without introducing paid services.
-4. Implement persistent seller moderation and protected media review.
-5. Add transaction/order/access workflows and double-entry wallet posting plus refund reversal tests.
-6. Add payment adapters in sandbox/test mode only; keep live settlement disabled.
-7. Re-run targeted tests/build, review security and document actual evidence before any production proposal.
+1. Review the existing UI and API, then plan persistent auth/RBAC + private storage without introducing paid services.
+2. Implement persistent seller moderation and protected media review.
+3. Add transaction/order/access workflows and double-entry wallet posting plus refund reversal tests.
+4. Add payment adapters in sandbox/test mode only; keep live settlement disabled.
+5. Re-run targeted tests/build, review security and document actual evidence before any production proposal.
+
+## ChatGPT Project setup — 2026-12-02
+- Created the dedicated ChatGPT Project named Académie Numérique; it appears in the Projects sidebar.
+- Project instructions were populated from CHATGPT_PROJECT_INSTRUCTIONS.md, saved, and verified by closing/reopening Project settings: 5,482 characters persisted and the repository reference remained present.
+- PROJECT_STATUS.md was uploaded and is visible in the Project's Sources tab.
+- Project memory setting remains Default (shared memory), not Project-only.
+- No starter chat was successfully submitted inside the Project; the draft composer remained unsent. The Project itself, instructions and status source are in place.
 
 ## Latest verified engineering update — 2026-12-02
 - Work was continued after reconnecting the Android/Termux device to Desktop Commander account Pascal (`nhmireille@gmail.com`); the Nanou account was logged out. The device is online under Pascal.
