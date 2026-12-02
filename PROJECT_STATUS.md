@@ -168,11 +168,11 @@
 - Evidence: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/46933212437
 
 ## 2026-12-02 — API-backed catalogue and BNB checkout safety gate (PR #2)
-- Branch: feature/live-catalogue-api; latest recorded branch commit before this status update: ee05cbe1183c4d040b1da18358ff58a5742240d5; PR #2 remains open and is not merged.
+- Branch: feature/live-catalogue-api; latest branch commit: 8be48682d919734538b5a1fb1a7d7b2bc5f94670; PR #2 remains open and is not merged.
 - Catalogue UI now requests the first 50 approved records from GET /api/products, maps server-provided video/document counts, duration and byte size, and labels online catalogue versus local demo fallback. The fallback remains for environments without configured Pages Functions/D1.
 - Added pure normalization and regression tests for valid API rows, aggregate statistics, malformed counters, invalid price and unsupported category.
 - Added a strict default-off gate to POST /api/checkout: BNB checkout returns 503 unless BSC_CHECKOUT_ENABLED is exactly true, even if rate and receiving address exist. Existing positive checkout tests explicitly opt into the flag; a regression test checks false/missing flag behavior.
 - Updated README and Cloudflare setup guide; migration 0005 is optional and must not be applied blindly.
-- Latest CI run on earlier PR #2 head 50c6496fb3381943d78c92db7533631a73770f7a: 67/67 tests PASS; build PASS. A fresh CI run is required for the latest commits adding the BNB feature gate and documentation.
+- Latest CI run on PR #2 head 8be48682d919734538b5a1fb1a7d7b2bc5f94670: 68/68 tests PASS, 0 failures; npm run build PASS; check conclusion success, 0 annotations. Evidence: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/46933862026
 - No production settings, remote D1/R2 resources, wallet signatures, payments, or deployments were changed.
 - Remaining: current PR fresh CI; catalogue pagination/detail and checkout UI; order-to-commission posting and refund reversal; Cloudflare OAuth/D1/R2 configuration and Preview E2E. BNB checkout remains disabled by default.
