@@ -59,7 +59,7 @@ function mockDb({ clearing = { id: "clearing-wallet", status: "frozen" }, benefi
 
 test("prepares balanced, idempotent wallet transactions for each commission beneficiary", async () => {
   const DB = mockDb();
-  const result = await prepareCommissionPosting(DB, "purchase-1", "buyer");
+  const result = await prepareCommissionPosting(DB, "purchase-1", "buyer", "2026-12-02T10:00:00.000Z");
   assert.equal(result.allocations.reduce((sum, item) => sum + item.amountMGA, 0), 12000);
   assert.equal(result.statements.filter(item => item.sql.includes("INSERT INTO commission_ledger")).length, 3);
   assert.equal(result.statements.filter(item => item.sql.includes("INSERT INTO wallet_transactions")).length, 3);
@@ -74,8 +74,8 @@ test("prepares balanced, idempotent wallet transactions for each commission bene
 });
 
 test("fails closed when the clearing migration or a beneficiary wallet is unavailable", async () => {
-  await assert.rejects(() => prepareCommissionPosting(mockDb({ clearing: null }), "purchase-1", "buyer"), /compensation MGA/);
-  await assert.rejects(() => prepareCommissionPosting(mockDb({ beneficiaryAccount: { id: "frozen", status: "frozen" } }), "purchase-1", "buyer"), /gelé ou fermé/);
+  await assert.rejects(() => prepareCommissionPosting(mockDb({ clearing: null }), "purchase-1", "buyer", "2026-12-02T10:00:00.000Z"), /compensation MGA/);
+  await assert.rejects(() => prepareCommissionPosting(mockDb({ beneficiaryAccount: { id: "frozen", status: "frozen" } }), "purchase-1", "buyer", "2026-12-02T10:00:00.000Z"), /gelé ou fermé/);
 });
 
 test("rejects inconsistent purchase totals and zero-value commission bases", () => {
