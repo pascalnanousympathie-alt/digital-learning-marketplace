@@ -7,7 +7,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Catalogue interactif et recherche locale.
 - Fiches produit avec statistiques calculees depuis les objets media.
 - Soumission vendeur via API D1, après au moins un achat payé vérifié côté serveur (nécessite Pages Functions + D1 configurés).
-- Modération via API protégée, rôles attribués depuis D1. API d’upload privé PDF/MP4/WebM préparée; nécessite le binding R2 `MEDIA_BUCKET`.
+- Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (pas de plafond fixe de 25 MiB; blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs; limites Cloudflare/R2 applicables); nécessite les bindings Cloudflare `DB` et `MEDIA_BUCKET` ainsi que la migration `0003`.
 - Un lien de parrainage global par membre.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
 - Wallet affiche en mode demonstration uniquement.
@@ -28,7 +28,7 @@ Cloudflare Pages + Pages Functions + D1 + R2. Les services gratuits ont des limi
 
 ## Securite
 
-Ce projet n’est pas encore prêt pour la production: OAuth et D1 doivent être configurés dans Cloudflare, le catalogue de démonstration subsiste, le binding R2 privé `MEDIA_BUCKET` doit être configuré et les commandes/paiements ne sont pas implémentés. Avant mise en production, compléter la validation serveur des uploads, les URL R2 signées, la protection anti-fraude, l’idempotence webhook et les tests des transactions à double entrée. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
+Ce projet n’est pas encore prêt pour la production: OAuth et D1 doivent être configurés dans Cloudflare, le catalogue de démonstration subsiste, le binding R2 privé `MEDIA_BUCKET` doit être configuré et les commandes/paiements ne sont pas implémentés. Avant mise en production, configurer et tester les bindings Cloudflare, ajouter l’inspection antivirus/contenu, la protection anti-fraude, l’idempotence webhook et les tests des transactions à double entrée. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
 
 ## Authentification et RBAC côté serveur — socle technique
 
@@ -44,3 +44,4 @@ Les nouveaux comptes commencent avec le rôle `member`. Les promotions `moderato
 La consultation privée est implémentée côté API et interface, mais elle n’est pas encore opérationnelle en ligne tant que les bindings Cloudflare `DB` et `MEDIA_BUCKET`, OAuth et le déploiement Pages ne sont pas configurés. Voir `CLOUDFLARE_SETUP.md` pour les étapes de configuration. Ne pas présenter ce socle comme une authentification de production, et ne jamais stocker de jeton, mot de passe, seed phrase ou clé privée dans `localStorage`.
 - `GET /api/admin/media/:id` permet uniquement aux rôles `moderator` et `admin` de lire en flux un média encore `pending` depuis R2 privé. Le serveur vérifie le type autorisé (PDF/MP4/WebM), ne renvoie jamais la clé R2 et applique `private, no-store`, `nosniff` et une politique CSP restrictive.
 - L’interface de modération affiche désormais chaque média en attente avec un bouton de prévisualisation PDF/vidéo. Le navigateur utilise `fetch` avec le jeton Google en mémoire, affiche le Blob dans une boîte de dialogue et révoque l’URL locale à la fermeture. Le bouton n’est disponible que pour les médias `pending` dont le MIME est autorisé.
+- Le formulaire vendeur crée d’abord la proposition puis transfère les fichiers un par un vers `POST /api/products/:id/media`. Les formats acceptés sont PDF, MP4 et WebM, sans plafond de taille défini par l’application. Les échecs conservent l’identifiant du dépôt et la progression en mémoire pour reprendre sans créer de proposition doublon; le navigateur n’enregistre ni jeton ni fichier dans le stockage persistant.

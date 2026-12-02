@@ -12,6 +12,11 @@ let idToken = null;
 let currentUser = null;
 let activeCategory = "Tous";
 let query = "";
+let pendingUploadProductId = null;
+let pendingUploadFiles = [];
+let uploadedPendingFiles = new Set();
+let pendingMultipartIds = new Map();
+let sellerSubmissionBusy = false;
 
 function authHeaders() { return idToken ? { Authorization: `Bearer ${idToken}` } : {}; }
 async function api(path, options = {}) {
@@ -130,14 +135,50 @@ function getVideoDuration(file) {
     video.src = url;
   });
 }
-function classify(file) {
+function uploadMime(file) {
   const name = file.name.toLowerCase();
-  if (file.type.startsWith("video/")) return "video";
-  if (file.type === "application/pdf" || name.endsWith(".pdf")) return "pdf";
-  if (name.endsWith(".doc") || name.endsWith(".docx")) return "document";
-  if (name.endsWith(".epub")) return "ebook";
-  return "document";
+  const byExtension = name.endsWith(".pdf") ? "application/pdf" : name.endsWith(".mp4") ? "video/mp4" : name.endsWith(".webm") ? "video/webm" : "";
+  if (!byExtension) throw new Error(`${file.name}: seuls les fichiers PDF, MP4 et WebM sont acceptés.`);
+  if (file.type && file.type !== byExtension) throw new Error(`${file.name}: le type MIME ne correspond pas à son extension.`);
+  if (file.size <= 0) throw new Error(`${file.name}: le fichier est vide.`);
+  return byExtension;
 }
+function classify(file) {
+  return uploadMime(file) === "application/pdf" ? "pdf" : "video";
+}
+function fileSignature(file) { return `${file.name}\u0000${file.size}\u0000${file.lastModified}\u0000${file.type}`; }
+async function multipartRequest(productId, method, body, query = "") {
+  const options = {
+    method,
+    headers: { ...authHeaders(), ...(body instanceof Blob ? { "Content-Type":"application/octet-stream" } : { "Content-Type":"application/json" }) }
+  };
+  if (method !== "GET") options.body = body instanceof Blob ? body : JSON.stringify(body);
+  const response = await fetch(`/api/products/${encodeURIComponent(productId)}/media${query}`, options);
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || `Erreur transfert (${response.status}).`);
+  return payload;
+}
+async function uploadSellerMedia(productId, file, onProgress, existingUploadId = null) {
+  const mimeType = uploadMime(file);
+  const started = existingUploadId ? { uploadId: existingUploadId } : await multipartRequest(productId, "POST", { action:"create", filename:file.name, mimeType, totalSize:file.size });
+  const uploadId = started.uploadId;
+  try {
+    const state = await multipartRequest(productId, "GET", null, `?uploadId=${encodeURIComponent(uploadId)}`);
+    const uploaded = new Set(state.uploadedParts);
+    for (let partNumber = 1; partNumber <= state.partCount; partNumber++) {
+      if (uploaded.has(partNumber)) continue;
+      const start = (partNumber - 1) * state.partSize;
+      const chunk = file.slice(start, Math.min(file.size, start + state.partSize));
+      await multipartRequest(productId, "PUT", chunk, `?action=part&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`);
+      onProgress?.(Math.min(file.size, start + chunk.size), file.size);
+    }
+    return await multipartRequest(productId, "POST", { action:"complete", uploadId });
+  } catch (error) {
+    error.uploadId = uploadId;
+    throw error;
+  }
+}
+
 async function collectMedia(files) {
   const result = [];
   for (const file of files) {
@@ -167,7 +208,14 @@ document.querySelector("#copy-referral").addEventListener("click", async () => {
   catch { notify("Copie non disponible dans ce navigateur."); }
 });
 document.querySelector("#media-files").addEventListener("change", async event => {
-  const media = await collectMedia([...event.target.files]);
+  if (pendingUploadProductId && [...event.target.files].map(fileSignature).join("\u0001") !== pendingUploadFiles.map(fileSignature).join("\u0001")) {
+    event.target.value = "";
+    document.querySelector("#seller-message").textContent = "Un transfert est en attente de reprise. Conservez la sélection initiale et renvoyez le formulaire pour terminer ce même dépôt.";
+    return;
+  }
+  let media;
+  try { media = await collectMedia([...event.target.files]); }
+  catch (error) { event.target.value = ""; document.querySelector("#media-summary").textContent = error.message; return; }
   const stats = getContentStats(media);
   const names = media.map(item => escapeHtml(item.name) + (item.type === "video" ? " · " + formatDuration(item.durationSeconds) : "")).join("<br>");
   document.querySelector("#media-summary").innerHTML = media.length ? names + `<hr><strong>${stats.videos} vidéo(s)</strong> · <strong>${stats.documents} document(s)</strong> · ${formatDuration(stats.durationSeconds)} · ${formatBytes(stats.bytes)}<br><small>Informations calculées depuis les fichiers sélectionnés.</small>` : "Aucun fichier sélectionné.";
@@ -175,22 +223,75 @@ document.querySelector("#media-files").addEventListener("change", async event =>
 document.querySelector("#seller-form").addEventListener("submit", async event => {
   event.preventDefault();
   if (!idToken || !currentUser) { notify("Connectez-vous avec Google avant de proposer un contenu."); return; }
+  if (sellerSubmissionBusy) return;
   const form = event.currentTarget;
-  const data = new FormData(form);
-  const media = await collectMedia([...document.querySelector("#media-files").files]);
-  const product = {
-    title:String(data.get("title")).trim(), description:String(data.get("description")).trim(),
-    category:String(data.get("category")), priceMga:Number(data.get("price"))
-  };
-  if (!product.title || product.description.length < 20 || !Number.isSafeInteger(product.priceMga) || product.priceMga < 1000) { notify("Vérifiez les champs du formulaire."); return; }
+  const submitButton = form.querySelector("button[type=submit]");
+  const fileInput = document.querySelector("#media-files");
+  const selectedFiles = [...fileInput.files];
+  const message = document.querySelector("#seller-message");
+  const product = (() => {
+    const data = new FormData(form);
+    return { title:String(data.get("title")).trim(), description:String(data.get("description")).trim(), category:String(data.get("category")), priceMga:Number(data.get("price")) };
+  })();
+  if (!pendingUploadProductId && (!product.title || product.description.length < 20 || !Number.isSafeInteger(product.priceMga) || product.priceMga < 1000)) {
+    notify("Vérifiez les champs du formulaire."); return;
+  }
   try {
-    await api("/api/products", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(product) });
+    selectedFiles.forEach(uploadMime);
+    if (pendingUploadProductId && selectedFiles.map(fileSignature).join("\u0001") !== pendingUploadFiles.map(fileSignature).join("\u0001")) {
+      throw new Error("Conservez les mêmes fichiers pour reprendre le transfert du dépôt déjà créé.");
+    }
+  } catch (error) { notify(error.message); return; }
+
+  sellerSubmissionBusy = true;
+  submitButton.disabled = true;
+  submitButton.textContent = "Enregistrement et transfert…";
+  try {
+    if (!pendingUploadProductId) {
+      const created = await api("/api/products", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(product) });
+      if (!created.product?.id) throw new Error("Le serveur n'a pas retourné l'identifiant du dépôt.");
+      pendingUploadProductId = created.product.id;
+      pendingUploadFiles = selectedFiles;
+      uploadedPendingFiles = new Set();
+    }
+    for (const file of pendingUploadFiles) {
+      const signature = fileSignature(file);
+      if (uploadedPendingFiles.has(signature)) continue;
+      message.textContent = `Transfert de ${file.name}…`;
+      const result = await uploadSellerMedia(pendingUploadProductId, file, (sent, total) => {
+        message.textContent = `Transfert de ${file.name} : ${formatBytes(sent)} / ${formatBytes(total)}…`;
+      }, pendingMultipartIds.get(signature) || null);
+      pendingMultipartIds.delete(signature);
+      uploadedPendingFiles.add(signature);
+    }
+    const uploadedCount = uploadedPendingFiles.size;
     form.reset();
-    document.querySelector("#media-summary").textContent = media.length ? `${media.length} fichier(s) analysé(s) localement; téléversement privé non disponible.` : "Aucun fichier sélectionné.";
-    document.querySelector("#seller-message").textContent = "Proposition envoyée au serveur pour modération. Les fichiers restent à téléverser après configuration R2.";
-    renderModeration(); notify("Proposition enregistrée côté serveur.");
-  } catch (error) { notify(error.message); }
+    pendingUploadProductId = null;
+    pendingUploadFiles = [];
+    uploadedPendingFiles = new Set();
+    pendingMultipartIds = new Map();
+    document.querySelector("#media-summary").textContent = uploadedCount ? `${uploadedCount} fichier(s) transféré(s) dans le stockage privé et soumis à modération.` : "Proposition enregistrée sans fichier joint.";
+    message.textContent = "Proposition et fichiers enregistrés. Le contenu attend la vérification de l'équipe.";
+    renderModeration();
+    notify("Proposition et transferts terminés.");
+  } catch (error) {
+    if (error.uploadId && pendingUploadFiles.length) {
+      const failedFile = pendingUploadFiles.find(file => !uploadedPendingFiles.has(fileSignature(file)));
+      if (failedFile) pendingMultipartIds.set(fileSignature(failedFile), error.uploadId);
+    }
+    if (pendingUploadProductId) {
+      message.textContent = `Dépôt ${pendingUploadProductId} créé. ${uploadedPendingFiles.size}/${pendingUploadFiles.length} fichier(s) transféré(s). Erreur : ${error.message} Renvoyez le formulaire sans modifier les fichiers pour reprendre sans créer un doublon.`;
+    } else {
+      message.textContent = error.message;
+    }
+    notify(error.message);
+  } finally {
+    sellerSubmissionBusy = false;
+    submitButton.disabled = !currentUser;
+    submitButton.innerHTML = 'Envoyer pour modération <span>→</span>';
+  }
 });
+
 let activePreviewUrl = null;
 async function previewModerationMedia(button) {
   const mediaId = button.dataset.mediaId;

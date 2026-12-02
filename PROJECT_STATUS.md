@@ -83,7 +83,7 @@
 - Google ID token is held only in page memory and sent as a Bearer token to `GET /api/me`; it is not persisted in localStorage/sessionStorage.
 - Seller form now submits title/description/category/price to `POST /api/products`; the server performs the paid-purchase eligibility check. Local fake purchase eligibility and localStorage seller submissions were removed.
 - Moderation queue and approve/reject actions now call the protected moderation API. Rejection requires a reason in the UI; server-side role checks remain authoritative.
-- Selected media metadata is still read locally only. Files are not uploaded or stored; private R2 upload/review is a separate remaining task. Seed catalogue remains explicitly prototype/demo data; the Python static preview does not execute Pages Functions.
+- At the earlier browser-wiring checkpoint, selected media metadata was read locally only; the seller upload workflow was subsequently implemented in the 2026-12-02 section below. Seed catalogue remains explicitly prototype/demo data; the Python static preview does not execute Pages Functions.
 - OAuth Client ID and Cloudflare Pages bindings are not configured here. No live login, D1 operation, production deployment or payment action has been claimed or performed.
 
 
@@ -98,8 +98,8 @@
 
 ## Private media upload API — 2026-12-02
 
-- Added `POST /api/products/:id/media` using the private R2 binding `MEDIA_BUCKET` and existing D1 `media_assets` schema.
-- Allows PDF, MP4 and WebM only; checks MIME/extension and binary signatures, streams with a 25 MiB cap, limits each product to 30 media objects, verifies product ownership and draft/pending status, and stores media metadata as pending with an audit event.
+- Initial implementation of `POST /api/products/:id/media` used a single streamed request and a 25 MiB cap. This version was superseded on 2026-12-02 by the multipart upload implementation documented below.
+- The current implementation uses R2 multipart with 8–64 MiB adaptive parts and D1 upload state; it retains the 30-media quota, ownership/status checks, MIME/signature validation, private object keys and audit logging.
 - Uses server-generated object keys; on D1 batch failure, attempts to delete the staged R2 object. No public object URL or private key is returned.
 - Added 9 isolated upload tests: 9/9 PASS (valid upload, auth, signature, MIME, ownership, product state, quota, D1 rollback).
 - Runtime remains BLOCKED until Cloudflare Pages binds a private R2 bucket as `MEDIA_BUCKET` and D1 as `DB`. Moderator media review/download, signed short-lived URLs and deeper file inspection remain to implement; do not expose uploads publicly.
@@ -118,3 +118,13 @@
 - La prévisualisation utilise une Blob URL locale temporaire, révoquée à la fermeture de la boîte de dialogue.
 - Vérifications après modification: `npm test` 46/46 PASS; `npm run build` PASS; `node --check public/assets/app.js` PASS; `git diff --check` PASS.
 - Aucun test E2E navigateur ni déploiement Cloudflare n'a été effectué. L'aperçu réel reste bloqué tant que `DB`, `MEDIA_BUCKET` privé, `GOOGLE_CLIENT_ID` et Pages Functions ne sont pas configurés dans Cloudflare.
+
+
+## Formulaire vendeur et upload privé multipart — 2026-12-02
+- Le formulaire crée la proposition via `POST /api/products`, récupère l'ID produit, puis transfère les fichiers PDF/MP4/WebM en multipart vers `/api/products/:id/media`.
+- Actions API: `POST action=create`, `PUT action=part`, `GET` état des blocs, `POST action=complete`, `DELETE` annulation. Le serveur vérifie le JWT Google, le propriétaire, le statut du produit, MIME/extension et signature binaire du premier bloc. Aucun lien public ni objet-key R2 n'est renvoyé.
+- Aucun plafond fixe de 25 MiB. Blocs adaptatifs de 8 à 64 MiB et maximum de 10 000 blocs (625 GiB théoriques); les limites Cloudflare par requête, mémoire, durée et plan restent applicables.
+- La migration `0003_media_multipart_uploads.sql` conserve l'état de reprise, les ETags et la taille des blocs dans D1. Les médias ne sont insérés dans `media_assets` qu'après finalisation, avec statut `pending` et audit.
+- En cas d'échec après création, l'ID du transfert et les fichiers sélectionnés restent en mémoire de page; une nouvelle soumission reprend les blocs manquants sans créer de produit doublon. Un rechargement de page n'est pas encore pris en charge comme reprise automatique.
+- Tests ciblés multipart: 9 cas couvrant création, fichier >25 MiB, adaptation gros fichiers, signature, reprise, finalisation, annulation, authentification, MIME, propriété, statut produit, quota et rollback D1/R2. La suite complète et le build restent à confirmer.
+- Runtime BLOCKED jusqu'à application de la migration 0003 et configuration des bindings privés Cloudflare `DB` et `MEDIA_BUCKET`, OAuth et Pages Functions. Aucun déploiement n'a été réalisé.

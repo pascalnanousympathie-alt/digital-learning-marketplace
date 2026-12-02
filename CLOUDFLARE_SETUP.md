@@ -18,7 +18,7 @@ Le navigateur reçoit un ID token Google; les Pages Functions vérifient sa sign
 1. Dans Cloudflare Dashboard > Workers & Pages > D1 SQL Database, créer une base `digital-learning-marketplace`.
 2. Copier son identifiant D1. Ne pas le mettre dans un fichier public ni le transmettre dans un chat.
 3. Dans Pages > Settings > Functions > D1 database bindings, ajouter le binding **DB** et sélectionner cette base.
-4. Appliquer les migrations dans l'ordre `0001_initial_schema.sql`, puis `0002_payments_referrals_audit.sql`, via l'éditeur SQL D1 ou Wrangler authentifié. Vérifier que les 14 tables et les triggers du ledger existent.
+4. Appliquer les migrations dans l'ordre `0001_initial_schema.sql`, `0002_payments_referrals_audit.sql`, puis `0003_media_multipart_uploads.sql`, via l'éditeur SQL D1 ou Wrangler authentifié. Vérifier que les tables et les triggers du ledger existent.
 5. Avant de promouvoir un compte, vérifier son `auth_subject` dans `users`; promouvoir seulement un compte connu et autorisé. Ne jamais exposer une route web de promotion de rôle.
 
 Si Wrangler est installé et connecté localement, la commande d'application distante utilise le nom réel de la base créée :
@@ -26,6 +26,7 @@ Si Wrangler est installé et connecté localement, la commande d'application dis
 ```sh
 npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0001_initial_schema.sql
 npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0002_payments_referrals_audit.sql
+npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0003_media_multipart_uploads.sql
 ```
 
 Ne pas lancer ces migrations à l'aveugle sur une base existante: vérifier d'abord son état pour éviter une réapplication.
@@ -42,12 +43,12 @@ Ne pas lancer ces migrations à l'aveugle sur une base existante: vérifier d'ab
 
 Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas Pages Functions. Pour un test local réaliste, utiliser Wrangler Pages local après installation/configuration de Wrangler et D1 local.
 
-## 4. R2 privé — pas encore activé
+## 4. R2 privé — code prêt, binding à configurer
 
 1. Créer un bucket privé séparé pour les médias; ne jamais activer l'accès public ni le domaine public R2.
 2. Dans Pages > Settings > Functions > R2 bucket bindings, ajouter le binding **MEDIA_BUCKET** vers ce bucket.
-3. L'endpoint `POST /api/products/:id/media` accepte PDF, MP4 et WebM (25 MiB maximum, 30 médias par produit), vérifie le type déclaré et la signature binaire, le propriétaire et le statut du produit, puis enregistre les métadonnées en `pending` et un événement d'audit dans D1. Sans binding `MEDIA_BUCKET`, il répond 503.
-4. Les médias restent privés et aucun lien de téléchargement n'est renvoyé. Il reste à implémenter l'accès de revue modérateur avec URLs signées courtes, inspection antivirus adaptée et contrôles approfondis du contenu avant activation réelle. Ne jamais envoyer les clés d'objets au navigateur.
+3. L'upload vendeur utilise le protocole multipart: `POST` crée un transfert, `PUT?action=part` envoie chaque bloc, `GET` retrouve les blocs reçus, `POST?action=complete` assemble l'objet et `DELETE` annule. Le formulaire accepte PDF, MP4 et WebM; il n'existe plus de plafond fixe de 25 MiB. La taille des blocs s'adapte de 8 à 64 MiB, jusqu'à 10 000 blocs (625 GiB théoriques); les limites de requête, mémoire, durée et quota du plan Cloudflare peuvent réduire la taille réellement transférable. Le quota reste de 30 médias par produit. Le serveur vérifie MIME, extension, signature du premier bloc, propriétaire et statut produit; il conserve les objets privés et les métadonnées en `pending` dans D1.
+4. Le binding `MEDIA_BUCKET` doit rester privé. Aucun lien public ni clé d'objet n'est renvoyé au navigateur. Avant activation réelle, ajouter l'inspection antivirus/contenu et configurer le nettoyage des multipart uploads abandonnés. Sans `MEDIA_BUCKET`, `DB` et la migration `0003`, l'API n'est pas opérationnelle.
 
 ## État et garde-fiarovana
 
@@ -58,5 +59,5 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 
 ## 6. Lecture sécurisée pour la modération
 - L'endpoint `GET /api/admin/media/:id` utilise les mêmes bindings `DB` et `MEDIA_BUCKET` et l'authentification Google. Seuls les rôles D1 `moderator` et `admin` peuvent consulter les médias encore en attente.
-- Les médias sont transmis par proxy authentifié; aucune URL publique ni clé d'objet R2 n'est exposée. Types servis: PDF, MP4 et WebM uniquement. Le binding R2 doit rester privé.
+- Les médias sont transmis par proxy authentifié; aucune URL publique ni clé d'objet R2 n'est exposée. Types servis: PDF, MP4 et WebM uniquement. Le binding R2 doit rester privé. Le transfert réel reste indisponible tant que les bindings `DB` et `MEDIA_BUCKET` ne sont pas définis dans l’environnement Pages ciblé.
 - L'interface de modération appelle cet endpoint avec le jeton Google conservé en mémoire et prévisualise PDF/MP4/WebM via Blob URL temporaire; la Blob URL est révoquée à la fermeture. Le déploiement Cloudflare et les bindings ne sont pas encore vérifiés.

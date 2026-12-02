@@ -1,156 +1,180 @@
 import { authenticateRequest, authErrorResponse } from "../../../_shared/rbac.js";
 
-const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const MAX_MEDIA_PER_PRODUCT = 30;
+const MIN_PART_SIZE = 8 * 1024 * 1024;
+const MAX_PART_SIZE = 64 * 1024 * 1024;
+const MAX_PARTS = 10_000;
+function choosePartSize(totalSize) {
+  const required = Math.max(MIN_PART_SIZE, Math.ceil(totalSize / MAX_PARTS));
+  return Math.ceil(required / (1024 * 1024)) * 1024 * 1024;
+}
 const supportedTypes = {
   "application/pdf": { extension: ".pdf", mediaType: "pdf" },
   "video/mp4": { extension: ".mp4", mediaType: "video" },
   "video/webm": { extension: ".webm", mediaType: "video" }
 };
 
+function json(data, status = 200) {
+  return Response.json(data, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+}
 function safeFilename(value) {
-  const cleaned = String(value || "file")
-    .replace(/[\\/\x00-\x1f\x7f]/g, "_")
-    .replace(/^\.+/, "")
-    .trim()
-    .slice(0, 180);
+  const cleaned = String(value || "file").replace(/[\\/\x00-\x1f\x7f]/g, "_").replace(/^\.+/, "").trim().slice(0, 180);
   return cleaned || "file";
 }
-
-async function readBoundedBody(request) {
-  const declaredLength = request.headers.get("content-length");
-  if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_UPLOAD_BYTES)) {
-    throw new RangeError("Upload exceeds the allowed size.");
-  }
-  if (!request.body) throw new TypeError("An upload body is required.");
-  const reader = request.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_UPLOAD_BYTES) {
-        await reader.cancel();
-        throw new RangeError("Upload exceeds the allowed size.");
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  if (!total) throw new TypeError("An empty file cannot be uploaded.");
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  return bytes;
-}
-
-function hasValidSignature(bytes, mimeType) {
-  if (mimeType === "application/pdf") {
-    return bytes.length >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d;
-  }
-  if (mimeType === "video/mp4") {
-    return bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
-  }
-  if (mimeType === "video/webm") {
-    return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
-  }
+function validSignature(bytes, mimeType) {
+  if (mimeType === "application/pdf") return bytes.length >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d;
+  if (mimeType === "video/mp4") return bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+  if (mimeType === "video/webm") return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
   return false;
+}
+async function contextFor({ request, env, productId }) {
+  let user;
+  try { user = await authenticateRequest(request, env); }
+  catch (error) { return { response: authErrorResponse(error) }; }
+  if (!env.MEDIA_BUCKET || !env.DB) return { response: json({ error: "Private media storage is not configured." }, 503) };
+  if (!/^[0-9a-f-]{36}$/i.test(productId || "")) return { response: json({ error: "Identifiant produit invalide." }, 400) };
+  let product;
+  try {
+    product = await env.DB.prepare("SELECT id, status FROM products WHERE id = ? AND owner_user_id = ? LIMIT 1").bind(productId, user.id).first();
+  } catch { return { response: json({ error: "Vérification du produit indisponible." }, 503) }; }
+  if (!product) return { response: json({ error: "Produit introuvable." }, 404) };
+  if (!["draft", "pending"].includes(product.status)) return { response: json({ error: "Ce produit n'accepte plus de nouveaux médias." }, 409) };
+  return { user, product };
+}
+async function uploadRecord(env, uploadId, userId, productId) {
+  return env.DB.prepare(`SELECT id, product_id, owner_user_id, media_id, object_key, upload_id, original_filename, mime_type, total_size, uploaded_parts_json, status FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1`).bind(uploadId, userId, productId).first();
 }
 
 export async function onRequestPost({ request, env, params }) {
-  let user;
-  try {
-    user = await authenticateRequest(request, env);
-  } catch (error) {
-    return authErrorResponse(error);
-  }
+  const productId = params?.id || "";
+  const ctx = await contextFor({ request, env, productId });
+  if (ctx.response) return ctx.response;
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ error: "Corps JSON invalide." }, 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Objet JSON requis." }, 400);
 
-  if (!env.MEDIA_BUCKET || !env.DB) {
-    return Response.json({ error: "Private media storage is not configured." }, {
-      status: 503, headers: { "Cache-Control": "no-store" }
-    });
-  }
+  if (body.action === "create") {
+    const mimeType = typeof body.mimeType === "string" ? body.mimeType.toLowerCase() : "";
+    const type = supportedTypes[mimeType];
+    const filename = safeFilename(body.filename);
+    const totalSize = body.totalSize;
+    if (!type || !filename.toLowerCase().endsWith(type.extension)) return json({ error: "Formats autorisés: PDF, MP4 et WebM." }, 415);
+    if (!Number.isSafeInteger(totalSize) || totalSize <= 0) return json({ error: "Taille de fichier invalide." }, 400);
+    const partSize = choosePartSize(totalSize);
+    const partCount = Math.ceil(totalSize / partSize);
+    if (partSize > MAX_PART_SIZE || partCount > MAX_PARTS) return json({ error: "Le fichier dépasse la capacité maximale autorisée par le service d'hébergement." }, 413);
+    try {
+      const count = await env.DB.prepare("SELECT COUNT(*) AS media_count FROM media_assets WHERE product_id = ?").bind(productId).first();
+      const active = await env.DB.prepare("SELECT COUNT(*) AS upload_count FROM media_multipart_uploads WHERE product_id = ? AND status = 'uploading'").bind(productId).first();
+      if (Number(count?.media_count || 0) + Number(active?.upload_count || 0) >= MAX_MEDIA_PER_PRODUCT) return json({ error: "Limite de 30 fichiers par produit atteinte." }, 409);
+    } catch { return json({ error: "Vérification du quota indisponible." }, 503); }
 
-  const productId = typeof params?.id === "string" ? params.id : "";
-  if (!/^[0-9a-f-]{36}$/i.test(productId)) {
-    return Response.json({ error: "Identifiant produit invalide." }, { status: 400 });
-  }
-
-  const mimeType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-  const type = supportedTypes[mimeType];
-  const filename = safeFilename(request.headers.get("x-file-name"));
-  if (!type || !filename.toLowerCase().endsWith(type.extension)) {
-    return Response.json({ error: "Formats autorisés: PDF, MP4 et WebM." }, { status: 415 });
-  }
-
-  let bytes;
-  try {
-    bytes = await readBoundedBody(request);
-  } catch (error) {
-    const tooLarge = error instanceof RangeError;
-    return Response.json({ error: tooLarge ? "Fichier trop volumineux (25 Mo maximum)." : "Fichier vide ou invalide." }, {
-      status: tooLarge ? 413 : 400
-    });
-  }
-  if (!hasValidSignature(bytes, mimeType)) {
-    return Response.json({ error: "Le contenu réel du fichier ne correspond pas au type annoncé." }, { status: 415 });
-  }
-
-  let product;
-  try {
-    product = await env.DB.prepare(`
-      SELECT id, status FROM products
-      WHERE id = ? AND owner_user_id = ?
-      LIMIT 1
-    `).bind(productId, user.id).first();
-  } catch {
-    return Response.json({ error: "Vérification du produit indisponible." }, { status: 503 });
-  }
-  if (!product) return Response.json({ error: "Produit introuvable." }, { status: 404 });
-  if (!["draft", "pending"].includes(product.status)) {
-    return Response.json({ error: "Ce produit n'accepte plus de nouveaux médias." }, { status: 409 });
-  }
-
-  try {
-    const count = await env.DB.prepare(
-      "SELECT COUNT(*) AS media_count FROM media_assets WHERE product_id = ?"
-    ).bind(productId).first();
-    if (Number(count?.media_count || 0) >= MAX_MEDIA_PER_PRODUCT) {
-      return Response.json({ error: "Limite de 30 fichiers par produit atteinte." }, { status: 409 });
+    const mediaId = crypto.randomUUID();
+    const objectKey = `products/${productId}/${mediaId}${type.extension}`;
+    let multipart;
+    try {
+      multipart = await env.MEDIA_BUCKET.createMultipartUpload(objectKey, {
+        httpMetadata: { contentType: mimeType, cacheControl: "private, no-store" },
+        customMetadata: { productId, mediaId }
+      });
+      await env.DB.batch([
+        env.DB.prepare(`INSERT INTO media_multipart_uploads (id, product_id, owner_user_id, media_id, object_key, upload_id, original_filename, mime_type, total_size, part_size, uploaded_parts_json, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'uploading')`).bind(crypto.randomUUID(), productId, ctx.user.id, mediaId, objectKey, multipart.uploadId, filename, mimeType, totalSize, partSize),
+        env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_media_upload_started', 'media_asset', ?, ?)`).bind(crypto.randomUUID(), ctx.user.id, mediaId, JSON.stringify({ productId, mimeType, totalSize, partSize }))
+      ]);
+    } catch {
+      if (multipart) { try { await multipart.abort(); } catch { /* best-effort cleanup */ } }
+      return json({ error: "Impossible de démarrer le transfert multipart." }, 503);
     }
-  } catch {
-    return Response.json({ error: "Vérification du quota indisponible." }, { status: 503 });
+    return json({ uploadId: multipart.uploadId, mediaId, partSize, partCount });
   }
 
-  const mediaId = crypto.randomUUID();
-  const objectKey = `products/${productId}/${mediaId}${type.extension}`;
+  if (body.action === "complete") {
+    const uploadId = typeof body.uploadId === "string" ? body.uploadId : "";
+    const record = await uploadRecord(env, uploadId, ctx.user.id, productId);
+    if (!record || record.status !== "uploading") return json({ error: "Transfert introuvable ou expiré." }, 404);
+    let parts;
+    try { parts = JSON.parse(record.uploaded_parts_json || "[]"); }
+    catch { return json({ error: "État du transfert invalide." }, 409); }
+    const expectedCount = Math.ceil(Number(record.total_size) / Number(record.part_size));
+    if (!Array.isArray(parts) || parts.length !== expectedCount || parts.some((part, index) => part.partNumber !== index + 1 || typeof part.etag !== "string")) {
+      return json({ error: "Tous les blocs du fichier ne sont pas encore transférés." }, 409);
+    }
+    try {
+      const multipart = env.MEDIA_BUCKET.resumeMultipartUpload(record.object_key, uploadId);
+      await multipart.complete(parts);
+      const type = supportedTypes[record.mime_type];
+      await env.DB.batch([
+        env.DB.prepare(`INSERT INTO media_assets (id, product_id, media_type, private_object_key, original_filename, mime_type, byte_size, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`).bind(record.media_id, productId, type.mediaType, record.object_key, record.original_filename, record.mime_type, record.total_size),
+        env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_media_uploaded', 'media_asset', ?, ?)`).bind(crypto.randomUUID(), ctx.user.id, record.media_id, JSON.stringify({ productId, mimeType: record.mime_type, byteSize: record.total_size, multipart: true })),
+        env.DB.prepare("DELETE FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ?").bind(uploadId, ctx.user.id)
+      ]);
+    } catch {
+      try { await env.MEDIA_BUCKET.delete(record.object_key); } catch { /* best-effort cleanup */ }
+      try { await env.DB.prepare("DELETE FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ?").bind(uploadId, ctx.user.id).run(); } catch { /* stale row will expire with cleanup */ }
+      return json({ error: "Finalisation du média indisponible; le fichier n'a pas été publié." }, 503);
+    }
+    return json({ media: { id: record.media_id, productId, mediaType: supportedTypes[record.mime_type].mediaType, filename: record.original_filename, byteSize: Number(record.total_size), reviewStatus: "pending" } }, 201);
+  }
+  return json({ error: "Action multipart inconnue." }, 400);
+}
+
+export async function onRequestPut({ request, env, params }) {
+  const productId = params?.id || "";
+  const ctx = await contextFor({ request, env, productId });
+  if (ctx.response) return ctx.response;
+  const url = new URL(request.url);
+  if (url.searchParams.get("action") !== "part") return json({ error: "Action multipart inconnue." }, 400);
+  const uploadId = url.searchParams.get("uploadId") || "";
+  const partNumber = Number(url.searchParams.get("partNumber"));
+  if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > MAX_PARTS) return json({ error: "Numéro de bloc invalide." }, 400);
+  const record = await uploadRecord(env, uploadId, ctx.user.id, productId);
+  if (!record || record.status !== "uploading") return json({ error: "Transfert introuvable ou expiré." }, 404);
+  const partCount = Math.ceil(Number(record.total_size) / Number(record.part_size));
+  if (partNumber > partCount) return json({ error: "Numéro de bloc hors limites." }, 400);
+  const expectedSize = Math.min(Number(record.part_size), Number(record.total_size) - (partNumber - 1) * Number(record.part_size));
+  let bytes;
+  try { bytes = await request.arrayBuffer(); }
+  catch { return json({ error: "Lecture du bloc impossible." }, 400); }
+  if (bytes.byteLength !== expectedSize) return json({ error: "Taille du bloc incorrecte." }, 400);
+  if (partNumber === 1 && !validSignature(new Uint8Array(bytes.slice(0, 12)), record.mime_type)) return json({ error: "Signature du fichier invalide." }, 415);
+  let uploadedParts;
+  try { uploadedParts = JSON.parse(record.uploaded_parts_json || "[]"); }
+  catch { return json({ error: "État du transfert invalide." }, 409); }
   try {
-    await env.MEDIA_BUCKET.put(objectKey, bytes, {
-      httpMetadata: { contentType: mimeType, cacheControl: "private, no-store" },
-      customMetadata: { productId, mediaId }
-    });
-    await env.DB.batch([
-      env.DB.prepare(`
-        INSERT INTO media_assets
-          (id, product_id, media_type, private_object_key, original_filename, mime_type, byte_size, review_status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
-      `).bind(mediaId, productId, type.mediaType, objectKey, filename, mimeType, bytes.byteLength),
-      env.DB.prepare(`
-        INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json)
-        VALUES (?, ?, 'seller_media_uploaded', 'media_asset', ?, ?)
-      `).bind(crypto.randomUUID(), user.id, mediaId, JSON.stringify({ productId, mimeType, byteSize: bytes.byteLength }))
-    ]);
-  } catch {
-    try { await env.MEDIA_BUCKET.delete(objectKey); } catch { /* Keep the API closed if cleanup is temporarily unavailable. */ }
-    return Response.json({ error: "Enregistrement du média indisponible; aucun média n'a été publié." }, {
-      status: 503, headers: { "Cache-Control": "no-store" }
-    });
-  }
+    const multipart = env.MEDIA_BUCKET.resumeMultipartUpload(record.object_key, uploadId);
+    const part = await multipart.uploadPart(partNumber, bytes);
+    uploadedParts = uploadedParts.filter(item => item.partNumber !== partNumber);
+    uploadedParts.push({ partNumber: part.partNumber, etag: part.etag });
+    uploadedParts.sort((a, b) => a.partNumber - b.partNumber);
+    await env.DB.prepare("UPDATE media_multipart_uploads SET uploaded_parts_json = ? WHERE upload_id = ? AND owner_user_id = ? AND status = 'uploading'").bind(JSON.stringify(uploadedParts), uploadId, ctx.user.id).run();
+    return json({ partNumber: part.partNumber, etag: part.etag });
+  } catch { return json({ error: "Échec du transfert du bloc; vous pouvez le renvoyer." }, 503); }
+}
 
-  return Response.json({
-    media: { id: mediaId, productId, mediaType: type.mediaType, filename, byteSize: bytes.byteLength, reviewStatus: "pending" }
-  }, { status: 201, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+export async function onRequestGet({ request, env, params }) {
+  const productId = params?.id || "";
+  const ctx = await contextFor({ request, env, productId });
+  if (ctx.response) return ctx.response;
+  const uploadId = new URL(request.url).searchParams.get("uploadId") || "";
+  const record = await uploadRecord(env, uploadId, ctx.user.id, productId);
+  if (!record || record.status !== "uploading") return json({ error: "Transfert introuvable ou expiré." }, 404);
+  let parts;
+  try { parts = JSON.parse(record.uploaded_parts_json || "[]"); }
+  catch { return json({ error: "État du transfert invalide." }, 409); }
+  return json({ uploadId, mediaId: record.media_id, totalSize: Number(record.total_size), partSize: Number(record.part_size), partCount: Math.ceil(Number(record.total_size) / Number(record.part_size)), uploadedParts: parts.map(part => part.partNumber) });
+}
+
+export async function onRequestDelete({ request, env, params }) {
+  const productId = params?.id || "";
+  const ctx = await contextFor({ request, env, productId });
+  if (ctx.response) return ctx.response;
+  const uploadId = new URL(request.url).searchParams.get("uploadId") || "";
+  const record = await uploadRecord(env, uploadId, ctx.user.id, productId);
+  if (!record) return json({ error: "Transfert introuvable." }, 404);
+  try {
+    await env.MEDIA_BUCKET.resumeMultipartUpload(record.object_key, uploadId).abort();
+    await env.DB.prepare("DELETE FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ?").bind(uploadId, ctx.user.id).run();
+  } catch { return json({ error: "Impossible d'annuler le transfert." }, 503); }
+  return json({ aborted: true });
 }
