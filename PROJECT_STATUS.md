@@ -1,0 +1,54 @@
+# PROJECT_STATUS — Académie Numérique
+
+## Snapshot (2026-12-02)
+- GitHub: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (private).
+- Branch: main.
+- Verified HEAD before documentation commits: d25a75f852d995879d75acd02c416bc21a8b91a1 — Enforce balanced wallet ledger postings.
+- Local path on Android/Termux: ~/learning-marketplace.
+- Before documentation additions, working tree was clean; dist/ is gitignored build output.
+- Replit workspace MammothInexperiencedCode returned 404 in Opera; Replit Agent quota issues are the reason this project is maintained independently.
+
+## Implemented prototype
+- Static HTML/CSS/JavaScript marketplace UI and local demo data.
+- Catalogue/search and product cards.
+- Media statistics derived from metadata: video count, document/PDF count, total duration, total bytes.
+- Seller submission eligibility helper (at least one completed purchase) and approval visibility helpers.
+- Global referral URL helper.
+- Commission split helpers for 50/50 and 50/25/25 policies, net of discount with provider fees separate.
+- Wallet D1 schema/migrations; last commit adds triggers requiring pending same-currency transactions and balanced debit/credit entries before posting.
+- Cloudflare Pages Functions currently include health and public product-read endpoints.
+- Real payments, withdrawals, KYC, custody and external-wallet signing are not enabled.
+
+## Verified on 2026-12-02 in Termux
+- Git: branch main, HEAD d25a75f before documentation additions; working tree clean before documentation additions.
+- JavaScript syntax checks: PASS (public/assets/domain.js, public/assets/app.js, functions/api/health.js, functions/api/products.js).
+- npm test: 10 tests, 10 pass, 0 fail, exit 0.
+- npm run build: PASS; public/ copied to dist/.
+- SQLite in-memory migrations: PASS for 0001_initial_schema.sql and 0002_payments_referrals_audit.sql; 14 tables created; no production database was modified.
+- Local preview: http://127.0.0.1:4173/ returned HTTP 200 during verification.
+- Public Cloudflare Quick Tunnel: https://dawn-consortium-swing-transactions.trycloudflare.com/ returned HTTP 200 on 2026-12-02 at 07:53 local time. This URL is ephemeral, not a production deployment and has no uptime guarantee.
+- These checks do not prove production deployment or full E2E/auth/payment readiness.
+
+## Current runtime and limits
+- Local preview process observed at port 4173: python3 -m http.server 4173 --bind 127.0.0.1 --directory public.
+- Cloudflare Quick Tunnel process observed at PID 14870 for the local preview. The URL changes if the tunnel process is restarted.
+- Opera DevTools endpoint observed on localhost:9247. noVNC uses Xvnc display :1 (1280x800). Do not restart noVNC or unrelated service processes as a shortcut.
+- ChatGPT account was signed in within Opera, but the Projects/Recents sidebar remained in a skeleton/loading state; a fresh ChatGPT tab remained at Loading. Browser clicks did not respond and Opera Browser Connector reported the tab not ready within 10 seconds. No ChatGPT Project has yet been created or populated.
+
+## Important production gaps (must not be hidden)
+- Authentication and server-side RBAC not yet implemented.
+- Seller submissions/moderation and the wallet UI are local/demo behavior, not a secure persistent workflow.
+- Private media storage and signed admin review access are not configured.
+- D1 migrations exist and pass in-memory SQLite, but D1 is not yet provisioned/connected as production storage.
+- Orders, entitlements, refund/chargeback reversal, and live payment provider integrations need implementation and security tests.
+- No real payouts, KYC provider, crypto custody or production payment flows are enabled.
+- Build/test pass is not equivalent to production readiness.
+
+## Next engineering steps
+1. Restore a responsive ChatGPT Projects UI and create a dedicated Project named Académie Numérique.
+2. Set Project instructions from CHATGPT_PROJECT_INSTRUCTIONS.md and add this status file as a source.
+3. Review the existing UI and API, then plan persistent auth/RBAC + private storage without introducing paid services.
+4. Implement persistent seller moderation and protected media review.
+5. Add transaction/order/access workflows and double-entry wallet posting plus refund reversal tests.
+6. Add payment adapters in sandbox/test mode only; keep live settlement disabled.
+7. Re-run targeted tests/build, review security and document actual evidence before any production proposal.
