@@ -177,3 +177,5 @@
 - Server-side pagination/search and the browser-script syntax-check step were added afterward. GitHub currently returns no check-run for latest head 512ae501737c01f8387d2ad884b3173925489312; these newest changes are therefore not yet verified by CI. A clean clone/test attempt was blocked because this execution environment cannot resolve github.com.
 - No production settings, remote D1/R2 resources, wallet signatures, payments, or deployments were changed.
 - Remaining: catalogue pagination/detail and checkout UI; order-to-commission posting and refund reversal; Cloudflare OAuth/D1/R2 configuration and Preview E2E. BNB checkout remains disabled by default.
+
+- Latest hardening on PR #2: `POST /api/crypto/confirm` now also requires `BSC_CHECKOUT_ENABLED === "true"`; when the flag is absent/false, confirmation returns 503 before querying payment attempts or calling the BNB RPC. Regression coverage added; not yet CI-verified because GitHub reports no workflow run for the latest commits.
