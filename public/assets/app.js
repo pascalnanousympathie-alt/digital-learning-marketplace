@@ -12,6 +12,11 @@ let idToken = null;
 let currentUser = null;
 let catalogueProducts = seedProducts;
 let catalogueSource = "demo";
+let catalogueOffset = 0;
+let catalogueHasMore = false;
+let catalogueLoading = false;
+let catalogueRequestId = 0;
+let catalogueSearchTimer = null;
 let activeCategory = "Tous";
 let query = "";
 let pendingUploadProductId = null;
@@ -87,6 +92,8 @@ function renderProducts() {
     return categoryMatch && haystack.includes(query.toLowerCase());
   });
   document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Démonstration locale");
+  document.querySelector("#catalogue-load-more").hidden = catalogueSource !== "api" || !catalogueHasMore;
+  document.querySelector("#catalogue-load-more").disabled = catalogueLoading;
   document.querySelector("#product-grid").innerHTML = products.length ? products.map(product => {
     const stats = product.stats || getContentStats(product.media);
     return `<article class="product-card">
@@ -98,21 +105,50 @@ function renderProducts() {
       </div></article>`;
   }).join("") : '<div class="empty-state">Aucun contenu ne correspond à votre recherche.</div>';
 }
-async function loadCatalogue() {
+async function loadCatalogue(reset = true) {
+  if (!reset && (catalogueLoading || !catalogueHasMore || catalogueSource !== "api")) return;
+  const requestId = ++catalogueRequestId;
+  const offset = reset ? 0 : catalogueOffset;
+  if (reset) {
+    catalogueProducts = [];
+    catalogueOffset = 0;
+    catalogueHasMore = false;
+    document.querySelector("#result-count").textContent = "Chargement du catalogue…";
+    document.querySelector("#product-grid").innerHTML = '<div class="empty-state">Chargement des contenus approuvés…</div>';
+  }
+  catalogueLoading = true;
+  document.querySelector("#catalogue-load-more").disabled = true;
+  const params = new URLSearchParams({ limit:"50", offset:String(offset) });
+  if (activeCategory !== "Tous") params.set("category", activeCategory);
+  if (query) params.set("q", query);
   try {
-    const response = await fetch("/api/products?limit=50&offset=0", { headers: { Accept: "application/json" } });
+    const response = await fetch("/api/products?" + params.toString(), { headers: { Accept:"application/json" } });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !Array.isArray(payload.items)) {
       throw new Error(payload.error || `Catalogue indisponible (HTTP ${response.status}).`);
     }
-    catalogueProducts = payload.items.map(normalizeCatalogueItem);
+    if (requestId !== catalogueRequestId) return;
+    const page = payload.items.map(normalizeCatalogueItem);
+    catalogueProducts = reset ? page : [...catalogueProducts, ...page];
+    catalogueOffset = offset + page.length;
+    catalogueHasMore = page.length === 50;
     catalogueSource = "api";
-  } catch {
-    // Le mode de démonstration reste explicitement signalé tant que Pages Functions/D1 ne sont pas configurés.
-    catalogueProducts = seedProducts;
-    catalogueSource = "demo";
+  } catch (error) {
+    if (requestId !== catalogueRequestId) return;
+    if (reset) {
+      catalogueProducts = seedProducts;
+      catalogueOffset = 0;
+      catalogueSource = "demo";
+    } else {
+      notify("Impossible de charger la suite du catalogue.");
+    }
+    catalogueHasMore = false;
+  } finally {
+    if (requestId === catalogueRequestId) {
+      catalogueLoading = false;
+      renderProducts();
+    }
   }
-  renderProducts();
 }
 
 async function renderWallet() {
@@ -311,9 +347,14 @@ document.querySelector("#filters").addEventListener("click", event => {
   const button = event.target.closest("[data-category]"); if (!button) return;
   activeCategory = button.dataset.category;
   document.querySelectorAll(".filter-chip").forEach(chip => chip.classList.toggle("active", chip === button));
-  renderProducts();
+  loadCatalogue(true);
 });
-document.querySelector("#search-input").addEventListener("input", event => { query = event.target.value.trim(); renderProducts(); });
+document.querySelector("#search-input").addEventListener("input", event => {
+  query = event.target.value.trim();
+  clearTimeout(catalogueSearchTimer);
+  catalogueSearchTimer = setTimeout(() => loadCatalogue(true), 250);
+});
+document.querySelector("#catalogue-load-more").addEventListener("click", () => loadCatalogue(false));
 document.querySelector("#product-grid").addEventListener("click", event => {
   const button = event.target.closest("[data-product]"); if (!button) return;
   const product = allProducts().find(item => item.id === button.dataset.product);
