@@ -55,3 +55,8 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - Aucun déploiement n'est réalisé par ce guide.
 - Les paiements, retraits, KYC et crypto restent désactivés.
 - L'offre gratuite Cloudflare a des quotas; surveiller les limites et ne pas activer de facturation automatique.
+
+## 6. Lecture sécurisée pour la modération
+- L'endpoint `GET /api/admin/media/:id` utilise les mêmes bindings `DB` et `MEDIA_BUCKET` et l'authentification Google. Seuls les rôles D1 `moderator` et `admin` peuvent consulter les médias encore en attente.
+- Les médias sont transmis par proxy authentifié; aucune URL publique ni clé d'objet R2 n'est exposée. Types servis: PDF, MP4 et WebM uniquement. Le binding R2 doit rester privé.
+- L'interface de modération doit encore intégrer un aperçu utilisant cet endpoint; le déploiement Cloudflare et les bindings ne sont pas encore vérifiés.

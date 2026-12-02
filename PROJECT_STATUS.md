@@ -103,3 +103,9 @@
 - Uses server-generated object keys; on D1 batch failure, attempts to delete the staged R2 object. No public object URL or private key is returned.
 - Added 9 isolated upload tests: 9/9 PASS (valid upload, auth, signature, MIME, ownership, product state, quota, D1 rollback).
 - Runtime remains BLOCKED until Cloudflare Pages binds a private R2 bucket as `MEDIA_BUCKET` and D1 as `DB`. Moderator media review/download, signed short-lived URLs and deeper file inspection remain to implement; do not expose uploads publicly.
+
+## Accès privé des médias pour la modération — 2026-12-02
+- Ajout de `GET /api/admin/media/:id`: authentification Google existante + rôle D1 `moderator`/`admin`, média limité au statut `pending`, types PDF/MP4/WebM en liste blanche, lecture en flux depuis `MEDIA_BUCKET` privé.
+- La réponse ne révèle jamais `private_object_key`; nom de fichier généré côté serveur, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` et CSP restrictive.
+- 7 tests dédiés ajoutés. Vérifications complètes: 46/46 tests PASS, syntaxe JS PASS, `npm run build` PASS, `git diff --check` PASS.
+- Toujours non opérationnel en environnement Cloudflare tant que les bindings D1 `DB`, R2 privé `MEDIA_BUCKET`, OAuth et déploiement Pages ne sont pas configurés. Le flux de revue est prêt côté API, mais l'interface de modération n'a pas encore été reliée à cet endpoint.
