@@ -142,3 +142,17 @@
 - `POST /api/webhooks/payments/:provider`: HMAC-SHA256, timestamp anti-rejeu ±5 min, contrôle provider/référence/montant/MGA/expiration/transaction unique, événement idempotent, confirmation du statut `paid` uniquement sur succès signé.
 - Tests ciblés du webhook: 7/7 PASS (signature invalide, timestamp expiré, provider/type invalides, montant incohérent, succès, replay identique, réutilisation d'event ID).
 - Limitation: aucun appel API MVola/Orange Money/Airtel Money et aucun adaptateur de callback natif n'est connecté. `paymentInitiation=provider_adapter_required`; paiement réel désactivé. Il faut intégrer et vérifier les formats/signatures officiels de chaque prestataire, configurer secrets Cloudflare et tester sandbox avant toute activation. Migration D1 distante non appliquée, aucun déploiement effectué.
+
+
+## 2026-12-02 — BNB Chain crypto checkout (préparation)
+- Checkout modifié pour n'accepter que les paiements crypto; mobile money rejeté et webhook mobile money désactivé (404).
+- Migration `0005_bsc_crypto_payments.sql`: tentatives BNB Chain, Binance-Peg BSC-USD, 18 décimales, cotation MGA figée, idempotence et expiration.
+- `POST /api/checkout` calcule le montant USDT depuis le prix MGA et le taux serveur `MGA_PER_USDT`; adresse de réception `BSC_PAYMENT_WALLET`.
+- À cette étape initiale, le flux de confirmation on-chain et Connect Wallet n’étaient pas encore implémentés; voir le checkpoint suivant pour leur ajout. Migration distante non appliquée, aucun déploiement ni transaction réelle.
+
+
+## 2026-12-02 — Vérification on-chain BNB et Connect Wallet
+- Ajout `POST /api/crypto/confirm`: vérifie chain ID 56, receipt status, événement Transfer du contrat exact, wallet expéditeur, wallet destinataire, montant en unités exactes, 12 confirmations et hash non réutilisé. Mise à jour de l'achat + tentative via batch D1 et audit.
+- Ajout UI Connect Wallet EIP-1193: demande l'accès au compte, demande le réseau BNB Chain et peut ajouter le réseau; adresse gardée uniquement en mémoire de page.
+- Limitation: pas encore de bouton d'achat relié au catalogue réel ni d'envoi BEP-20 automatisé; les produits seed sont des exemples. Pas de migration D1 distante, paiement live ou déploiement.
+- Vérification locale après ces changements: suite complète 62/62 PASS; build `npm run build` PASS; syntax checks JS PASS; `git diff --check` PASS; 5 migrations SQL appliquées sur SQLite mémoire PASS (sans toucher à D1 distant).

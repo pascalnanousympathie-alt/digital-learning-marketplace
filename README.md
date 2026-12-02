@@ -53,8 +53,8 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - Le déblocage dépend de `purchases.status = 'paid'`. La confirmation fiable de paiement par webhook/prestataire et l'écriture de cet état ne sont pas encore intégrées; un client ne peut pas marquer son achat payé depuis le navigateur.
 
 
-### Commandes et confirmation de paiement (socle, non activé)
-- `POST /api/checkout` crée une commande `pending` et une tentative MGA auprès de `mvola`, `orange_money` ou `airtel_money`. L'en-tête `Idempotency-Key` est obligatoire; le serveur calcule le montant depuis le prix du produit approuvé. Le retour `paymentInitiation: provider_adapter_required` signifie qu'aucune requête de paiement n'est encore envoyée au prestataire.
-- `POST /api/webhooks/payments/:provider` accepte le format normalisé documenté dans `CLOUDFLARE_SETUP.md`; il vérifie HMAC-SHA256 (`x-marketplace-timestamp`, `x-marketplace-signature: v1=...`), fenêtre anti-rejeu de 5 minutes, montant MGA exact, référence marchand, expiration, transaction prestataire unique et idempotence de l'événement. Seule une confirmation `payment.succeeded` signée peut faire passer l'achat à `paid`.
-- Appliquer `migrations/0004_payment_attempts.sql` avant d'utiliser ces endpoints. Configurer `PAYMENT_WEBHOOK_SECRET_MVOLA`, `PAYMENT_WEBHOOK_SECRET_ORANGE_MONEY` et `PAYMENT_WEBHOOK_SECRET_AIRTEL_MONEY` comme secrets Cloudflare (minimum 32 caractères générés côté propriétaire). Ne jamais les mettre dans Git ou dans le navigateur.
-- Les prestataires n'envoient pas nécessairement ce format normalisé ni cette signature: un adaptateur spécifique par prestataire doit vérifier la signature native et convertir l'événement. Aucun prestataire n'est encore connecté; pas de paiement réel ni déploiement.
+### Checkout crypto BNB Chain — préparation, non activée
+- `POST /api/checkout` crée une commande en attente et une cotation MGA vers Binance-Peg BSC-USD sur BNB Smart Chain (chain ID 56, contrat `0x55d398326f99059fF775485246999027B3197955`, 18 décimales). Taux `MGA_PER_USDT`, adresse de réception `BSC_PAYMENT_WALLET`; cotation valide 15 minutes.
+- Migration `0005_bsc_crypto_payments.sql` à appliquer après revue D1. Les routes webhook mobile money sont désactivées.
+- `POST /api/crypto/confirm` vérifie le reçu BSC, le contrat, l’expéditeur, le destinataire, le montant BEP-20 exact et 12 confirmations avant de marquer l’achat payé. Le frontend inclut Connect Wallet EIP-1193 et le changement vers BNB Chain.
+- Le flux d’achat du catalogue et l’envoi BEP-20 ne sont pas encore reliés; aucune transaction réelle ni déploiement.

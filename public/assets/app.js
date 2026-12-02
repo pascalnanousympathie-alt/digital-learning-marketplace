@@ -17,6 +17,9 @@ let pendingUploadFiles = [];
 let uploadedPendingFiles = new Set();
 let pendingMultipartIds = new Map();
 let sellerSubmissionBusy = false;
+let connectedWalletAddress = null;
+const BSC_CHAIN_ID = "0x38";
+const BSC_CHAIN_PARAMS = { chainId:BSC_CHAIN_ID, chainName:"BNB Smart Chain", nativeCurrency:{name:"BNB",symbol:"BNB",decimals:18}, rpcUrls:["https://bsc-dataseed.bnbchain.org"], blockExplorerUrls:["https://bscscan.com"] };
 
 function authHeaders() { return idToken ? { Authorization: `Bearer ${idToken}` } : {}; }
 async function api(path, options = {}) {
@@ -205,6 +208,51 @@ async function collectMedia(files) {
   }
   return result;
 }
+
+async function connectBscWallet() {
+  const status = document.querySelector("#wallet-status");
+  const button = document.querySelector("#wallet-connect");
+  if (!window.ethereum?.request) { notify("Aucun wallet compatible détecté. Ouvrez le site dans MetaMask ou Trust Wallet."); return; }
+  button.disabled = true;
+  try {
+    const accounts = await window.ethereum.request({ method:"eth_requestAccounts" });
+    if (!Array.isArray(accounts) || !accounts[0] || !/^0x[0-9a-fA-F]{40}$/.test(accounts[0])) throw new Error("Adresse wallet invalide.");
+    let chainId = await window.ethereum.request({ method:"eth_chainId" });
+    if (chainId !== BSC_CHAIN_ID) {
+      try { await window.ethereum.request({ method:"wallet_switchEthereumChain", params:[{ chainId:BSC_CHAIN_ID }] }); }
+      catch (switchError) {
+        if (switchError.code !== 4902) throw switchError;
+        await window.ethereum.request({ method:"wallet_addEthereumChain", params:[BSC_CHAIN_PARAMS] });
+      }
+      chainId = await window.ethereum.request({ method:"eth_chainId" });
+    }
+    if (chainId !== BSC_CHAIN_ID) throw new Error("Le wallet n'est pas sur BNB Smart Chain.");
+    connectedWalletAddress = accounts[0];
+    status.textContent = `Connecté · ${accounts[0].slice(0,6)}…${accounts[0].slice(-4)} · BNB Smart Chain`;
+    button.textContent = "Effacer";
+    notify("Wallet connecté à BNB Smart Chain.");
+  } catch (error) {
+    if (error.code === 4001) notify("Connexion refusée dans le wallet.");
+    else notify(error.message || "Connexion wallet impossible.");
+  } finally { button.disabled = false; }
+}
+document.querySelector("#wallet-connect").addEventListener("click", () => {
+  if (connectedWalletAddress) {
+    connectedWalletAddress = null;
+    document.querySelector("#wallet-status").textContent = "Adresse effacée de cette page; l’autorisation du wallet reste inchangée.";
+    document.querySelector("#wallet-connect").textContent = "Connect Wallet";
+    return;
+  }
+  connectBscWallet();
+});
+if (window.ethereum?.on) window.ethereum.on("accountsChanged", accounts => {
+  connectedWalletAddress = Array.isArray(accounts) && accounts[0] ? accounts[0] : null;
+  document.querySelector("#wallet-status").textContent = connectedWalletAddress ? `Connecté · ${connectedWalletAddress.slice(0,6)}…${connectedWalletAddress.slice(-4)}` : "Wallet déconnecté.";
+  document.querySelector("#wallet-connect").textContent = connectedWalletAddress ? "Effacer" : "Connect Wallet";
+});
+if (window.ethereum?.on) window.ethereum.on("chainChanged", chainId => {
+  if (chainId !== BSC_CHAIN_ID) { connectedWalletAddress = null; document.querySelector("#wallet-status").textContent = "Le wallet a changé de réseau. Reconnectez-le à BNB Chain."; document.querySelector("#wallet-connect").textContent = "Connect Wallet"; }
+});
 
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => setView(button.dataset.go)));
