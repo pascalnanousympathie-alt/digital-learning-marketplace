@@ -105,6 +105,42 @@ function renderProducts() {
       </div></article>`;
   }).join("") : '<div class="empty-state">Aucun contenu ne correspond à votre recherche.</div>';
 }
+async function openProductDetail(product) {
+  const dialog = document.querySelector("#product-detail-dialog");
+  const content = dialog.querySelector(".product-detail-content");
+  const title = dialog.querySelector("#product-detail-title");
+  title.textContent = product.title || "Détail du contenu";
+  content.innerHTML = '<div class="empty-state">Chargement de la fiche produit…</div>';
+  if (!dialog.open) dialog.showModal();
+
+  try {
+    let detail = product;
+    if (product.source === "api") {
+      const response = await fetch("/api/products/" + encodeURIComponent(product.id), { headers: { Accept:"application/json" } });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.product) throw new Error(payload.error || "Fiche produit indisponible.");
+      detail = payload.product;
+    }
+    const media = Array.isArray(detail.media) ? detail.media : [];
+    const stats = detail.stats || getContentStats(media);
+    const mediaList = media.length ? media.map(file =>
+      '<li><span>' + escapeHtml(file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : "Document") +
+      '</span><strong>' + escapeHtml(file.filename || "Fichier") + '</strong><small>' + formatBytes(file.byteSize ?? file.bytes ?? 0) +
+      (file.durationSeconds ? " · " + formatDuration(file.durationSeconds) : "") + '</small></li>'
+    ).join("") : '<li class="detail-empty">Les fichiers seront affichés après validation de leur modération.</li>';
+    content.innerHTML = `
+      <div class="product-detail-meta"><span>${escapeHtml(detail.category || product.category)}</span><span>Par ${escapeHtml(detail.seller || product.seller)}</span></div>
+      <p class="product-detail-description">${escapeHtml(detail.description || "Aucune description supplémentaire.")}</p>
+      <div class="product-detail-stats"><span>${stats.videos} vidéos</span><span>${stats.documents} documents</span><span>${formatDuration(stats.durationSeconds)} au total</span><span>${formatBytes(stats.bytes)}</span></div>
+      <h3>Contenu inclus</h3><ul class="product-detail-files">${mediaList}</ul>
+      <div class="product-detail-purchase"><div><small>Prix d’accès</small><strong>${money(detail.priceMga ?? detail.price)}</strong></div><button class="btn btn-primary" type="button" disabled aria-disabled="true">Paiement BNB temporairement désactivé</button></div>
+      <p class="product-detail-notice">Le paiement sera disponible après validation des tests d’intégration et activation explicite du service. Aucun transfert wallet n’est lancé depuis cette fiche.</p>
+    `;
+  } catch (error) {
+    content.innerHTML = '<div class="empty-state">' + escapeHtml(error.message) + '</div>';
+  }
+}
+
 async function loadCatalogue(reset = true) {
   if (!reset && (catalogueLoading || !catalogueHasMore || catalogueSource !== "api")) return;
   const requestId = ++catalogueRequestId;
@@ -358,7 +394,12 @@ document.querySelector("#catalogue-load-more").addEventListener("click", () => l
 document.querySelector("#product-grid").addEventListener("click", event => {
   const button = event.target.closest("[data-product]"); if (!button) return;
   const product = allProducts().find(item => item.id === button.dataset.product);
-  notify(product ? (product.source === "api" ? "Fiche et parcours d’achat bientôt disponibles : " : "Aperçu de démonstration : ") + product.title : "Contenu introuvable");
+  if (product) openProductDetail(product);
+  else notify("Contenu introuvable");
+});
+document.querySelector("#product-detail-close").addEventListener("click", () => document.querySelector("#product-detail-dialog").close());
+document.querySelector("#product-detail-dialog").addEventListener("click", event => {
+  if (event.target === event.currentTarget) event.currentTarget.close();
 });
 document.querySelector("#copy-referral").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(buildReferralUrl(location.origin, member.referralCode)); notify("Lien global copié."); }
