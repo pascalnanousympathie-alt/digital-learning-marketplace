@@ -85,7 +85,7 @@ export async function onRequestPost({ request, env, params }) {
     ];
     for (const commission of commissions) {
       statements.push(
-        env.DB.prepare("UPDATE commission_ledger SET status = 'reversed' WHERE id = ? AND status = ?").bind(commission.id, commission.status),
+        env.DB.prepare(`UPDATE commission_ledger SET status = 'reversed' WHERE id = ? AND status = ? AND EXISTS(SELECT 1 FROM purchases WHERE id = ? AND status = ? )`).bind(commission.id, commission.status, purchaseId, targetStatus),
         env.DB.prepare(`INSERT INTO commission_ledger (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status, reversal_of)
           SELECT ?, ?, ?, ?, ?, 'reversed', ? WHERE EXISTS(
             SELECT 1 FROM purchases WHERE id = ? AND status = ?
@@ -111,7 +111,7 @@ export async function onRequestPost({ request, env, params }) {
               AND EXISTS(SELECT 1 FROM purchases WHERE id = ? AND status = ?) LIMIT 1`).bind(
             crypto.randomUUID(), transactionId, commission.amountMGA, CLEARING_USER_ID, purchaseId, targetStatus
           ),
-          env.DB.prepare("UPDATE wallet_transactions SET status = 'posted', posted_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'").bind(transactionId)
+          env.DB.prepare(`UPDATE wallet_transactions SET status = 'posted', posted_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending' AND EXISTS(SELECT 1 FROM purchases WHERE id = ? AND status = ? )`).bind(transactionId, purchaseId, targetStatus)
         );
       }
     }
