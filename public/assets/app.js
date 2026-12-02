@@ -27,6 +27,7 @@ let sellerSubmissionBusy = false;
 let connectedWalletAddress = null;
 let activeProduct = null;
 let checkoutState = null;
+const checkoutStatesByProduct = new Map();
 let productDetailRequestId = 0;
 const checkoutIdempotencyKeys = new Map();
 const referralCodeFromUrl = new URLSearchParams(location.search).get("ref") || "";
@@ -113,7 +114,7 @@ function renderProducts() {
 }
 async function openProductDetail(product) {
   const requestId = ++productDetailRequestId;
-  if (activeProduct?.id !== product.id) checkoutState = null;
+  if (activeProduct?.id !== product.id) checkoutState = checkoutStatesByProduct.get(product.id) || null;
   activeProduct = product;
   const dialog = document.querySelector("#product-detail-dialog");
   const content = dialog.querySelector(".product-detail-content");
@@ -150,6 +151,7 @@ async function openProductDetail(product) {
     `;
     renderProductCheckoutPanel();
   } catch (error) {
+    if (requestId !== productDetailRequestId) return;
     content.innerHTML = '<div class="empty-state">' + escapeHtml(error.message) + '</div>';
   }
 }
@@ -221,9 +223,12 @@ async function prepareProductCheckout() {
       phase: quote.status === "paid" ? "paid" : "quoted",
       transactionHash: null,
       senderAddress: null,
-      confirmations: 0
+      confirmations: 0,
+      sending: false
     };
+    checkoutStatesByProduct.set(product.id, checkoutState);
     renderProductCheckoutPanel();
+    if (quote.status === "paid") renderSpace();
     notify(quote.status === "paid" ? "Cet achat est déjà confirmé." : "Cotation BNB prête. Vérifiez le montant et le destinataire.");
   } catch (error) {
     notify(error.message);
@@ -233,7 +238,10 @@ async function prepareProductCheckout() {
 }
 
 async function sendProductPayment() {
-  if (!checkoutState || checkoutState.phase !== "quoted") return;
+  if (!checkoutState || checkoutState.phase !== "quoted" || checkoutState.sending) return;
+  checkoutState.sending = true;
+  const payButton = document.querySelector("#product-detail-pay");
+  if (payButton) payButton.disabled = true;
   if (!window.ethereum?.request || !connectedWalletAddress) {
     notify("Connectez d'abord votre wallet compatible.");
     return;
@@ -267,11 +275,16 @@ async function sendProductPayment() {
     checkoutState.transactionHash = transactionHash;
     checkoutState.senderAddress = senderAddress;
     checkoutState.phase = "submitted";
+    checkoutStatesByProduct.set(checkoutState.productId, checkoutState);
     renderProductCheckoutPanel();
     notify("Transaction envoyée. Vérifiez les confirmations blockchain.");
   } catch (error) {
     if (error.code === 4001) notify("Transaction refusée dans le wallet; aucun paiement n'a été envoyé.");
     else notify(error.message || "Envoi BNB impossible.");
+  } finally {
+    if (checkoutState) checkoutState.sending = false;
+    const currentPayButton = document.querySelector("#product-detail-pay");
+    if (currentPayButton) currentPayButton.disabled = false;
   }
 }
 
@@ -292,12 +305,14 @@ async function confirmProductPayment() {
     if (result.status === "confirming") {
       checkoutState.phase = "confirming";
       checkoutState.confirmations = Number(result.confirmations) || 0;
+      checkoutStatesByProduct.set(checkoutState.productId, checkoutState);
       renderProductCheckoutPanel();
       notify("Paiement détecté; attente des 12 confirmations BNB.");
       return;
     }
     if (result.status === "paid") {
       checkoutState.phase = "paid";
+      checkoutStatesByProduct.set(checkoutState.productId, checkoutState);
       checkoutIdempotencyKeys.delete(checkoutState.productId);
       renderProductCheckoutPanel();
       renderSpace();
@@ -534,6 +549,7 @@ document.querySelector("#wallet-connect").addEventListener("click", () => {
     connectedWalletAddress = null;
     document.querySelector("#wallet-status").textContent = "Adresse effacée de cette page; l’autorisation du wallet reste inchangée.";
     document.querySelector("#wallet-connect").textContent = "Connect Wallet";
+    renderProductCheckoutPanel();
     return;
   }
   connectBscWallet();
@@ -542,6 +558,7 @@ if (window.ethereum?.on) window.ethereum.on("accountsChanged", accounts => {
   connectedWalletAddress = Array.isArray(accounts) && accounts[0] ? accounts[0] : null;
   document.querySelector("#wallet-status").textContent = connectedWalletAddress ? `Connecté · ${connectedWalletAddress.slice(0,6)}…${connectedWalletAddress.slice(-4)}` : "Wallet déconnecté.";
   document.querySelector("#wallet-connect").textContent = connectedWalletAddress ? "Effacer" : "Connect Wallet";
+  renderProductCheckoutPanel();
 });
 if (window.ethereum?.on) window.ethereum.on("chainChanged", chainId => {
   if (chainId !== BSC_CHAIN_ID) { connectedWalletAddress = null; document.querySelector("#wallet-status").textContent = "Le wallet a changé de réseau. Reconnectez-le à BNB Chain."; document.querySelector("#wallet-connect").textContent = "Connect Wallet"; }
