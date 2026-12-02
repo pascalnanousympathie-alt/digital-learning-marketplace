@@ -125,3 +125,30 @@ export function normalizeCatalogueItem(item) {
     source: "api"
   };
 }
+
+export function tokenUnitsFromDisplay(amount, decimals = 18) {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) {
+    throw new TypeError("Nombre de décimales de token invalide.");
+  }
+  const match = /^(0|[1-9][0-9]*)(?:\.([0-9]+))?$/.exec(String(amount));
+  if (!match || (match[2] || "").length > decimals) {
+    throw new TypeError("Montant de token invalide.");
+  }
+  const scale = 10n ** BigInt(decimals);
+  const whole = BigInt(match[1]);
+  const fraction = BigInt((match[2] || "").padEnd(decimals, "0") || "0");
+  const units = whole * scale + fraction;
+  if (units <= 0n || units >= 2n ** 256n) throw new TypeError("Montant de token hors limites.");
+  return units.toString();
+}
+
+export function encodeErc20TransferData(recipient, amountUnits) {
+  if (typeof recipient !== "string" || !/^0x[0-9a-f]{40}$/i.test(recipient)) {
+    throw new TypeError("Adresse de réception ERC-20 invalide.");
+  }
+  let units;
+  try { units = BigInt(amountUnits); }
+  catch { throw new TypeError("Montant ERC-20 invalide."); }
+  if (units <= 0n || units >= 2n ** 256n) throw new TypeError("Montant ERC-20 hors limites.");
+  return "0xa9059cbb" + recipient.slice(2).toLowerCase().padStart(64, "0") + units.toString(16).padStart(64, "0");
+}
