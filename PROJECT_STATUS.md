@@ -168,7 +168,7 @@
 - Evidence: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/46933212437
 
 ## 2026-12-02 — API-backed catalogue and BNB checkout safety gate (PR #2)
-- Branch: feature/live-catalogue-api; latest branch commit: 8be48682d919734538b5a1fb1a7d7b2bc5f94670; PR #2 remains open and is not merged.
+- Branch: feature/live-catalogue-api; feature branch feature/live-catalogue-api; PR #2 remains open and is not merged.
 - Catalogue UI now requests the first 50 approved records from GET /api/products, maps server-provided video/document counts, duration and byte size, and labels online catalogue versus local demo fallback. The fallback remains for environments without configured Pages Functions/D1.
 - Added pure normalization and regression tests for valid API rows, aggregate statistics, malformed counters, invalid price and unsupported category.
 - Added a strict default-off gate to POST /api/checkout: BNB checkout returns 503 unless BSC_CHECKOUT_ENABLED is exactly true, even if rate and receiving address exist. Existing positive checkout tests explicitly opt into the flag; a regression test checks false/missing flag behavior.
