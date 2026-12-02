@@ -1,0 +1,54 @@
+# Configuration Cloudflare Pages — Académie Numérique
+
+Ce guide configure l'environnement de préproduction. Il ne déclenche aucun déploiement et n'active aucun paiement.
+
+## 1. Préparer Google OAuth
+
+1. Dans Google Cloud Console, créer ou sélectionner un projet et configurer l'écran de consentement OAuth.
+2. Créer un identifiant OAuth de type **Application Web**.
+3. Ajouter les origines JavaScript exactes des domaines Pages de préproduction et de production. Ne pas ajouter de chemins dans les origines.
+4. Copier le **Client ID** public (suffixe `apps.googleusercontent.com`). Ne jamais communiquer ni publier le Client Secret.
+5. Dans `public/assets/config.js`, remplacer uniquement la valeur vide de `googleClientId` par ce Client ID.
+6. Dans Cloudflare Pages > projet > Settings > Variables and Secrets, ajouter `GOOGLE_CLIENT_ID` avec exactement le même Client ID pour les environnements Preview et Production concernés.
+
+Le navigateur reçoit un ID token Google; les Pages Functions vérifient sa signature et son audience. Le Client Secret Google n'est pas utilisé par ce flux GIS et ne doit pas être ajouté au dépôt.
+
+## 2. Créer D1
+
+1. Dans Cloudflare Dashboard > Workers & Pages > D1 SQL Database, créer une base `digital-learning-marketplace`.
+2. Copier son identifiant D1. Ne pas le mettre dans un fichier public ni le transmettre dans un chat.
+3. Dans Pages > Settings > Functions > D1 database bindings, ajouter le binding **DB** et sélectionner cette base.
+4. Appliquer les migrations dans l'ordre `0001_initial_schema.sql`, puis `0002_payments_referrals_audit.sql`, via l'éditeur SQL D1 ou Wrangler authentifié. Vérifier que les 14 tables et les triggers du ledger existent.
+5. Avant de promouvoir un compte, vérifier son `auth_subject` dans `users`; promouvoir seulement un compte connu et autorisé. Ne jamais exposer une route web de promotion de rôle.
+
+Si Wrangler est installé et connecté localement, la commande d'application distante utilise le nom réel de la base créée :
+
+```sh
+npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0001_initial_schema.sql
+npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0002_payments_referrals_audit.sql
+```
+
+Ne pas lancer ces migrations à l'aveugle sur une base existante: vérifier d'abord son état pour éviter une réapplication.
+
+## 3. Déployer Pages (après les étapes précédentes)
+
+1. Connecter le dépôt GitHub `pascalnanousympathie-alt/digital-learning-marketplace` à Cloudflare Pages.
+2. Build command : `npm run build`.
+3. Build output directory : `dist`.
+4. Vérifier que le répertoire `functions/` est inclus dans la racine du projet Pages (il est à la racine du dépôt, pas dans `public/`).
+5. Configurer D1 binding `DB` et variable `GOOGLE_CLIENT_ID` pour Preview d'abord.
+6. Déployer uniquement en Preview et tester `/api/health`, `/api/me`, la soumission vendeur (403 sans achat payé), et la modération (403 pour un rôle member).
+7. Ne passer en production qu'après revue explicite, tests de sécurité et configuration des domaines OAuth de production.
+
+Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas Pages Functions. Pour un test local réaliste, utiliser Wrangler Pages local après installation/configuration de Wrangler et D1 local.
+
+## 4. R2 privé — pas encore activé
+
+Créer un bucket privé séparé pour les médias; ne jamais activer l'accès public. Ajouter un binding R2 uniquement après implémentation des endpoints d'upload, vérification MIME réelle, taille, quotas, ownership, antivirus/inspection adaptée, noms d'objets générés côté serveur et URLs signées à durée courte. Les clés d'objets ne doivent jamais être envoyées au navigateur ni à l'API de modération actuelle.
+
+## État et garde-fiarovana
+
+- Aucun identifiant D1, secret OAuth, token ou clé privée ne doit être commité.
+- Aucun déploiement n'est réalisé par ce guide.
+- Les paiements, retraits, KYC et crypto restent désactivés.
+- L'offre gratuite Cloudflare a des quotas; surveiller les limites et ne pas activer de facturation automatique.

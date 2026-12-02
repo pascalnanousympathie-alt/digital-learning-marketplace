@@ -85,3 +85,12 @@
 - Moderation queue and approve/reject actions now call the protected moderation API. Rejection requires a reason in the UI; server-side role checks remain authoritative.
 - Selected media metadata is still read locally only. Files are not uploaded or stored; private R2 upload/review is a separate remaining task. Seed catalogue remains explicitly prototype/demo data; the Python static preview does not execute Pages Functions.
 - OAuth Client ID and Cloudflare Pages bindings are not configured here. No live login, D1 operation, production deployment or payment action has been claimed or performed.
+
+
+## Cloudflare deployment preparation — 2026-12-02
+
+- Added `CLOUDFLARE_SETUP.md` with Google OAuth, D1 binding/migration, Pages Preview deployment and private R2 prerequisites. It explicitly does not deploy or enable billing.
+- Corrected README to reflect that browser Google Sign-In and protected seller/moderation API wiring now exist; actual OAuth/D1 runtime remains unconfigured.
+- `wrangler.toml` contains Pages build output only. No D1 database ID or R2 bucket binding is available in this workspace; no placeholder IDs or secrets were added.
+- Cloudflare Pages deployment remains BLOCKED pending authorized account configuration: OAuth Client ID, D1 database/binding, and Preview environment. No Wrangler CLI or authenticated Cloudflare session was established during this step.
+- Build PASS; Node tests 30/30 PASS; `git diff --check` PASS.

@@ -6,13 +6,13 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 - Catalogue interactif et recherche locale.
 - Fiches produit avec statistiques calculees depuis les objets media.
-- Soumission vendeur apres au moins un achat (regle en mode demo).
-- Moderation vendeur/admin simulee localement.
+- Soumission vendeur via API D1, après au moins un achat payé vérifié côté serveur (nécessite Pages Functions + D1 configurés).
+- Modération via API protégée, rôles attribués depuis D1; les fichiers privés ne sont pas encore téléversés.
 - Un lien de parrainage global par membre.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
 - Wallet affiche en mode demonstration uniquement.
 - Paiements reels, retraits, KYC et custody desactives.
-- Schema D1 initial et endpoints Cloudflare Pages Functions de lecture publique.
+- Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
 ## Lancer localement
 
@@ -28,7 +28,7 @@ Cloudflare Pages + Pages Functions + D1 + R2. Les services gratuits ont des limi
 
 ## Securite
 
-Ce prototype ne constitue pas une plateforme de production: le stockage local est uniquement demonstratif. Avant mise en production, ajouter une authentification robuste, RBAC cote serveur, validation serveur de tous les uploads, URL R2 signees, audit, protection anti-fraude, idempotence webhook, et tests de transactions a double entree. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
+Ce projet n’est pas encore prêt pour la production: OAuth et D1 doivent être configurés dans Cloudflare, le catalogue de démonstration subsiste, R2 privé et les commandes/paiements ne sont pas implémentés. Avant mise en production, compléter la validation serveur des uploads, les URL R2 signées, la protection anti-fraude, l’idempotence webhook et les tests des transactions à double entrée. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
 
 ## Authentification et RBAC côté serveur — socle technique
 
@@ -39,6 +39,6 @@ Un premier socle Google OpenID Connect est présent dans les Pages Functions. Il
 - `GET /api/admin/moderation` est réservé aux rôles `moderator` et `admin` définis dans `users.role`. Il renvoie les métadonnées des propositions en attente, jamais les clés des objets privés.
 - `POST /api/admin/moderation` enregistre une approbation ou un refus dans un lot D1, synchronise le statut des médias et ajoute un événement de modération. Un motif est obligatoire pour un refus.
 
-Les nouveaux comptes commencent avec le rôle `member`. Les promotions `moderator`/`admin` doivent être faites uniquement par un opérateur autorisé directement dans D1, jamais depuis une requête web. Configuration nécessaire avant toute intégration navigateur : variable Pages `GOOGLE_CLIENT_ID` et binding D1 nommé `DB`, avec les migrations appliquées. Le Client ID OAuth est un identifiant public, pas une clé secrète. Le client Google Identity Services, le bouton de connexion, la gestion du jeton côté navigateur et la configuration D1 ne sont pas encore installés. `npm run dev` sert uniquement les fichiers statiques et ne démarre pas les Pages Functions.
+Les nouveaux comptes commencent avec le rôle `member`. Les promotions `moderator`/`admin` doivent être faites uniquement par un opérateur autorisé directement dans D1, jamais depuis une requête web. Configuration nécessaire : variable Pages `GOOGLE_CLIENT_ID` et binding D1 nommé `DB`, avec les migrations appliquées. Le Client ID OAuth est un identifiant public, pas une clé secrète. Le bouton Google Identity Services est intégré dans le navigateur; son utilisation réelle attend le Client ID et les bindings Cloudflare. `npm run dev` sert uniquement les fichiers statiques et ne démarre pas les Pages Functions.
 
-La consultation/téléchargement privé des fichiers par l'équipe n'est pas encore activé : aucun binding R2 ni URL signée n'est configuré. Ne pas présenter ce socle comme une authentification de production, et ne jamais stocker de jeton, mot de passe, seed phrase ou clé privée dans `localStorage`.
+La consultation/téléchargement privé des fichiers par l’équipe n’est pas encore activée : aucun binding R2 ni URL signée n’est configuré. Voir `CLOUDFLARE_SETUP.md` pour les étapes de configuration. Ne pas présenter ce socle comme une authentification de production, et ne jamais stocker de jeton, mot de passe, seed phrase ou clé privée dans `localStorage`.
