@@ -109,3 +109,12 @@
 - La réponse ne révèle jamais `private_object_key`; nom de fichier généré côté serveur, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` et CSP restrictive.
 - 7 tests dédiés ajoutés. Vérifications complètes: 46/46 tests PASS, syntaxe JS PASS, `npm run build` PASS, `git diff --check` PASS.
 - Toujours non opérationnel en environnement Cloudflare tant que les bindings D1 `DB`, R2 privé `MEDIA_BUCKET`, OAuth et déploiement Pages ne sont pas configurés. Le flux de revue est prêt côté API, mais l'interface de modération n'a pas encore été reliée à cet endpoint.
+
+
+## Interface de prévisualisation des médias de modération — 2026-12-02
+- Vérification de départ: branche `main`, HEAD `66d9e3e`, worktree propre et synchronisé avec `origin/main`.
+- L'interface de modération affiche les médias attachés avec type, nom, taille et statut. Les boutons de prévisualisation n'apparaissent que pour les médias `pending` dont le MIME est PDF, MP4 ou WebM.
+- Le navigateur récupère le contenu via `fetch` avec l'en-tête Bearer Google en mémoire; le serveur vérifie le rôle D1 et diffuse depuis R2 privé. PDF dans iframe, vidéo avec contrôles natifs. Aucun lien R2 ni object key n'est envoyé au navigateur.
+- La prévisualisation utilise une Blob URL locale temporaire, révoquée à la fermeture de la boîte de dialogue.
+- Vérifications après modification: `npm test` 46/46 PASS; `npm run build` PASS; `node --check public/assets/app.js` PASS; `git diff --check` PASS.
+- Aucun test E2E navigateur ni déploiement Cloudflare n'a été effectué. L'aperçu réel reste bloqué tant que `DB`, `MEDIA_BUCKET` privé, `GOOGLE_CLIENT_ID` et Pages Functions ne sont pas configurés dans Cloudflare.

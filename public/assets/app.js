@@ -110,7 +110,14 @@ function renderModeration() {
   list.innerHTML = '<div class="empty-state">Chargement de la file sécurisée…</div>';
   api("/api/admin/moderation").then(({ items = [] }) => {
     document.querySelector("#pending-count").textContent = items.length;
-    list.innerHTML = items.length ? items.map(product => `<article class="moderation-card"><div><h3>${escapeHtml(product.title)}</h3><p>${escapeHtml(product.description)}</p><div class="moderation-meta">Vendeur : ${escapeHtml(product.seller)} · ${escapeHtml(product.category)} · ${money(product.priceMGA)} · ${(product.media || []).length} fichier(s)</div></div><div class="moderation-actions"><button class="btn-small approve" data-approve="${escapeHtml(product.id)}">Approuver</button><button class="btn-small reject" data-reject="${escapeHtml(product.id)}">Refuser</button></div></article>`).join("") : '<div class="empty-state">Aucune proposition en attente.</div>';
+    list.innerHTML = items.length ? items.map(product => {
+      const media = (product.media || []).map(file => {
+        const safe = ["application/pdf", "video/mp4", "video/webm"].includes(file.mimeType) && file.reviewStatus === "pending";
+        const label = file.mimeType === "application/pdf" ? "PDF" : file.mimeType === "video/mp4" ? "Vidéo MP4" : file.mimeType === "video/webm" ? "Vidéo WebM" : "Fichier non prévisualisable";
+        return `<div class="review-media"><span><strong>${escapeHtml(label)}</strong> · ${escapeHtml(file.filename || "Fichier sans nom")} · ${formatBytes(Number(file.byteSize) || 0)}</span>${safe ? `<button class="btn-small media-preview" data-media-id="${escapeHtml(file.id)}" data-media-type="${escapeHtml(file.mimeType)}">Voir le fichier</button>` : `<span class="moderation-meta">${escapeHtml(file.reviewStatus || "inconnu")}</span>`}</div>`;
+      }).join("");
+      return `<article class="moderation-card"><div><h3>${escapeHtml(product.title)}</h3><p>${escapeHtml(product.description)}</p><div class="moderation-meta">Vendeur : ${escapeHtml(product.seller)} · ${escapeHtml(product.category)} · ${money(product.priceMGA)} · ${(product.media || []).length} fichier(s)</div><div class="review-media-list">${media || '<span class="moderation-meta">Aucun fichier joint.</span>'}</div></div><div class="moderation-actions"><button class="btn-small approve" data-approve="${escapeHtml(product.id)}">Approuver</button><button class="btn-small reject" data-reject="${escapeHtml(product.id)}">Refuser</button></div></article>`;
+    }).join("") : '<div class="empty-state">Aucune proposition en attente.</div>';
   }).catch(error => { document.querySelector("#pending-count").textContent = "—"; list.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`; });
 }
 function getVideoDuration(file) {
@@ -184,7 +191,57 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     renderModeration(); notify("Proposition enregistrée côté serveur.");
   } catch (error) { notify(error.message); }
 });
+let activePreviewUrl = null;
+async function previewModerationMedia(button) {
+  const mediaId = button.dataset.mediaId;
+  const mimeType = button.dataset.mediaType;
+  if (!mediaId || !["application/pdf", "video/mp4", "video/webm"].includes(mimeType)) return;
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/admin/media/${encodeURIComponent(mediaId)}`, { headers: authHeaders() });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.error || `Lecture refusée (${response.status}).`);
+    }
+    const blob = await response.blob();
+    if (blob.type !== mimeType) throw new Error("Le type du fichier reçu ne correspond pas aux métadonnées.");
+    closeMediaPreview();
+    activePreviewUrl = URL.createObjectURL(blob);
+    const dialog = document.querySelector("#media-preview-dialog");
+    const content = dialog.querySelector(".media-preview-content");
+    content.replaceChildren();
+    if (mimeType === "application/pdf") {
+      const frame = document.createElement("iframe");
+      frame.src = activePreviewUrl; frame.title = "Aperçu PDF sécurisé";
+      content.append(frame);
+    } else {
+      const video = document.createElement("video");
+      video.src = activePreviewUrl; video.controls = true; video.playsInline = true;
+      content.append(video);
+    }
+    dialog.showModal();
+  } catch (error) { notify(error.message); }
+  finally { button.disabled = false; }
+}
+function closeMediaPreview() {
+  const dialog = document.querySelector("#media-preview-dialog");
+  if (dialog.open) dialog.close();
+  dialog.querySelector(".media-preview-content").replaceChildren();
+  if (activePreviewUrl) URL.revokeObjectURL(activePreviewUrl);
+  activePreviewUrl = null;
+}
+document.querySelector("#media-preview-close").addEventListener("click", closeMediaPreview);
+document.querySelector("#media-preview-dialog").addEventListener("click", event => {
+  if (event.target === event.currentTarget) closeMediaPreview();
+});
+document.querySelector("#media-preview-dialog").addEventListener("close", () => {
+  if (activePreviewUrl) URL.revokeObjectURL(activePreviewUrl);
+  activePreviewUrl = null;
+});
+
 document.querySelector("#moderation-list").addEventListener("click", async event => {
+  const preview = event.target.closest("[data-media-id]");
+  if (preview) { await previewModerationMedia(preview); return; }
   const approve = event.target.closest("[data-approve]");
   const reject = event.target.closest("[data-reject]");
   const button = approve || reject;
