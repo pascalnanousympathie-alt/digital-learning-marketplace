@@ -156,3 +156,7 @@
 - Ajout UI Connect Wallet EIP-1193: demande l'accès au compte, demande le réseau BNB Chain et peut ajouter le réseau; adresse gardée uniquement en mémoire de page.
 - Limitation: pas encore de bouton d'achat relié au catalogue réel ni d'envoi BEP-20 automatisé; les produits seed sont des exemples. Pas de migration D1 distante, paiement live ou déploiement.
 - Vérification locale après ces changements: suite complète 62/62 PASS; build `npm run build` PASS; syntax checks JS PASS; `git diff --check` PASS; 5 migrations SQL appliquées sur SQLite mémoire PASS (sans toucher à D1 distant).
+
+## 2026-12-02 — Affichage du wallet interne MGA
+
+- `GET /api/me/wallet` fournit au membre connecté le solde MGA calculé depuis le ledger double-écriture `posted`, les commissions encore `pending`, les retraits réservés et les 20 derniers mouvements comptabilisés. Les chiffres simulés du tableau de bord ont été supprimés. Cette API est en lecture seule hors création d’identité par le middleware d’authentification; elle ne crédite aucun fonds et n’active ni dépôt, ni transfert, ni retrait.

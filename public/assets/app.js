@@ -96,6 +96,34 @@ function renderProducts() {
       </div></article>`;
   }).join("") : '<div class="empty-state">Aucun contenu ne correspond à votre recherche.</div>';
 }
+async function renderWallet() {
+  const available = document.querySelector("#wallet-available");
+  const pending = document.querySelector("#wallet-pending");
+  const reserved = document.querySelector("#wallet-reserved");
+  const history = document.querySelector("#wallet-history-list");
+  if (!idToken || !currentUser) {
+    available.textContent = pending.textContent = reserved.textContent = "—";
+    history.innerHTML = '<div class="empty-state">Connectez-vous pour consulter le portefeuille.</div>';
+    return;
+  }
+  try {
+    const wallet = await api("/api/me/wallet");
+    available.textContent = money(wallet.availableMGA);
+    pending.textContent = money(wallet.pendingCommissionsMGA);
+    reserved.textContent = money(wallet.reservedMGA);
+    history.innerHTML = wallet.history.length ? wallet.history.map(entry => {
+      const credit = Number(entry.creditMGA) || 0;
+      const debit = Number(entry.debitMGA) || 0;
+      const amount = credit - debit;
+      const label = String(entry.type || "Mouvement").replaceAll("_", " ");
+      return `<div class="activity-item"><strong>${escapeHtml(label)} · ${escapeHtml(entry.referenceType || "wallet")}</strong><span>${amount >= 0 ? "+" : "−"}${money(Math.abs(amount))} · ${escapeHtml(entry.postedAt || "")}</span></div>`;
+    }).join("") : '<div class="empty-state">Aucun mouvement MGA comptabilisé pour le moment. Le solde affiché reste à zéro tant qu’aucune écriture validée n’existe.</div>';
+  } catch (error) {
+    available.textContent = pending.textContent = reserved.textContent = "Indisponible";
+    history.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
+  }
+}
+
 async function renderSpace() {
   document.querySelector("#referral-link").textContent = member.referralCode
     ? buildReferralUrl(location.origin, member.referralCode)
@@ -104,6 +132,7 @@ async function renderSpace() {
   const list = document.querySelector("#purchased-list");
   if (!currentUser || !idToken) {
     document.querySelector("#purchase-count").textContent = "—";
+    renderWallet();
     list.innerHTML = '<div class="empty-state">Connectez-vous pour accéder à votre bibliothèque personnelle.</div>';
     activity.innerHTML = '<div class="activity-item"><strong>Authentification Google</strong><span>En attente</span></div>';
     return;
@@ -111,15 +140,17 @@ async function renderSpace() {
   list.innerHTML = '<div class="empty-state">Chargement de vos achats confirmés…</div>';
   try {
     const { items = [] } = await api("/api/me/purchases");
+    renderWallet();
     document.querySelector("#purchase-count").textContent = String(items.length);
     list.innerHTML = items.length ? items.map(item => `<article class="purchased-item"><div class="purchased-item-head"><div><span class="purchased-category">${escapeHtml(item.category)}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description || "")}</p></div><span class="paid-pill">PAYÉ · DÉBLOQUÉ</span></div><div class="purchased-files">${item.media.length ? item.media.map(file => `<div class="purchased-file"><span><strong>${file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : "Document"}</strong> · ${escapeHtml(file.filename)} · ${formatBytes(file.byteSize)}</span><div><button class="btn-small purchased-view" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-mime="${escapeHtml(file.mimeType)}" data-filename="${escapeHtml(file.filename)}">Consulter</button><button class="btn-small purchased-download" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-filename="${escapeHtml(file.filename)}">Télécharger</button></div></div>`).join("") : '<span class="moderation-meta">Votre achat est confirmé. Les fichiers seront disponibles dès validation du contenu.</span>'}</div></article>`).join("") : '<div class="empty-state">Aucun achat payé pour le moment. Vos contenus débloqués apparaîtront ici après confirmation du paiement.</div>';
     activity.innerHTML = [
       ["Authentification Google", "Connecté"],
       ["Bibliothèque personnelle", `${items.length} achat(s) payé(s)`],
-      ["Portefeuille et retraits", "Désactivés"]
+      ["Wallet interne", "Consultation MGA · opérations désactivées"]
     ].map(item => `<div class="activity-item"><strong>${escapeHtml(item[0])}</strong><span>${escapeHtml(item[1])}</span></div>`).join("");
   } catch (error) {
     document.querySelector("#purchase-count").textContent = "—";
+    renderWallet();
     list.innerHTML = `<div class="empty-state">${escapeHtml(error.message)} <button class="btn-small" id="retry-purchases" type="button">Réessayer</button></div>`;
     activity.innerHTML = '<div class="activity-item"><strong>Bibliothèque personnelle</strong><span>Indisponible</span></div>';
   }
