@@ -8,7 +8,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Fiches produit avec statistiques calculees depuis les objets media.
 - Soumission vendeur via API D1, après au moins un achat payé vérifié côté serveur (nécessite Pages Functions + D1 configurés).
 - Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (pas de plafond fixe de 25 MiB; blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs; limites Cloudflare/R2 applicables); nécessite les bindings Cloudflare `DB` et `MEDIA_BUCKET` ainsi que la migration `0003`.
-- Un lien de parrainage global par membre.
+- Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
 - Wallet MGA consultable en lecture seule côté membre via le ledger D1. Le code de comptabilisation des commissions après confirmation BNB est présent dans la branche de travail, mais reste désactivé par défaut et non vérifié CI; aucun dépôt, transfert ou retrait utilisateur n'est activé.
 - Paiements reels, retraits, KYC et custody desactives.
@@ -70,3 +70,5 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - La répartition serveur reprend les règles testées du domaine: vendeur/affilié/admin 50/25/25, 50/50 sans affilié, 50/50 si le vendeur est son propre affilié, et 50/50 affilié/admin pour un contenu appartenant à un admin.
 - La confirmation BNB ajoute les écritures de commission et les écritures wallet débit/crédit équilibrées dans le même batch D1 que le passage de l'achat à `paid`. Chaque écriture est idempotente et conditionnée à la transition effective de l'achat.
 - La migration `0006_commission_wallet_posting.sql` crée le compte de compensation système gelé; elle n'a pas été appliquée à une base distante. Le code n'est pas encore CI-verified. Les remboursements/chargebacks et leurs écritures inverses restent à implémenter.
+
+- `GET /api/me` provisionne et renvoie le code de parrainage personnel; `POST /api/checkout` peut enregistrer une attribution validée sur la commande en attente. La commission correspondante n'est comptabilisée qu'après confirmation BNB vérifiée et reste bloquée par défaut.
