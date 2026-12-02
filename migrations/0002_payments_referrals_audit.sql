@@ -48,3 +48,29 @@ BEFORE DELETE ON wallet_ledger_entries
 BEGIN
   SELECT RAISE(ABORT, 'wallet ledger entries are immutable');
 END;
+
+
+CREATE TRIGGER wallet_entry_requires_pending_transaction
+BEFORE INSERT ON wallet_ledger_entries
+WHEN NOT EXISTS (
+  SELECT 1 FROM wallet_transactions
+  WHERE id = NEW.transaction_id
+    AND currency = NEW.currency
+    AND status = 'pending'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'wallet entry requires a pending transaction in the same currency');
+END;
+
+CREATE TRIGGER wallet_transaction_balanced_before_post
+BEFORE UPDATE OF status ON wallet_transactions
+WHEN NEW.status = 'posted' AND OLD.status = 'pending'
+BEGIN
+  SELECT CASE WHEN
+    (SELECT COUNT(*) FROM wallet_ledger_entries WHERE transaction_id = NEW.id) < 2
+    OR
+    (SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_minor ELSE -amount_minor END), 0)
+     FROM wallet_ledger_entries WHERE transaction_id = NEW.id) <> 0
+  THEN RAISE(ABORT, 'wallet transaction must have balanced debit and credit entries')
+  END;
+END;
