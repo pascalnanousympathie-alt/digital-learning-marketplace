@@ -87,3 +87,10 @@ test("rejects inconsistent purchase totals and zero-value commission bases", () 
     netPaidMGA: -1, sellerUserId: "seller", sellerRole: "seller", adminUserId: "admin"
   }), TypeError);
 });
+
+test("admin-owned content preserves the affiliate half even when the admin owns the referral code", () => {
+  assert.deepEqual(calculatePurchaseCommissions({
+    netPaidMGA: 12000, sellerUserId: "admin", sellerRole: "admin",
+    affiliateUserId: "admin", adminUserId: "admin"
+  }).map(item => [item.beneficiaryRole, item.amountMGA]), [["affiliate", 6000], ["admin", 6000]]);
+});
