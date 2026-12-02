@@ -81,7 +81,7 @@ export function setMediaReviewStatus(media = [], status) {
 
 export function buildReferralUrl(origin, memberCode) {
   if (!memberCode || !/^[A-Z0-9-]{4,32}$/i.test(memberCode)) throw new TypeError("Code de parrainage invalide.");
-  return new URL("/catalogue?ref=" + encodeURIComponent(memberCode), origin).toString();
+  return new URL("/?ref=" + encodeURIComponent(memberCode), origin).toString();
 }
 
 
