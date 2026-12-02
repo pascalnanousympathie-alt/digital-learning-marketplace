@@ -71,6 +71,7 @@ test("prepares balanced, idempotent wallet transactions for each commission bene
     "purchase-commission:purchase-1:affiliate:affiliate",
     "purchase-commission:purchase-1:admin:admin"
   ]);
+  assert.ok(result.statements.filter(item => /commission_ledger|wallet_transactions|wallet_ledger_entries|wallet_accounts/.test(item.sql)).every(item => item.sql.includes("status = 'paid' AND paid_at = ?")));
 });
 
 test("fails closed when the clearing migration or a beneficiary wallet is unavailable", async () => {
