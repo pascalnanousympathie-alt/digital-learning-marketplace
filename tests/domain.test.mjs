@@ -65,7 +65,7 @@ test("formats de durée et taille", () => {
 });
 
 test("un seul code global de parrainage produit une URL", () => {
-  assert.equal(buildReferralUrl("https://example.test", "MADA2026"), "https://example.test/catalogue?ref=MADA2026");
+  assert.equal(buildReferralUrl("https://example.test", "MADA2026"), "https://example.test/?ref=MADA2026");
 });
 
 test("refuse les montants invalides", () => {
