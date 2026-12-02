@@ -32,7 +32,11 @@ BEGIN
           ON existing_transaction.id = existing_entry.transaction_id
         WHERE existing_entry.account_id = debit_entry.account_id
           AND existing_transaction.status = 'posted'
-      ) < (
+      ) - COALESCE((
+        SELECT SUM(amount_minor) FROM withdrawal_requests
+        WHERE user_id = debit_account.user_id AND currency = 'MGA'
+          AND status IN ('pending','compliance_hold','approved')
+      ), 0) < (
         SELECT COALESCE(SUM(new_debit.amount_minor), 0)
         FROM wallet_ledger_entries new_debit
         WHERE new_debit.transaction_id = NEW.id
