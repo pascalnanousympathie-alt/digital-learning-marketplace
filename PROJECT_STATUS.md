@@ -190,3 +190,8 @@
 - Added product detail and commission posting regression tests. GitHub Actions currently exposes no run/status for the latest branch head, so all changes after the earlier 68/68 checkpoint remain unverified. No payment flag, migration, wallet signature, merge or deployment was activated.
 - Remaining: CI validation; order-to-checkout UI and manual transaction/confirmation UX; refund/chargeback accounting reversal; referral attribution capture; Cloudflare OAuth/D1/R2 Preview integration. BNB checkout stays disabled by default.
 - Referral increment: `GET /api/me` now provisions a unique code in `referral_codes`; `POST /api/checkout` validates an optional referral code, rejects unknown/self-referrals, and records `referral_attributions` in the same D1 batch as the pending purchase. This makes the affiliate recipient available to the commission posting calculation. New member-referral and checkout regression tests were added; CI has not yet run on this branch head.
+
+## Accounting reversal increment — PR #2
+- Added admin-only `POST /api/admin/purchases/:id/reverse` for `refund`/`chargeback` decisions with a required reason. It updates purchase entitlement state, reverses original commission rows and posts balanced wallet debit/credit reversals atomically.
+- It refuses reserved commissions and insufficient unreserved MGA; migration `0006` adds a database-level active-wallet no-overdraft trigger and a unique `reversal_of` index for concurrency/idempotence. The route explicitly reports `externalRefund: false`: no on-chain refund or external transfer is sent.
+- Added six route regression tests for admin RBAC, insufficient funds, reserved commissions, idempotence and reason validation. Not CI-verified; no remote migration applied.
