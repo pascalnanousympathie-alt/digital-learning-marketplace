@@ -3,7 +3,7 @@
 ## Snapshot (2026-12-02)
 - GitHub: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (private).
 - Branch: main.
-- Verified HEAD before documentation commit: d25a75f852d995879d75acd02c416bc21a8b91a1 — Enforce balanced wallet ledger postings.
+- Latest verified main HEAD: 6b49e1f20dba1070f97421cb8a8d8d655b1680c7 — Linux GitHub Actions CI merged. Current feature branch feature/live-catalogue-api is under PR #2.
 - Local path on Android/Termux: ~/learning-marketplace.
 - At the pre-documentation check: working tree clean; dist/ is gitignored build output.
 - Replit workspace MammothInexperiencedCode returned 404 in Opera; Replit Agent quota issues are the reason this project is maintained independently.
@@ -21,8 +21,7 @@
 
 ## Verified on 2026-12-02 in Termux
 - Git: branch main, HEAD d25a75f before project documentation; working tree was clean before documentation additions.
-- JavaScript syntax checks: PASS (public/assets/domain.js, public/assets/app.js, functions/api/health.js, functions/api/products.js).
-- npm test: 10 tests, 10 pass, 0 fail, exit 0.
+- Historical Termux checks below are an early prototype baseline, not the current test count. Latest GitHub Actions evidence is recorded in the final checkpoint below.
 - npm run build: PASS; public/ copied to dist/.
 - SQLite in-memory migrations: PASS for 0001_initial_schema.sql and 0002_payments_referrals_audit.sql; 14 tables created; no production database was modified.
 - Local preview: http://127.0.0.1:4173/ returned HTTP 200 during verification.
@@ -160,3 +159,20 @@
 ## 2026-12-02 — Affichage du wallet interne MGA
 
 - `GET /api/me/wallet` fournit au membre connecté le solde MGA calculé depuis le ledger double-écriture `posted`, les commissions encore `pending`, les retraits réservés et les 20 derniers mouvements comptabilisés. Les chiffres simulés du tableau de bord ont été supprimés. Cette API est en lecture seule hors création d’identité par le middleware d’authentification; elle ne crédite aucun fonds et n’active ni dépôt, ni transfert, ni retrait.
+
+
+## 2026-12-02 — GitHub Actions Linux CI
+- Added .github/workflows/linux-ci.yml to main through PR #1 (squash commit 6b49e1f20dba1070f97421cb8a8d8d655b1680c7).
+- Ubuntu 26.04 / Node.js 24.22.3; actions/checkout@v6 with persisted credentials disabled; actions/setup-node@v5; read-only contents: read; no deployment, secrets, remote migrations or payment activation.
+- Verified run: 65/65 tests PASS, 0 failures; npm run build PASS.
+- Evidence: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/46933212437
+
+## 2026-12-02 — API-backed catalogue and BNB checkout safety gate (PR #2)
+- Branch: feature/live-catalogue-api; latest recorded branch commit before this status update: ee05cbe1183c4d040b1da18358ff58a5742240d5; PR #2 remains open and is not merged.
+- Catalogue UI now requests the first 50 approved records from GET /api/products, maps server-provided video/document counts, duration and byte size, and labels online catalogue versus local demo fallback. The fallback remains for environments without configured Pages Functions/D1.
+- Added pure normalization and regression tests for valid API rows, aggregate statistics, malformed counters, invalid price and unsupported category.
+- Added a strict default-off gate to POST /api/checkout: BNB checkout returns 503 unless BSC_CHECKOUT_ENABLED is exactly true, even if rate and receiving address exist. Existing positive checkout tests explicitly opt into the flag; a regression test checks false/missing flag behavior.
+- Updated README and Cloudflare setup guide; migration 0005 is optional and must not be applied blindly.
+- Latest CI run on earlier PR #2 head 50c6496fb3381943d78c92db7533631a73770f7a: 67/67 tests PASS; build PASS. A fresh CI run is required for the latest commits adding the BNB feature gate and documentation.
+- No production settings, remote D1/R2 resources, wallet signatures, payments, or deployments were changed.
+- Remaining: current PR fresh CI; catalogue pagination/detail and checkout UI; order-to-commission posting and refund reversal; Cloudflare OAuth/D1/R2 configuration and Preview E2E. BNB checkout remains disabled by default.
