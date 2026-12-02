@@ -18,7 +18,7 @@ Le navigateur reçoit un ID token Google; les Pages Functions vérifient sa sign
 1. Dans Cloudflare Dashboard > Workers & Pages > D1 SQL Database, créer une base `digital-learning-marketplace`.
 2. Copier son identifiant D1. Ne pas le mettre dans un fichier public ni le transmettre dans un chat.
 3. Dans Pages > Settings > Functions > D1 database bindings, ajouter le binding **DB** et sélectionner cette base.
-4. Appliquer les migrations dans l'ordre `0001_initial_schema.sql`, `0002_payments_referrals_audit.sql`, puis `0003_media_multipart_uploads.sql` et `0004_payment_attempts.sql`, via l'éditeur SQL D1 ou Wrangler authentifié. Vérifier que les tables et les triggers du ledger existent.
+4. Appliquer les migrations dans l'ordre `0001_initial_schema.sql`, `0002_payments_referrals_audit.sql`, puis `0003_media_multipart_uploads.sql` et `0004_payment_attempts.sql`, via l'éditeur SQL D1 ou Wrangler authentifié. La migration `0005_bsc_crypto_payments.sql` ne doit être appliquée qu'après revue du schéma existant et décision explicite de préparer le checkout BNB. Vérifier que les tables et les triggers du ledger existent.
 5. Avant de promouvoir un compte, vérifier son `auth_subject` dans `users`; promouvoir seulement un compte connu et autorisé. Ne jamais exposer une route web de promotion de rôle.
 
 Si Wrangler est installé et connecté localement, la commande d'application distante utilise le nom réel de la base créée :
@@ -28,6 +28,8 @@ npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/
 npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0002_payments_referrals_audit.sql
 npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0003_media_multipart_uploads.sql
 npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0004_payment_attempts.sql
+# Facultatif, uniquement après revue et décision explicite concernant BNB:
+npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0005_bsc_crypto_payments.sql
 ```
 
 Ne pas lancer ces migrations à l'aveugle sur une base existante: vérifier d'abord son état pour éviter une réapplication.
@@ -67,7 +69,8 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 ## 7. Checkout crypto BNB Chain — préparation, non activée
 - Le checkout n'accepte plus de prestataire mobile money. Le webhook historique `/api/webhooks/payments/:provider` répond désormais 404.
 - `POST /api/checkout` crée une commande `pending` et une cotation en Binance-Peg BSC-USD (BEP-20), réseau BNB Smart Chain `chainId=56`, contrat `0x55d398326f99059fF775485246999027B3197955`, 18 décimales. Le prix MGA est converti avec le taux entier `MGA_PER_USDT`; la cotation est arrondie au millionième de token supérieur et expire après 15 minutes.
-- Configurations Cloudflare requises avant activation: variable `MGA_PER_USDT` (taux MGA pour 1 BSC-USD, entier positif) et `BSC_PAYMENT_WALLET` (adresse publique de réception BSC). Ne jamais stocker clé privée ou phrase de récupération.
+- Le checkout est bloqué par défaut tant que `BSC_CHECKOUT_ENABLED` n'est pas exactement `true`. Garder cette variable absente ou à `false` dans Preview et Production tant que l'activation n'a pas été explicitement autorisée.
+- Configurations nécessaires à une future activation: `BSC_CHECKOUT_ENABLED=true`, `MGA_PER_USDT` (taux MGA pour 1 BSC-USD, entier positif) et `BSC_PAYMENT_WALLET` (adresse publique de réception BSC). Ne jamais stocker de clé privée ou de phrase de récupération. Aucun de ces paramètres ne doit être activé pour ce simple travail de configuration.
 - Migration `0005_bsc_crypto_payments.sql` à appliquer après revue de l'état D1.
 - `POST /api/crypto/confirm` vérifie le réseau `eth_chainId=0x38`, le reçu réussi, l’événement ERC-20 `Transfer`, le contrat exact, l’expéditeur déclaré, le destinataire, le montant exact et 12 confirmations. Le serveur met ensuite à jour la tentative et l’achat dans un batch D1; la transaction est unique. RPC configurable via `BSC_RPC_URL`, sinon RPC public BNB Chain.
 - Le frontend propose Connect Wallet via le fournisseur EIP-1193 injecté, demande la connexion et bascule vers BNB Smart Chain. L’adresse reste en mémoire de page; aucune phrase de récupération ou clé privée n’est demandée.
