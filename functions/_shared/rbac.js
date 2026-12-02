@@ -1,0 +1,72 @@
+import {
+  AuthConfigurationError,
+  AuthProviderUnavailableError,
+  AuthTokenError,
+  verifyGoogleIdToken
+} from "./google-auth.js";
+
+export async function authenticateRequest(request, env) {
+  if (!env?.DB || !env?.GOOGLE_CLIENT_ID) {
+    throw new AuthConfigurationError("Authentication services are not configured.");
+  }
+
+  const authorization = request.headers.get("authorization") || "";
+  const match = authorization.match(/^Bearer\s+(\S+)$/i);
+  if (!match) {
+    throw new AuthTokenError("Bearer identity token is required.");
+  }
+
+  const identity = await verifyGoogleIdToken(match[1], {
+    clientId: env.GOOGLE_CLIENT_ID
+  });
+  const displayName = (identity.name || identity.email || "Member").trim().slice(0, 80);
+
+  // Create only a member account. Existing database roles are never taken from the token.
+  await env.DB.prepare(`
+    INSERT INTO users (id, auth_subject, display_name)
+    VALUES (?, ?, ?)
+    ON CONFLICT(auth_subject) DO NOTHING
+  `).bind(crypto.randomUUID(), identity.sub, displayName).run();
+
+  const user = await env.DB.prepare(`
+    SELECT id, display_name AS displayName, role, kyc_status AS kycStatus
+    FROM users
+    WHERE auth_subject = ?
+    LIMIT 1
+  `).bind(identity.sub).first();
+
+  if (!user) {
+    throw new Error("Authenticated user could not be loaded.");
+  }
+  return user;
+}
+
+export function hasAnyRole(user, allowedRoles) {
+  return Boolean(user && Array.isArray(allowedRoles) && allowedRoles.includes(user.role));
+}
+
+export function authErrorResponse(error) {
+  if (error instanceof AuthTokenError) {
+    return Response.json({ error: "Authentification requise ou jeton invalide." }, {
+      status: 401,
+      headers: { "Cache-Control": "no-store" }
+    });
+  }
+  if (error instanceof AuthConfigurationError || error instanceof AuthProviderUnavailableError) {
+    return Response.json({ error: "Service d'authentification momentanément indisponible ou non configuré." }, {
+      status: 503,
+      headers: { "Cache-Control": "no-store" }
+    });
+  }
+  return Response.json({ error: "Erreur interne du serveur." }, {
+    status: 500,
+    headers: { "Cache-Control": "no-store" }
+  });
+}
+
+export function forbiddenResponse() {
+  return Response.json({ error: "Permission insuffisante." }, {
+    status: 403,
+    headers: { "Cache-Control": "no-store" }
+  });
+}

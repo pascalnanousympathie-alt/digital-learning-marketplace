@@ -16,7 +16,7 @@
 - Global referral URL helper.
 - Commission split helpers for 50/50 and 50/25/25 policies, net of discount with provider fees separate.
 - Wallet D1 schema/migrations; last commit adds triggers requiring pending same-currency transactions and balanced debit/credit entries before posting.
-- Cloudflare Pages Functions currently include health and public product-read endpoints.
+- Cloudflare Pages Functions include health, public product-read, Google-authenticated member, paid-purchase-gated seller submission and reviewer-only moderation endpoints with invalid-body and refusal-reason validation (prototype; cloud bindings not configured).
 - Real payments, withdrawals, KYC, custody and external-wallet signing are not enabled.
 
 ## Verified on 2026-12-02 in Termux
@@ -33,11 +33,11 @@
 - Local preview process observed at port 4173: python3 -m http.server 4173 --bind 127.0.0.1 --directory public.
 - Cloudflare Quick Tunnel process observed running at PID 14870 for the local preview. Keep in mind the URL changes if the tunnel process is restarted.
 - Opera DevTools endpoint observed on localhost:9247. noVNC uses Xvnc display :1 (1280x800). Do not restart noVNC or unrelated service processes as a shortcut.
-- ChatGPT account was signed in within Opera, but the Projects/Recents sidebar remained in a skeleton/loading state; a fresh ChatGPT tab remained at Loading. Browser clicks did not respond and Opera Browser Connector reported the tab not ready within 10 seconds. No ChatGPT Project has yet been created or populated.
+- ChatGPT account was signed in within Opera, but the Projects/Recents sidebar remained in a skeleton/loading state; a fresh ChatGPT tab remained at Loading. Browser clicks did not respond and Opera Browser Connector reported the tab not ready within 10 seconds. This runtime snapshot predates the dedicated ChatGPT Project setup; see the verified setup section below.
 
 ## Important production gaps (must not be hidden)
-- Authentication and server-side RBAC not yet implemented.
-- Seller submissions/moderation and the wallet UI are local/demo behavior, not a secure persistent workflow.
+- A Google OIDC verifier, D1-backed member provisioning and role checks now exist in API Functions; browser sign-in and Cloudflare bindings are not yet configured, so production authentication is not active.
+- Seller submissions and moderation now have D1 API endpoints with purchase eligibility, reviewer roles, media-status propagation and moderation events; the existing browser UI and uploaded media remain demo/local, and private R2 review is not configured.
 - Private media storage and signed admin review access are not configured.
 - D1 migrations exist and pass in-memory SQLite, but D1 is not yet provisioned/connected as production storage.
 - Orders, entitlements, refund/chargeback reversal, and live payment provider integrations need implementation and security tests.
@@ -45,8 +45,8 @@
 - Build/test pass is not equivalent to production readiness.
 
 ## Next engineering steps
-1. Review the existing UI and API, then plan persistent auth/RBAC + private storage without introducing paid services.
-2. Implement persistent seller moderation and protected media review.
+1. Configure the marketplace Google OAuth Client ID and D1 binding; integrate Google Identity Services into the browser UI and keep tokens out of localStorage.
+2. Configure private R2 uploads, server-side file validation and short-lived signed admin review access.
 3. Add transaction/order/access workflows and double-entry wallet posting plus refund reversal tests.
 4. Add payment adapters in sandbox/test mode only; keep live settlement disabled.
 5. Re-run targeted tests/build, review security and document actual evidence before any production proposal.
@@ -58,10 +58,20 @@
 - Project memory setting remains Default (shared memory), not Project-only.
 - No starter chat was successfully submitted inside the Project; the draft composer remained unsent. The Project itself, instructions and status source are in place.
 
-## Latest verified engineering update — 2026-12-02
+## Earlier prototype verification baseline — 2026-12-02
 - Work was continued after reconnecting the Android/Termux device to Desktop Commander account Pascal (`nhmireille@gmail.com`); the Nanou account was logged out. The device is online under Pascal.
 - Fixed SQL product search wildcard handling: `LIKE` patterns now explicitly use `ESCAPE '\\'`, and the helper escapes literal backslash, `%`, and `_` characters.
 - Fixed demo moderation consistency: approving or rejecting a product also propagates the matching review status to its media metadata; the helper validates statuses and does not mutate the input array.
 - Regression tests added for both fixes.
 - Latest full verification: JavaScript syntax PASS; 12/12 Node tests PASS (0 failures, 0 cancellations); `npm run build` PASS; both SQL migrations PASS in a fresh in-memory SQLite DB (15 tables); SQL `LIKE ... ESCAPE` assertions PASS for literal `%`, `_`, and backslash; `git diff --check` PASS; local Preview HTTP 200; public Quick Tunnel HTTP 200.
-- These are prototype checks only. Authentication/RBAC, persistent seller submission/moderation, private R2 media storage, real order entitlements, payment webhooks/providers, refund reversals and controlled withdrawals remain unimplemented or unconfigured.
+- These are prototype checks only. Google OIDC and D1-backed seller/moderation APIs have since been added below, but browser login, Cloudflare bindings, private R2 media, order entitlements, payment webhooks/providers, refund reversals and controlled withdrawals remain unimplemented or unconfigured.
+
+## Backend authentication and seller/moderation increment — 2026-12-02
+
+- Added Google OpenID Connect ID-token verification: RS256 signature, Google issuer, configured audience, signing-key ID lookup, expiry/issued-at checks and verified-email requirement. Google signing keys are cached according to the provider cache-control header.
+- GET /api/me provisions a first-time D1 account with role member; returning accounts keep their database role. Token claims never assign admin/moderator privileges.
+- POST /api/products requires a verified identity and at least one paid purchase, validates server-side fields, persists a pending product and writes its audit event in one D1 batch.
+- GET /api/admin/moderation is limited to moderator/admin, returns pending-product and media metadata without private object keys. POST /api/admin/moderation updates product/media states and writes a moderation event in one D1 batch; refusal requires a reason.
+- Targeted regression coverage includes valid/invalid Google tokens, role-spoofing denial, reviewer-only queue access and paid-purchase seller eligibility.
+- Latest full checks after adding seller-submission and moderation-action regression coverage: 30/30 Node tests PASS; JavaScript syntax PASS across Functions/assets/tests; npm run build PASS; both migrations PASS in an in-memory SQLite database (14 tables); git diff --check PASS; local static preview HTTP 200.
+- This remains a backend prototype, not a production deployment: GOOGLE_CLIENT_ID and the D1 binding are not configured in Cloudflare; browser Google sign-in has not been wired; R2 uploads/private review, orders/entitlements, payments and withdrawals remain incomplete.

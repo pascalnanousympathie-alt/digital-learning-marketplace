@@ -1,0 +1,163 @@
+import {
+  authenticateRequest,
+  authErrorResponse,
+  forbiddenResponse,
+  hasAnyRole
+} from "../../_shared/rbac.js";
+
+const REVIEW_ROLES = ["moderator", "admin"];
+
+async function getReviewer(request, env) {
+  const user = await authenticateRequest(request, env);
+  return hasAnyRole(user, REVIEW_ROLES) ? user : null;
+}
+
+export async function onRequestGet({ request, env }) {
+  let reviewer;
+  try {
+    reviewer = await getReviewer(request, env);
+  } catch (error) {
+    return authErrorResponse(error);
+  }
+  if (!reviewer) return forbiddenResponse();
+
+  try {
+    const result = await env.DB.prepare(`
+      SELECT p.id, p.title, p.description, p.category, p.price_mga AS priceMGA,
+        p.created_at AS createdAt, u.display_name AS seller
+      FROM products p
+      JOIN users u ON u.id = p.owner_user_id
+      WHERE p.status = 'pending'
+      ORDER BY p.created_at ASC
+      LIMIT 100
+    `).all();
+    const products = result.results || [];
+    if (products.length === 0) {
+      return Response.json({ items: [] }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    const placeholders = products.map(() => "?").join(",");
+    const mediaResult = await env.DB.prepare(`
+      SELECT product_id AS productId, id, media_type AS mediaType,
+        original_filename AS filename, mime_type AS mimeType,
+        byte_size AS byteSize, duration_seconds AS durationSeconds,
+        review_status AS reviewStatus
+      FROM media_assets
+      WHERE product_id IN (${placeholders})
+      ORDER BY created_at ASC
+    `).bind(...products.map((product) => product.id)).all();
+
+    const mediaByProduct = new Map();
+    for (const media of mediaResult.results || []) {
+      const items = mediaByProduct.get(media.productId) || [];
+      items.push(media);
+      mediaByProduct.set(media.productId, items);
+    }
+    const items = products.map((product) => ({
+      ...product,
+      media: mediaByProduct.get(product.id) || []
+    }));
+    return Response.json({ items }, {
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff"
+      }
+    });
+  } catch {
+    return Response.json({ error: "Impossible de charger la file de modération." }, {
+      status: 500,
+      headers: { "Cache-Control": "no-store" }
+    });
+  }
+}
+
+export async function onRequestPost({ request, env }) {
+  let reviewer;
+  try {
+    reviewer = await getReviewer(request, env);
+  } catch (error) {
+    return authErrorResponse(error);
+  }
+  if (!reviewer) return forbiddenResponse();
+
+  if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) {
+    return Response.json({ error: "Content-Type application/json requis." }, { status: 415 });
+  }
+
+  let rawBody;
+  let body;
+  try {
+    rawBody = await request.text();
+    if (rawBody.length > 8192) {
+      return Response.json({ error: "Requête trop volumineuse." }, { status: 413 });
+    }
+    body = JSON.parse(rawBody);
+  } catch {
+    return Response.json({ error: "Corps JSON invalide." }, { status: 400 });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return Response.json({ error: "Objet de modération requis." }, { status: 400 });
+  }
+
+  const productId = typeof body.productId === "string" ? body.productId.trim() : "";
+  const decision = body.decision;
+  const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+  if (!productId || productId.length > 128 || !["approved", "rejected"].includes(decision)) {
+    return Response.json({ error: "Identifiant ou décision invalide." }, { status: 400 });
+  }
+  if (reason.length > 1000 || (decision === "rejected" && reason.length < 5)) {
+    return Response.json({ error: "Un motif de refus (5 à 1000 caractères) est requis." }, { status: 400 });
+  }
+
+  const reviewedAt = new Date().toISOString();
+  const eventId = crypto.randomUUID();
+  const storedReason = reason || null;
+  try {
+    // D1 batch is atomic. A unique per-request timestamp prevents a second reviewer
+    // from recording an event after another request has already changed the product.
+    const results = await env.DB.batch([
+      env.DB.prepare(`
+        UPDATE products
+        SET status = ?, rejection_reason = ?, reviewed_at = ?
+        WHERE id = ? AND status = 'pending'
+      `).bind(decision, storedReason, reviewedAt, productId),
+      env.DB.prepare(`
+        UPDATE media_assets
+        SET review_status = ?
+        WHERE product_id = ?
+          AND EXISTS (
+            SELECT 1 FROM products
+            WHERE id = ? AND status = ? AND reviewed_at = ?
+          )
+      `).bind(decision, productId, productId, decision, reviewedAt),
+      env.DB.prepare(`
+        INSERT INTO moderation_events
+          (id, product_id, moderator_user_id, action, reason)
+        SELECT ?, ?, ?, ?, ?
+        WHERE EXISTS (
+          SELECT 1 FROM products
+          WHERE id = ? AND status = ? AND reviewed_at = ?
+        )
+      `).bind(eventId, productId, reviewer.id, decision, storedReason, productId, decision, reviewedAt)
+    ]);
+
+    const eventChanges = Number(results?.[2]?.meta?.changes || 0);
+    if (eventChanges !== 1) {
+      return Response.json({ error: "Contenu introuvable ou déjà traité." }, {
+        status: 409,
+        headers: { "Cache-Control": "no-store" }
+      });
+    }
+    return Response.json({ ok: true, productId, status: decision, reviewedAt }, {
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff"
+      }
+    });
+  } catch {
+    return Response.json({ error: "La décision de modération n'a pas été enregistrée." }, {
+      status: 500,
+      headers: { "Cache-Control": "no-store" }
+    });
+  }
+}

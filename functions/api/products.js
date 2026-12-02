@@ -1,7 +1,73 @@
+import { authenticateRequest, authErrorResponse } from "../_shared/rbac.js";
+
 const allowedCategories = new Set(["Business","Numérique","Design","Développement"]);
 
 export function escapeLikePattern(value) {
   return String(value).replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
+}
+
+export async function onRequestPost({ request, env }) {
+  let user;
+  try {
+    user = await authenticateRequest(request, env);
+  } catch (error) {
+    return authErrorResponse(error);
+  }
+
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    return Response.json({ error: "Content-Type application/json requis." }, { status: 415 });
+  }
+
+  let body;
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 16_384) {
+      return Response.json({ error: "Requête trop volumineuse." }, { status: 413 });
+    }
+    body = JSON.parse(raw);
+  } catch {
+    return Response.json({ error: "Corps JSON invalide." }, { status: 400 });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return Response.json({ error: "Objet produit requis." }, { status: 400 });
+  }
+
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+  const category = typeof body.category === "string" ? body.category : "";
+  const price = body.priceMga;
+  if (title.length < 4 || title.length > 120 ||
+      description.length < 20 || description.length > 5000 ||
+      !allowedCategories.has(category) ||
+      !Number.isSafeInteger(price) || price < 1000 || price > 100_000_000) {
+    return Response.json({ error: "Données produit invalides." }, { status: 400 });
+  }
+
+  try {
+    const eligibility = await env.DB.prepare(
+      "SELECT COUNT(*) AS completed_count FROM purchases WHERE buyer_user_id = ? AND status = 'paid'"
+    ).bind(user.id).first();
+    if (!eligibility || Number(eligibility.completed_count) < 1) {
+      return Response.json({ error: "Un achat terminé est requis pour proposer un contenu." }, { status: 403 });
+    }
+
+    const id = crypto.randomUUID();
+    const statements = [
+      env.DB.prepare(
+        "INSERT INTO products (id, owner_user_id, title, description, category, price_mga, status) VALUES (?, ?, ?, ?, ?, ?, 'pending')"
+      ).bind(id, user.id, title, description, category, price),
+      env.DB.prepare(
+        "INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_submission_created', 'product', ?, ?)"
+      ).bind(crypto.randomUUID(), user.id, id, JSON.stringify({ status: "pending" }))
+    ];
+    await env.DB.batch(statements);
+    return Response.json({ product: { id, title, category, priceMga: price, status: "pending" } }, {
+      status: 201,
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+    });
+  } catch {
+    return Response.json({ error: "Enregistrement indisponible." }, { status: 503 });
+  }
 }
 
 export async function onRequestGet({ request, env }) {

@@ -1,0 +1,115 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { onRequestPost } from "../functions/api/admin/moderation.js";
+
+const clientId = "marketplace-test.apps.googleusercontent.com";
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: "jwk" }), kid: "moderation-test-key", use: "sig", alg: "RS256" };
+const originalFetch = globalThis.fetch;
+
+function makeToken() {
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const header = encode({ alg: "RS256", typ: "JWT", kid: "moderation-test-key" });
+  const claims = encode({
+    iss: "https://accounts.google.com",
+    aud: clientId,
+    sub: "moderator-subject",
+    email: "moderator@example.test",
+    email_verified: true,
+    name: "Moderator",
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + 3600
+  });
+  const input = header + "." + claims;
+  return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
+}
+
+function makeDb(role = "moderator", eventChanges = 1) {
+  const batches = [];
+  return {
+    batches,
+    prepare(sql) {
+      return {
+        bind() {
+          return {
+            sql,
+            run: async () => ({ meta: { changes: 1 } }),
+            first: async () => ({ id: "reviewer-1", displayName: "Moderator", role, kycStatus: "not_started" })
+          };
+        }
+      };
+    },
+    async batch(statements) {
+      batches.push(statements);
+      return [
+        { meta: { changes: 1 } },
+        { meta: { changes: 2 } },
+        { meta: { changes: eventChanges } }
+      ];
+    }
+  };
+}
+
+async function withGoogleKeys(callback) {
+  globalThis.fetch = async url => {
+    assert.equal(url, "https://www.googleapis.com/oauth2/v3/certs");
+    return new Response(JSON.stringify({ keys: [jwk] }), {
+      status: 200,
+      headers: { "cache-control": "public, max-age=300" }
+    });
+  };
+  try { return await callback(); }
+  finally { globalThis.fetch = originalFetch; }
+}
+
+function makeRequest(decision, reason = "") {
+  return new Request("https://marketplace.test/api/admin/moderation", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      authorization: "Bearer " + makeToken()
+    },
+    body: JSON.stringify({ productId: "product-123", decision, reason })
+  });
+}
+
+test("moderator decision updates product and media in an atomic D1 batch", async () => {
+  await withGoogleKeys(async () => {
+    const DB = makeDb("moderator", 1);
+    const response = await onRequestPost({
+      request: makeRequest("approved"),
+      env: { DB, GOOGLE_CLIENT_ID: clientId }
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).status, "approved");
+    assert.equal(DB.batches.length, 1);
+    assert.equal(DB.batches[0].length, 3);
+    assert.match(DB.batches[0][0].sql, /UPDATE products/);
+    assert.match(DB.batches[0][1].sql, /UPDATE media_assets/);
+    assert.match(DB.batches[0][2].sql, /INSERT INTO moderation_events/);
+  });
+});
+
+test("moderator cannot reject a product without a reason", async () => {
+  await withGoogleKeys(async () => {
+    const DB = makeDb();
+    const response = await onRequestPost({
+      request: makeRequest("rejected", " "),
+      env: { DB, GOOGLE_CLIENT_ID: clientId }
+    });
+    assert.equal(response.status, 400);
+    assert.equal(DB.batches.length, 0);
+  });
+});
+
+test("a stale moderation decision is reported as a conflict", async () => {
+  await withGoogleKeys(async () => {
+    const DB = makeDb("admin", 0);
+    const response = await onRequestPost({
+      request: makeRequest("approved"),
+      env: { DB, GOOGLE_CLIENT_ID: clientId }
+    });
+    assert.equal(response.status, 409);
+  });
+});
