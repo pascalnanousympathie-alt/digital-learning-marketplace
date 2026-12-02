@@ -165,26 +165,26 @@ function renderProductCheckoutPanel() {
   }
   if (checkoutState.transactionHash) {
     const confirmations = Number(checkoutState.confirmations || 0);
-    panel.innerHTML = \`
+    panel.innerHTML = `
       <div class="checkout-state">
         <strong>Transaction envoyée sur BNB Smart Chain</strong>
-        <code>\${escapeHtml(checkoutState.transactionHash)}</code>
-        <small>\${confirmations ? confirmations + " / 12 confirmations" : "En attente de vérification des confirmations"}</small>
-        <button id="product-detail-confirm" class="btn-small" type="button">\${confirmations ? "Vérifier à nouveau" : "Vérifier le paiement"}</button>
-      </div>\`;
+        <code>${escapeHtml(checkoutState.transactionHash)}</code>
+        <small>${confirmations ? confirmations + " / 12 confirmations" : "En attente de vérification des confirmations"}</small>
+        <button id="product-detail-confirm" class="btn-small" type="button">${confirmations ? "Vérifier à nouveau" : "Vérifier le paiement"}</button>
+      </div>`;
     return;
   }
-  panel.innerHTML = \`
+  panel.innerHTML = `
     <div class="checkout-state">
       <strong>Devis BNB Smart Chain</strong>
-      <div><span>Montant exact</span><b>\${escapeHtml(quote.amountUSDT)} BSC-USD</b></div>
-      <div><span>Adresse de réception</span><code>\${escapeHtml(quote.recipient)}</code></div>
-      <div><span>Expiration</span><small>\${escapeHtml(new Date(quote.expiresAt).toLocaleString("fr-FR"))}</small></div>
-      \${connectedWalletAddress
+      <div><span>Montant exact</span><b>${escapeHtml(quote.amountUSDT)} BSC-USD</b></div>
+      <div><span>Adresse de réception</span><code>${escapeHtml(quote.recipient)}</code></div>
+      <div><span>Expiration</span><small>${escapeHtml(new Date(quote.expiresAt).toLocaleString("fr-FR"))}</small></div>
+      ${connectedWalletAddress
         ? '<button id="product-detail-pay" class="btn btn-primary" type="button">Envoyer depuis mon wallet</button>'
         : '<button id="product-detail-connect-wallet" class="btn btn-primary" type="button">Connect Wallet</button>'}
       <small>Le wallet affichera la transaction à confirmer. Le site ne possède aucune clé privée.</small>
-    </div>\`;
+    </div>`;
 }
 
 async function prepareProductCheckout() {
