@@ -94,3 +94,12 @@
 - `wrangler.toml` contains Pages build output only. No D1 database ID or R2 bucket binding is available in this workspace; no placeholder IDs or secrets were added.
 - Cloudflare Pages deployment remains BLOCKED pending authorized account configuration: OAuth Client ID, D1 database/binding, and Preview environment. No Wrangler CLI or authenticated Cloudflare session was established during this step.
 - Build PASS; Node tests 30/30 PASS; `git diff --check` PASS.
+
+
+## Private media upload API — 2026-12-02
+
+- Added `POST /api/products/:id/media` using the private R2 binding `MEDIA_BUCKET` and existing D1 `media_assets` schema.
+- Allows PDF, MP4 and WebM only; checks MIME/extension and binary signatures, streams with a 25 MiB cap, limits each product to 30 media objects, verifies product ownership and draft/pending status, and stores media metadata as pending with an audit event.
+- Uses server-generated object keys; on D1 batch failure, attempts to delete the staged R2 object. No public object URL or private key is returned.
+- Added 9 isolated upload tests: 9/9 PASS (valid upload, auth, signature, MIME, ownership, product state, quota, D1 rollback).
+- Runtime remains BLOCKED until Cloudflare Pages binds a private R2 bucket as `MEDIA_BUCKET` and D1 as `DB`. Moderator media review/download, signed short-lived URLs and deeper file inspection remain to implement; do not expose uploads publicly.

@@ -7,7 +7,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Catalogue interactif et recherche locale.
 - Fiches produit avec statistiques calculees depuis les objets media.
 - Soumission vendeur via API D1, après au moins un achat payé vérifié côté serveur (nécessite Pages Functions + D1 configurés).
-- Modération via API protégée, rôles attribués depuis D1; les fichiers privés ne sont pas encore téléversés.
+- Modération via API protégée, rôles attribués depuis D1. API d’upload privé PDF/MP4/WebM préparée; nécessite le binding R2 `MEDIA_BUCKET`.
 - Un lien de parrainage global par membre.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
 - Wallet affiche en mode demonstration uniquement.
@@ -28,7 +28,7 @@ Cloudflare Pages + Pages Functions + D1 + R2. Les services gratuits ont des limi
 
 ## Securite
 
-Ce projet n’est pas encore prêt pour la production: OAuth et D1 doivent être configurés dans Cloudflare, le catalogue de démonstration subsiste, R2 privé et les commandes/paiements ne sont pas implémentés. Avant mise en production, compléter la validation serveur des uploads, les URL R2 signées, la protection anti-fraude, l’idempotence webhook et les tests des transactions à double entrée. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
+Ce projet n’est pas encore prêt pour la production: OAuth et D1 doivent être configurés dans Cloudflare, le catalogue de démonstration subsiste, le binding R2 privé `MEDIA_BUCKET` doit être configuré et les commandes/paiements ne sont pas implémentés. Avant mise en production, compléter la validation serveur des uploads, les URL R2 signées, la protection anti-fraude, l’idempotence webhook et les tests des transactions à double entrée. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
 
 ## Authentification et RBAC côté serveur — socle technique
 
