@@ -179,3 +179,5 @@
 - Remaining: catalogue pagination/detail and checkout UI; order-to-commission posting and refund reversal; Cloudflare OAuth/D1/R2 configuration and Preview E2E. BNB checkout remains disabled by default.
 
 - Latest hardening on PR #2: `POST /api/crypto/confirm` now also requires `BSC_CHECKOUT_ENABLED === "true"`; when the flag is absent/false, confirmation returns 503 before querying payment attempts or calling the BNB RPC. Regression coverage added; not yet CI-verified because GitHub reports no workflow run for the latest commits.
+
+- PR #2 adds `GET /api/products/:id` for approved product details and approved media metadata only. The route never returns private R2 object keys. Catalogue `Découvrir` now opens a responsive product detail dialog. The payment CTA remains disabled in the UI; BNB checkout and confirmation are server-side fail-closed unless explicitly enabled. New product-detail tests are present but await a fresh CI run.
