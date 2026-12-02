@@ -11,12 +11,12 @@ Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketpl
 - Raha misy blocker, lazao BLOCKED miaraka amin'ny diagnostic sy action tena ilaina; tohizo ireo asa mahaleo tena.
 
 ## Source of truth
-- GitHub repo: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (PRIVATE).
+- GitHub repo: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (PUBLIC; verified 2026-12-02).
 - Branch fototra: main. Ny source code ihany no tena loharano marina; aza mamorona repo/app hafa raha tsy misy antony mazava sy fanekena.
 - Replit Agent nofoanana amin'ny workflow noho ny quota. Aza mamerina mamindra asa any amin'ny Replit.
 - Aza mampiasa na manova Railway; aza mampifangaro Supabase projects na resources an'ny tetikasa hafa.
 - Ny anarana “Académie Numérique” dia working title, tsy mbola brand farany.
-- Jereo ny PROJECT_STATUS.md mba hahitana ny état farany voamarina. Aza mihevitra fa mbola marina ny Preview URL/Quick Tunnel taloha raha tsy notsapaina indray.
+- Jereo ny PROJECT_STATUS.md mba hahitana ny état farany voamarina. Efa public ny repository; diniho hatrany ny tsiambaratelo sy ny commit history alohan'ny hampidirana rakitra vaovao. Aza mihevitra fa mbola marina ny Preview URL/Quick Tunnel taloha raha tsy notsapaina indray.
 
 ## Vokatra takiana
 1. Marketplace misy courses (vidéo + PDF), e-books, document packs ary dossiers.
