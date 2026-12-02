@@ -17,7 +17,7 @@
     <button class="nav-link" data-view="vendeur">Devenir vendeur</button>
     <button class="nav-link" data-view="moderation">Modération <span id="pending-count" class="nav-count">0</span></button>
   </nav>
-  <div class="top-actions"><span class="demo-pill">MODE DÉMO</span><button class="avatar" id="profile-button" title="Profil démonstration">N</button></div>
+  <div class="top-actions"><span id="auth-status" class="demo-pill">NON CONNECTÉ</span><div id="google-signin"></div><button class="avatar" id="profile-button" title="Profil membre">?</button></div>
 </header>
 
 <main>
@@ -62,18 +62,20 @@
 
   <section id="view-vendeur" class="view content-view">
     <div class="page-intro"><p class="eyebrow">PARTAGEZ VOTRE EXPERTISE</p><h1>Devenir vendeur</h1><p>Proposez une formation ou une ressource. Chaque proposition reste privée jusqu'à sa validation.</p></div>
-    <div class="seller-layout"><div class="panel seller-rules"><p class="eyebrow">AVANT DE COMMENCER</p><h2>Un espace réservé aux membres actifs.</h2><p>La règle de démonstration exige au moins un achat terminé avant de soumettre un contenu.</p><div class="requirement"><span class="check-icon">✓</span><div><strong id="seller-eligibility">Éligible en mode démo</strong><small>1 achat terminé minimum</small></div></div><p class="fine-print">La vérification réelle devra être effectuée côté serveur, jamais depuis le navigateur.</p></div>
+    <div class="seller-layout"><div class="panel seller-rules"><p class="eyebrow">AVANT DE COMMENCER</p><h2>Un espace réservé aux membres actifs.</h2><p>Un achat payé doit exister dans votre compte. Le serveur vérifie cette condition avant toute soumission.</p><div class="requirement"><span class="check-icon">✓</span><div><strong id="seller-eligibility">Connexion requise</strong><small>1 achat terminé minimum</small></div></div><p class="fine-print">Les fichiers sélectionnés sont analysés localement; le dépôt sécurisé R2 sera activé dans une prochaine étape.</p></div>
       <form id="seller-form" class="panel form-panel"><div class="form-title"><p class="eyebrow">NOUVELLE PROPOSITION</p><h2>Présentez votre contenu</h2></div><label>Titre du contenu<input name="title" required minlength="4" maxlength="120" placeholder="Ex. : Maîtriser les bases du marketing digital"></label><div class="form-grid"><label>Catégorie<select name="category" required><option value="Business">Business</option><option value="Numérique">Numérique</option><option value="Design">Design</option><option value="Développement">Développement</option></select></label><label>Prix souhaité (Ar)<input name="price" type="number" min="1000" step="500" required value="15000"></label></div><label>Description<textarea name="description" rows="4" required minlength="20" placeholder="Expliquez les objectifs et les acquis du contenu..."></textarea></label><label>Fichiers de la formation<input id="media-files" name="media" type="file" multiple accept="video/*,.pdf,.doc,.docx,.epub"><small class="field-help">Les durées vidéo et tailles sont lues depuis les fichiers sélectionnés. Aucun paiement ni transfert réel n'est effectué.</small></label><div id="media-summary" class="media-summary">Aucun fichier sélectionné.</div><button class="btn btn-primary btn-wide" type="submit">Envoyer pour modération <span>→</span></button><p id="seller-message" class="form-message" role="status"></p></form></div>
   </section>
 
   <section id="view-moderation" class="view content-view">
     <div class="page-intro"><p class="eyebrow">ESPACE ÉQUIPE</p><h1>Modération des contenus</h1><p>Les propositions privées sont contrôlées avant toute publication publique.</p></div>
-    <div class="notice"><span>ⓘ</span><p>Interface de démonstration : l'accès administrateur et la consultation des fichiers doivent être protégés par une authentification et des permissions côté serveur avant production.</p></div>
+    <div class="notice"><span>ⓘ</span><p>Accès réservé aux comptes moderator/admin. Les décisions sont vérifiées et enregistrées par le serveur. Les fichiers ne sont pas encore téléversés vers le stockage privé.</p></div>
     <div id="moderation-list" class="moderation-list"></div>
   </section>
 </main>
 <footer><div class="footer-brand">académie<span> numérique</span></div><span>© 2026 — Apprendre, progresser, transmettre.</span><span class="footer-note">Prototype indépendant · Paiements désactivés</span></footer>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script async src="https://accounts.google.com/gsi/client"></script>
+<script src="/assets/config.js"></script>
 <script type="module" src="/assets/app.js"></script>
 </body>
 </html>

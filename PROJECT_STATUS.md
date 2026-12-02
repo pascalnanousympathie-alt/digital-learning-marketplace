@@ -45,7 +45,7 @@
 - Build/test pass is not equivalent to production readiness.
 
 ## Next engineering steps
-1. Configure the marketplace Google OAuth Client ID and D1 binding; integrate Google Identity Services into the browser UI and keep tokens out of localStorage.
+1. Configure the public Google OAuth Client ID in public/assets/config.js and the GOOGLE_CLIENT_ID variable plus D1 binding in Cloudflare Pages; deploy the Pages Functions before testing the browser login.
 2. Configure private R2 uploads, server-side file validation and short-lived signed admin review access.
 3. Add transaction/order/access workflows and double-entry wallet posting plus refund reversal tests.
 4. Add payment adapters in sandbox/test mode only; keep live settlement disabled.
@@ -75,3 +75,13 @@
 - Targeted regression coverage includes valid/invalid Google tokens, role-spoofing denial, reviewer-only queue access and paid-purchase seller eligibility.
 - Latest full checks after adding seller-submission and moderation-action regression coverage: 30/30 Node tests PASS; JavaScript syntax PASS across Functions/assets/tests; npm run build PASS; both migrations PASS in an in-memory SQLite database (14 tables); git diff --check PASS; local static preview HTTP 200.
 - This remains a backend prototype, not a production deployment: GOOGLE_CLIENT_ID and the D1 binding are not configured in Cloudflare; browser Google sign-in has not been wired; R2 uploads/private review, orders/entitlements, payments and withdrawals remain incomplete.
+
+
+## Browser authentication and API wiring — 2026-12-02
+
+- Replaced the demo profile header with Google Identity Services sign-in UI. The public client ID is read from `public/assets/config.js`; the initial value is intentionally empty and must be set to the authorized OAuth web client ID.
+- Google ID token is held only in page memory and sent as a Bearer token to `GET /api/me`; it is not persisted in localStorage/sessionStorage.
+- Seller form now submits title/description/category/price to `POST /api/products`; the server performs the paid-purchase eligibility check. Local fake purchase eligibility and localStorage seller submissions were removed.
+- Moderation queue and approve/reject actions now call the protected moderation API. Rejection requires a reason in the UI; server-side role checks remain authoritative.
+- Selected media metadata is still read locally only. Files are not uploaded or stored; private R2 upload/review is a separate remaining task. Seed catalogue remains explicitly prototype/demo data; the Python static preview does not execute Pages Functions.
+- OAuth Client ID and Cloudflare Pages bindings are not configured here. No live login, D1 operation, production deployment or payment action has been claimed or performed.

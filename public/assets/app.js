@@ -1,4 +1,4 @@
-import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, canSubmitProduct, isPublicProduct, buildReferralUrl, setMediaReviewStatus } from "./domain.js";
+import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, isPublicProduct, buildReferralUrl } from "./domain.js";
 
 const seedProducts = [
   { id:"p1", ownerType:"seller", seller:"Miora Andria", category:"Business", title:"Lancer son activité en ligne", description:"Les fondamentaux pour structurer une offre, trouver ses premiers clients et vendre avec méthode.", price:29000, rating:"4,9", media:[{type:"video",durationSeconds:2100,bytes:184000000},{type:"video",durationSeconds:1560,bytes:142000000},{type:"pdf",bytes:4200000},{type:"document",bytes:1800000}], status:"approved", icon:"↗", cover:"cover-1" },
@@ -7,21 +7,56 @@ const seedProducts = [
   { id:"p4", ownerType:"seller", seller:"Tiana R.", category:"Développement", title:"Créer son premier site web", description:"Comprendre HTML, CSS et les bases du web avec un parcours guidé et des exercices pratiques.", price:49000, rating:"4,9", media:[{type:"video",durationSeconds:5400,bytes:520000000},{type:"video",durationSeconds:2400,bytes:210000000},{type:"pdf",bytes:6200000},{type:"document",bytes:1200000}], status:"approved", icon:"</>", cover:"cover-4" }
 ];
 
-const STORAGE = { submissions:"anm_submissions_v1", purchase:"anm_demo_purchases_v1" };
-const member = { name:"Nanou", referralCode:"MADA2026", completedPurchases:Number(localStorage.getItem(STORAGE.purchase) || 1) };
-let submissions = load(STORAGE.submissions, []);
+const member = { name:"", referralCode:"" };
+let idToken = null;
+let currentUser = null;
 let activeCategory = "Tous";
 let query = "";
 
-function load(key, fallback) {
-  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+function authHeaders() { return idToken ? { Authorization: `Bearer ${idToken}` } : {}; }
+async function api(path, options = {}) {
+  const response = await fetch(path, { ...options, headers: { ...authHeaders(), ...(options.headers || {}) } });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || `Erreur serveur (${response.status}).`);
+  return payload;
 }
-function save() { localStorage.setItem(STORAGE.submissions, JSON.stringify(submissions)); }
+function updateAuthUI() {
+  const status = document.querySelector("#auth-status");
+  const profile = document.querySelector("#profile-button");
+  status.textContent = currentUser ? "CONNECTÉ" : "NON CONNECTÉ";
+  profile.textContent = currentUser ? (currentUser.displayName || "M").trim().slice(0,1).toUpperCase() : "?";
+  profile.title = currentUser ? currentUser.displayName : "Profil non connecté";
+}
+function initializeGoogleSignIn() {
+  const clientId = window.MARKETPLACE_CONFIG?.googleClientId;
+  if (!clientId) {
+    document.querySelector("#google-signin").textContent = "OAuth à configurer";
+    return;
+  }
+  const waitForGoogle = () => {
+    if (!window.google?.accounts?.id) return setTimeout(waitForGoogle, 150);
+    google.accounts.id.initialize({ client_id: clientId, callback: async ({ credential }) => {
+      idToken = credential;
+      try {
+        const result = await api("/api/me");
+        currentUser = result.user;
+        member.name = currentUser.displayName || "Membre";
+        member.referralCode = currentUser.referralCode || "";
+        updateAuthUI(); renderEligibility(); renderSpace();
+        notify("Connexion réussie.");
+      } catch (error) {
+        idToken = null; currentUser = null; updateAuthUI(); notify(error.message);
+      }
+    } });
+    google.accounts.id.renderButton(document.querySelector("#google-signin"), { theme:"outline", size:"medium", text:"signin_with", shape:"pill" });
+  };
+  waitForGoogle();
+}
 function money(value) { return new Intl.NumberFormat("fr-FR").format(value) + " Ar"; }
 function escapeHtml(value="") {
   return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[char]);
 }
-function allProducts() { return [...seedProducts, ...submissions.filter(isPublicProduct)]; }
+function allProducts() { return seedProducts.filter(isPublicProduct); }
 function notify(message) {
   const toast = document.querySelector("#toast");
   toast.textContent = message; toast.classList.add("show");
@@ -54,27 +89,29 @@ function renderProducts() {
   }).join("") : '<div class="empty-state">Aucun contenu ne correspond à votre recherche.</div>';
 }
 function renderSpace() {
-  document.querySelector("#purchase-count").textContent = member.completedPurchases;
-  document.querySelector("#referral-link").textContent = buildReferralUrl(location.origin, member.referralCode);
+  document.querySelector("#purchase-count").textContent = "—";
+  document.querySelector("#referral-link").textContent = member.referralCode
+    ? buildReferralUrl(location.origin, member.referralCode)
+    : "Disponible après configuration du compte";
   document.querySelector("#activity-list").innerHTML = [
-    ["Votre espace de démonstration est prêt","Aujourd'hui"],
-    ["Code de parrainage global créé","MADA2026"],
-    ["Paiements et retraits réels désactivés","Sécurité"]
-  ].map(item => `<div class="activity-item"><strong>${item[0]}</strong><span>${item[1]}</span></div>`).join("");
+    ["Authentification Google", currentUser ? "Connecté" : "En attente"],
+    ["Historique des achats", "API commandes à implémenter"],
+    ["Portefeuille et retraits", "Désactivés"]
+  ].map(item => `<div class="activity-item"><strong>${escapeHtml(item[0])}</strong><span>${escapeHtml(item[1])}</span></div>`).join("");
 }
 function renderEligibility() {
-  const eligible = canSubmitProduct(member.completedPurchases);
-  document.querySelector("#seller-eligibility").textContent = eligible ? "Éligible en mode démo" : "Un achat terminé est nécessaire";
+  const eligible = Boolean(currentUser);
+  document.querySelector("#seller-eligibility").textContent = eligible ? "Connecté — éligibilité vérifiée au serveur" : "Connectez-vous avec Google";
   document.querySelector("#seller-form").querySelector("button[type=submit]").disabled = !eligible;
 }
 function renderModeration() {
-  const pending = submissions.filter(item => item.status === "pending");
-  document.querySelector("#pending-count").textContent = pending.length;
-  document.querySelector("#moderation-list").innerHTML = pending.length ? pending.map(product => {
-    const stats = getContentStats(product.media);
-    return `<article class="moderation-card"><div><h3>${escapeHtml(product.title)}</h3><p>${escapeHtml(product.description)}</p><div class="moderation-meta">Vendeur : ${escapeHtml(product.seller)} · ${escapeHtml(product.category)} · ${money(product.price)} · ${stats.videos} vidéo(s) · ${stats.documents} document(s) · ${formatBytes(stats.bytes)}</div></div><div class="moderation-actions"><button class="btn-small approve" data-approve="${escapeHtml(product.id)}">Approuver</button><button class="btn-small reject" data-reject="${escapeHtml(product.id)}">Refuser</button></div></article>`;
-  }).join("") : '<div class="empty-state">Aucune proposition en attente. Les nouveaux contenus apparaîtront ici.</div>';
-  document.querySelector("#pending-count").textContent = pending.length;
+  const list = document.querySelector("#moderation-list");
+  if (!idToken) { list.innerHTML = '<div class="empty-state">Connectez-vous avec un compte autorisé pour consulter la modération.</div>'; document.querySelector("#pending-count").textContent = "0"; return; }
+  list.innerHTML = '<div class="empty-state">Chargement de la file sécurisée…</div>';
+  api("/api/admin/moderation").then(({ items = [] }) => {
+    document.querySelector("#pending-count").textContent = items.length;
+    list.innerHTML = items.length ? items.map(product => `<article class="moderation-card"><div><h3>${escapeHtml(product.title)}</h3><p>${escapeHtml(product.description)}</p><div class="moderation-meta">Vendeur : ${escapeHtml(product.seller)} · ${escapeHtml(product.category)} · ${money(product.priceMGA)} · ${(product.media || []).length} fichier(s)</div></div><div class="moderation-actions"><button class="btn-small approve" data-approve="${escapeHtml(product.id)}">Approuver</button><button class="btn-small reject" data-reject="${escapeHtml(product.id)}">Refuser</button></div></article>`).join("") : '<div class="empty-state">Aucune proposition en attente.</div>';
+  }).catch(error => { document.querySelector("#pending-count").textContent = "—"; list.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`; });
 }
 function getVideoDuration(file) {
   return new Promise(resolve => {
@@ -130,39 +167,43 @@ document.querySelector("#media-files").addEventListener("change", async event =>
 });
 document.querySelector("#seller-form").addEventListener("submit", async event => {
   event.preventDefault();
-  if (!canSubmitProduct(member.completedPurchases)) { notify("Un achat terminé est requis."); return; }
+  if (!idToken || !currentUser) { notify("Connectez-vous avec Google avant de proposer un contenu."); return; }
   const form = event.currentTarget;
   const data = new FormData(form);
   const media = await collectMedia([...document.querySelector("#media-files").files]);
   const product = {
-    id: "sub-" + crypto.randomUUID(), ownerType:"seller", seller:member.name, category:String(data.get("category")),
     title:String(data.get("title")).trim(), description:String(data.get("description")).trim(),
-    price:Number(data.get("price")), media, status:"pending", rating:"Nouveau", icon:"✦", cover:"cover-2",
-    createdAt:new Date().toISOString()
+    category:String(data.get("category")), priceMga:Number(data.get("price"))
   };
-  if (!product.title || product.description.length < 20 || !Number.isSafeInteger(product.price) || product.price < 1000) { notify("Vérifiez les champs du formulaire."); return; }
-  submissions.push(product); save(); form.reset();
-  document.querySelector("#media-summary").textContent = "Aucun fichier sélectionné.";
-  document.querySelector("#seller-message").textContent = "Proposition enregistrée localement et placée en attente de modération.";
-  renderModeration(); notify("Proposition envoyée en mode démo.");
+  if (!product.title || product.description.length < 20 || !Number.isSafeInteger(product.priceMga) || product.priceMga < 1000) { notify("Vérifiez les champs du formulaire."); return; }
+  try {
+    await api("/api/products", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(product) });
+    form.reset();
+    document.querySelector("#media-summary").textContent = media.length ? `${media.length} fichier(s) analysé(s) localement; téléversement privé non disponible.` : "Aucun fichier sélectionné.";
+    document.querySelector("#seller-message").textContent = "Proposition envoyée au serveur pour modération. Les fichiers restent à téléverser après configuration R2.";
+    renderModeration(); notify("Proposition enregistrée côté serveur.");
+  } catch (error) { notify(error.message); }
 });
-document.querySelector("#moderation-list").addEventListener("click", event => {
+document.querySelector("#moderation-list").addEventListener("click", async event => {
   const approve = event.target.closest("[data-approve]");
   const reject = event.target.closest("[data-reject]");
-  const item = submissions.find(product => product.id === (approve?.dataset.approve || reject?.dataset.reject));
-  if (!item) return;
-  item.status = approve ? "approved" : "rejected";
-  item.media = setMediaReviewStatus(item.media || [], item.status);
-  item.reviewedAt = new Date().toISOString();
-  save(); renderModeration(); renderProducts();
-  notify(approve ? "Contenu approuvé dans la démonstration." : "Contenu refusé dans la démonstration.");
+  const button = approve || reject;
+  if (!button) return;
+  const reason = reject ? window.prompt("Motif obligatoire du refus (5 à 1000 caractères) :") : "";
+  if (reject && (!reason || reason.trim().length < 5)) { notify("Refus annulé : motif requis."); return; }
+  try {
+    await api("/api/admin/moderation", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ productId:button.dataset.approve || button.dataset.reject, decision:approve ? "approved" : "rejected", reason:reason || "" }) });
+    renderModeration(); notify(approve ? "Contenu approuvé." : "Contenu refusé.");
+  } catch (error) { notify(error.message); }
 });
-document.querySelector("#profile-button").addEventListener("click", () => notify("Profil membre — environnement de démonstration"));
+document.querySelector("#profile-button").addEventListener("click", () => notify(currentUser ? `Connecté : ${currentUser.displayName}` : "Connectez-vous avec Google."));
 
 renderProducts();
 renderSpace();
 renderEligibility();
 renderModeration();
+updateAuthUI();
+initializeGoogleSignIn();
 
 // Exemple de calcul vérifiable : les frais prestataire restent séparés de la base des commissions.
 window.marketplaceDemo = { computeCommissionSplit };
