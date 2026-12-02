@@ -217,7 +217,7 @@ async function prepareProductCheckout() {
       throw new Error("Cette cotation a expiré. Relancez la préparation du paiement.");
     }
     if (!["pending", "paid"].includes(quote.status)) throw new Error("Cette commande n'est plus payable.");
-    checkoutState = {
+    const state = {
       productId: product.id,
       quote,
       phase: quote.status === "paid" ? "paid" : "quoted",
@@ -226,8 +226,11 @@ async function prepareProductCheckout() {
       confirmations: 0,
       sending: false
     };
-    checkoutStatesByProduct.set(product.id, checkoutState);
-    renderProductCheckoutPanel();
+    checkoutStatesByProduct.set(product.id, state);
+    if (activeProduct?.id === product.id) {
+      checkoutState = state;
+      renderProductCheckoutPanel();
+    }
     if (quote.status === "paid") renderSpace();
     notify(quote.status === "paid" ? "Cet achat est déjà confirmé." : "Cotation BNB prête. Vérifiez le montant et le destinataire.");
   } catch (error) {
@@ -238,18 +241,19 @@ async function prepareProductCheckout() {
 }
 
 async function sendProductPayment() {
-  if (!checkoutState || checkoutState.phase !== "quoted" || checkoutState.sending) return;
-  checkoutState.sending = true;
-  const payButton = document.querySelector("#product-detail-pay");
-  if (payButton) payButton.disabled = true;
+  const state = checkoutState;
+  if (!state || state.phase !== "quoted" || state.sending) return;
   if (!window.ethereum?.request || !connectedWalletAddress) {
     notify("Connectez d'abord votre wallet compatible.");
     return;
   }
-  if (Date.parse(checkoutState.quote.expiresAt) <= Date.now()) {
+  if (Date.parse(state.quote.expiresAt) <= Date.now()) {
     notify("La cotation a expiré. Préparez un nouveau paiement.");
     return;
   }
+  state.sending = true;
+  const payButton = document.querySelector("#product-detail-pay");
+  if (payButton) payButton.disabled = true;
   try {
     let chainId = await window.ethereum.request({ method:"eth_chainId" });
     if (chainId !== BSC_CHAIN_ID) {
@@ -257,7 +261,7 @@ async function sendProductPayment() {
       chainId = await window.ethereum.request({ method:"eth_chainId" });
     }
     if (chainId !== BSC_CHAIN_ID) throw new Error("Le wallet doit être sur BNB Smart Chain.");
-    const quote = checkoutState.quote;
+    const quote = state.quote;
     if (quote.tokenContract?.toLowerCase() !== BSC_USDT_CONTRACT.toLowerCase() ||
         !/^0x[0-9a-fA-F]{40}$/.test(quote.recipient || "")) {
       throw new Error("Contrat ou destinataire de paiement invalide.");
@@ -272,24 +276,28 @@ async function sendProductPayment() {
     if (typeof transactionHash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(transactionHash)) {
       throw new Error("Le wallet n'a pas retourné de hash de transaction valide.");
     }
-    checkoutState.transactionHash = transactionHash;
-    checkoutState.senderAddress = senderAddress;
-    checkoutState.phase = "submitted";
-    checkoutStatesByProduct.set(checkoutState.productId, checkoutState);
-    renderProductCheckoutPanel();
+    state.transactionHash = transactionHash;
+    state.senderAddress = senderAddress;
+    state.phase = "submitted";
+    checkoutStatesByProduct.set(state.productId, state);
+    if (checkoutState === state) renderProductCheckoutPanel();
     notify("Transaction envoyée. Vérifiez les confirmations blockchain.");
   } catch (error) {
     if (error.code === 4001) notify("Transaction refusée dans le wallet; aucun paiement n'a été envoyé.");
     else notify(error.message || "Envoi BNB impossible.");
   } finally {
-    if (checkoutState) checkoutState.sending = false;
-    const currentPayButton = document.querySelector("#product-detail-pay");
-    if (currentPayButton) currentPayButton.disabled = false;
+    state.sending = false;
+    if (checkoutState === state) {
+      const currentPayButton = document.querySelector("#product-detail-pay");
+      if (currentPayButton) currentPayButton.disabled = false;
+    }
   }
 }
 
 async function confirmProductPayment() {
-  if (!checkoutState?.transactionHash || !checkoutState.senderAddress) return;
+  const state = checkoutState;
+  if (!state?.transactionHash || !state.senderAddress || state.confirming) return;
+  state.confirming = true;
   const button = document.querySelector("#product-detail-confirm");
   if (button) button.disabled = true;
   try {
@@ -297,32 +305,35 @@ async function confirmProductPayment() {
       method:"POST",
       headers:{ "Content-Type":"application/json" },
       body:JSON.stringify({
-        purchaseId:checkoutState.quote.purchaseId,
-        transactionHash:checkoutState.transactionHash,
-        walletAddress:checkoutState.senderAddress
+        purchaseId:state.quote.purchaseId,
+        transactionHash:state.transactionHash,
+        walletAddress:state.senderAddress
       })
     });
     if (result.status === "confirming") {
-      checkoutState.phase = "confirming";
-      checkoutState.confirmations = Number(result.confirmations) || 0;
-      checkoutStatesByProduct.set(checkoutState.productId, checkoutState);
-      renderProductCheckoutPanel();
+      state.phase = "confirming";
+      state.confirmations = Number(result.confirmations) || 0;
+      checkoutStatesByProduct.set(state.productId, state);
+      if (checkoutState === state) renderProductCheckoutPanel();
       notify("Paiement détecté; attente des 12 confirmations BNB.");
       return;
     }
     if (result.status === "paid") {
-      checkoutState.phase = "paid";
-      checkoutStatesByProduct.set(checkoutState.productId, checkoutState);
-      checkoutIdempotencyKeys.delete(checkoutState.productId);
-      renderProductCheckoutPanel();
+      state.phase = "paid";
+      checkoutStatesByProduct.set(state.productId, state);
+      checkoutIdempotencyKeys.delete(state.productId);
+      if (checkoutState === state) renderProductCheckoutPanel();
       renderSpace();
       notify("Paiement confirmé. Le contenu est débloqué dans votre bibliothèque.");
     }
   } catch (error) {
     notify(error.message);
   } finally {
-    const currentButton = document.querySelector("#product-detail-confirm");
-    if (currentButton) currentButton.disabled = false;
+    state.confirming = false;
+    if (checkoutState === state) {
+      const currentButton = document.querySelector("#product-detail-confirm");
+      if (currentButton) currentButton.disabled = false;
+    }
   }
 }
 
