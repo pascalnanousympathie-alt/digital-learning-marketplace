@@ -26,14 +26,14 @@ function makeDb({ existing = null, ownerId = "seller-1" } = {}) {
     async batch(items) { statements.push(...items); return items.map(() => ({ meta: { changes: 1 } })); }
   };
 }
-async function run({ db = makeDb(), body = { productId: "11111111-1111-4111-8111-111111111111" }, key = "checkout-key-0001" } = {}) {
+async function run({ db = makeDb(), body = { productId: "11111111-1111-4111-8111-111111111111" }, key = "checkout-key-0001", checkoutEnabled = "true" } = {}) {
   globalThis.fetch = async url => {
     assert.equal(url, "https://www.googleapis.com/oauth2/v3/certs");
     return new Response(JSON.stringify({ keys: [jwk] }), { headers: { "cache-control": "public, max-age=300" } });
   };
   try {
     const request = new Request("https://marketplace.test/api/checkout", { method: "POST", headers: { authorization: `Bearer ${token()}`, "content-type": "application/json", "idempotency-key": key }, body: JSON.stringify(body) });
-    return await onRequestPost({ request, env: { DB: db, GOOGLE_CLIENT_ID: clientId, MGA_PER_USDT: "5000", BSC_PAYMENT_WALLET: "0x1111111111111111111111111111111111111111" } });
+    return await onRequestPost({ request, env: { DB: db, GOOGLE_CLIENT_ID: clientId, MGA_PER_USDT: "5000", BSC_PAYMENT_WALLET: "0x1111111111111111111111111111111111111111", BSC_CHECKOUT_ENABLED: checkoutEnabled } });
   } finally { globalThis.fetch = originalFetch; }
 }
 
@@ -81,4 +81,14 @@ test("crypto checkout stays disabled without an exchange rate or receiving walle
     const response = await onRequestPost({ request, env:{ DB:makeDb(), GOOGLE_CLIENT_ID:clientId } });
     assert.equal(response.status, 503);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("crypto checkout remains disabled unless the explicit feature flag is true", async () => {
+  const DB = makeDb();
+  const response = await run({ db: DB, checkoutEnabled: "false" });
+  assert.equal(response.status, 503);
+  assert.equal(DB.statements.length, 0);
+  const defaultResponse = await run({ db: makeDb(), checkoutEnabled: undefined });
+  assert.equal(defaultResponse.status, 503);
 });
