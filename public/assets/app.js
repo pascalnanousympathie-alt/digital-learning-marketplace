@@ -578,7 +578,7 @@ document.querySelector("#wallet-connect").addEventListener("click", () => {
   connectBscWallet();
 });
 if (window.ethereum?.on) window.ethereum.on("accountsChanged", accounts => {
-  connectedWalletAddress = Array.isArray(accounts) && accounts[0] ? accounts[0] : null;
+  connectedWalletAddress = Array.isArray(accounts) && /^0x[0-9a-fA-F]{40}$/.test(accounts[0] || "") ? accounts[0] : null;
   document.querySelector("#wallet-status").textContent = connectedWalletAddress ? `Connecté · ${connectedWalletAddress.slice(0,6)}…${connectedWalletAddress.slice(-4)}` : "Wallet déconnecté.";
   document.querySelector("#wallet-connect").textContent = connectedWalletAddress ? "Effacer" : "Connect Wallet";
   renderProductCheckoutPanel();
