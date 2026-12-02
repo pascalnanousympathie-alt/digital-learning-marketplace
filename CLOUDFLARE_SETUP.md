@@ -18,7 +18,7 @@ Le navigateur reçoit un ID token Google; les Pages Functions vérifient sa sign
 1. Dans Cloudflare Dashboard > Workers & Pages > D1 SQL Database, créer une base `digital-learning-marketplace`.
 2. Copier son identifiant D1. Ne pas le mettre dans un fichier public ni le transmettre dans un chat.
 3. Dans Pages > Settings > Functions > D1 database bindings, ajouter le binding **DB** et sélectionner cette base.
-4. Appliquer les migrations dans l'ordre `0001_initial_schema.sql`, `0002_payments_referrals_audit.sql`, puis `0003_media_multipart_uploads.sql` et `0004_payment_attempts.sql`, via l'éditeur SQL D1 ou Wrangler authentifié. La migration `0005_bsc_crypto_payments.sql` ne doit être appliquée qu'après revue du schéma existant et décision explicite de préparer le checkout BNB. Vérifier que les tables et les triggers du ledger existent.
+4. Appliquer les migrations dans l'ordre `0001_initial_schema.sql` à `0004_payment_attempts.sql`, via l'éditeur SQL D1 ou Wrangler authentifié. Les migrations `0005_bsc_crypto_payments.sql` et `0006_commission_wallet_posting.sql` ne sont qu'une préparation facultative du checkout BNB et de son ledger de commissions: ne les appliquer qu'après revue du schéma existant et décision explicite. `0006` crée une identité système non connectable et un compte de compensation MGA gelé; le code de confirmation exige aussi un compte admin humain existant. Vérifier les tables, index et triggers du ledger.
 5. Avant de promouvoir un compte, vérifier son `auth_subject` dans `users`; promouvoir seulement un compte connu et autorisé. Ne jamais exposer une route web de promotion de rôle.
 
 Si Wrangler est installé et connecté localement, la commande d'application distante utilise le nom réel de la base créée :
@@ -28,8 +28,9 @@ npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/
 npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0002_payments_referrals_audit.sql
 npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0003_media_multipart_uploads.sql
 npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0004_payment_attempts.sql
-# Facultatif, uniquement après revue et décision explicite concernant BNB:
-npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0005_bsc_crypto_payments.sql
+# Facultatif: BNB checkout + commission ledger, après revue et autorisation explicite seulement:
+# npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0005_bsc_crypto_payments.sql
+# npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0006_commission_wallet_posting.sql
 ```
 
 Ne pas lancer ces migrations à l'aveugle sur une base existante: vérifier d'abord son état pour éviter une réapplication.
@@ -72,6 +73,6 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - Le checkout est bloqué par défaut tant que `BSC_CHECKOUT_ENABLED` n'est pas exactement `true`. Garder cette variable absente ou à `false` dans Preview et Production tant que l'activation n'a pas été explicitement autorisée.
 - Configurations nécessaires à une future activation: `BSC_CHECKOUT_ENABLED=true`, `MGA_PER_USDT` (taux MGA pour 1 BSC-USD, entier positif) et `BSC_PAYMENT_WALLET` (adresse publique de réception BSC). Ne jamais stocker de clé privée ou de phrase de récupération. Aucun de ces paramètres ne doit être activé pour ce simple travail de configuration.
 - Migration `0005_bsc_crypto_payments.sql` à appliquer après revue de l'état D1.
-- `POST /api/crypto/confirm` vérifie le réseau `eth_chainId=0x38`, le reçu réussi, l’événement ERC-20 `Transfer`, le contrat exact, l’expéditeur déclaré, le destinataire, le montant exact et 12 confirmations. Le serveur met ensuite à jour la tentative et l’achat dans un batch D1; la transaction est unique. RPC configurable via `BSC_RPC_URL`, sinon RPC public BNB Chain.
+- `POST /api/crypto/confirm` vérifie le réseau `eth_chainId=0x38`, le reçu réussi, l’événement ERC-20 `Transfer`, le contrat exact, l’expéditeur déclaré, le destinataire, le montant exact et 12 confirmations. Avec les migrations `0005` et `0006`, le batch D1 met à jour l'achat et comptabilise les parts vendeur/affilié/admin dans `commission_ledger` et le wallet MGA via des écritures équilibrées et idempotentes. Les écritures sont conditionnées à la transition effective de l'achat vers `paid`; le compte de compensation est gelé et exclu du wallet membre. Ce code n'a pas encore de validation CI sur le dernier commit et aucune migration distante n'a été appliquée. RPC configurable via `BSC_RPC_URL`, sinon RPC public BNB Chain.
 - Le frontend propose Connect Wallet via le fournisseur EIP-1193 injecté, demande la connexion et bascule vers BNB Smart Chain. L’adresse reste en mémoire de page; aucune phrase de récupération ou clé privée n’est demandée.
-- BLOCKED pour paiement effectif: le bouton d'achat du catalogue et l'envoi BEP-20 depuis un checkout réel ne sont pas encore reliés; les contenus de démonstration ne sont pas achetables. Aucun paiement réel ni déploiement.
+- BLOCKED pour paiement effectif: le bouton d'achat du catalogue reste désactivé dans l'interface; aucun transfert BEP-20 n'est envoyé par le site. Les migrations BNB restent facultatives, le flag `BSC_CHECKOUT_ENABLED` reste absent/faux et les changements attendent CI. Aucun paiement réel ni déploiement.
