@@ -181,11 +181,12 @@ function renderProductCheckoutPanel() {
       <strong>Devis BNB Smart Chain</strong>
       <div><span>Montant exact</span><b>${escapeHtml(quote.amountUSDT)} BSC-USD</b></div>
       <div><span>Adresse de réception</span><code>${escapeHtml(quote.recipient)}</code></div>
+      <div><span>Contrat BEP-20</span><code>${escapeHtml(quote.tokenContract)}</code></div>
       <div><span>Expiration</span><small>${escapeHtml(new Date(quote.expiresAt).toLocaleString("fr-FR"))}</small></div>
       ${connectedWalletAddress
         ? '<button id="product-detail-pay" class="btn btn-primary" type="button">Envoyer depuis mon wallet</button>'
         : '<button id="product-detail-connect-wallet" class="btn btn-primary" type="button">Connect Wallet</button>'}
-      <small>Le wallet affichera la transaction à confirmer. Le site ne possède aucune clé privée.</small>
+      <small>Prévoir du BNB pour les frais réseau. Le wallet affichera la transaction à confirmer. Le site ne possède aucune clé privée.</small>
     </div>`;
 }
 
@@ -193,6 +194,17 @@ async function prepareProductCheckout() {
   const product = activeProduct;
   if (!product || product.source !== "api") return;
   if (!idToken || !currentUser) { notify("Connectez-vous avec Google avant de préparer un achat."); return; }
+  const existingState = checkoutStatesByProduct.get(product.id);
+  if (existingState && (existingState.transactionHash || existingState.phase === "paid" ||
+      (existingState.quote?.expiresAt && Date.parse(existingState.quote.expiresAt) > Date.now()))) {
+    checkoutState = existingState;
+    renderProductCheckoutPanel();
+    return;
+  }
+  if (existingState) {
+    checkoutStatesByProduct.delete(product.id);
+    checkoutIdempotencyKeys.delete(product.id);
+  }
   const button = document.querySelector("#product-detail-checkout");
   if (button) button.disabled = true;
   try {
