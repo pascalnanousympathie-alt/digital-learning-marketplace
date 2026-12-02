@@ -10,7 +10,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (pas de plafond fixe de 25 MiB; blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs; limites Cloudflare/R2 applicables); nécessite les bindings Cloudflare `DB` et `MEDIA_BUCKET` ainsi que la migration `0003`.
 - Un lien de parrainage global par membre.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
-- Wallet MGA en lecture seule via le ledger D1; aucune opération de crédit, transfert ou retrait n'est activée.
+- Wallet MGA consultable en lecture seule côté membre via le ledger D1. Le code de comptabilisation des commissions après confirmation BNB est présent dans la branche de travail, mais reste désactivé par défaut et non vérifié CI; aucun dépôt, transfert ou retrait utilisateur n'est activé.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
@@ -52,7 +52,7 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - `GET /api/me/purchases` renvoie uniquement les achats `paid` du membre connecté, pour les produits approuvés et leurs médias approuvés.
 - `GET /api/purchases/:purchaseId/media/:mediaId` vérifie côté serveur le propriétaire, l'état payé de l'achat, l'approbation du produit et du média avant de lire le fichier dans le bucket R2 privé. `?download=1` demande une réponse en pièce jointe.
 - L'espace membre affiche les contenus débloqués avec consultation PDF/vidéo et téléchargement des fichiers autorisés. Les fichiers restent privés; aucune clé R2 ou URL publique n'est exposée.
-- Le déblocage dépend de `purchases.status = 'paid'`. La confirmation fiable de paiement par webhook/prestataire et l'écriture de cet état ne sont pas encore intégrées; un client ne peut pas marquer son achat payé depuis le navigateur.
+- Le déblocage dépend de `purchases.status = 'paid'`. Le endpoint BNB `POST /api/crypto/confirm` vérifie le reçu on-chain et, avec les migrations facultatives `0005`/`0006`, prépare la comptabilisation atomique des commissions dans le ledger MGA. Ces routes restent bloquées tant que `BSC_CHECKOUT_ENABLED` n'est pas exactement `true`; aucun paiement live ni migration distante n'a été effectué. Un client ne peut pas marquer son achat payé depuis le navigateur.
 
 
 ### Checkout crypto BNB Chain — préparation, non activée
@@ -65,3 +65,8 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 ### Public product detail
 - `GET /api/products/:id` returns only approved products and approved media metadata; private R2 object keys are never exposed.
 - The catalogue's **Découvrir** action opens a product detail dialog. BNB purchase initiation remains visibly disabled until integration tests pass and the checkout feature flag is explicitly enabled.
+
+### Commissions et wallet — préparation backend non activée
+- La répartition serveur reprend les règles testées du domaine: vendeur/affilié/admin 50/25/25, 50/50 sans affilié, 50/50 si le vendeur est son propre affilié, et 50/50 affilié/admin pour un contenu appartenant à un admin.
+- La confirmation BNB ajoute les écritures de commission et les écritures wallet débit/crédit équilibrées dans le même batch D1 que le passage de l'achat à `paid`. Chaque écriture est idempotente et conditionnée à la transition effective de l'achat.
+- La migration `0006_commission_wallet_posting.sql` crée le compte de compensation système gelé; elle n'a pas été appliquée à une base distante. Le code n'est pas encore CI-verified. Les remboursements/chargebacks et leurs écritures inverses restent à implémenter.
