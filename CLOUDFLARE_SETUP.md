@@ -18,7 +18,7 @@ Le navigateur reçoit un ID token Google; les Pages Functions vérifient sa sign
 1. Dans Cloudflare Dashboard > Workers & Pages > D1 SQL Database, créer une base `digital-learning-marketplace`.
 2. Copier son identifiant D1. Ne pas le mettre dans un fichier public ni le transmettre dans un chat.
 3. Dans Pages > Settings > Functions > D1 database bindings, ajouter le binding **DB** et sélectionner cette base.
-4. Appliquer les migrations dans l'ordre `0001_initial_schema.sql`, `0002_payments_referrals_audit.sql`, puis `0003_media_multipart_uploads.sql`, via l'éditeur SQL D1 ou Wrangler authentifié. Vérifier que les tables et les triggers du ledger existent.
+4. Appliquer les migrations dans l'ordre `0001_initial_schema.sql`, `0002_payments_referrals_audit.sql`, puis `0003_media_multipart_uploads.sql` et `0004_payment_attempts.sql`, via l'éditeur SQL D1 ou Wrangler authentifié. Vérifier que les tables et les triggers du ledger existent.
 5. Avant de promouvoir un compte, vérifier son `auth_subject` dans `users`; promouvoir seulement un compte connu et autorisé. Ne jamais exposer une route web de promotion de rôle.
 
 Si Wrangler est installé et connecté localement, la commande d'application distante utilise le nom réel de la base créée :
@@ -27,6 +27,7 @@ Si Wrangler est installé et connecté localement, la commande d'application dis
 npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0001_initial_schema.sql
 npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0002_payments_referrals_audit.sql
 npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0003_media_multipart_uploads.sql
+npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0004_payment_attempts.sql
 ```
 
 Ne pas lancer ces migrations à l'aveugle sur une base existante: vérifier d'abord son état pour éviter une réapplication.
@@ -61,3 +62,12 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - L'endpoint `GET /api/admin/media/:id` utilise les mêmes bindings `DB` et `MEDIA_BUCKET` et l'authentification Google. Seuls les rôles D1 `moderator` et `admin` peuvent consulter les médias encore en attente.
 - Les médias sont transmis par proxy authentifié; aucune URL publique ni clé d'objet R2 n'est exposée. Types servis: PDF, MP4 et WebM uniquement. Le binding R2 doit rester privé. Le transfert réel reste indisponible tant que les bindings `DB` et `MEDIA_BUCKET` ne sont pas définis dans l’environnement Pages ciblé.
 - L'interface de modération appelle cet endpoint avec le jeton Google conservé en mémoire et prévisualise PDF/MP4/WebM via Blob URL temporaire; la Blob URL est révoquée à la fermeture. Le déploiement Cloudflare et les bindings ne sont pas encore vérifiés.
+
+
+## 7. Socle checkout et webhooks — pas encore relié aux prestataires
+- Appliquer la migration `0004_payment_attempts.sql` après vérification de l'état D1. Elle crée les tentatives de paiement avec montant attendu, référence marchand unique, expiration, idempotence par acheteur et unicité des transactions prestataire.
+- `POST /api/checkout` exige Google ID token, produit approuvé, prestataire `mvola`, `orange_money` ou `airtel_money`, et `Idempotency-Key`. Le serveur calcule le prix; le navigateur ne choisit jamais le montant. Le endpoint crée une commande en attente mais ne lance pas encore la transaction auprès du prestataire.
+- Le webhook normalisé est `POST /api/webhooks/payments/:provider`. Secret Cloudflare requis par prestataire: `PAYMENT_WEBHOOK_SECRET_MVOLA`, `PAYMENT_WEBHOOK_SECRET_ORANGE_MONEY`, `PAYMENT_WEBHOOK_SECRET_AIRTEL_MONEY` (minimum 32 caractères aléatoires). Ne pas copier ces secrets dans le dépôt, le chat ou le frontend.
+- Format JSON normalisé attendu: `eventId` (identifiant stable unique chez le prestataire), `eventType` (`payment.succeeded` ou `payment.failed`), `merchantReference` (référence `AN-...` créée par checkout), `amountMGA` (entier exact), `currency` (`MGA`), `providerTransactionId` (identifiant transaction prestataire). Signature HMAC-SHA256 sur `${timestamp}.${rawBody}`; headers `x-marketplace-timestamp` (Unix seconds) et `x-marketplace-signature: v1=<hex>`. Fenêtre acceptée: ±300 secondes.
+- IMPORTANT: les callbacks natifs MVola/Orange Money/Airtel Money ne sont pas supposés avoir ce format. Chaque adaptateur devra vérifier la signature native officielle du prestataire avant de transmettre un événement normalisé au handler; ne jamais accepter un JSON simplement parce qu'il contient `status=paid`. Tester en environnement sandbox avant toute activation.
+- Aucun adaptateur, identifiant marchand, secret, webhook public, paiement live ou déploiement n'est configuré par ce changement.

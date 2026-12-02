@@ -28,7 +28,7 @@ Cloudflare Pages + Pages Functions + D1 + R2. Les services gratuits ont des limi
 
 ## Securite
 
-Ce projet n’est pas encore prêt pour la production: OAuth et D1 doivent être configurés dans Cloudflare, le catalogue de démonstration subsiste, le binding R2 privé `MEDIA_BUCKET` doit être configuré et les commandes/paiements ne sont pas implémentés. Avant mise en production, configurer et tester les bindings Cloudflare, ajouter l’inspection antivirus/contenu, la protection anti-fraude, l’idempotence webhook et les tests des transactions à double entrée. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
+Ce projet n’est pas encore prêt pour la production: OAuth, D1 et R2 doivent être configurés dans Cloudflare; le catalogue de démonstration subsiste; et les adaptateurs réels des prestataires de paiement ne sont pas encore intégrés. La création de commande et le récepteur webhook normalisé sont présents, mais aucune initiation de paiement réelle n’est active. Avant mise en production, configurer et tester les bindings, ajouter l’inspection antivirus/contenu, la protection anti-fraude, les adaptateurs prestataires et les tests de bout en bout. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
 
 ## Authentification et RBAC côté serveur — socle technique
 
@@ -51,3 +51,10 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - `GET /api/purchases/:purchaseId/media/:mediaId` vérifie côté serveur le propriétaire, l'état payé de l'achat, l'approbation du produit et du média avant de lire le fichier dans le bucket R2 privé. `?download=1` demande une réponse en pièce jointe.
 - L'espace membre affiche les contenus débloqués avec consultation PDF/vidéo et téléchargement des fichiers autorisés. Les fichiers restent privés; aucune clé R2 ou URL publique n'est exposée.
 - Le déblocage dépend de `purchases.status = 'paid'`. La confirmation fiable de paiement par webhook/prestataire et l'écriture de cet état ne sont pas encore intégrées; un client ne peut pas marquer son achat payé depuis le navigateur.
+
+
+### Commandes et confirmation de paiement (socle, non activé)
+- `POST /api/checkout` crée une commande `pending` et une tentative MGA auprès de `mvola`, `orange_money` ou `airtel_money`. L'en-tête `Idempotency-Key` est obligatoire; le serveur calcule le montant depuis le prix du produit approuvé. Le retour `paymentInitiation: provider_adapter_required` signifie qu'aucune requête de paiement n'est encore envoyée au prestataire.
+- `POST /api/webhooks/payments/:provider` accepte le format normalisé documenté dans `CLOUDFLARE_SETUP.md`; il vérifie HMAC-SHA256 (`x-marketplace-timestamp`, `x-marketplace-signature: v1=...`), fenêtre anti-rejeu de 5 minutes, montant MGA exact, référence marchand, expiration, transaction prestataire unique et idempotence de l'événement. Seule une confirmation `payment.succeeded` signée peut faire passer l'achat à `paid`.
+- Appliquer `migrations/0004_payment_attempts.sql` avant d'utiliser ces endpoints. Configurer `PAYMENT_WEBHOOK_SECRET_MVOLA`, `PAYMENT_WEBHOOK_SECRET_ORANGE_MONEY` et `PAYMENT_WEBHOOK_SECRET_AIRTEL_MONEY` comme secrets Cloudflare (minimum 32 caractères générés côté propriétaire). Ne jamais les mettre dans Git ou dans le navigateur.
+- Les prestataires n'envoient pas nécessairement ce format normalisé ni cette signature: un adaptateur spécifique par prestataire doit vérifier la signature native et convertir l'événement. Aucun prestataire n'est encore connecté; pas de paiement réel ni déploiement.

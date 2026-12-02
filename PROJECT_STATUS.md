@@ -134,3 +134,11 @@
 - Ajout de `GET /api/purchases/:purchaseId/media/:mediaId`: vérification serveur du propriétaire de l'achat, statut `paid`, statut `approved` du produit et du média, type MIME et stockage R2 privé. Réponse inline pour consultation et `?download=1` pour téléchargement.
 - Espace membre: compteur réel d'achats payés, bibliothèque, lecteur PDF/vidéo et téléchargement.
 - Limitation restante: aucun webhook/provider de paiement ne crée ou ne confirme encore le statut `paid`; la bibliothèque ne se débloquera qu'après une confirmation fiable enregistrée côté serveur. Paiements toujours désactivés; aucun déploiement réalisé.
+
+
+## 2026-12-02 — Checkout idempotent et récepteur webhook normalisé
+- Migration `0004_payment_attempts.sql`: tentatives rattachées à l'acheteur et à la commande, prestataire MGA, montant attendu, référence marchand unique, expiration, idempotency key unique par acheteur, transaction prestataire unique.
+- `POST /api/checkout`: authentification Google, validation produit approuvé, interdiction auto-achat, montant calculé serveur, création atomique commande + tentative + audit, idempotence. Aucun montant venant du navigateur n'est accepté.
+- `POST /api/webhooks/payments/:provider`: HMAC-SHA256, timestamp anti-rejeu ±5 min, contrôle provider/référence/montant/MGA/expiration/transaction unique, événement idempotent, confirmation du statut `paid` uniquement sur succès signé.
+- Tests ciblés du webhook: 7/7 PASS (signature invalide, timestamp expiré, provider/type invalides, montant incohérent, succès, replay identique, réutilisation d'event ID).
+- Limitation: aucun appel API MVola/Orange Money/Airtel Money et aucun adaptateur de callback natif n'est connecté. `paymentInitiation=provider_adapter_required`; paiement réel désactivé. Il faut intégrer et vérifier les formats/signatures officiels de chaque prestataire, configurer secrets Cloudflare et tester sandbox avant toute activation. Migration D1 distante non appliquée, aucun déploiement effectué.
