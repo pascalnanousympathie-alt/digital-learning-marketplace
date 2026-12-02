@@ -39,7 +39,7 @@ export async function onRequestPost({ request, env }) {
   if (!body || typeof body !== "object" || Array.isArray(body) || !UUID.test(body.productId || "")) return Response.json({ error: "Produit invalide." }, { status: 400 });
   const referralCode = body.referralCode === undefined || body.referralCode === null || body.referralCode === ""
     ? ""
-    : typeof body.referralCode === "string" ? body.referralCode.trim() : null;
+    : typeof body.referralCode === "string" ? body.referralCode.trim().toUpperCase() : null;
   if (referralCode === null || (referralCode && !/^[A-Z0-9-]{4,32}$/i.test(referralCode))) {
     return Response.json({ error: "Code de parrainage invalide." }, { status: 400 });
   }
