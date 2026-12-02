@@ -82,3 +82,5 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - `POST /api/admin/purchases/:id/reverse` est réservé au rôle D1 `admin`; `decision=refund|chargeback` et un motif de 5 à 1000 caractères sont requis.
 - L'endpoint marque l'achat `refunded` ou `chargeback`, révoque les commissions et inverse les écritures wallet disponibles dans un batch D1 équilibré. Le déclencheur SQL de la migration `0006` interdit qu'un débit rende un wallet membre négatif; les fonds réservés ou insuffisants bloquent l'opération pour revue manuelle.
 - Cette route est une inversion comptable interne uniquement: elle n'envoie aucun remboursement crypto sur la blockchain et ne retourne pas les fonds au payeur. Aucune route de remboursement externe n'est activée.
+
+- Une transaction BEP-20 exacte n'est pas rejetée uniquement parce que les 12 confirmations arrivent après l'expiration du devis: le serveur vérifie l'horodatage du bloc et marque `latePayment` dans l'audit, afin de ne pas bloquer automatiquement un transfert déjà exécuté. Le devis expiré n'autorise pas un nouvel envoi depuis l'interface.
