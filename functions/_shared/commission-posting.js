@@ -49,7 +49,7 @@ export async function prepareCommissionPosting(DB, purchaseId, buyerUserId) {
       p.provider_fee_mga AS providerFee, pr.owner_user_id AS sellerUserId,
       seller.role AS sellerRole, ra.referrer_user_id AS affiliateUserId,
       CASE WHEN seller.role = 'admin' THEN seller.id ELSE
-        (SELECT id FROM users WHERE role = 'admin' ORDER BY created_at ASC, id ASC LIMIT 1)
+        (SELECT id FROM users WHERE role = 'admin' AND auth_subject <> 'system:commission-clearing' ORDER BY created_at ASC, id ASC LIMIT 1)
       END AS adminUserId
     FROM purchases p
     JOIN products pr ON pr.id = p.product_id
