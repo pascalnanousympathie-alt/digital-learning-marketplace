@@ -4,7 +4,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## Etat
 
-- Catalogue connecté à GET /api/products pour afficher les produits approuvés et leurs statistiques agrégées côté serveur (50 premiers résultats actuellement); mode de démonstration local explicitement signalé si Pages Functions/D1 ne répond pas.
+- Catalogue connecté à GET /api/products pour afficher les produits approuvés et leurs statistiques agrégées côté serveur (pagination par pages de 50, avec recherche et filtres côté serveur); mode de démonstration local explicitement signalé si Pages Functions/D1 ne répond pas.
 - Fiches produit avec statistiques calculees depuis les objets media.
 - Soumission vendeur via API D1, après au moins un achat payé vérifié côté serveur (nécessite Pages Functions + D1 configurés).
 - Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (pas de plafond fixe de 25 MiB; blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs; limites Cloudflare/R2 applicables); nécessite les bindings Cloudflare `DB` et `MEDIA_BUCKET` ainsi que la migration `0003`.
