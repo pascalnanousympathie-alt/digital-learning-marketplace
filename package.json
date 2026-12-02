@@ -1,0 +1,12 @@
+{
+  "name": "digital-learning-marketplace",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Marketplace de formations numeriques - prototype autonome",
+  "scripts": {
+    "dev": "python3 -m http.server 4173 --directory public",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

@@ -1,0 +1,6 @@
+name = "digital-learning-marketplace"
+compatibility_date = "2026-12-02"
+pages_build_output_dir = "./dist"
+
+# D1 et R2 seront ajoutes apres creation des ressources dans Cloudflare.
+# Aucun secret ni identifiant de compte ne doit etre stocke dans ce fichier.

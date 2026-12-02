@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1f42">
+  <meta name="description" content="Découvrez des formations pratiques, ebooks et ressources numériques.">
+  <title>Académie Numérique — Apprendre, progresser, transmettre</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#" aria-label="Académie Numérique, accueil"><span class="brand-mark">A</span><span>académie<span class="brand-light"> numérique</span></span></a>
+  <nav class="main-nav" aria-label="Navigation principale">
+    <button class="nav-link active" data-view="catalogue">Catalogue</button>
+    <button class="nav-link" data-view="espace">Mon espace</button>
+    <button class="nav-link" data-view="vendeur">Devenir vendeur</button>
+    <button class="nav-link" data-view="moderation">Modération <span id="pending-count" class="nav-count">0</span></button>
+  </nav>
+  <div class="top-actions"><span class="demo-pill">MODE DÉMO</span><button class="avatar" id="profile-button" title="Profil démonstration">N</button></div>
+</header>
+
+<main>
+  <section id="view-catalogue" class="view active">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> LE SAVOIR À PORTÉE DE MAIN</p>
+        <h1>Apprenez. Créez.<br><em>Allez plus loin.</em></h1>
+        <p class="hero-text">Des formations concrètes et des ressources numériques pour transformer vos ambitions en compétences.</p>
+        <div class="hero-actions"><button class="btn btn-orange" id="browse-button">Explorer les formations <span aria-hidden="true">↗</span></button><span class="trust-note">Des contenus utiles, à votre rythme.</span></div>
+        <div class="hero-proof"><div><strong>100%</strong><span>à votre rythme</span></div><div><strong>PDF + vidéo</strong><span>formats pratiques</span></div><div><strong>Multi-vendeurs</strong><span>créateurs locaux</span></div></div>
+      </div>
+      <div class="hero-art" aria-hidden="true"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><div class="art-card"><span class="art-kicker">VOTRE PROCHAINE ÉTAPE</span><div class="art-book"><span>01</span><b>LEARN<br>ANYTHING</b><i>✳</i></div><div class="art-caption"><span class="art-dot"></span> Le progrès commence ici</div></div><div class="floating-tag tag-top">✦ Formation pratique</div><div class="floating-tag tag-bottom">↗ Compétences durables</div></div>
+    </section>
+
+    <section class="catalog-section" id="catalogue-content">
+      <div class="section-heading"><div><p class="eyebrow">CHOISISSEZ VOTRE PARCOURS</p><h2>Explorez le catalogue</h2><p class="section-subtitle">Des connaissances sélectionnées pour passer à l'action.</p></div><div class="catalog-tools"><label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="Rechercher une formation..." aria-label="Rechercher une formation"></label></div></div>
+      <div class="filter-row" id="filters">
+        <button class="filter-chip active" data-category="Tous">Tous les contenus</button>
+        <button class="filter-chip" data-category="Business">Business</button>
+        <button class="filter-chip" data-category="Numérique">Numérique</button>
+        <button class="filter-chip" data-category="Design">Design</button>
+        <button class="filter-chip" data-category="Développement">Développement</button>
+      </div>
+      <div class="results-line"><span id="result-count">0 contenu</span><span class="sort-label">Sélection recommandée</span></div>
+      <div id="product-grid" class="product-grid" aria-live="polite"></div>
+    </section>
+    <section class="bottom-cta"><div><p class="eyebrow">VOUS AVEZ UNE EXPERTISE ?</p><h2>Votre savoir peut devenir<br>la prochaine formation préférée.</h2></div><button class="btn btn-light" data-go="vendeur">Proposer un contenu <span>→</span></button></section>
+  </section>
+
+  <section id="view-espace" class="view content-view">
+    <div class="page-intro"><p class="eyebrow">VOTRE TABLEAU DE BORD</p><h1>Mon espace</h1><p>Suivez vos achats, votre activité et vos gains de parrainage.</p></div>
+    <div class="stats-grid">
+      <article class="stat-card"><span>Solde disponible</span><strong>12 500 Ar</strong><small>Simulation uniquement</small></article>
+      <article class="stat-card"><span>En attente</span><strong>4 000 Ar</strong><small>Commissions en validation</small></article>
+      <article class="stat-card"><span>Montant réservé</span><strong>0 Ar</strong><small>Aucun retrait exécuté</small></article>
+      <article class="stat-card accent-stat"><span>Mes achats terminés</span><strong id="purchase-count">1</strong><small>Condition vendeur remplie en démo</small></article>
+    </div>
+    <div class="panel referral-panel"><div><p class="eyebrow">VOTRE LIEN UNIQUE</p><h2>Un seul lien. Tous les contenus.</h2><p>Votre code de parrainage personnel fonctionne sur l'ensemble du catalogue.</p></div><div class="copy-row"><code id="referral-link">—</code><button class="btn btn-primary" id="copy-referral">Copier</button></div></div>
+    <div class="panel"><div class="panel-head"><div><p class="eyebrow">ACTIVITÉ</p><h2>Historique de démonstration</h2></div><span class="demo-pill">DONNÉES LOCALES</span></div><div id="activity-list" class="activity-list"></div></div>
+  </section>
+
+  <section id="view-vendeur" class="view content-view">
+    <div class="page-intro"><p class="eyebrow">PARTAGEZ VOTRE EXPERTISE</p><h1>Devenir vendeur</h1><p>Proposez une formation ou une ressource. Chaque proposition reste privée jusqu'à sa validation.</p></div>
+    <div class="seller-layout"><div class="panel seller-rules"><p class="eyebrow">AVANT DE COMMENCER</p><h2>Un espace réservé aux membres actifs.</h2><p>La règle de démonstration exige au moins un achat terminé avant de soumettre un contenu.</p><div class="requirement"><span class="check-icon">✓</span><div><strong id="seller-eligibility">Éligible en mode démo</strong><small>1 achat terminé minimum</small></div></div><p class="fine-print">La vérification réelle devra être effectuée côté serveur, jamais depuis le navigateur.</p></div>
+      <form id="seller-form" class="panel form-panel"><div class="form-title"><p class="eyebrow">NOUVELLE PROPOSITION</p><h2>Présentez votre contenu</h2></div><label>Titre du contenu<input name="title" required minlength="4" maxlength="120" placeholder="Ex. : Maîtriser les bases du marketing digital"></label><div class="form-grid"><label>Catégorie<select name="category" required><option value="Business">Business</option><option value="Numérique">Numérique</option><option value="Design">Design</option><option value="Développement">Développement</option></select></label><label>Prix souhaité (Ar)<input name="price" type="number" min="1000" step="500" required value="15000"></label></div><label>Description<textarea name="description" rows="4" required minlength="20" placeholder="Expliquez les objectifs et les acquis du contenu..."></textarea></label><label>Fichiers de la formation<input id="media-files" name="media" type="file" multiple accept="video/*,.pdf,.doc,.docx,.epub"><small class="field-help">Les durées vidéo et tailles sont lues depuis les fichiers sélectionnés. Aucun paiement ni transfert réel n'est effectué.</small></label><div id="media-summary" class="media-summary">Aucun fichier sélectionné.</div><button class="btn btn-primary btn-wide" type="submit">Envoyer pour modération <span>→</span></button><p id="seller-message" class="form-message" role="status"></p></form></div>
+  </section>
+
+  <section id="view-moderation" class="view content-view">
+    <div class="page-intro"><p class="eyebrow">ESPACE ÉQUIPE</p><h1>Modération des contenus</h1><p>Les propositions privées sont contrôlées avant toute publication publique.</p></div>
+    <div class="notice"><span>ⓘ</span><p>Interface de démonstration : l'accès administrateur et la consultation des fichiers doivent être protégés par une authentification et des permissions côté serveur avant production.</p></div>
+    <div id="moderation-list" class="moderation-list"></div>
+  </section>
+</main>
+<footer><div class="footer-brand">académie<span> numérique</span></div><span>© 2026 — Apprendre, progresser, transmettre.</span><span class="footer-note">Prototype indépendant · Paiements désactivés</span></footer>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/assets/app.js"></script>
+</body>
+</html>
