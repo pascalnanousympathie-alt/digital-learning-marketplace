@@ -46,7 +46,7 @@ export async function prepareCommissionPosting(DB, purchaseId, buyerUserId, paid
   if (typeof paidAt !== "string" || !Number.isFinite(Date.parse(paidAt))) {
     throw new TypeError("Date de comptabilisation invalide.");
   }
-  const purchase = await DB.prepare(\`
+  const purchase = await DB.prepare(`
     SELECT p.id, p.status, p.gross_amount_mga AS grossAmount,
       p.discount_amount_mga AS discountAmount, p.net_paid_mga AS netPaidAmount,
       p.provider_fee_mga AS providerFee, pr.owner_user_id AS sellerUserId,
@@ -60,7 +60,7 @@ export async function prepareCommissionPosting(DB, purchaseId, buyerUserId, paid
     LEFT JOIN referral_attributions ra ON ra.purchase_id = p.id AND ra.buyer_user_id = p.buyer_user_id
     WHERE p.id = ? AND p.buyer_user_id = ?
     LIMIT 1
-  \`).bind(purchaseId, buyerUserId).first();
+  `).bind(purchaseId, buyerUserId).first();
 
   if (!purchase || purchase.status !== "pending") throw new Error("Achat introuvable ou déjà traité.");
   if (![purchase.grossAmount, purchase.discountAmount, purchase.netPaidAmount, purchase.providerFee].every(validMGA) ||
@@ -76,28 +76,28 @@ export async function prepareCommissionPosting(DB, purchaseId, buyerUserId, paid
     adminUserId: purchase.adminUserId
   });
 
-  const clearing = await DB.prepare(\`
+  const clearing = await DB.prepare(`
     SELECT wa.id, wa.status
     FROM wallet_accounts wa JOIN users u ON u.id = wa.user_id
     WHERE u.auth_subject = ? AND wa.currency = 'MGA'
     LIMIT 1
-  \`).bind(CLEARING_AUTH_SUBJECT).first();
+  `).bind(CLEARING_AUTH_SUBJECT).first();
   if (!clearing || clearing.status !== "frozen") {
     throw new Error("Le compte de compensation MGA n'est pas initialisé par la migration requise.");
   }
 
-  const paidCondition = \`EXISTS(
+  const paidCondition = `EXISTS(
     SELECT 1 FROM purchases
     WHERE id = ? AND buyer_user_id = ? AND status = 'paid' AND paid_at = ?
-  )\`;
+  )`;
   const statements = [];
   const beneficiaries = [...new Set(allocations.map(item => item.beneficiaryUserId))];
   for (const userId of beneficiaries) {
     const account = await DB.prepare("SELECT id, status FROM wallet_accounts WHERE user_id = ? AND currency = 'MGA' LIMIT 1").bind(userId).first();
     if (account && account.status !== "active") throw new Error("Un portefeuille bénéficiaire est gelé ou fermé.");
     if (!account) {
-      statements.push(DB.prepare(\`INSERT OR IGNORE INTO wallet_accounts (id, user_id, currency, status)
-        SELECT ?, ?, 'MGA', 'active' WHERE \${paidCondition}\`).bind(
+      statements.push(DB.prepare(`INSERT OR IGNORE INTO wallet_accounts (id, user_id, currency, status)
+        SELECT ?, ?, 'MGA', 'active' WHERE ${paidCondition}`).bind(
         crypto.randomUUID(), userId, purchaseId, buyerUserId, paidAt
       ));
     }
@@ -105,37 +105,37 @@ export async function prepareCommissionPosting(DB, purchaseId, buyerUserId, paid
 
   for (const allocation of allocations) {
     const transactionId = crypto.randomUUID();
-    const idempotencyKey = \`purchase-commission:\${purchaseId}:\${allocation.beneficiaryRole}:\${allocation.beneficiaryUserId}\`;
+    const idempotencyKey = `purchase-commission:${purchaseId}:${allocation.beneficiaryRole}:${allocation.beneficiaryUserId}`;
     statements.push(
-      DB.prepare(\`INSERT INTO commission_ledger (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status)
-        SELECT ?, ?, ?, ?, ?, 'available' WHERE \${paidCondition}\`).bind(
+      DB.prepare(`INSERT INTO commission_ledger (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status)
+        SELECT ?, ?, ?, ?, ?, 'available' WHERE ${paidCondition}`).bind(
         crypto.randomUUID(), purchaseId, allocation.beneficiaryUserId, allocation.beneficiaryRole,
         allocation.amountMGA, purchaseId, buyerUserId, paidAt
       ),
-      DB.prepare(\`INSERT INTO wallet_transactions (id, idempotency_key, currency, transaction_type, status, reference_type, reference_id)
-        SELECT ?, ?, 'MGA', 'purchase_commission', 'pending', 'purchase', ? WHERE \${paidCondition}\`).bind(
+      DB.prepare(`INSERT INTO wallet_transactions (id, idempotency_key, currency, transaction_type, status, reference_type, reference_id)
+        SELECT ?, ?, 'MGA', 'purchase_commission', 'pending', 'purchase', ? WHERE ${paidCondition}`).bind(
         transactionId, idempotencyKey, purchaseId, purchaseId, buyerUserId, paidAt
       ),
-      DB.prepare(\`INSERT INTO wallet_ledger_entries (id, transaction_id, account_id, direction, amount_minor, currency)
+      DB.prepare(`INSERT INTO wallet_ledger_entries (id, transaction_id, account_id, direction, amount_minor, currency)
         SELECT ?, ?, id, 'debit', ?, 'MGA' FROM wallet_accounts
-        WHERE user_id = ? AND currency = 'MGA' AND status = 'frozen' AND \${paidCondition} LIMIT 1\`).bind(
+        WHERE user_id = ? AND currency = 'MGA' AND status = 'frozen' AND ${paidCondition} LIMIT 1`).bind(
         crypto.randomUUID(), transactionId, allocation.amountMGA, CLEARING_USER_ID, purchaseId, buyerUserId, paidAt
       ),
-      DB.prepare(\`INSERT INTO wallet_ledger_entries (id, transaction_id, account_id, direction, amount_minor, currency)
+      DB.prepare(`INSERT INTO wallet_ledger_entries (id, transaction_id, account_id, direction, amount_minor, currency)
         SELECT ?, ?, id, 'credit', ?, 'MGA' FROM wallet_accounts
-        WHERE user_id = ? AND currency = 'MGA' AND status = 'active' AND \${paidCondition} LIMIT 1\`).bind(
+        WHERE user_id = ? AND currency = 'MGA' AND status = 'active' AND ${paidCondition} LIMIT 1`).bind(
         crypto.randomUUID(), transactionId, allocation.amountMGA, allocation.beneficiaryUserId, purchaseId, buyerUserId, paidAt
       ),
-      DB.prepare(\`UPDATE wallet_transactions SET status = 'posted', posted_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND status = 'pending' AND \${paidCondition}\`).bind(
+      DB.prepare(`UPDATE wallet_transactions SET status = 'posted', posted_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND status = 'pending' AND ${paidCondition}`).bind(
         transactionId, purchaseId, buyerUserId, paidAt
       )
     );
   }
 
   statements.push(
-    DB.prepare(\`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json)
-      SELECT ?, ?, 'purchase_commissions_posted', 'purchase', ?, ? WHERE \${paidCondition}\`).bind(
+    DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json)
+      SELECT ?, ?, 'purchase_commissions_posted', 'purchase', ?, ? WHERE ${paidCondition}`).bind(
       crypto.randomUUID(), buyerUserId, purchaseId, JSON.stringify({ allocations }), purchaseId, buyerUserId, paidAt
     )
   );
