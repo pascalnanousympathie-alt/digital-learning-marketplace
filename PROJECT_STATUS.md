@@ -196,3 +196,9 @@
 - It refuses reserved commissions and insufficient unreserved MGA; migration `0006` adds a database-level active-wallet no-overdraft trigger and a unique `reversal_of` index for concurrency/idempotence. The route explicitly reports `externalRefund: false`: no on-chain refund or external transfer is sent.
 - Added six route regression tests for admin RBAC, insufficient funds, reserved commissions, idempotence and reason validation. Not CI-verified; no remote migration applied.
 - Payment expiry safety: confirmation now reads the mined block timestamp. An exact matching transfer is not discarded solely because confirmations arrive after quote expiry; late confirmations are marked in the audit and surfaced to the member. The UI prevents starting a new transfer from an expired quote. Regression cases were added; CI still pending.
+
+## Validation evidence for latest increment
+- JavaScript syntax parsing: **15/15 changed application/API/test files PASS** using the V8 parser after removing ESM import/export wrappers; this checks syntax only, not runtime behavior.
+- Commission split equivalence: **6/6 cases PASS** against the existing `computeCommissionSplit` domain rule, including no affiliate, seller-as-affiliate, admin-owned content and admin-owner referral.
+- SQLite: migration `0006` SQL parsed and seeded its clearing identity/account in an isolated schema; a separate ledger invariant simulation passed balanced credit/reversal, no-overdraft and reserved-balance checks. This is not a full Cloudflare D1 migration or integration run.
+- Full `npm test` and `npm run build` remain unverified for the latest branch head because GitHub Actions has no run/status for the new commits and the available execution environment could not clone GitHub (DNS failure). Earlier 68/68 + build evidence applies only to the older checkpoint.
