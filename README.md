@@ -59,12 +59,12 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - `POST /api/checkout` crée une commande en attente et une cotation MGA vers Binance-Peg BSC-USD sur BNB Smart Chain (chain ID 56, contrat `0x55d398326f99059fF775485246999027B3197955`, 18 décimales). Taux `MGA_PER_USDT`, adresse de réception `BSC_PAYMENT_WALLET`; cotation valide 15 minutes.
 - Migration `0005_bsc_crypto_payments.sql` à appliquer après revue D1. Les routes webhook mobile money sont désactivées.
 - `POST /api/crypto/confirm` vérifie le reçu BSC, le contrat, l’expéditeur, le destinataire, le montant BEP-20 exact et 12 confirmations avant de marquer l’achat payé. Le frontend inclut Connect Wallet EIP-1193 et le changement vers BNB Chain.
-- Le flux d’achat du catalogue et l’envoi BEP-20 ne sont pas encore reliés; aucune transaction réelle ni déploiement.
+- Le catalogue est maintenant relié au devis BNB, à l'envoi BEP-20 après clic explicite et approbation dans le wallet, puis à la confirmation on-chain manuelle. Ce parcours n'est pas encore CI-verified; le feature flag reste désactivé et aucune transaction réelle ni déploiement n'a eu lieu.
 
 
 ### Public product detail
 - `GET /api/products/:id` returns only approved products and approved media metadata; private R2 object keys are never exposed.
-- The catalogue's **Découvrir** action opens a product detail dialog. BNB purchase initiation remains visibly disabled until integration tests pass and the checkout feature flag is explicitly enabled.
+- The catalogue's **Découvrir** action opens a product detail dialog. The dialog can request a BNB quote, prepare an explicit wallet transfer and submit the transaction hash for server confirmation. The API still rejects checkout unless `BSC_CHECKOUT_ENABLED` is exactly `true`; no transfer is initiated automatically.
 
 ### Commissions et wallet — préparation backend non activée
 - La répartition serveur reprend les règles testées du domaine: vendeur/affilié/admin 50/25/25, 50/50 sans affilié, 50/50 si le vendeur est son propre affilié, et 50/50 affilié/admin pour un contenu appartenant à un admin.
