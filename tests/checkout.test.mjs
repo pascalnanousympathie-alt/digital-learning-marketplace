@@ -89,6 +89,6 @@ test("crypto checkout remains disabled unless the explicit feature flag is true"
   const response = await run({ db: DB, checkoutEnabled: "false" });
   assert.equal(response.status, 503);
   assert.equal(DB.statements.length, 0);
-  const defaultResponse = await run({ db: makeDb(), checkoutEnabled: undefined });
+  const defaultResponse = await run({ db: makeDb(), checkoutEnabled: null });
   assert.equal(defaultResponse.status, 503);
 });
