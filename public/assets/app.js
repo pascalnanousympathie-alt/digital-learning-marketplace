@@ -122,7 +122,7 @@ async function openProductDetail(product) {
       detail = payload.product;
     }
     const media = Array.isArray(detail.media) ? detail.media : [];
-    const stats = detail.stats || getContentStats(media);
+    const stats = detail.stats || getContentStats(media.map(file => ({ type:file.type, durationSeconds:file.durationSeconds, bytes:file.byteSize ?? file.bytes ?? 0 })));
     const mediaList = media.length ? media.map(file =>
       '<li><span>' + escapeHtml(file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : "Document") +
       '</span><strong>' + escapeHtml(file.filename || "Fichier") + '</strong><small>' + formatBytes(file.byteSize ?? file.bytes ?? 0) +
