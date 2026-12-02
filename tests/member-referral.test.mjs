@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { onRequestGet } from "../functions/api/me.js";
+
+const clientId = "marketplace-member-test.apps.googleusercontent.com";
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: "jwk" }), kid: "member-key", use: "sig", alg: "RS256" };
+const originalFetch = globalThis.fetch;
+function token() {
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const input = encode({ alg: "RS256", typ: "JWT", kid: "member-key" }) + "." + encode({
+    iss: "https://accounts.google.com", aud: clientId, sub: "member-subject",
+    email: "member@example.test", email_verified: true, name: "Member",
+    iat: now, exp: now + 3600
+  });
+  return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
+}
+function makeDb(existingCode = null) {
+  let savedCode = existingCode;
+  const writes = [];
+  return {
+    writes,
+    prepare(sql) {
+      return {
+        args: [],
+        bind(...args) { this.args = args; return this; },
+        async run() {
+          if (sql.includes("INSERT INTO users")) return { meta: { changes: 1 } };
+          if (sql.includes("INSERT OR IGNORE INTO referral_codes")) {
+            writes.push(this.args);
+            if (!savedCode) savedCode = this.args[1];
+            return { meta: { changes: savedCode === this.args[1] ? 1 : 0 } };
+          }
+          return { meta: { changes: 1 } };
+        },
+        async first() {
+          if (sql.includes("FROM users")) return { id: "member-1", displayName: "Member", role: "member", kycStatus: "not_started" };
+          if (sql.includes("FROM referral_codes")) return savedCode ? { code: savedCode } : null;
+          return null;
+        }
+      };
+    }
+  };
+}
+async function call(DB) {
+  globalThis.fetch = async url => {
+    assert.equal(url, "https://www.googleapis.com/oauth2/v3/certs");
+    return new Response(JSON.stringify({ keys: [jwk] }), { headers: { "cache-control": "public, max-age=300" } });
+  };
+  try {
+    return await onRequestGet({
+      request: new Request("https://marketplace.test/api/me", { headers: { authorization: "Bearer " + token() } }),
+      env: { DB, GOOGLE_CLIENT_ID: clientId }
+    });
+  } finally { globalThis.fetch = originalFetch; }
+}
+
+test("member endpoint provisions and returns a unique referral code", async () => {
+  const DB = makeDb();
+  const response = await call(DB);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.match(body.user.referralCode, /^[A-F0-9]{12}$/);
+  assert.equal(DB.writes.length, 1);
+});
+
+test("member endpoint reuses an existing referral code without creating another", async () => {
+  const DB = makeDb("MADA2026");
+  const response = await call(DB);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).user.referralCode, "MADA2026");
+  assert.equal(DB.writes.length, 0);
+});
