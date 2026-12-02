@@ -16,6 +16,12 @@ function topicAddress(topic) { return typeof topic === "string" && /^0x[0-9a-f]{
 export async function onRequestPost({ request, env }) {
   let user;
   try { user = await authenticateRequest(request, env); } catch (error) { return authErrorResponse(error); }
+  if (env.BSC_CHECKOUT_ENABLED !== "true") {
+    return Response.json({ error: "La confirmation des paiements BNB est désactivée sur cet environnement." }, {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+    });
+  }
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) return Response.json({error:"Content-Type application/json requis."},{status:415});
   let body;
   try { const raw=await request.text(); if(new TextEncoder().encode(raw).byteLength>4096)return Response.json({error:"Requête trop volumineuse."},{status:413}); body=JSON.parse(raw); }
