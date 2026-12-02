@@ -42,7 +42,8 @@ export async function onRequestPost({ request, env }) {
     const minedBlock=await rpc(rpcUrl,"eth_getBlockByNumber",[receipt.blockNumber,false]);
     if(!minedBlock||typeof minedBlock.timestamp!=="string"||!/^0x[0-9a-f]+$/i.test(minedBlock.timestamp))return Response.json({error:"Horodatage du bloc indisponible."},{status:503});
     const minedAt=Number(BigInt(minedBlock.timestamp)*1000n);
-    if(!Number.isFinite(minedAt)||minedAt>Date.parse(attempt.expiresAt))return Response.json({error:"La transaction a été minée après l'expiration de la cotation."},{status:409});
+    if(!Number.isFinite(minedAt))return Response.json({error:"Horodatage du bloc invalide."},{status:503});
+    const latePayment=minedAt>Date.parse(attempt.expiresAt);
     if(receipt.blockHash&&minedBlock.hash&&receipt.blockHash.toLowerCase()!==minedBlock.hash.toLowerCase())return Response.json({error:"Bloc de reçu incohérent."},{status:422});
     const sender=body.walletAddress.toLowerCase(), recipient=attempt.recipient.toLowerCase(), contract=attempt.tokenContract.toLowerCase(), expected=BigInt(attempt.expectedAmount);
     const matching=(receipt.logs||[]).filter(log=>log.address?.toLowerCase()===contract&&log.topics?.[0]?.toLowerCase()===TRANSFER_TOPIC&&topicAddress(log.topics?.[1])===sender&&topicAddress(log.topics?.[2])===recipient&&typeof log.data==="string"&&/^0x[0-9a-f]+$/i.test(log.data)&&BigInt(log.data)===expected);
@@ -55,10 +56,10 @@ export async function onRequestPost({ request, env }) {
     const results=await env.DB.batch([
       env.DB.prepare(`UPDATE crypto_payment_attempts SET status='paid',transaction_hash=?,updated_at=? WHERE id=? AND status='pending' AND transaction_hash IS NULL AND expires_at>? AND EXISTS(SELECT 1 FROM purchases WHERE id=? AND status='pending' AND buyer_user_id=?)`).bind(receiptHash,now,attempt.id,now,attempt.purchaseId,user.id),
       env.DB.prepare(`UPDATE purchases SET status='paid',paid_at=? WHERE id=? AND buyer_user_id=? AND status='pending' AND EXISTS(SELECT 1 FROM crypto_payment_attempts WHERE id=? AND status='paid' AND transaction_hash=?)`).bind(now,attempt.purchaseId,user.id,attempt.id,receiptHash),
-      env.DB.prepare(`INSERT INTO audit_log(id,actor_user_id,action,resource_type,resource_id,metadata_json) SELECT ?,?,'crypto_payment_confirmed','purchase',?,? WHERE EXISTS(SELECT 1 FROM purchases WHERE id=? AND status='paid' AND paid_at=?)`).bind(crypto.randomUUID(),user.id,attempt.purchaseId,JSON.stringify({chainId:56,transactionHash:receiptHash,confirmations}),attempt.purchaseId,now),
+      env.DB.prepare(`INSERT INTO audit_log(id,actor_user_id,action,resource_type,resource_id,metadata_json) SELECT ?,?,'crypto_payment_confirmed','purchase',?,? WHERE EXISTS(SELECT 1 FROM purchases WHERE id=? AND status='paid' AND paid_at=?)`).bind(crypto.randomUUID(),user.id,attempt.purchaseId,JSON.stringify({chainId:56,transactionHash:receiptHash,confirmations,latePayment}),attempt.purchaseId,now),
       ...commission.statements
     ]);
     if(!results?.[0]?.meta?.changes||!results?.[1]?.meta?.changes)return Response.json({error:"Paiement déjà traité ou cotation expirée; contactez le support si les fonds ont été transférés."},{status:409});
-    return Response.json({status:"paid",confirmations,transactionHash:receiptHash},{headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+    return Response.json({status:"paid",confirmations,transactionHash:receiptHash,latePayment},{headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
   } catch { return Response.json({error:"Vérification blockchain momentanément indisponible."},{status:503,headers:{"Cache-Control":"no-store"}}); }
 }
