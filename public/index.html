@@ -54,10 +54,11 @@
       <article class="stat-card"><span>Solde disponible</span><strong>12 500 Ar</strong><small>Simulation uniquement</small></article>
       <article class="stat-card"><span>En attente</span><strong>4 000 Ar</strong><small>Commissions en validation</small></article>
       <article class="stat-card"><span>Montant réservé</span><strong>0 Ar</strong><small>Aucun retrait exécuté</small></article>
-      <article class="stat-card accent-stat"><span>Mes achats terminés</span><strong id="purchase-count">1</strong><small>Condition vendeur remplie en démo</small></article>
+      <article class="stat-card accent-stat"><span>Mes achats terminés</span><strong id="purchase-count">—</strong><small>Achats confirmés et payés</small></article>
     </div>
+    <section class="panel purchased-library"><div class="panel-head"><div><p class="eyebrow">VOTRE BIBLIOTHÈQUE</p><h2>Mes contenus débloqués</h2><p class="section-subtitle">Consultez vos achats payés et téléchargez les fichiers autorisés.</p></div><button class="btn-small" id="refresh-purchases" type="button">Actualiser</button></div><div id="purchased-list" class="purchased-list"><div class="empty-state">Connectez-vous pour charger vos achats.</div></div></section>
     <div class="panel referral-panel"><div><p class="eyebrow">VOTRE LIEN UNIQUE</p><h2>Un seul lien. Tous les contenus.</h2><p>Votre code de parrainage personnel fonctionne sur l'ensemble du catalogue.</p></div><div class="copy-row"><code id="referral-link">—</code><button class="btn btn-primary" id="copy-referral">Copier</button></div></div>
-    <div class="panel"><div class="panel-head"><div><p class="eyebrow">ACTIVITÉ</p><h2>Historique de démonstration</h2></div><span class="demo-pill">DONNÉES LOCALES</span></div><div id="activity-list" class="activity-list"></div></div>
+    <div class="panel"><div class="panel-head"><div><p class="eyebrow">ACTIVITÉ</p><h2>Historique du compte</h2></div></div><div id="activity-list" class="activity-list"></div></div>
   </section>
 
   <section id="view-vendeur" class="view content-view">
@@ -74,8 +75,8 @@
 </main>
 <footer><div class="footer-brand">académie<span> numérique</span></div><span>© 2026 — Apprendre, progresser, transmettre.</span><span class="footer-note">Prototype indépendant · Paiements désactivés</span></footer>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<dialog id="media-preview-dialog" class="media-preview-dialog" aria-label="Aperçu du fichier soumis">
-  <div class="media-preview-header"><strong>Aperçu sécurisé — fichier en attente</strong><button id="media-preview-close" class="btn-small" type="button">Fermer</button></div>
+<dialog id="media-preview-dialog" class="media-preview-dialog" aria-label="Lecteur de contenu sécurisé">
+  <div class="media-preview-header"><strong id="media-preview-title">Aperçu sécurisé</strong><button id="media-preview-close" class="btn-small" type="button">Fermer</button></div>
   <div class="media-preview-content"></div>
 </dialog>
 <script async src="https://accounts.google.com/gsi/client"></script>

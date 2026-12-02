@@ -128,3 +128,9 @@
 - En cas d'échec après création, l'ID du transfert et les fichiers sélectionnés restent en mémoire de page; une nouvelle soumission reprend les blocs manquants sans créer de produit doublon. Un rechargement de page n'est pas encore pris en charge comme reprise automatique.
 - Tests ciblés multipart: 9 cas couvrant création, fichier >25 MiB, adaptation gros fichiers, signature, reprise, finalisation, annulation, authentification, MIME, propriété, statut produit, quota et rollback D1/R2. La suite complète et le build restent à confirmer.
 - Runtime BLOCKED jusqu'à application de la migration 0003 et configuration des bindings privés Cloudflare `DB` et `MEDIA_BUCKET`, OAuth et Pages Functions. Aucun déploiement n'a été réalisé.
+
+## 2026-12-02 — Bibliothèque des achats débloqués
+- Ajout de `GET /api/me/purchases`: liste privée des achats payés du membre, regroupés par produit, avec uniquement les médias approuvés.
+- Ajout de `GET /api/purchases/:purchaseId/media/:mediaId`: vérification serveur du propriétaire de l'achat, statut `paid`, statut `approved` du produit et du média, type MIME et stockage R2 privé. Réponse inline pour consultation et `?download=1` pour téléchargement.
+- Espace membre: compteur réel d'achats payés, bibliothèque, lecteur PDF/vidéo et téléchargement.
+- Limitation restante: aucun webhook/provider de paiement ne crée ou ne confirme encore le statut `paid`; la bibliothèque ne se débloquera qu'après une confirmation fiable enregistrée côté serveur. Paiements toujours désactivés; aucun déploiement réalisé.

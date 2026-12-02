@@ -93,17 +93,35 @@ function renderProducts() {
       </div></article>`;
   }).join("") : '<div class="empty-state">Aucun contenu ne correspond à votre recherche.</div>';
 }
-function renderSpace() {
-  document.querySelector("#purchase-count").textContent = "—";
+async function renderSpace() {
   document.querySelector("#referral-link").textContent = member.referralCode
     ? buildReferralUrl(location.origin, member.referralCode)
     : "Disponible après configuration du compte";
-  document.querySelector("#activity-list").innerHTML = [
-    ["Authentification Google", currentUser ? "Connecté" : "En attente"],
-    ["Historique des achats", "API commandes à implémenter"],
-    ["Portefeuille et retraits", "Désactivés"]
-  ].map(item => `<div class="activity-item"><strong>${escapeHtml(item[0])}</strong><span>${escapeHtml(item[1])}</span></div>`).join("");
+  const activity = document.querySelector("#activity-list");
+  const list = document.querySelector("#purchased-list");
+  if (!currentUser || !idToken) {
+    document.querySelector("#purchase-count").textContent = "—";
+    list.innerHTML = '<div class="empty-state">Connectez-vous pour accéder à votre bibliothèque personnelle.</div>';
+    activity.innerHTML = '<div class="activity-item"><strong>Authentification Google</strong><span>En attente</span></div>';
+    return;
+  }
+  list.innerHTML = '<div class="empty-state">Chargement de vos achats confirmés…</div>';
+  try {
+    const { items = [] } = await api("/api/me/purchases");
+    document.querySelector("#purchase-count").textContent = String(items.length);
+    list.innerHTML = items.length ? items.map(item => `<article class="purchased-item"><div class="purchased-item-head"><div><span class="purchased-category">${escapeHtml(item.category)}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description || "")}</p></div><span class="paid-pill">PAYÉ · DÉBLOQUÉ</span></div><div class="purchased-files">${item.media.length ? item.media.map(file => `<div class="purchased-file"><span><strong>${file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : "Document"}</strong> · ${escapeHtml(file.filename)} · ${formatBytes(file.byteSize)}</span><div><button class="btn-small purchased-view" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-mime="${escapeHtml(file.mimeType)}" data-filename="${escapeHtml(file.filename)}">Consulter</button><button class="btn-small purchased-download" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-filename="${escapeHtml(file.filename)}">Télécharger</button></div></div>`).join("") : '<span class="moderation-meta">Votre achat est confirmé. Les fichiers seront disponibles dès validation du contenu.</span>'}</div></article>`).join("") : '<div class="empty-state">Aucun achat payé pour le moment. Vos contenus débloqués apparaîtront ici après confirmation du paiement.</div>';
+    activity.innerHTML = [
+      ["Authentification Google", "Connecté"],
+      ["Bibliothèque personnelle", `${items.length} achat(s) payé(s)`],
+      ["Portefeuille et retraits", "Désactivés"]
+    ].map(item => `<div class="activity-item"><strong>${escapeHtml(item[0])}</strong><span>${escapeHtml(item[1])}</span></div>`).join("");
+  } catch (error) {
+    document.querySelector("#purchase-count").textContent = "—";
+    list.innerHTML = `<div class="empty-state">${escapeHtml(error.message)} <button class="btn-small" id="retry-purchases" type="button">Réessayer</button></div>`;
+    activity.innerHTML = '<div class="activity-item"><strong>Bibliothèque personnelle</strong><span>Indisponible</span></div>';
+  }
 }
+
 function renderEligibility() {
   const eligible = Boolean(currentUser);
   document.querySelector("#seller-eligibility").textContent = eligible ? "Connecté — éligibilité vérifiée au serveur" : "Connectez-vous avec Google";
@@ -331,6 +349,58 @@ function closeMediaPreview() {
   if (activePreviewUrl) URL.revokeObjectURL(activePreviewUrl);
   activePreviewUrl = null;
 }
+
+async function openPurchasedMedia(button, download = false) {
+  const purchaseId = button.dataset.purchase;
+  const mediaId = button.dataset.media;
+  if (!purchaseId || !mediaId) return;
+  button.disabled = true;
+  try {
+    const url = `/api/purchases/${encodeURIComponent(purchaseId)}/media/${encodeURIComponent(mediaId)}${download ? "?download=1" : ""}`;
+    const response = await fetch(url, { headers: authHeaders() });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.error || `Accès refusé (${response.status}).`);
+    }
+    const blob = await response.blob();
+    const filename = button.dataset.filename || "contenu";
+    if (download) {
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl; anchor.download = filename; document.body.append(anchor); anchor.click(); anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      notify("Téléchargement préparé.");
+      return;
+    }
+    const mimeType = button.dataset.mime;
+    if (!["application/pdf", "video/mp4", "video/webm"].includes(mimeType) || blob.type !== mimeType) throw new Error("Format de fichier non autorisé.");
+    closeMediaPreview();
+    activePreviewUrl = URL.createObjectURL(blob);
+    const dialog = document.querySelector("#media-preview-dialog");
+    dialog.querySelector("#media-preview-title").textContent = filename;
+    const content = dialog.querySelector(".media-preview-content");
+    content.replaceChildren();
+    if (mimeType === "application/pdf") {
+      const frame = document.createElement("iframe"); frame.src = activePreviewUrl; frame.title = filename; content.append(frame);
+    } else {
+      const video = document.createElement("video"); video.src = activePreviewUrl; video.controls = true; video.playsInline = true; content.append(video);
+    }
+    dialog.showModal();
+  } catch (error) { notify(error.message); }
+  finally { button.disabled = false; }
+}
+
+document.querySelector("#purchased-list").addEventListener("click", async event => {
+  const view = event.target.closest(".purchased-view");
+  const download = event.target.closest(".purchased-download");
+  if (view) await openPurchasedMedia(view, false);
+  else if (download) await openPurchasedMedia(download, true);
+});
+document.querySelector("#refresh-purchases").addEventListener("click", renderSpace);
+document.querySelector("#purchased-list").addEventListener("click", event => {
+  if (event.target.closest("#retry-purchases")) renderSpace();
+});
+
 document.querySelector("#media-preview-close").addEventListener("click", closeMediaPreview);
 document.querySelector("#media-preview-dialog").addEventListener("click", event => {
   if (event.target === event.currentTarget) closeMediaPreview();

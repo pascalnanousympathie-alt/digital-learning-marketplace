@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { onRequestGet as listPurchases } from "../functions/api/me/purchases.js";
+import { onRequestGet as readPurchasedMedia } from "../functions/api/purchases/[id]/media/[mediaId].js";
+
+const clientId = "marketplace-test.apps.googleusercontent.com";
+const purchaseId = "11111111-1111-4111-8111-111111111111";
+const mediaId = "22222222-2222-4222-8222-222222222222";
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: "jwk" }), kid: "library-key", use: "sig", alg: "RS256" };
+const originalFetch = globalThis.fetch;
+function makeToken() {
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const input = `${encode({ alg: "RS256", typ: "JWT", kid: "library-key" })}.${encode({ iss: "https://accounts.google.com", aud: clientId, sub: "buyer-subject", email: "buyer@example.test", email_verified: true, iat: Math.floor(Date.now()/1000), exp: Math.floor(Date.now()/1000)+3600 })}`;
+  return `${input}.${sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url")}`;
+}
+async function withKeys(fn) {
+  globalThis.fetch = async url => {
+    assert.equal(url, "https://www.googleapis.com/oauth2/v3/certs");
+    return new Response(JSON.stringify({ keys: [jwk] }), { headers: { "cache-control": "public, max-age=300" } });
+  };
+  try { await fn(); } finally { globalThis.fetch = originalFetch; }
+}
+function request(path, auth = true) {
+  return new Request(`https://marketplace.test${path}`, { headers: auth ? { authorization: `Bearer ${makeToken()}` } : {} });
+}
+function makeDb({ rows = [], media = null } = {}) {
+  const sqls = [];
+  return { sqls, prepare(sql) { sqls.push(sql); return { sql, args: [], bind(...args) { this.args = args; return this; }, async run() { return { meta: { changes: 1 } }; }, async all() { return { results: rows }; }, async first() {
+    if (sql.includes("FROM users")) return { id: "buyer-1", displayName: "Buyer", role: "member", kycStatus: "not_started" };
+    if (sql.includes("FROM purchases p")) return media;
+    return null;
+  } }; } };
+}
+
+test("member library lists only paid purchase rows and groups files by purchase", () => withKeys(async () => {
+  const DB = makeDb({ rows: [
+    { purchaseId, productId: "product-1", paidAt: "2026-12-01", title: "Formation A", description: "Cours", category: "Business", mediaId, mediaType: "pdf", filename: "cours.pdf", mimeType: "application/pdf", byteSize: 1024 },
+    { purchaseId, productId: "product-1", paidAt: "2026-12-01", title: "Formation A", description: "Cours", category: "Business", mediaId: "33333333-3333-4333-8333-333333333333", mediaType: "video", filename: "cours.mp4", mimeType: "video/mp4", byteSize: 2048 }
+  ] });
+  const response = await listPurchases({ request: request("/api/me/purchases"), env: { DB, GOOGLE_CLIENT_ID: clientId } });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.items.length, 1);
+  assert.equal(body.items[0].media.length, 2);
+  const listQuery = DB.sqls.find(sql => sql.includes("FROM purchases p"));
+  assert.match(listQuery, /p\.status = 'paid'/);
+  assert.match(listQuery, /m\.review_status = 'approved'/);
+}));
+
+test("purchase library requires authentication", () => withKeys(async () => {
+  const response = await listPurchases({ request: request("/api/me/purchases", false), env: { DB: makeDb(), GOOGLE_CLIENT_ID: clientId } });
+  assert.equal(response.status, 401);
+}));
+
+test("buyer can stream a paid approved PDF inline", () => withKeys(async () => {
+  const DB = makeDb({ media: { objectKey: "products/p1/file.pdf", filename: "cours.pdf", mimeType: "application/pdf" } });
+  const MEDIA_BUCKET = { async get(key) { assert.equal(key, "products/p1/file.pdf"); return { body: new Response("%PDF-1.7 test").body, size: 13 }; } };
+  const response = await readPurchasedMedia({ request: request(`/api/purchases/${purchaseId}/media/${mediaId}`), env: { DB, MEDIA_BUCKET, GOOGLE_CLIENT_ID: clientId }, params: { id: purchaseId, mediaId } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/pdf");
+  assert.match(response.headers.get("content-disposition"), /^inline;/);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.equal(await response.text(), "%PDF-1.7 test");
+}));
+
+test("paid buyer can request attachment download", () => withKeys(async () => {
+  const DB = makeDb({ media: { objectKey: "products/p1/file.pdf", filename: "cours.pdf", mimeType: "application/pdf" } });
+  const MEDIA_BUCKET = { async get() { return { body: new Response("pdf").body, size: 3 }; } };
+  const response = await readPurchasedMedia({ request: request(`/api/purchases/${purchaseId}/media/${mediaId}?download=1`), env: { DB, MEDIA_BUCKET, GOOGLE_CLIENT_ID: clientId }, params: { id: purchaseId, mediaId } });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-disposition"), /^attachment;/);
+}));
+
+test("unpaid, refunded, wrong-owner or unapproved media is not streamed", () => withKeys(async () => {
+  const DB = makeDb({ media: null });
+  const MEDIA_BUCKET = { async get() { assert.fail("private object must not be read"); } };
+  const response = await readPurchasedMedia({ request: request(`/api/purchases/${purchaseId}/media/${mediaId}`), env: { DB, MEDIA_BUCKET, GOOGLE_CLIENT_ID: clientId }, params: { id: purchaseId, mediaId } });
+  assert.equal(response.status, 404);
+  const accessQuery = DB.sqls.find(sql => sql.includes("FROM purchases p"));
+  assert.match(accessQuery, /p\.buyer_user_id = \?/);
+  assert.match(accessQuery, /p\.status = 'paid'/);
+  assert.match(accessQuery, /pr\.status = 'approved'/);
+  assert.match(accessQuery, /m\.review_status = 'approved'/);
+}));
+
+test("invalid IDs and unsafe file metadata are rejected", () => withKeys(async () => {
+  const badId = await readPurchasedMedia({ request: request("/api/purchases/no/media/no"), env: { DB: makeDb(), MEDIA_BUCKET: {}, GOOGLE_CLIENT_ID: clientId }, params: { id: "no", mediaId: "no" } });
+  assert.equal(badId.status, 400);
+  const DB = makeDb({ media: { objectKey: "products/p1/file.html", filename: "file.html", mimeType: "text/html" } });
+  const response = await readPurchasedMedia({ request: request(`/api/purchases/${purchaseId}/media/${mediaId}`), env: { DB, MEDIA_BUCKET: { async get() { assert.fail("unsafe object must not be read"); } }, GOOGLE_CLIENT_ID: clientId }, params: { id: purchaseId, mediaId } });
+  assert.equal(response.status, 415);
+}));
