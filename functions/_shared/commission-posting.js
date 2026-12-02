@@ -17,7 +17,7 @@ export function calculatePurchaseCommissions({ netPaidMGA, sellerUserId, sellerR
   };
 
   if (sellerRole === "admin") {
-    const affiliate = affiliateUserId && affiliateUserId !== sellerUserId ? Math.floor(net / 2) : 0;
+    const affiliate = affiliateUserId ? Math.floor(net / 2) : 0;
     add(affiliateUserId, "affiliate", affiliate);
     add(sellerUserId, "admin", net - affiliate);
   } else if (affiliateUserId === sellerUserId) {
