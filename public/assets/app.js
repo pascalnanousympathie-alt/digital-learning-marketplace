@@ -336,7 +336,7 @@ async function confirmProductPayment() {
       checkoutIdempotencyKeys.delete(state.productId);
       if (checkoutState === state) renderProductCheckoutPanel();
       renderSpace();
-      notify("Paiement confirmé. Le contenu est débloqué dans votre bibliothèque.");
+      notify(result.latePayment ? "Paiement exact confirmé après expiration du devis; signalé dans le journal d’audit." : "Paiement confirmé. Le contenu est débloqué dans votre bibliothèque.");
     }
   } catch (error) {
     notify(error.message);
