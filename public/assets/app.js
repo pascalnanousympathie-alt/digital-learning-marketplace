@@ -1,4 +1,4 @@
-import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, isPublicProduct, buildReferralUrl, normalizeCatalogueItem } from "./domain.js";
+import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, isPublicProduct, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "./domain.js";
 
 const seedProducts = [
   { id:"p1", ownerType:"seller", seller:"Miora Andria", category:"Business", title:"Lancer son activité en ligne", description:"Les fondamentaux pour structurer une offre, trouver ses premiers clients et vendre avec méthode.", price:29000, rating:"4,9", media:[{type:"video",durationSeconds:2100,bytes:184000000},{type:"video",durationSeconds:1560,bytes:142000000},{type:"pdf",bytes:4200000},{type:"document",bytes:1800000}], status:"approved", icon:"↗", cover:"cover-1" },
@@ -25,7 +25,13 @@ let uploadedPendingFiles = new Set();
 let pendingMultipartIds = new Map();
 let sellerSubmissionBusy = false;
 let connectedWalletAddress = null;
+let activeProduct = null;
+let checkoutState = null;
+let productDetailRequestId = 0;
+const checkoutIdempotencyKeys = new Map();
+const referralCodeFromUrl = new URLSearchParams(location.search).get("ref") || "";
 const BSC_CHAIN_ID = "0x38";
+const BSC_USDT_CONTRACT = "0x55d398326f99059fF775485246999027B3197955";
 const BSC_CHAIN_PARAMS = { chainId:BSC_CHAIN_ID, chainName:"BNB Smart Chain", nativeCurrency:{name:"BNB",symbol:"BNB",decimals:18}, rpcUrls:["https://bsc-dataseed.bnbchain.org"], blockExplorerUrls:["https://bscscan.com"] };
 
 function authHeaders() { return idToken ? { Authorization: `Bearer ${idToken}` } : {}; }
@@ -106,6 +112,9 @@ function renderProducts() {
   }).join("") : '<div class="empty-state">Aucun contenu ne correspond à votre recherche.</div>';
 }
 async function openProductDetail(product) {
+  const requestId = ++productDetailRequestId;
+  if (activeProduct?.id !== product.id) checkoutState = null;
+  activeProduct = product;
   const dialog = document.querySelector("#product-detail-dialog");
   const content = dialog.querySelector(".product-detail-content");
   const title = dialog.querySelector("#product-detail-title");
@@ -118,9 +127,11 @@ async function openProductDetail(product) {
     if (product.source === "api") {
       const response = await fetch("/api/products/" + encodeURIComponent(product.id), { headers: { Accept:"application/json" } });
       const payload = await response.json().catch(() => ({}));
+      if (requestId !== productDetailRequestId) return;
       if (!response.ok || !payload.product) throw new Error(payload.error || "Fiche produit indisponible.");
       detail = payload.product;
     }
+    if (requestId !== productDetailRequestId) return;
     const media = Array.isArray(detail.media) ? detail.media : [];
     const stats = detail.stats || getContentStats(media.map(file => ({ type:file.type, durationSeconds:file.durationSeconds, bytes:file.byteSize ?? file.bytes ?? 0 })));
     const mediaList = media.length ? media.map(file =>
@@ -133,11 +144,170 @@ async function openProductDetail(product) {
       <p class="product-detail-description">${escapeHtml(detail.description || "Aucune description supplémentaire.")}</p>
       <div class="product-detail-stats"><span>${stats.videos} vidéos</span><span>${stats.documents} documents</span><span>${formatDuration(stats.durationSeconds)} au total</span><span>${formatBytes(stats.bytes)}</span></div>
       <h3>Contenu inclus</h3><ul class="product-detail-files">${mediaList}</ul>
-      <div class="product-detail-purchase"><div><small>Prix d’accès</small><strong>${money(detail.priceMga ?? detail.price)}</strong></div><button class="btn btn-primary" type="button" disabled aria-disabled="true">Paiement BNB temporairement désactivé</button></div>
-      <p class="product-detail-notice">Le paiement sera disponible après validation des tests d’intégration et activation explicite du service. Aucun transfert wallet n’est lancé depuis cette fiche.</p>
+      <div class="product-detail-purchase"><div><small>Prix d’accès</small><strong>${money(detail.priceMga ?? detail.price)}</strong></div><button id="product-detail-checkout" class="btn btn-primary" type="button" ${product.source === "api" ? "" : "disabled"}>Préparer le paiement BNB</button></div>
+      <div id="product-detail-checkout-panel"></div>
+      <p class="product-detail-notice">Le serveur bloque le checkout tant que le feature flag BNB n’est pas activé. Aucun transfert n’est envoyé sans clic explicite puis validation dans votre wallet.</p>
     `;
+    renderProductCheckoutPanel();
   } catch (error) {
     content.innerHTML = '<div class="empty-state">' + escapeHtml(error.message) + '</div>';
+  }
+}
+
+function renderProductCheckoutPanel() {
+  const panel = document.querySelector("#product-detail-checkout-panel");
+  if (!panel) return;
+  if (!checkoutState) { panel.innerHTML = ""; return; }
+  const quote = checkoutState.quote;
+  if (checkoutState.phase === "paid") {
+    panel.innerHTML = '<div class="checkout-state checkout-paid"><strong>Paiement confirmé · contenu débloqué</strong><button id="product-detail-library" class="btn-small" type="button">Voir ma bibliothèque</button></div>';
+    return;
+  }
+  if (checkoutState.transactionHash) {
+    const confirmations = Number(checkoutState.confirmations || 0);
+    panel.innerHTML = \`
+      <div class="checkout-state">
+        <strong>Transaction envoyée sur BNB Smart Chain</strong>
+        <code>\${escapeHtml(checkoutState.transactionHash)}</code>
+        <small>\${confirmations ? confirmations + " / 12 confirmations" : "En attente de vérification des confirmations"}</small>
+        <button id="product-detail-confirm" class="btn-small" type="button">\${confirmations ? "Vérifier à nouveau" : "Vérifier le paiement"}</button>
+      </div>\`;
+    return;
+  }
+  panel.innerHTML = \`
+    <div class="checkout-state">
+      <strong>Devis BNB Smart Chain</strong>
+      <div><span>Montant exact</span><b>\${escapeHtml(quote.amountUSDT)} BSC-USD</b></div>
+      <div><span>Adresse de réception</span><code>\${escapeHtml(quote.recipient)}</code></div>
+      <div><span>Expiration</span><small>\${escapeHtml(new Date(quote.expiresAt).toLocaleString("fr-FR"))}</small></div>
+      \${connectedWalletAddress
+        ? '<button id="product-detail-pay" class="btn btn-primary" type="button">Envoyer depuis mon wallet</button>'
+        : '<button id="product-detail-connect-wallet" class="btn btn-primary" type="button">Connect Wallet</button>'}
+      <small>Le wallet affichera la transaction à confirmer. Le site ne possède aucune clé privée.</small>
+    </div>\`;
+}
+
+async function prepareProductCheckout() {
+  const product = activeProduct;
+  if (!product || product.source !== "api") return;
+  if (!idToken || !currentUser) { notify("Connectez-vous avec Google avant de préparer un achat."); return; }
+  const button = document.querySelector("#product-detail-checkout");
+  if (button) button.disabled = true;
+  try {
+    let key = checkoutIdempotencyKeys.get(product.id);
+    if (!key) {
+      key = crypto.randomUUID();
+      checkoutIdempotencyKeys.set(product.id, key);
+    }
+    const body = { productId: product.id };
+    if (/^[A-Z0-9-]{4,32}$/i.test(referralCodeFromUrl)) body.referralCode = referralCodeFromUrl.toUpperCase();
+    const payload = await api("/api/checkout", {
+      method: "POST",
+      headers: { "Content-Type":"application/json", "Idempotency-Key":key },
+      body: JSON.stringify(body)
+    });
+    const quote = payload.checkout;
+    if (!quote || Number(quote.chainId) !== 56 || quote.tokenContract?.toLowerCase() !== BSC_USDT_CONTRACT.toLowerCase()) {
+      throw new Error("Le serveur a retourné une cotation BNB invalide.");
+    }
+    if (quote.status === "pending" && (!quote.expiresAt || Date.parse(quote.expiresAt) <= Date.now())) {
+      checkoutIdempotencyKeys.delete(product.id);
+      throw new Error("Cette cotation a expiré. Relancez la préparation du paiement.");
+    }
+    if (!["pending", "paid"].includes(quote.status)) throw new Error("Cette commande n'est plus payable.");
+    checkoutState = {
+      productId: product.id,
+      quote,
+      phase: quote.status === "paid" ? "paid" : "quoted",
+      transactionHash: null,
+      senderAddress: null,
+      confirmations: 0
+    };
+    renderProductCheckoutPanel();
+    notify(quote.status === "paid" ? "Cet achat est déjà confirmé." : "Cotation BNB prête. Vérifiez le montant et le destinataire.");
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function sendProductPayment() {
+  if (!checkoutState || checkoutState.phase !== "quoted") return;
+  if (!window.ethereum?.request || !connectedWalletAddress) {
+    notify("Connectez d'abord votre wallet compatible.");
+    return;
+  }
+  if (Date.parse(checkoutState.quote.expiresAt) <= Date.now()) {
+    notify("La cotation a expiré. Préparez un nouveau paiement.");
+    return;
+  }
+  try {
+    let chainId = await window.ethereum.request({ method:"eth_chainId" });
+    if (chainId !== BSC_CHAIN_ID) {
+      await connectBscWallet();
+      chainId = await window.ethereum.request({ method:"eth_chainId" });
+    }
+    if (chainId !== BSC_CHAIN_ID) throw new Error("Le wallet doit être sur BNB Smart Chain.");
+    const quote = checkoutState.quote;
+    if (quote.tokenContract?.toLowerCase() !== BSC_USDT_CONTRACT.toLowerCase() ||
+        !/^0x[0-9a-fA-F]{40}$/.test(quote.recipient || "")) {
+      throw new Error("Contrat ou destinataire de paiement invalide.");
+    }
+    const amountUnits = tokenUnitsFromDisplay(quote.amountUSDT, 18);
+    const data = encodeErc20TransferData(quote.recipient, amountUnits);
+    const senderAddress = connectedWalletAddress;
+    const transactionHash = await window.ethereum.request({
+      method:"eth_sendTransaction",
+      params:[{ from:senderAddress, to:BSC_USDT_CONTRACT, data }]
+    });
+    if (typeof transactionHash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(transactionHash)) {
+      throw new Error("Le wallet n'a pas retourné de hash de transaction valide.");
+    }
+    checkoutState.transactionHash = transactionHash;
+    checkoutState.senderAddress = senderAddress;
+    checkoutState.phase = "submitted";
+    renderProductCheckoutPanel();
+    notify("Transaction envoyée. Vérifiez les confirmations blockchain.");
+  } catch (error) {
+    if (error.code === 4001) notify("Transaction refusée dans le wallet; aucun paiement n'a été envoyé.");
+    else notify(error.message || "Envoi BNB impossible.");
+  }
+}
+
+async function confirmProductPayment() {
+  if (!checkoutState?.transactionHash || !checkoutState.senderAddress) return;
+  const button = document.querySelector("#product-detail-confirm");
+  if (button) button.disabled = true;
+  try {
+    const result = await api("/api/crypto/confirm", {
+      method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body:JSON.stringify({
+        purchaseId:checkoutState.quote.purchaseId,
+        transactionHash:checkoutState.transactionHash,
+        walletAddress:checkoutState.senderAddress
+      })
+    });
+    if (result.status === "confirming") {
+      checkoutState.phase = "confirming";
+      checkoutState.confirmations = Number(result.confirmations) || 0;
+      renderProductCheckoutPanel();
+      notify("Paiement détecté; attente des 12 confirmations BNB.");
+      return;
+    }
+    if (result.status === "paid") {
+      checkoutState.phase = "paid";
+      checkoutIdempotencyKeys.delete(checkoutState.productId);
+      renderProductCheckoutPanel();
+      renderSpace();
+      notify("Paiement confirmé. Le contenu est débloqué dans votre bibliothèque.");
+    }
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    const currentButton = document.querySelector("#product-detail-confirm");
+    if (currentButton) currentButton.disabled = false;
   }
 }
 
@@ -353,6 +523,7 @@ async function connectBscWallet() {
     status.textContent = `Connecté · ${accounts[0].slice(0,6)}…${accounts[0].slice(-4)} · BNB Smart Chain`;
     button.textContent = "Effacer";
     notify("Wallet connecté à BNB Smart Chain.");
+    renderProductCheckoutPanel();
   } catch (error) {
     if (error.code === 4001) notify("Connexion refusée dans le wallet.");
     else notify(error.message || "Connexion wallet impossible.");
@@ -374,6 +545,7 @@ if (window.ethereum?.on) window.ethereum.on("accountsChanged", accounts => {
 });
 if (window.ethereum?.on) window.ethereum.on("chainChanged", chainId => {
   if (chainId !== BSC_CHAIN_ID) { connectedWalletAddress = null; document.querySelector("#wallet-status").textContent = "Le wallet a changé de réseau. Reconnectez-le à BNB Chain."; document.querySelector("#wallet-connect").textContent = "Connect Wallet"; }
+  renderProductCheckoutPanel();
 });
 
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
@@ -398,8 +570,13 @@ document.querySelector("#product-grid").addEventListener("click", event => {
   else notify("Contenu introuvable");
 });
 document.querySelector("#product-detail-close").addEventListener("click", () => document.querySelector("#product-detail-dialog").close());
-document.querySelector("#product-detail-dialog").addEventListener("click", event => {
-  if (event.target === event.currentTarget) event.currentTarget.close();
+document.querySelector("#product-detail-dialog").addEventListener("click", async event => {
+  if (event.target === event.currentTarget) { event.currentTarget.close(); return; }
+  if (event.target.closest("#product-detail-checkout")) await prepareProductCheckout();
+  else if (event.target.closest("#product-detail-connect-wallet")) { await connectBscWallet(); renderProductCheckoutPanel(); }
+  else if (event.target.closest("#product-detail-pay")) await sendProductPayment();
+  else if (event.target.closest("#product-detail-confirm")) await confirmProductPayment();
+  else if (event.target.closest("#product-detail-library")) { document.querySelector("#product-detail-dialog").close(); setView("espace"); }
 });
 document.querySelector("#copy-referral").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(buildReferralUrl(location.origin, member.referralCode)); notify("Lien global copié."); }
