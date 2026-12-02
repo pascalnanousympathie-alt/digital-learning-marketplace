@@ -3,9 +3,9 @@
 ## Snapshot (2026-12-02)
 - GitHub: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (private).
 - Branch: main.
-- Verified HEAD before documentation commits: d25a75f852d995879d75acd02c416bc21a8b91a1 — Enforce balanced wallet ledger postings.
+- Verified HEAD before documentation commit: d25a75f852d995879d75acd02c416bc21a8b91a1 — Enforce balanced wallet ledger postings.
 - Local path on Android/Termux: ~/learning-marketplace.
-- Before documentation additions, working tree was clean; dist/ is gitignored build output.
+- At the pre-documentation check: working tree clean; dist/ is gitignored build output.
 - Replit workspace MammothInexperiencedCode returned 404 in Opera; Replit Agent quota issues are the reason this project is maintained independently.
 
 ## Implemented prototype
@@ -20,7 +20,7 @@
 - Real payments, withdrawals, KYC, custody and external-wallet signing are not enabled.
 
 ## Verified on 2026-12-02 in Termux
-- Git: branch main, HEAD d25a75f before documentation additions; working tree clean before documentation additions.
+- Git: branch main, HEAD d25a75f before project documentation; working tree was clean before documentation additions.
 - JavaScript syntax checks: PASS (public/assets/domain.js, public/assets/app.js, functions/api/health.js, functions/api/products.js).
 - npm test: 10 tests, 10 pass, 0 fail, exit 0.
 - npm run build: PASS; public/ copied to dist/.
@@ -31,7 +31,7 @@
 
 ## Current runtime and limits
 - Local preview process observed at port 4173: python3 -m http.server 4173 --bind 127.0.0.1 --directory public.
-- Cloudflare Quick Tunnel process observed at PID 14870 for the local preview. The URL changes if the tunnel process is restarted.
+- Cloudflare Quick Tunnel process observed running at PID 14870 for the local preview. Keep in mind the URL changes if the tunnel process is restarted.
 - Opera DevTools endpoint observed on localhost:9247. noVNC uses Xvnc display :1 (1280x800). Do not restart noVNC or unrelated service processes as a shortcut.
 - ChatGPT account was signed in within Opera, but the Projects/Recents sidebar remained in a skeleton/loading state; a fresh ChatGPT tab remained at Loading. Browser clicks did not respond and Opera Browser Connector reported the tab not ready within 10 seconds. No ChatGPT Project has yet been created or populated.
 
