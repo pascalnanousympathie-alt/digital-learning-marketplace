@@ -83,3 +83,45 @@ export function buildReferralUrl(origin, memberCode) {
   if (!memberCode || !/^[A-Z0-9-]{4,32}$/i.test(memberCode)) throw new TypeError("Code de parrainage invalide.");
   return new URL("/catalogue?ref=" + encodeURIComponent(memberCode), origin).toString();
 }
+
+
+const CATALOGUE_CATEGORIES = new Set(["Business", "Numérique", "Design", "Développement"]);
+function catalogueCount(value) {
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number >= 0 ? number : 0;
+}
+
+export function normalizeCatalogueItem(item) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    throw new TypeError("Produit catalogue invalide.");
+  }
+  const id = typeof item.id === "string" ? item.id.trim() : "";
+  const title = typeof item.title === "string" ? item.title.trim() : "";
+  const seller = typeof item.seller === "string" ? item.seller.trim() : "";
+  const category = typeof item.category === "string" ? item.category : "";
+  const price = Number(item.price_mga);
+  if (!id || !title || !seller || !CATALOGUE_CATEGORIES.has(category) ||
+      !Number.isSafeInteger(price) || price < 0) {
+    throw new TypeError("Produit catalogue incomplet ou invalide.");
+  }
+  return {
+    id,
+    title,
+    description: typeof item.description === "string" ? item.description : "",
+    seller,
+    category,
+    price,
+    rating: "",
+    media: [],
+    stats: {
+      videos: catalogueCount(item.video_count),
+      documents: catalogueCount(item.document_count),
+      durationSeconds: catalogueCount(item.duration_seconds),
+      bytes: catalogueCount(item.byte_size)
+    },
+    status: "approved",
+    icon: "✦",
+    cover: ({ Business: "cover-1", Numérique: "cover-2", Design: "cover-3", Développement: "cover-4" })[category],
+    source: "api"
+  };
+}
