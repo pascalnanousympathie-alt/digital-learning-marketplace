@@ -1,3 +1,4 @@
+import { prepareCommissionPosting } from "../../_shared/commission-posting.js";
 import { authenticateRequest, authErrorResponse } from "../../_shared/rbac.js";
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
@@ -44,11 +45,13 @@ export async function onRequestPost({ request, env }) {
     const currentBlock=BigInt(await rpc(rpcUrl,"eth_blockNumber",[])), receiptBlock=BigInt(receipt.blockNumber);
     const confirmations=currentBlock>=receiptBlock?Number(currentBlock-receiptBlock+1n):0;
     if(confirmations<MIN_CONFIRMATIONS)return Response.json({status:"confirming",confirmations,required:MIN_CONFIRMATIONS},{status:202,headers:{"Cache-Control":"no-store"}});
+    const commission = await prepareCommissionPosting(env.DB, attempt.purchaseId, user.id);
     const now=new Date().toISOString();
     const results=await env.DB.batch([
       env.DB.prepare(`UPDATE crypto_payment_attempts SET status='paid',transaction_hash=?,updated_at=? WHERE id=? AND status='pending' AND transaction_hash IS NULL AND expires_at>? AND EXISTS(SELECT 1 FROM purchases WHERE id=? AND status='pending' AND buyer_user_id=?)`).bind(receiptHash,now,attempt.id,now,attempt.purchaseId,user.id),
       env.DB.prepare(`UPDATE purchases SET status='paid',paid_at=? WHERE id=? AND buyer_user_id=? AND status='pending' AND EXISTS(SELECT 1 FROM crypto_payment_attempts WHERE id=? AND status='paid' AND transaction_hash=?)`).bind(now,attempt.purchaseId,user.id,attempt.id,receiptHash),
-      env.DB.prepare(`INSERT INTO audit_log(id,actor_user_id,action,resource_type,resource_id,metadata_json) SELECT ?,?,'crypto_payment_confirmed','purchase',?,? WHERE EXISTS(SELECT 1 FROM purchases WHERE id=? AND status='paid' AND paid_at=?)`).bind(crypto.randomUUID(),user.id,attempt.purchaseId,JSON.stringify({chainId:56,transactionHash:receiptHash,confirmations}),attempt.purchaseId,now)
+      env.DB.prepare(`INSERT INTO audit_log(id,actor_user_id,action,resource_type,resource_id,metadata_json) SELECT ?,?,'crypto_payment_confirmed','purchase',?,? WHERE EXISTS(SELECT 1 FROM purchases WHERE id=? AND status='paid' AND paid_at=?)`).bind(crypto.randomUUID(),user.id,attempt.purchaseId,JSON.stringify({chainId:56,transactionHash:receiptHash,confirmations}),attempt.purchaseId,now),
+      ...commission.statements
     ]);
     if(!results?.[0]?.meta?.changes||!results?.[1]?.meta?.changes)return Response.json({error:"Paiement déjà traité ou cotation expirée; contactez le support si les fonds ont été transférés."},{status:409});
     return Response.json({status:"paid",confirmations,transactionHash:receiptHash},{headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
