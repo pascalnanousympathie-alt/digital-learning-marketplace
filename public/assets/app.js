@@ -1,4 +1,4 @@
-import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, isPublicProduct, buildReferralUrl } from "./domain.js";
+import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, isPublicProduct, buildReferralUrl, normalizeCatalogueItem } from "./domain.js";
 
 const seedProducts = [
   { id:"p1", ownerType:"seller", seller:"Miora Andria", category:"Business", title:"Lancer son activité en ligne", description:"Les fondamentaux pour structurer une offre, trouver ses premiers clients et vendre avec méthode.", price:29000, rating:"4,9", media:[{type:"video",durationSeconds:2100,bytes:184000000},{type:"video",durationSeconds:1560,bytes:142000000},{type:"pdf",bytes:4200000},{type:"document",bytes:1800000}], status:"approved", icon:"↗", cover:"cover-1" },
@@ -10,6 +10,8 @@ const seedProducts = [
 const member = { name:"", referralCode:"" };
 let idToken = null;
 let currentUser = null;
+let catalogueProducts = seedProducts;
+let catalogueSource = "demo";
 let activeCategory = "Tous";
 let query = "";
 let pendingUploadProductId = null;
@@ -64,7 +66,7 @@ function money(value) { return new Intl.NumberFormat("fr-FR").format(value) + " 
 function escapeHtml(value="") {
   return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[char]);
 }
-function allProducts() { return seedProducts.filter(isPublicProduct); }
+function allProducts() { return catalogueProducts.filter(isPublicProduct); }
 function notify(message) {
   const toast = document.querySelector("#toast");
   toast.textContent = message; toast.classList.add("show");
@@ -84,18 +86,35 @@ function renderProducts() {
     const haystack = (product.title + " " + product.description + " " + product.seller).toLowerCase();
     return categoryMatch && haystack.includes(query.toLowerCase());
   });
-  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu");
+  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Démonstration locale");
   document.querySelector("#product-grid").innerHTML = products.length ? products.map(product => {
-    const stats = getContentStats(product.media);
+    const stats = product.stats || getContentStats(product.media);
     return `<article class="product-card">
       <div class="product-cover ${escapeHtml(product.cover || "cover-2")}"><span class="cover-category">${escapeHtml(product.category)}</span><span class="cover-icon">${escapeHtml(product.icon || "✦")}</span></div>
-      <div class="card-body"><div class="card-meta"><span>PAR ${escapeHtml(product.seller)}</span><span>★ ${escapeHtml(product.rating || "Nouveau")}</span></div>
+      <div class="card-body"><div class="card-meta"><span>PAR ${escapeHtml(product.seller)}</span><span>${product.rating ? "★ " + escapeHtml(product.rating) : "Sans avis"}</span></div>
         <h3>${escapeHtml(product.title)}</h3><p class="product-desc">${escapeHtml(product.description)}</p>
         <div class="content-stats"><span>▶ ${stats.videos} vidéos</span><span>▤ ${stats.documents} documents</span><span>◷ ${formatDuration(stats.durationSeconds)}</span><span>↓ ${formatBytes(stats.bytes)}</span></div>
         <div class="card-bottom"><div class="price">${money(product.price)} <small>/ accès</small></div><button class="card-link" data-product="${escapeHtml(product.id)}">Découvrir →</button></div>
       </div></article>`;
   }).join("") : '<div class="empty-state">Aucun contenu ne correspond à votre recherche.</div>';
 }
+async function loadCatalogue() {
+  try {
+    const response = await fetch("/api/products?limit=50&offset=0", { headers: { Accept: "application/json" } });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(payload.items)) {
+      throw new Error(payload.error || `Catalogue indisponible (HTTP ${response.status}).`);
+    }
+    catalogueProducts = payload.items.map(normalizeCatalogueItem);
+    catalogueSource = "api";
+  } catch {
+    // Le mode de démonstration reste explicitement signalé tant que Pages Functions/D1 ne sont pas configurés.
+    catalogueProducts = seedProducts;
+    catalogueSource = "demo";
+  }
+  renderProducts();
+}
+
 async function renderWallet() {
   const available = document.querySelector("#wallet-available");
   const pending = document.querySelector("#wallet-pending");
@@ -298,7 +317,7 @@ document.querySelector("#search-input").addEventListener("input", event => { que
 document.querySelector("#product-grid").addEventListener("click", event => {
   const button = event.target.closest("[data-product]"); if (!button) return;
   const product = allProducts().find(item => item.id === button.dataset.product);
-  notify(product ? product.title + " — aperçu de démonstration" : "Contenu introuvable");
+  notify(product ? (product.source === "api" ? "Fiche et parcours d’achat bientôt disponibles : " : "Aperçu de démonstration : ") + product.title : "Contenu introuvable");
 });
 document.querySelector("#copy-referral").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(buildReferralUrl(location.origin, member.referralCode)); notify("Lien global copié."); }
@@ -505,7 +524,7 @@ document.querySelector("#moderation-list").addEventListener("click", async event
 });
 document.querySelector("#profile-button").addEventListener("click", () => notify(currentUser ? `Connecté : ${currentUser.displayName}` : "Connectez-vous avec Google."));
 
-renderProducts();
+loadCatalogue();
 renderSpace();
 renderEligibility();
 renderModeration();
