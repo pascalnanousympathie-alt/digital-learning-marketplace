@@ -36,7 +36,7 @@ test("public product detail includes only approved media metadata", async () => 
   assert.deepEqual(body.product.media.map(item => item.id), ["media-1", "media-2"]);
   assert.equal(JSON.stringify(body).includes("private_object_key"), false);
   assert.match(DB.queries[0], /p\.status = 'approved'/);
-  assert.match(DB.queries[1], /m?\.?review_status = 'approved'/);
+  assert.match(DB.queries[1], /review_status = 'approved'/);
 });
 
 test("rejects malformed product IDs before database access", async () => {
