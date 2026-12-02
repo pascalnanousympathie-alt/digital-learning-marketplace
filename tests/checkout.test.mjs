@@ -13,13 +13,14 @@ function token() {
   const input = `${enc({ alg: "RS256", typ: "JWT", kid: "checkout-key" })}.${enc({ iss: "https://accounts.google.com", aud: clientId, sub: "buyer-subject", email: "buyer@example.test", email_verified: true, iat: now, exp: now+3600 })}`;
   return `${input}.${sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url")}`;
 }
-function makeDb({ existing = null, ownerId = "seller-1" } = {}) {
+function makeDb({ existing = null, ownerId = "seller-1", referrerId = "affiliate-1" } = {}) {
   const statements = [];
   return {
     statements,
     prepare(sql) { return { sql, args: [], bind(...args) { this.args = args; return this; }, async run() { return { meta: { changes: 1 } }; }, async first() {
       if (sql.includes("FROM users")) return { id: "buyer-1", displayName: "Buyer", role: "member", kycStatus: "not_started" };
       if (sql.includes("FROM crypto_payment_attempts")) return existing;
+      if (sql.includes("FROM referral_codes")) return referrerId ? { userId: referrerId } : null;
       if (sql.includes("FROM products")) return { id: "product-1", ownerId, priceMga: 12000 };
       return null;
     } }; },
@@ -91,4 +92,34 @@ test("crypto checkout remains disabled unless the explicit feature flag is true"
   assert.equal(DB.statements.length, 0);
   const defaultResponse = await run({ db: makeDb(), checkoutEnabled: null });
   assert.equal(defaultResponse.status, 503);
+});
+
+test("checkout stores a validated referral attribution with the pending purchase", async () => {
+  const DB = makeDb();
+  const response = await run({ db: DB, body: { productId: "11111111-1111-4111-8111-111111111111", referralCode: "MADA2026" } });
+  assert.equal(response.status, 201);
+  assert.equal(DB.statements.length, 4);
+  const attribution = DB.statements.find(item => item.sql.includes("INSERT INTO referral_attributions"));
+  assert.ok(attribution);
+  assert.equal(attribution.args[2], "buyer-1");
+  assert.equal(attribution.args[3], "affiliate-1");
+  assert.equal(attribution.args[4], "MADA2026");
+});
+
+test("checkout rejects unknown or self-referral codes without creating an order", async () => {
+  const unknown = makeDb({ referrerId: null });
+  const unknownResponse = await run({ db: unknown, body: { productId: "11111111-1111-4111-8111-111111111111", referralCode: "MADA2026" } });
+  assert.equal(unknownResponse.status, 400);
+  assert.equal(unknown.statements.length, 0);
+  const self = makeDb({ referrerId: "buyer-1" });
+  const selfResponse = await run({ db: self, body: { productId: "11111111-1111-4111-8111-111111111111", referralCode: "MADA2026" } });
+  assert.equal(selfResponse.status, 400);
+  assert.equal(self.statements.length, 0);
+});
+
+test("checkout validates referral code format before database lookup", async () => {
+  const DB = makeDb();
+  const response = await run({ db: DB, body: { productId: "11111111-1111-4111-8111-111111111111", referralCode: "x" } });
+  assert.equal(response.status, 400);
+  assert.equal(DB.statements.length, 0);
 });
