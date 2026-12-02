@@ -60,3 +60,8 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - Migration `0005_bsc_crypto_payments.sql` à appliquer après revue D1. Les routes webhook mobile money sont désactivées.
 - `POST /api/crypto/confirm` vérifie le reçu BSC, le contrat, l’expéditeur, le destinataire, le montant BEP-20 exact et 12 confirmations avant de marquer l’achat payé. Le frontend inclut Connect Wallet EIP-1193 et le changement vers BNB Chain.
 - Le flux d’achat du catalogue et l’envoi BEP-20 ne sont pas encore reliés; aucune transaction réelle ni déploiement.
+
+
+### Public product detail
+- `GET /api/products/:id` returns only approved products and approved media metadata; private R2 object keys are never exposed.
+- The catalogue's **Découvrir** action opens a product detail dialog. BNB purchase initiation remains visibly disabled until integration tests pass and the checkout feature flag is explicitly enabled.
