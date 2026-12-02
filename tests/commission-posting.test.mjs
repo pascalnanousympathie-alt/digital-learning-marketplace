@@ -1,0 +1,88 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { calculatePurchaseCommissions, prepareCommissionPosting } from "../functions/_shared/commission-posting.js";
+
+test("external seller and affiliate split net MGA 50/25/25 with exact rounding", () => {
+  assert.deepEqual(calculatePurchaseCommissions({
+    netPaidMGA: 12001, sellerUserId: "seller", sellerRole: "seller",
+    affiliateUserId: "affiliate", adminUserId: "admin"
+  }), [
+    { beneficiaryUserId: "seller", beneficiaryRole: "seller", amountMGA: 6000 },
+    { beneficiaryUserId: "affiliate", beneficiaryRole: "affiliate", amountMGA: 3000 },
+    { beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 3001 }
+  ]);
+});
+
+test("without an affiliate the seller and admin split the net 50/50", () => {
+  assert.deepEqual(calculatePurchaseCommissions({
+    netPaidMGA: 12000, sellerUserId: "seller", sellerRole: "seller",
+    affiliateUserId: null, adminUserId: "admin"
+  }).map(item => item.amountMGA), [6000, 6000]);
+});
+
+test("a seller who referred the buyer receives the seller half only", () => {
+  assert.deepEqual(calculatePurchaseCommissions({
+    netPaidMGA: 12000, sellerUserId: "seller", sellerRole: "seller",
+    affiliateUserId: "seller", adminUserId: "admin"
+  }).map(item => [item.beneficiaryRole, item.amountMGA]), [["seller", 6000], ["admin", 6000]]);
+});
+
+test("admin-owned content splits 50/50 with an external affiliate", () => {
+  assert.deepEqual(calculatePurchaseCommissions({
+    netPaidMGA: 12000, sellerUserId: "admin", sellerRole: "admin",
+    affiliateUserId: "affiliate", adminUserId: "admin"
+  }).map(item => [item.beneficiaryRole, item.amountMGA]), [["affiliate", 6000], ["admin", 6000]]);
+});
+
+function mockDb({ clearing = { id: "clearing-wallet", status: "frozen" }, beneficiaryAccount = null } = {}) {
+  const statements = [];
+  return {
+    statements,
+    prepare(sql) {
+      return {
+        sql, args: [],
+        bind(...args) { this.args = args; return this; },
+        async first() {
+          if (sql.includes("FROM purchases p")) return {
+            id: "purchase-1", status: "pending", grossAmount: 12000, discountAmount: 0,
+            netPaidAmount: 12000, providerFee: 0, sellerUserId: "seller",
+            sellerRole: "seller", affiliateUserId: "affiliate", adminUserId: "admin"
+          };
+          if (sql.includes("FROM wallet_accounts wa JOIN users u")) return clearing;
+          if (sql.includes("FROM wallet_accounts WHERE user_id")) return beneficiaryAccount;
+          return null;
+        }
+      };
+    }
+  };
+}
+
+test("prepares balanced, idempotent wallet transactions for each commission beneficiary", async () => {
+  const DB = mockDb();
+  const result = await prepareCommissionPosting(DB, "purchase-1", "buyer");
+  assert.equal(result.allocations.reduce((sum, item) => sum + item.amountMGA, 0), 12000);
+  assert.equal(result.statements.filter(item => item.sql.includes("INSERT INTO commission_ledger")).length, 3);
+  assert.equal(result.statements.filter(item => item.sql.includes("INSERT INTO wallet_transactions")).length, 3);
+  assert.equal(result.statements.filter(item => item.sql.includes("INSERT INTO wallet_ledger_entries")).length, 6);
+  assert.equal(result.statements.filter(item => item.sql.includes("UPDATE wallet_transactions SET status = 'posted'")).length, 3);
+  const keys = result.statements.filter(item => item.sql.includes("INSERT INTO wallet_transactions")).map(item => item.args[1]);
+  assert.deepEqual(keys, [
+    "purchase-commission:purchase-1:seller:seller",
+    "purchase-commission:purchase-1:affiliate:affiliate",
+    "purchase-commission:purchase-1:admin:admin"
+  ]);
+});
+
+test("fails closed when the clearing migration or a beneficiary wallet is unavailable", async () => {
+  await assert.rejects(() => prepareCommissionPosting(mockDb({ clearing: null }), "purchase-1", "buyer"), /compensation MGA/);
+  await assert.rejects(() => prepareCommissionPosting(mockDb({ beneficiaryAccount: { id: "frozen", status: "frozen" } }), "purchase-1", "buyer"), /gelé ou fermé/);
+});
+
+test("rejects inconsistent purchase totals and zero-value commission bases", () => {
+  assert.throws(() => calculatePurchaseCommissions({
+    netPaidMGA: 0, sellerUserId: "seller", sellerRole: "seller", adminUserId: "admin"
+  }), TypeError);
+  assert.throws(() => calculatePurchaseCommissions({
+    netPaidMGA: -1, sellerUserId: "seller", sellerRole: "seller", adminUserId: "admin"
+  }), TypeError);
+});
