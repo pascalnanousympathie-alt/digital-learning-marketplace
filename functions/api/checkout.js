@@ -38,6 +38,13 @@ export async function onRequestPost({ request, env }) {
   } catch { return Response.json({ error: "Corps JSON invalide." }, { status: 400 }); }
   if (!body || typeof body !== "object" || Array.isArray(body) || !UUID.test(body.productId || "")) return Response.json({ error: "Produit invalide." }, { status: 400 });
 
+  if (env.BSC_CHECKOUT_ENABLED !== "true") {
+    return Response.json({ error: "Le checkout BNB est désactivé sur cet environnement." }, {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+    });
+  }
+
   const rate = Number(env[RATE_ENV]);
   const recipient = String(env.BSC_PAYMENT_WALLET || "");
   if (!Number.isSafeInteger(rate) || rate <= 0 || !ADDRESS.test(recipient)) {
