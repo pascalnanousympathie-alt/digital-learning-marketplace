@@ -1,5 +1,9 @@
 const allowedCategories = new Set(["Business","Numérique","Design","Développement"]);
 
+export function escapeLikePattern(value) {
+  return String(value).replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
+}
+
 export async function onRequestGet({ request, env }) {
   if (!env.DB) {
     return Response.json({ error: "Database binding DB is not configured." }, { status: 503 });
@@ -17,8 +21,9 @@ export async function onRequestGet({ request, env }) {
   const values = [];
   if (category) { conditions.push("p.category = ?"); values.push(category); }
   if (search) {
-    conditions.push("(p.title LIKE ? OR p.description LIKE ?)");
-    values.push("%" + search.replace(/[\\%_]/g, "\\$&") + "%", "%" + search.replace(/[\\%_]/g, "\\$&") + "%");
+    conditions.push("(p.title LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\')");
+    const pattern = "%" + escapeLikePattern(search) + "%";
+    values.push(pattern, pattern);
   }
   values.push(limit, offset);
   const sql = `

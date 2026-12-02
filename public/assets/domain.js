@@ -72,6 +72,13 @@ export function isPublicProduct(product) {
   return product?.status === "approved";
 }
 
+export function setMediaReviewStatus(media = [], status) {
+  if (!Array.isArray(media) || !["pending", "approved", "rejected"].includes(status)) {
+    throw new TypeError("Statut de moderation invalide.");
+  }
+  return media.map(item => ({ ...item, status }));
+}
+
 export function buildReferralUrl(origin, memberCode) {
   if (!memberCode || !/^[A-Z0-9-]{4,32}$/i.test(memberCode)) throw new TypeError("Code de parrainage invalide.");
   return new URL("/catalogue?ref=" + encodeURIComponent(memberCode), origin).toString();

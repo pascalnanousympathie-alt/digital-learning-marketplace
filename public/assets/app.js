@@ -1,4 +1,4 @@
-import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, canSubmitProduct, isPublicProduct, buildReferralUrl } from "./domain.js";
+import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, canSubmitProduct, isPublicProduct, buildReferralUrl, setMediaReviewStatus } from "./domain.js";
 
 const seedProducts = [
   { id:"p1", ownerType:"seller", seller:"Miora Andria", category:"Business", title:"Lancer son activité en ligne", description:"Les fondamentaux pour structurer une offre, trouver ses premiers clients et vendre avec méthode.", price:29000, rating:"4,9", media:[{type:"video",durationSeconds:2100,bytes:184000000},{type:"video",durationSeconds:1560,bytes:142000000},{type:"pdf",bytes:4200000},{type:"document",bytes:1800000}], status:"approved", icon:"↗", cover:"cover-1" },
@@ -152,6 +152,7 @@ document.querySelector("#moderation-list").addEventListener("click", event => {
   const item = submissions.find(product => product.id === (approve?.dataset.approve || reject?.dataset.reject));
   if (!item) return;
   item.status = approve ? "approved" : "rejected";
+  item.media = setMediaReviewStatus(item.media || [], item.status);
   item.reviewedAt = new Date().toISOString();
   save(); renderModeration(); renderProducts();
   notify(approve ? "Contenu approuvé dans la démonstration." : "Contenu refusé dans la démonstration.");

@@ -52,3 +52,11 @@
 5. Add transaction/order/access workflows and double-entry wallet posting plus refund reversal tests.
 6. Add payment adapters in sandbox/test mode only; keep live settlement disabled.
 7. Re-run targeted tests/build, review security and document actual evidence before any production proposal.
+
+## Latest verified engineering update — 2026-12-02
+- Work was continued after reconnecting the Android/Termux device to Desktop Commander account Pascal (`nhmireille@gmail.com`); the Nanou account was logged out. The device is online under Pascal.
+- Fixed SQL product search wildcard handling: `LIKE` patterns now explicitly use `ESCAPE '\\'`, and the helper escapes literal backslash, `%`, and `_` characters.
+- Fixed demo moderation consistency: approving or rejecting a product also propagates the matching review status to its media metadata; the helper validates statuses and does not mutate the input array.
+- Regression tests added for both fixes.
+- Latest full verification: JavaScript syntax PASS; 12/12 Node tests PASS (0 failures, 0 cancellations); `npm run build` PASS; both SQL migrations PASS in a fresh in-memory SQLite DB (15 tables); SQL `LIKE ... ESCAPE` assertions PASS for literal `%`, `_`, and backslash; `git diff --check` PASS; local Preview HTTP 200; public Quick Tunnel HTTP 200.
+- These are prototype checks only. Authentication/RBAC, persistent seller submission/moderation, private R2 media storage, real order entitlements, payment webhooks/providers, refund reversals and controlled withdrawals remain unimplemented or unconfigured.

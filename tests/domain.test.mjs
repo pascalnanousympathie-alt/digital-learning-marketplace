@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getContentStats, formatBytes, formatDuration, netPaidAmount, computeCommissionSplit, canSubmitProduct, isPublicProduct, buildReferralUrl } from "../public/assets/domain.js";
+import { getContentStats, formatBytes, formatDuration, netPaidAmount, computeCommissionSplit, canSubmitProduct, isPublicProduct, buildReferralUrl, setMediaReviewStatus } from "../public/assets/domain.js";
+import { escapeLikePattern } from "../functions/api/products.js";
 
 test("les statistiques media sont derivees des metadonnees", () => {
   assert.deepEqual(getContentStats([
@@ -41,6 +42,21 @@ test("vendeur autorisé seulement après un achat terminé", () => {
 test("seuls les produits approuvés sont publics", () => {
   assert.equal(isPublicProduct({ status: "pending" }), false);
   assert.equal(isPublicProduct({ status: "approved" }), true);
+});
+
+test("l'approbation et le refus sont propagés aux médias sans mutation", () => {
+  const pending = [{ name: "cours.mp4", status: "pending" }, { name: "support.pdf", status: "pending" }];
+  assert.deepEqual(setMediaReviewStatus(pending, "approved").map(item => item.status), ["approved", "approved"]);
+  assert.deepEqual(setMediaReviewStatus(pending, "rejected").map(item => item.status), ["rejected", "rejected"]);
+  assert.deepEqual(pending.map(item => item.status), ["pending", "pending"]);
+  assert.throws(() => setMediaReviewStatus(pending, "published"), TypeError);
+});
+
+test("la recherche SQL échappe les jokers %, _ et le backslash", () => {
+  const slash = String.fromCharCode(92);
+  const input = "module_100%" + slash + "done";
+  const expected = "module" + slash + "_100" + slash + "%" + slash + slash + "done";
+  assert.equal(escapeLikePattern(input), expected);
 });
 
 test("formats de durée et taille", () => {
