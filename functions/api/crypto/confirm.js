@@ -45,8 +45,8 @@ export async function onRequestPost({ request, env }) {
     const currentBlock=BigInt(await rpc(rpcUrl,"eth_blockNumber",[])), receiptBlock=BigInt(receipt.blockNumber);
     const confirmations=currentBlock>=receiptBlock?Number(currentBlock-receiptBlock+1n):0;
     if(confirmations<MIN_CONFIRMATIONS)return Response.json({status:"confirming",confirmations,required:MIN_CONFIRMATIONS},{status:202,headers:{"Cache-Control":"no-store"}});
-    const commission = await prepareCommissionPosting(env.DB, attempt.purchaseId, user.id);
     const now=new Date().toISOString();
+    const commission = await prepareCommissionPosting(env.DB, attempt.purchaseId, user.id, now);
     const results=await env.DB.batch([
       env.DB.prepare(`UPDATE crypto_payment_attempts SET status='paid',transaction_hash=?,updated_at=? WHERE id=? AND status='pending' AND transaction_hash IS NULL AND expires_at>? AND EXISTS(SELECT 1 FROM purchases WHERE id=? AND status='pending' AND buyer_user_id=?)`).bind(receiptHash,now,attempt.id,now,attempt.purchaseId,user.id),
       env.DB.prepare(`UPDATE purchases SET status='paid',paid_at=? WHERE id=? AND buyer_user_id=? AND status='pending' AND EXISTS(SELECT 1 FROM crypto_payment_attempts WHERE id=? AND status='paid' AND transaction_hash=?)`).bind(now,attempt.purchaseId,user.id,attempt.id,receiptHash),
