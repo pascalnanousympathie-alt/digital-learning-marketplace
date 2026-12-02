@@ -44,7 +44,10 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 
 ## 4. R2 privé — pas encore activé
 
-Créer un bucket privé séparé pour les médias; ne jamais activer l'accès public. Ajouter un binding R2 uniquement après implémentation des endpoints d'upload, vérification MIME réelle, taille, quotas, ownership, antivirus/inspection adaptée, noms d'objets générés côté serveur et URLs signées à durée courte. Les clés d'objets ne doivent jamais être envoyées au navigateur ni à l'API de modération actuelle.
+1. Créer un bucket privé séparé pour les médias; ne jamais activer l'accès public ni le domaine public R2.
+2. Dans Pages > Settings > Functions > R2 bucket bindings, ajouter le binding **MEDIA_BUCKET** vers ce bucket.
+3. L'endpoint `POST /api/products/:id/media` accepte PDF, MP4 et WebM (25 MiB maximum, 30 médias par produit), vérifie le type déclaré et la signature binaire, le propriétaire et le statut du produit, puis enregistre les métadonnées en `pending` et un événement d'audit dans D1. Sans binding `MEDIA_BUCKET`, il répond 503.
+4. Les médias restent privés et aucun lien de téléchargement n'est renvoyé. Il reste à implémenter l'accès de revue modérateur avec URLs signées courtes, inspection antivirus adaptée et contrôles approfondis du contenu avant activation réelle. Ne jamais envoyer les clés d'objets au navigateur.
 
 ## État et garde-fiarovana
 
