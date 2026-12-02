@@ -96,7 +96,7 @@ test("crypto checkout remains disabled unless the explicit feature flag is true"
 
 test("checkout stores a validated referral attribution with the pending purchase", async () => {
   const DB = makeDb();
-  const response = await run({ db: DB, body: { productId: "11111111-1111-4111-8111-111111111111", referralCode: "MADA2026" } });
+  const response = await run({ db: DB, body: { productId: "11111111-1111-4111-8111-111111111111", referralCode: "mada2026" } });
   assert.equal(response.status, 201);
   assert.equal(DB.statements.length, 4);
   const attribution = DB.statements.find(item => item.sql.includes("INSERT INTO referral_attributions"));
