@@ -27,9 +27,12 @@ test("accepts a transaction mined before quote expiry even when 12 confirmations
   assert.ok(DB.statements.some(item=>item.sql.includes("INSERT INTO commission_ledger")));
 });
 
-test("rejects a transaction mined after quote expiry without posting any commission",async()=>{
+test("accepts an exact late transfer and marks it for audit instead of losing the payment",async()=>{
   const expiresAt=new Date(Date.now()-30000).toISOString();
   const {response,DB}=await call({expiresAt});
-  assert.equal(response.status,409);
-  assert.equal(DB.statements.length,0);
+  assert.equal(response.status,200,JSON.stringify(await response.clone().json()));
+  const result=await response.json();
+  assert.equal(result.status,"paid");
+  assert.equal(result.latePayment,true);
+  assert.ok(DB.statements.some(item=>item.sql.includes("INSERT INTO commission_ledger")));
 });
