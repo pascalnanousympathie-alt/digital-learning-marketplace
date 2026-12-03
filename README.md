@@ -90,3 +90,8 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - Le commit de reprise `2ab50db7855e83e76d7f403084e5d26d22d0efd8` a passé le CI GitHub Actions PR run #145: 101/101 tests, syntaxe navigateur et build PASS.
 - Les tests couvrent la persistance du hash/adresse wallet expéditeur, la protection contre le remplacement de transaction/wallet et la récupération des commandes pending après ré-authentification.
 - La migration 0007 reste facultative et non appliquée à D1 distant; aucune activation BNB, transaction réelle ou publication n'a eu lieu.
+
+### Google Sign-In — configuration actuelle
+- Le navigateur récupère le Client ID via `GET /api/config`; le serveur valide le jeton Google avec la même variable Pages `GOOGLE_CLIENT_ID`.
+- Seul un OAuth 2.0 Client ID de type **Web application** est nécessaire. Aucun Google API Key ni Client Secret n'est utilisé par le flux Google Identity Services actuel.
+- Ajouter les origines JavaScript autorisées exactes pour le domaine Preview et, séparément, le domaine de Production. Le Client ID est public; les ID tokens restent en mémoire seulement.
