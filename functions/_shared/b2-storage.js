@@ -19,8 +19,14 @@ async function hmac(key, value) {
 }
 
 function xmlValue(xml, name) {
-  const match = xml.match(new RegExp("<" + name + ">([\s\S]*?)</" + name + ">"));
-  return match ? match[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'") : "";
+  const opening = "<" + name + ">";
+  const closing = "</" + name + ">";
+  const start = xml.indexOf(opening);
+  if (start < 0) return "";
+  const valueStart = start + opening.length;
+  const end = xml.indexOf(closing, valueStart);
+  if (end < 0) return "";
+  return xml.slice(valueStart, end).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
 }
 
 function canonicalQuery(entries) {
