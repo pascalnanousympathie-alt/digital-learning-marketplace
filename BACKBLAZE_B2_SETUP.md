@@ -80,3 +80,12 @@ Ne pas effectuer de paiement réel, activer `BSC_CHECKOUT_ENABLED`, lancer les m
 - Aucun transfert automatique des objets existants depuis R2 n'est inclus.
 - Le nettoyage périodique des multipart uploads abandonnés et l'inspection antivirus/contenu restent à ajouter avant usage réel.
 - Les quotas, tarifs et limites dépendent du compte B2; les vérifier dans le tableau de bord avant d'activer le service.
+
+## Références officielles
+
+- [Présentation de l'API S3-compatible Backblaze B2](https://www.backblaze.com/docs/cloud-storage-call-the-s3-compatible-api)
+- [S3 Create Multipart Upload](https://www.backblaze.com/apidocs/s3-create-multipart-upload)
+- [S3 Upload Part](https://www.backblaze.com/apidocs/s3-upload-part)
+- [S3 Complete Multipart Upload](https://www.backblaze.com/apidocs/s3-complete-multipart-upload)
+- [S3 Delete Object et versions](https://www.backblaze.com/apidocs/s3-delete-object)
+- [Lifecycle rules et versions non courantes](https://www.backblaze.com/apidocs/s3-put-lifecycle-configuration)
