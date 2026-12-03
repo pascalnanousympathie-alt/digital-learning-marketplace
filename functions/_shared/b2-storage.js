@@ -19,7 +19,7 @@ async function hmac(key, value) {
 }
 
 function xmlValue(xml, name) {
-  const match = xml.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">"));
+  const match = xml.match(new RegExp("<" + name + ">([\s\S]*?)</" + name + ">"));
   return match ? match[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'") : "";
 }
 
@@ -35,7 +35,7 @@ function safeEndpoint(value) {
   let endpoint;
   try { endpoint = new URL(value); } catch { return null; }
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== "/" ||
-      !/^s3\\.[a-z0-9-]+\\.backblazeb2\\.com$/i.test(endpoint.hostname)) return null;
+      !/^s3\.[a-z0-9-]+\.backblazeb2\.com$/i.test(endpoint.hostname)) return null;
   return endpoint;
 }
 
@@ -51,7 +51,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
   const region = endpoint.hostname.slice(3, -".backblazeb2.com".length);
   async function request(method, key, { query = [], headers = {}, body, payloadHash, allowNotFound = false } = {}) {
     const date = new Date();
-    const amzDate = date.toISOString().replace(/[:-]|\\.\\d{3}/g, "");
+    const amzDate = date.toISOString().replace(/[:-]|\.\d{3}/g, "");
     const dateStamp = amzDate.slice(0, 8);
     const path = "/" + awsEncode(bucket) + "/" + key.split("/").map(awsEncode).join("/");
     const queryString = canonicalQuery(query);
@@ -62,14 +62,14 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
     requestHeaders.set("x-amz-date", amzDate);
 
     const canonicalHeaderEntries = [...requestHeaders.entries()]
-      .map(([name, value]) => [name.toLowerCase(), value.trim().replace(/\\s+/g, " ")])
+      .map(([name, value]) => [name.toLowerCase(), value.trim().replace(/\s+/g, " ")])
       .sort((a, b) => a[0].localeCompare(b[0]));
-    const canonicalHeaders = "host:" + endpoint.host + "\\n" +
-      canonicalHeaderEntries.map(([name, value]) => name + ":" + value + "\\n").join("");
+    const canonicalHeaders = "host:" + endpoint.host + "\n" +
+      canonicalHeaderEntries.map(([name, value]) => name + ":" + value + "\n").join("");
     const signedHeaders = ["host", ...canonicalHeaderEntries.map(([name]) => name)].sort().join(";");
-    const canonicalRequest = [method, path, queryString, canonicalHeaders, signedHeaders, bodyHash].join("\\n");
+    const canonicalRequest = [method, path, queryString, canonicalHeaders, signedHeaders, bodyHash].join("\n");
     const scope = dateStamp + "/" + region + "/s3/aws4_request";
-    const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, await sha256(canonicalRequest)].join("\\n");
+    const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, await sha256(canonicalRequest)].join("\n");
 
     const dateKey = await hmac(encoder.encode("AWS4" + applicationKey), dateStamp);
     const regionKey = await hmac(dateKey, region);
@@ -87,7 +87,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
     if (allowNotFound && response.status === 404) return response;
     if (!response.ok) {
       const detail = (await response.text().catch(() => "")).slice(0, 300);
-      throw new Error("Backblaze B2 S3 request failed (" + response.status + ")" + (detail ? ": " + detail.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim() : ""));
+      throw new Error("Backblaze B2 S3 request failed (" + response.status + ")" + (detail ? ": " + detail.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : ""));
     }
     return response;
   }
