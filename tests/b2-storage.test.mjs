@@ -49,7 +49,8 @@ test("B2 multipart lifecycle signs requests and preserves private object metadat
   const completed = await storage.resumeMultipartUpload(objectKey, upload.uploadId).complete([part]);
   assert.equal(completed.httpEtag, '"done-etag"');
   assert.match(calls[2].body, /<ETag>"part-etag-1"<\/ETag>/);
-  assert.match(calls[2].body, /^<CompleteMultipartUpload xmlns="http:\/\/s3\.amazonaws\.com\/doc\/2006-03-01\/">/);\n  assert.match(calls[2].body, /<ETag>"part-etag-1"<\/ETag><PartNumber>1<\/PartNumber>/);
+  assert.match(calls[2].body, /^<CompleteMultipartUpload xmlns="http:\/\/s3\.amazonaws\.com\/doc\/2006-03-01\/">/);
+  assert.match(calls[2].body, /<ETag>"part-etag-1"<\/ETag><PartNumber>1<\/PartNumber>/);
 
   const object = await storage.get(objectKey);
   assert.equal(object.size, 8);
