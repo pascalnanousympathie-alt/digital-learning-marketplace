@@ -208,3 +208,13 @@
 - Ledger/schema review: migration 0005 has a unique transaction-hash constraint; migration 0006 has unique original commission-per-beneficiary-role and unique reversal references, plus a wallet no-overdraft trigger that subtracts pending/compliance-hold/approved withdrawal reservations.
 - These checks are CI/unit/build evidence only. There has been no Cloudflare deployment, D1 remote migration, R2 live upload, live wallet signature, BNB payment, or external refund.
 - Operational blocker: OAuth Client ID and Cloudflare D1/R2 bindings/Preview remain unconfigured; BNB checkout stays disabled by default.
+
+
+## 2026-12-03 — Reprise durable du checkout BNB (PR #2)
+- Ajout de la migration facultative `0007_checkout_resume.sql` pour conserver l'adresse publique du wallet expéditeur avec le hash de transaction.
+- `POST /api/crypto/confirm` enregistre maintenant le hash et l'adresse wallet sur la tentative D1 avant toute interrogation RPC. Une reprise ultérieure accepte uniquement le même hash et la même adresse; une seconde transaction ne peut pas remplacer la première.
+- Ajout de `GET /api/me/checkouts`, authentifié par Google, limité aux commandes pending du membre courant. Il renvoie uniquement les données nécessaires à la reprise, sans unités internes exactes ni clé d'idempotence.
+- Après réception du hash EIP-1193, l'interface appelle immédiatement l'API de confirmation pour enregistrer le suivi. L'espace membre recharge les paiements en attente depuis D1 après une nouvelle authentification et propose **Reprendre** / **Vérifier à nouveau**.
+- Le Google ID token reste uniquement en mémoire de page; aucune clé privée, seed phrase ou token n'est écrit dans localStorage/sessionStorage. Seuls le hash de transaction et l'adresse publique expéditeur sont persistés côté serveur, liés à l'acheteur authentifié.
+- Pré-requis avant Preview: appliquer les migrations 0001 à 0007 dans D1 Preview, configurer Google OAuth Client ID et les bindings; conserver `BSC_CHECKOUT_ENABLED` absent/faux. Aucune migration distante, aucun paiement et aucun déploiement n'a été effectué.
+- CI spécifique à ce changement: en attente du run associé au nouveau HEAD; le run #123 (96/96, syntaxe et build PASS) porte sur le commit précédent et ne certifie pas cette reprise.
