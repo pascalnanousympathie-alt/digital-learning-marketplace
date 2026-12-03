@@ -2,13 +2,13 @@
 
 ## Snapshot (2026-12-03)
 - GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public).
-- Default branch: `main`; latest verified main HEAD remains `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
-- Working branch: `feature/live-catalogue-api`, PR #2 open and not merged. Latest verified PR head: `717f1e03de161fea3289e28f1736bb16c29429b7`.
-- Latest GitHub Actions Linux CI: PR run #166 / ID `47022610151` and push run #165 / ID `47022605411`; **103/103 tests PASS**, browser JavaScript syntax PASS and production build PASS.
-- Google sign-in now reads the public Client ID via `GET /api/config`; Cloudflare variable `GOOGLE_CLIENT_ID` supplies the same value to the browser and backend token verification. No API Key, Client Secret or static config file is required.
-- No Cloudflare Preview/Production deployment, remote D1 migration, wallet signature or real payment has been performed. BNB checkout remains fail-closed by default.
-- Local path recorded in earlier device checks: `~/learning-marketplace`; current branch verification and edits were made through GitHub, not by modifying a local Termux worktree.
-
+- Default branch: `main`; latest verified base commit: `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
+- Working branch: `feature/live-catalogue-api`; PR #2 remains OPEN and NOT MERGED.
+- Latest CI-tested commit: `bf59d1f9b39b48655301dda589666b217c53e18e`; PR run #171 / ID `47022732189` and push run #170 / ID `47022729288` both SUCCESS. Evidence: 103/103 Node tests PASS, browser JavaScript syntax check PASS, production build PASS.
+- Google OAuth Web Client ID has been supplied by the operator. It is deliberately not stored in Git. Cloudflare Preview still needs the text variable `GOOGLE_CLIENT_ID`; do not add a Client Secret or API key.
+- Cloudflare Preview is NOT verified: no confirmed Pages Preview URL, D1 Preview database/binding `DB`, R2 private bucket/binding `MEDIA_BUCKET`, or remote migrations. No Cloudflare deployment or Production configuration has been performed.
+- Keep `BSC_CHECKOUT_ENABLED` absent/false. No real payment, wallet signature, migration, merge, or Production change has been performed.
+- Current repository edits are through GitHub. No local Termux worktree/status has been verified in this session.
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
 - Catalogue/search and product cards.

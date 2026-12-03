@@ -128,3 +128,10 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - HEAD `717f1e03de161fea3289e28f1736bb16c29429b7`, PR run #166 et push run #165: 103/103 tests PASS; syntaxe JS navigateur et production build PASS.
 - Le test de `GET /api/config` vérifie qu'il ne révèle que le Client ID public et ne divulgue ni Client Secret ni valeurs wallet.
 - La configuration réelle du domaine OAuth, de D1/R2 Preview et des migrations distantes n'est pas encore exécutée.
+
+## État opérationnel vérifié — 2026-12-03
+- HEAD CI-tested: `bf59d1f9b39b48655301dda589666b217c53e18e`; GitHub Actions PR run #171 et push run #170: **103/103 tests PASS**, vérification syntaxique JavaScript PASS, build de production PASS.
+- L'opérateur a fourni le Google OAuth Web Client ID. Ne pas l'inscrire dans Git; la configuration distante attend uniquement la variable texte Preview `GOOGLE_CLIENT_ID`.
+- Le domaine OAuth Preview exact n'est pas encore vérifié. Le champ `name` de `wrangler.toml` et le nom du dépôt ne prouvent pas le nom du projet Cloudflare Pages. N'utiliser aucune origine déduite/présumée comme domaine réel. Après création du projet, prendre l'alias Preview exact affiché par Cloudflare: `https://feature-live-catalogue-api.<nom-pages-réel>.pages.dev`, puis l'autoriser dans Google.
+- L'origine proposée précédemment à partir d'un nom de projet supposé n'a pas été vérifiée; ne la considérer comme valide qu'après comparaison avec le vrai domaine Pages.
+- Aucun accès Cloudflare authentifié exploitable n'a été disponible dans cette session: aucun projet, binding, bucket, base D1, migration distante ou déploiement n'a été créé/modifié. Ne pas toucher à Production.

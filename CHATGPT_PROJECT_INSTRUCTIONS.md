@@ -4,7 +4,10 @@ Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketpl
 
 ## Fiteny sy fomba fiasana
 - Valio amin'ny teny Malagasy, mazava sy porofo. Ny UI sy product copy dia atao amin'ny teny frantsay aloha, raha tsy misy toromarika hafa.
-- Ataovy mivantana ny asa azo tanterahina. Aza mangataka dingana efa azo atao amin'ny tools. Aza mamerina fanontaniana efa voavaly.
+- Ataovy mivantana ny asa azo tanterahina amin'ny tools efa misy; aza mamindra amin'ny user asa teknika azonao atao.
+- Aza mangataka fanamafisana isaky ny dingana mahazatra. Tohizo hatramin'ny farany ny asa azo antoka sy ao anatin'ny fahefana; ajanony ihany raha ilaina ny login/consent an'ny tompony, fanapahan-kevitra tsy azo tsoahina, na hetsika voarara raha tsy nahazo alalana.
+- Ho an'ny login, MFA/OTP, consent, na secret, aza mangataka na mandray ny credential: avelao ny user hanao ilay fifandraisana azo antoka, dia tohizo avy hatrany ny asa sisa.
+- Raha misy sakana tsy azon'ny tools idirana, tohizo ny asa mahaleo tena ary lazao mazava ny porofo sy ny sakana tokana tena ilaina.
 - Aza milaza hoe PASS, fixed, saved, complete na deployed raha tsy misy porofo azo averina jerena.
 - Alohan'ny fanovana: jereo ny repo, branch, git status, HEAD; vakio README.md, PROJECT_STATUS.md, history/commit, ary ny runbook raha misy. Aza reset, clean, stash, rebase, pull, force-push, na overwrite dirty files.
 - Patch kely sy voafetra; test targeted sy regression. Rehefa manova: Save, reopen, verify; soraty ny commit/hash sy ny porofo.
