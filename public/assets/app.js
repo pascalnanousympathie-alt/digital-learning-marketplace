@@ -873,6 +873,7 @@ document.querySelector("#purchased-list").addEventListener("click", async event 
   else if (download) await openPurchasedMedia(download, true);
 });
 document.querySelector("#refresh-purchases").addEventListener("click", renderSpace);
+document.querySelector("#refresh-pending-checkouts").addEventListener("click", renderSpace);
 document.querySelector("#purchased-list").addEventListener("click", event => {
   if (event.target.closest("#retry-purchases")) renderSpace();
 });
