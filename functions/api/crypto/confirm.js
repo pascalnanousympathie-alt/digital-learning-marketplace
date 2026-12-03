@@ -61,5 +61,8 @@ export async function onRequestPost({ request, env }) {
     ]);
     if(!results?.[0]?.meta?.changes||!results?.[1]?.meta?.changes)return Response.json({error:"Paiement déjà traité ou cotation expirée; contactez le support si les fonds ont été transférés."},{status:409});
     return Response.json({status:"paid",confirmations,transactionHash:receiptHash,latePayment},{headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
-  } catch { return Response.json({error:"Vérification blockchain momentanément indisponible."},{status:503,headers:{"Cache-Control":"no-store"}}); }
+  } catch (error) {
+    console.error("[crypto-confirm] internal verification failure:", error instanceof Error ? error.message : "unknown error");
+    return Response.json({error:"Vérification blockchain momentanément indisponible."},{status:503,headers:{"Cache-Control":"no-store"}});
+  }
 }
