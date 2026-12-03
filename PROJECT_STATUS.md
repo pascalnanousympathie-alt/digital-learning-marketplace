@@ -3,10 +3,11 @@
 ## Snapshot (2026-12-03)
 - GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public).
 - Default branch: `main`; latest verified main HEAD remains `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
-- Working branch: `feature/live-catalogue-api`, PR #2 open and not merged. Latest verified PR head at this checkpoint: `ab4604520ec1301ef3460dd7e5576a973d6eaf2d` (documentation-only changes after the application-code fixes).
-- Latest GitHub Actions Linux CI: PR run #115, ID `47019465066`, conclusion SUCCESS; 96/96 tests PASS, browser JavaScript syntax PASS, production asset build PASS.
-- No Cloudflare Preview/Production deployment, remote D1 migration, wallet signature, or real payment has been performed. BNB checkout remains fail-closed by default.
-- Local path recorded in earlier device checks: `~/learning-marketplace`; the current verification was performed through the GitHub branch and Actions, not by modifying a local Termux worktree.
+- Working branch: `feature/live-catalogue-api`, PR #2 open and not merged. Latest verified PR head: `d518278ff2aa2e62f6282efffef96e1aa619f47d`.
+- Latest GitHub Actions Linux CI on that HEAD: PR run #163 / ID `47022462317` and push run #162 / ID `47022456385`; **103/103 tests PASS**, browser JavaScript syntax PASS and production build PASS.
+- Google sign-in no longer reads a static JS config file. The browser calls `GET /api/config`; Cloudflare variable `GOOGLE_CLIENT_ID` supplies the same public Web OAuth Client ID to both browser and server verification.
+- No Cloudflare Preview/Production deployment, remote D1 migration, wallet signature or real payment has been performed. BNB checkout remains fail-closed by default.
+- Local path recorded in earlier device checks: `~/learning-marketplace`; current branch verification and edits were made through GitHub, not by modifying a local Termux worktree.
 
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
@@ -35,9 +36,9 @@
 - ChatGPT account was signed in within Opera, but the Projects/Recents sidebar remained in a skeleton/loading state; a fresh ChatGPT tab remained at Loading. Browser clicks did not respond and Opera Browser Connector reported the tab not ready within 10 seconds. This runtime snapshot predates the dedicated ChatGPT Project setup; see the verified setup section below.
 
 ## Important production gaps (must not be hidden)
-- Google OAuth is not configured: `public/assets/config.js` still has an empty `googleClientId`; Cloudflare `GOOGLE_CLIENT_ID` is not configured.
-- Cloudflare Pages Preview is not configured or deployed. `wrangler.toml` has no D1 or R2 bindings; D1 `DB` and private R2 `MEDIA_BUCKET` must be created and attached before runtime integration tests.
-- Migrations 0003–0006 have not been applied to a remote D1 database. In particular, 0005/0006 remain optional and must only be applied after reviewing the target database schema and obtaining explicit authorization.
+- Google OAuth remains unconfigured because no real Web OAuth Client ID has been created/entered into Cloudflare Pages. The code now gets the public Client ID from `GET /api/config`, supplied by the Preview variable `GOOGLE_CLIENT_ID`; no API Key or Client Secret is needed for the current GIS ID-token flow.
+- Cloudflare Pages Preview is not configured or deployed. `wrangler.toml` intentionally has no D1/R2 IDs; create a Preview D1 database and private R2 bucket, then attach bindings `DB` and `MEDIA_BUCKET` to Preview.
+- Migrations 0001–0007 have not been applied to remote D1. Apply them only to a newly created Preview database after verifying it is empty and the database name is correct. Keep Production database separate. The BNB schema migrations do not activate payment while `BSC_CHECKOUT_ENABLED` is absent/false.
 - `BSC_CHECKOUT_ENABLED` remains absent/false; the checkout and confirmation endpoints return 503 by design. No real wallet transfer or payment has been performed.
 - The accounting refund/chargeback endpoint reverses internal commission entries only. It does not send tokens back to a payer or perform an external blockchain refund.
 - No end-to-end browser test against configured Cloudflare Pages + D1 + private R2 + Google OAuth + BNB RPC has been completed. CI tests use isolated mocks and do not prove deployed runtime readiness.
@@ -45,10 +46,10 @@
 - No payout/withdrawal execution or KYC provider is enabled. Do not turn on billing, live settlement, wallet custody or production deployment as part of routine code work.
 
 ## Next engineering steps
-1. Configure a Cloudflare Preview environment using free-tier resources only, without auto-renew or paid upgrades: Google OAuth web Client ID, D1 `DB`, private R2 `MEDIA_BUCKET`, and Preview Pages deployment. Do not add any OAuth secret or wallet private key to Git.
-2. Inspect the target D1 database before applying migrations 0001–0006; run the BNB/commission migrations only after the schema review and explicit authorization.
-3. Run authenticated Preview E2E tests for sign-in/RBAC, seller multipart uploads, moderation, catalogue, library unlock, and BNB confirmation using a controlled test transaction/RPC setup; keep `BSC_CHECKOUT_ENABLED` false until separately approved.
-4. Add browser-session recovery for a wallet transaction hash if a user refreshes/closes the page between sending and confirming; do not persist Google ID tokens or private wallet material.
+1. Create a Google OAuth 2.0 Client ID of type **Web application** and add the exact Preview branch origin `https://feature-live-catalogue-api.<project>.pages.dev` to Authorized JavaScript origins. No Google API Key, Client Secret or redirect URI is needed by the current GIS callback flow.
+2. Connect the GitHub repository to Cloudflare Pages with `main` as Production branch and `feature/live-catalogue-api` as a Preview branch. Set the Preview variable `GOOGLE_CLIENT_ID`; configure Preview-only D1 `DB` and private R2 `MEDIA_BUCKET` bindings.
+3. Create a new, separate D1 database named `digital-learning-marketplace-preview`; inspect that it is empty, then apply migrations 0001–0007 in order once. Do not touch Production D1.
+4. Deploy only the Preview branch and run authenticated E2E tests for sign-in/RBAC, catalogue, seller multipart upload, moderation, purchase library and API fail-closed behavior; keep `BSC_CHECKOUT_ENABLED` false and do not send a test payment.
 5. Add upload content inspection and abandoned multipart cleanup, then repeat the targeted security and regression suite.
 
 ## ChatGPT Project setup — 2026-12-02
@@ -79,7 +80,7 @@
 
 ## Browser authentication and API wiring — 2026-12-02
 
-- Replaced the demo profile header with Google Identity Services sign-in UI. The public client ID is read from `public/assets/config.js`; the initial value is intentionally empty and must be set to the authorized OAuth web client ID.
+- Replaced the demo profile header with Google Identity Services sign-in UI. Historical implementation initially read a blank Client ID from `public/assets/config.js`; this has been superseded by the 2026-12-03 runtime config endpoint `GET /api/config`.
 - Google ID token is held only in page memory and sent as a Bearer token to `GET /api/me`; it is not persisted in localStorage/sessionStorage.
 - Seller form now submits title/description/category/price to `POST /api/products`; the server performs the paid-purchase eligibility check. Local fake purchase eligibility and localStorage seller submissions were removed.
 - Moderation queue and approve/reject actions now call the protected moderation API. Rejection requires a reason in the UI; server-side role checks remain authoritative.
