@@ -1,12 +1,12 @@
 # PROJECT_STATUS — Académie Numérique
 
-## Snapshot (2026-12-02)
-- GitHub: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public; visibility verified during this session).
-- Default branch: main.
-- Latest verified main HEAD: 6b49e1f20dba1070f97421cb8a8d8d655b1680c7 — Linux GitHub Actions CI merged. Current feature branch feature/live-catalogue-api is under PR #2.
-- Local path on Android/Termux: ~/learning-marketplace.
-- At the pre-documentation check: working tree clean; dist/ is gitignored build output.
-- Replit workspace MammothInexperiencedCode returned 404 in Opera; Replit Agent quota issues are the reason this project is maintained independently.
+## Snapshot (2026-12-03)
+- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public).
+- Default branch: `main`; latest verified main HEAD remains `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
+- Working branch: `feature/live-catalogue-api`, PR #2 open and not merged. Latest verified PR head: `de9eff9771551713d9ceee9f9f7162838b5ea5a3`.
+- Latest GitHub Actions Linux CI: run #104, ID `47018937931`, conclusion SUCCESS; 96/96 tests PASS, browser JavaScript syntax PASS, production asset build PASS.
+- No Cloudflare Preview/Production deployment, remote D1 migration, wallet signature, or real payment has been performed. BNB checkout remains fail-closed by default.
+- Local path recorded in earlier device checks: `~/learning-marketplace`; the current verification was performed through the GitHub branch and Actions, not by modifying a local Termux worktree.
 
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
@@ -35,20 +35,21 @@
 - ChatGPT account was signed in within Opera, but the Projects/Recents sidebar remained in a skeleton/loading state; a fresh ChatGPT tab remained at Loading. Browser clicks did not respond and Opera Browser Connector reported the tab not ready within 10 seconds. This runtime snapshot predates the dedicated ChatGPT Project setup; see the verified setup section below.
 
 ## Important production gaps (must not be hidden)
-- A Google OIDC verifier, D1-backed member provisioning and role checks now exist in API Functions; browser sign-in and Cloudflare bindings are not yet configured, so production authentication is not active.
-- Seller submissions and moderation now have D1 API endpoints with purchase eligibility, reviewer roles, media-status propagation and moderation events; the existing browser UI and uploaded media remain demo/local, and private R2 review is not configured.
-- Private media storage and signed admin review access are not configured.
-- D1 migrations exist and pass in-memory SQLite, but D1 is not yet provisioned/connected as production storage.
-- Orders, entitlements, refund/chargeback reversal, and live payment provider integrations need implementation and security tests.
-- No real payouts, KYC provider, crypto custody or production payment flows are enabled.
-- Build/test pass is not equivalent to production readiness.
+- Google OAuth is not configured: `public/assets/config.js` still has an empty `googleClientId`; Cloudflare `GOOGLE_CLIENT_ID` is not configured.
+- Cloudflare Pages Preview is not configured or deployed. `wrangler.toml` has no D1 or R2 bindings; D1 `DB` and private R2 `MEDIA_BUCKET` must be created and attached before runtime integration tests.
+- Migrations 0003–0006 have not been applied to a remote D1 database. In particular, 0005/0006 remain optional and must only be applied after reviewing the target database schema and obtaining explicit authorization.
+- `BSC_CHECKOUT_ENABLED` remains absent/false; the checkout and confirmation endpoints return 503 by design. No real wallet transfer or payment has been performed.
+- The accounting refund/chargeback endpoint reverses internal commission entries only. It does not send tokens back to a payer or perform an external blockchain refund.
+- No end-to-end browser test against configured Cloudflare Pages + D1 + private R2 + Google OAuth + BNB RPC has been completed. CI tests use isolated mocks and do not prove deployed runtime readiness.
+- Antivirus/content inspection for uploads and cleanup of abandoned R2 multipart uploads remain outstanding.
+- No payout/withdrawal execution or KYC provider is enabled. Do not turn on billing, live settlement, wallet custody or production deployment as part of routine code work.
 
 ## Next engineering steps
-1. Configure the public Google OAuth Client ID in public/assets/config.js and the GOOGLE_CLIENT_ID variable plus D1 binding in Cloudflare Pages; deploy the Pages Functions before testing the browser login.
-2. Configure private R2 uploads, server-side file validation and short-lived signed admin review access.
-3. Add transaction/order/access workflows and double-entry wallet posting plus refund reversal tests.
-4. Add payment adapters in sandbox/test mode only; keep live settlement disabled.
-5. Re-run targeted tests/build, review security and document actual evidence before any production proposal.
+1. Configure a Cloudflare Preview environment using free-tier resources only, without auto-renew or paid upgrades: Google OAuth web Client ID, D1 `DB`, private R2 `MEDIA_BUCKET`, and Preview Pages deployment. Do not add any OAuth secret or wallet private key to Git.
+2. Inspect the target D1 database before applying migrations 0001–0006; run the BNB/commission migrations only after the schema review and explicit authorization.
+3. Run authenticated Preview E2E tests for sign-in/RBAC, seller multipart uploads, moderation, catalogue, library unlock, and BNB confirmation using a controlled test transaction/RPC setup; keep `BSC_CHECKOUT_ENABLED` false until separately approved.
+4. Add browser-session recovery for a wallet transaction hash if a user refreshes/closes the page between sending and confirming; do not persist Google ID tokens or private wallet material.
+5. Add upload content inspection and abandoned multipart cleanup, then repeat the targeted security and regression suite.
 
 ## ChatGPT Project setup — 2026-12-02
 - Created the dedicated ChatGPT Project named Académie Numérique; it appears in the Projects sidebar.
@@ -197,8 +198,13 @@
 - Added six route regression tests for admin RBAC, insufficient funds, reserved commissions, idempotence and reason validation. Not CI-verified; no remote migration applied.
 - Payment expiry safety: confirmation now reads the mined block timestamp. An exact matching transfer is not discarded solely because confirmations arrive after quote expiry; late confirmations are marked in the audit and surfaced to the member. The UI prevents starting a new transfer from an expired quote. Regression cases were added; CI still pending.
 
-## Validation evidence for latest increment
-- JavaScript syntax parsing: **15/15 changed application/API/test files PASS** using the V8 parser after removing ESM import/export wrappers; this checks syntax only, not runtime behavior.
-- Commission split equivalence: **6/6 cases PASS** against the existing `computeCommissionSplit` domain rule, including no affiliate, seller-as-affiliate, admin-owned content and admin-owner referral.
-- SQLite: migration `0006` SQL parsed and seeded its clearing identity/account in an isolated schema; a separate ledger invariant simulation passed balanced credit/reversal, no-overdraft and reserved-balance checks. This is not a full Cloudflare D1 migration or integration run.
-- Full `npm test` and `npm run build` remain unverified for the latest branch head because GitHub Actions has no run/status for the new commits and the available execution environment could not clone GitHub (DNS failure). Earlier 68/68 + build evidence applies only to the older checkpoint.
+## Validation evidence — 2026-12-03
+- Latest PR head: `de9eff9771551713d9ceee9f9f7162838b5ea5a3`; branch `feature/live-catalogue-api`; PR #2 open, not merged.
+- GitHub Actions run #104 / ID `47018937931`: **96/96 Node tests PASS**, 0 failures; `node --check public/assets/app.js` PASS; `npm run build` PASS.
+- Root causes fixed during this validation:
+  - Checkout returned 503 because its audit metadata referenced an undefined exchange-rate identifier; it now explicitly records the validated `rate` value.
+  - Refund-route test mock omitted the SQL text from prepared-statement objects; the mock now records it so the assertions inspect the real prepared SQL.
+  - Crypto-confirmation tests matched the generic `FROM users` substring inside a commission query before matching the purchase query; the purchase matcher now runs first. Production confirmation logic was not weakened.
+- Ledger/schema review: migration 0005 has a unique transaction-hash constraint; migration 0006 has unique original commission-per-beneficiary-role and unique reversal references, plus a wallet no-overdraft trigger that subtracts pending/compliance-hold/approved withdrawal reservations.
+- These checks are CI/unit/build evidence only. There has been no Cloudflare deployment, D1 remote migration, R2 live upload, live wallet signature, BNB payment, or external refund.
+- Operational blocker: OAuth Client ID and Cloudflare D1/R2 bindings/Preview remain unconfigured; BNB checkout stays disabled by default.
