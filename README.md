@@ -10,9 +10,11 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (pas de plafond fixe de 25 MiB; blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs; limites Cloudflare/R2 applicables); nécessite les bindings Cloudflare `DB` et `MEDIA_BUCKET` ainsi que la migration `0003`.
 - Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
-- Wallet MGA consultable en lecture seule côté membre via le ledger D1. Le code de comptabilisation des commissions après confirmation BNB est présent dans la branche de travail, mais reste désactivé par défaut et non vérifié CI; aucun dépôt, transfert ou retrait utilisateur n'est activé.
+- Wallet MGA consultable en lecture seule via le ledger D1. La comptabilisation atomique des commissions et l'inversion comptable refund/chargeback sont présentes dans PR #2 et CI-verified (96/96 tests); elles restent toutefois inactives tant que les migrations D1 distantes et le feature flag ne sont pas configurés.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
+
+**Dernière validation CI (2026-12-03)** — PR #2, commit `de9eff9771551713d9ceee9f9f7162838b5ea5a3`: 96/96 tests PASS, `node --check public/assets/app.js` PASS, `npm run build` PASS. Run [#104](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47018937931). PR #2 reste ouverte et non mergée. Cela ne valide pas encore l'intégration Cloudflare/D1/R2 en Preview.
 
 ## Lancer localement
 
@@ -28,7 +30,7 @@ Cloudflare Pages + Pages Functions + D1 + R2. Les services gratuits ont des limi
 
 ## Securite
 
-Ce projet n’est pas encore prêt pour la production: OAuth, D1 et R2 doivent être configurés dans Cloudflare; le mode catalogue de démonstration n'est qu'un fallback lorsque l'API Pages/D1 est indisponible; le parcours d'achat du catalogue n'est pas encore relié au checkout. Le checkout BNB exige désormais BSC_CHECKOUT_ENABLED=true en plus du taux et de l'adresse, et reste désactivé par défaut. La création de commande et le récepteur webhook normalisé sont présents, mais aucune initiation de paiement réelle n’est active. Avant mise en production, configurer et tester les bindings, ajouter l’inspection antivirus/contenu, la protection anti-fraude, les adaptateurs prestataires et les tests de bout en bout. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
+Ce projet n’est pas encore prêt pour la production: OAuth, D1 et R2 doivent être configurés dans Cloudflare; le mode catalogue de démonstration reste un fallback si Pages Functions/D1 est indisponible. Le catalogue est relié au devis BNB, à l'envoi BEP-20 après clic explicite dans le wallet et à la vérification on-chain. Le checkout et la confirmation restent refusés par défaut tant que BSC_CHECKOUT_ENABLED n'est pas exactement true. Aucune transaction réelle, migration distante ni publication Pages n'a été exécutée. Avant mise en production, configurer et tester les bindings, ajouter l’inspection antivirus/contenu, la protection anti-fraude, les adaptateurs prestataires et les tests de bout en bout. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
 
 ## Authentification et RBAC côté serveur — socle technique
 
@@ -59,17 +61,17 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - `POST /api/checkout` crée une commande en attente et une cotation MGA vers Binance-Peg BSC-USD sur BNB Smart Chain (chain ID 56, contrat `0x55d398326f99059fF775485246999027B3197955`, 18 décimales). Taux `MGA_PER_USDT`, adresse de réception `BSC_PAYMENT_WALLET`; cotation valide 15 minutes.
 - Migration `0005_bsc_crypto_payments.sql` à appliquer après revue D1. Les routes webhook mobile money sont désactivées.
 - `POST /api/crypto/confirm` vérifie le reçu BSC, le contrat, l’expéditeur, le destinataire, le montant BEP-20 exact et 12 confirmations avant de marquer l’achat payé. Le frontend inclut Connect Wallet EIP-1193 et le changement vers BNB Chain.
-- Le catalogue est maintenant relié au devis BNB, à l'envoi BEP-20 après clic explicite et approbation dans le wallet, puis à la confirmation on-chain manuelle. Ce parcours n'est pas encore CI-verified; le feature flag reste désactivé et aucune transaction réelle ni déploiement n'a eu lieu.
+- Le catalogue est relié au devis BNB, à l'envoi BEP-20 après clic explicite et approbation dans le wallet, puis à la confirmation on-chain manuelle. Les tests backend, la syntaxe du navigateur et le build sont CI-verified; le feature flag reste désactivé et aucune transaction réelle ni déploiement n'a eu lieu.
 
 
 ### Public product detail
 - `GET /api/products/:id` returns only approved products and approved media metadata; private R2 object keys are never exposed.
 - The catalogue's **Découvrir** action opens a product detail dialog. The dialog can request a BNB quote, prepare an explicit wallet transfer and submit the transaction hash for server confirmation. The API still rejects checkout unless `BSC_CHECKOUT_ENABLED` is exactly `true`; no transfer is initiated automatically.
 
-### Commissions et wallet — préparation backend non activée
+### Commissions et wallet — code validé CI, activation bloquée
 - La répartition serveur reprend les règles testées du domaine: vendeur/affilié/admin 50/25/25, 50/50 sans affilié, 50/50 si le vendeur est son propre affilié, et 50/50 affilié/admin pour un contenu appartenant à un admin.
 - La confirmation BNB ajoute les écritures de commission et les écritures wallet débit/crédit équilibrées dans le même batch D1 que le passage de l'achat à `paid`. Chaque écriture est idempotente et conditionnée à la transition effective de l'achat.
-- La migration `0006_commission_wallet_posting.sql` crée le compte de compensation système gelé; elle n'a pas été appliquée à une base distante. Le code n'est pas encore CI-verified. Les remboursements/chargebacks et leurs écritures inverses restent à implémenter.
+- La migration `0006_commission_wallet_posting.sql` crée le compte de compensation système gelé; elle n'a pas été appliquée à une base distante. Le code est CI-verified (run #104, 96/96 tests); les remboursements/chargebacks sont implémentés comme inversions comptables uniquement, sans remboursement crypto externe.
 
 - `GET /api/me` provisionne et renvoie le code de parrainage personnel; `POST /api/checkout` peut enregistrer une attribution validée sur la commande en attente. La commission correspondante n'est comptabilisée qu'après confirmation BNB vérifiée et reste bloquée par défaut.
 
