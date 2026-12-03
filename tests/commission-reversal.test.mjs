@@ -28,6 +28,7 @@ function makeDb({ role = "admin", purchaseStatus = "paid", commissions = [
     prepare(sql) {
       queries.push(sql);
       return {
+        sql,
         args: [],
         bind(...args) { this.args = args; return this; },
         async run() { return { meta: { changes: 1 } }; },
