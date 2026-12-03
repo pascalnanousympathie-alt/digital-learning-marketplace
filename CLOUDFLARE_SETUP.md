@@ -51,29 +51,47 @@ Ne pas lancer ces migrations à l'aveugle sur une base existante: vérifier d'ab
 2. Build command : `npm run build`.
 3. Build output directory : `dist`.
 4. Vérifier que le répertoire `functions/` est inclus dans la racine du projet Pages (il est à la racine du dépôt, pas dans `public/`). La configuration de build reste `npm run build` avec sortie `dist`.
-5. Configurer le binding D1 `DB`, le binding R2 privé `MEDIA_BUCKET` et la variable `GOOGLE_CLIENT_ID` dans l'environnement **Preview**. Les paramètres Preview et Production sont indépendants; ne pas configurer ou déployer Production dans cette étape.
+5. Configurer le binding D1 `DB`, la variable `GOOGLE_CLIENT_ID` et un seul backend de stockage privé dans l'environnement **Preview**: soit le binding R2 `MEDIA_BUCKET`, soit les quatre variables B2 `B2_S3_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID` et `B2_APPLICATION_KEY` (les deux dernières comme Secrets). Si `MEDIA_BUCKET` existe, il est prioritaire sur B2. Pour B2, ne pas créer de binding `MEDIA_BUCKET` dans Preview. Les paramètres Preview et Production sont indépendants; ne pas configurer ou déployer Production dans cette étape.
 6. Déployer uniquement en Preview et tester `/api/health`, `/api/me`, la soumission vendeur (403 sans achat payé), et la modération (403 pour un rôle member).
 7. Ne passer en production qu'après revue explicite, tests de sécurité et configuration des domaines OAuth de production.
 
 Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas Pages Functions. Pour un test local réaliste, utiliser Wrangler Pages local après installation/configuration de Wrangler et D1 local.
 
-## 4. R2 privé — code prêt, binding à configurer
+## 4. Stockage privé des médias — R2 ou Backblaze B2
 
+L'application accepte deux backends privés derrière la même interface serveur. Choisir **un seul** backend pour Preview:
+
+### Option A — Cloudflare R2
 1. Créer un bucket privé séparé pour les médias; ne jamais activer l'accès public ni le domaine public R2.
 2. Dans Pages > Settings > Bindings > Add > R2 bucket, ajouter le binding **MEDIA_BUCKET** vers ce bucket pour **Preview** uniquement.
-3. L'upload vendeur utilise le protocole multipart: `POST` crée un transfert, `PUT?action=part` envoie chaque bloc, `GET` retrouve les blocs reçus, `POST?action=complete` assemble l'objet et `DELETE` annule. Le formulaire accepte PDF, MP4 et WebM; il n'existe plus de plafond fixe de 25 MiB. La taille des blocs s'adapte de 8 à 64 MiB, jusqu'à 10 000 blocs (625 GiB théoriques); les limites de requête, mémoire, durée et quota du plan Cloudflare peuvent réduire la taille réellement transférable. Le quota reste de 30 médias par produit. Le serveur vérifie MIME, extension, signature du premier bloc, propriétaire et statut produit; il conserve les objets privés et les métadonnées en `pending` dans D1.
-4. Le binding `MEDIA_BUCKET` doit rester privé. Aucun lien public ni clé d'objet n'est renvoyé au navigateur. Avant activation réelle, ajouter l'inspection antivirus/contenu et configurer le nettoyage des multipart uploads abandonnés. Sans `MEDIA_BUCKET`, `DB` et la migration `0003`, l'API n'est pas opérationnelle.
+3. Le binding `MEDIA_BUCKET` est prioritaire si présent. Aucun lien public ni clé d'objet n'est renvoyé au navigateur.
+
+### Option B — Backblaze B2 S3-compatible
+1. Créer un bucket **Private** dédié dans Backblaze B2 et noter sa région exacte.
+2. Créer une Application Key restreinte à ce seul bucket, avec lecture, écriture et suppression uniquement. Ne pas utiliser la Master Application Key.
+3. Dans Cloudflare Pages > Settings > Variables and Secrets, configurer pour **Preview uniquement**:
+   - `B2_S3_ENDPOINT` — variable: `https://s3.<region>.backblazeb2.com` avec la région réelle du bucket;
+   - `B2_BUCKET` — variable: nom exact du bucket;
+   - `B2_KEY_ID` — Secret: Key ID de l'Application Key;
+   - `B2_APPLICATION_KEY` — Secret: Application Key.
+4. Ne pas configurer `MEDIA_BUCKET` dans Preview lorsque B2 est choisi, car le binding R2 existant est prioritaire. Ne jamais enregistrer ces secrets dans Git, `wrangler.toml`, le frontend ou les logs. Ne pas activer l'accès public B2.
+5. Examiner les règles Lifecycle B2: suppression des versions non courantes après 7 jours et annulation des multipart uploads incomplets après 7 jours; ne pas expirer les versions courantes du préfixe `products/`.
+
+### Comportement commun
+L'upload vendeur utilise le protocole multipart: `POST` crée un transfert, `PUT?action=part` envoie chaque bloc, `GET` retrouve les blocs reçus, `POST?action=complete` assemble l'objet et `DELETE` annule. Le formulaire accepte PDF, MP4 et WebM; la taille des blocs s'adapte de 8 à 64 MiB, jusqu'à 10 000 blocs. Les limites réelles du fournisseur et de la plateforme restent applicables. Le quota reste de 30 médias par produit. Le serveur vérifie MIME, extension, signature du premier bloc, propriétaire et statut produit; les métadonnées restent `pending` dans D1.
+
+Aucun lien public ni clé d'objet n'est renvoyé au navigateur. Avant usage réel, ajouter l'inspection antivirus/contenu et vérifier le nettoyage des multipart uploads abandonnés. Sans `DB`, un backend privé valide et la migration `0003`, l'API n'est pas opérationnelle.
 
 ## État et garde-fiarovana
 
 - Aucun identifiant D1, secret OAuth, token ou clé privée ne doit être commité.
 - Aucun déploiement n'est réalisé par ce guide.
 - Les paiements, retraits, KYC et crypto restent désactivés.
-- L'offre gratuite Cloudflare a des quotas; surveiller les limites et ne pas activer de facturation automatique.
+- L'offre gratuite Cloudflare a des quotas; surveiller les limites et ne pas activer de facturation automatique. Backblaze B2 a ses propres quotas et tarifs; vérifier le tableau de bord B2 avant toute activation.
 
 ## 6. Lecture sécurisée pour la modération
-- L'endpoint `GET /api/admin/media/:id` utilise les mêmes bindings `DB` et `MEDIA_BUCKET` et l'authentification Google. Seuls les rôles D1 `moderator` et `admin` peuvent consulter les médias encore en attente.
-- Les médias sont transmis par proxy authentifié; aucune URL publique ni clé d'objet R2 n'est exposée. Types servis: PDF, MP4 et WebM uniquement. Le binding R2 doit rester privé. Le transfert réel reste indisponible tant que les bindings `DB` et `MEDIA_BUCKET` ne sont pas définis dans l’environnement Pages ciblé.
+- L'endpoint `GET /api/admin/media/:id` utilise le binding `DB`, l'un des backends privés R2/B2 et l'authentification Google. Seuls les rôles D1 `moderator` et `admin` peuvent consulter les médias encore en attente.
+- Les médias sont transmis par proxy authentifié; aucune URL publique ni clé d'objet R2/B2 n'est exposée. Types servis: PDF, MP4 et WebM uniquement. Le backend choisi doit rester privé. Le transfert réel reste indisponible tant que `DB`, le backend privé et les migrations ne sont pas configurés dans l'environnement Pages ciblé.
 - L'interface de modération appelle cet endpoint avec le jeton Google conservé en mémoire et prévisualise PDF/MP4/WebM via Blob URL temporaire; la Blob URL est révoquée à la fermeture. Le déploiement Cloudflare et les bindings ne sont pas encore vérifiés.
 
 
@@ -120,7 +138,7 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 
 
 ## Remarques Preview/Production
-- Cloudflare Pages configure les bindings et variables pour Preview et Production séparément. Créer une base D1 Preview dédiée et un bucket R2 Preview privé; ne pas réutiliser une base ou un bucket de production.
+- Cloudflare Pages configure les bindings et variables pour Preview et Production séparément. Créer une base D1 Preview dédiée et choisir un backend de stockage privé (R2 ou B2); ne pas réutiliser une base ou un bucket de production.
 - L'alias de branche Cloudflare est plus stable que l'URL hash de chaque déploiement. Ajouter l'alias `feature-live-catalogue-api.<nom-projet>.pages.dev` aux origines JavaScript autorisées Google une fois le nom Pages connu.
 - Les commandes Wrangler ci-dessus ciblent explicitement `digital-learning-marketplace-preview`. Vérifier le nom réel et l'état vide de cette base avant chaque première exécution; ne jamais appliquer ces commandes au D1 Production.
 
