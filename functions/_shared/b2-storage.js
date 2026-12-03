@@ -125,9 +125,9 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
           throw new Error("Invalid multipart completion manifest.");
         }
         const xml = "<CompleteMultipartUpload>" + parts.map(part =>
-          "<Part><PartNumber>" + part.partNumber + "</PartNumber><ETag>" +
+          "<Part><ETag>" +
           part.etag.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") +
-          "</ETag></Part>").join("") + "</CompleteMultipartUpload>";
+          "</ETag><PartNumber>" + part.partNumber + "</PartNumber></Part>").join("") + "</CompleteMultipartUpload>";
         const response = await request("POST", key, {
           query: [["uploadId", uploadId]],
           headers: { "content-type": "application/xml" },
@@ -153,7 +153,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
         if (!/^[a-z0-9-]{1,64}$/i.test(name) || typeof value !== "string") throw new Error("Invalid object metadata.");
         headers["x-amz-meta-" + name.toLowerCase()] = value;
       }
-      const response = await request("POST", key, { query: [["uploads", ""]], headers });
+      const response = await request("POST", key, { query: [["uploads", "null"]], headers });
       const uploadId = xmlValue(await response.text(), "UploadId");
       if (!uploadId) throw new Error("Backblaze B2 did not return a multipart upload ID.");
       const multipart = resumeMultipartUpload(key, uploadId);
