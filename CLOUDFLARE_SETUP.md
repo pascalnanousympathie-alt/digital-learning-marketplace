@@ -86,3 +86,11 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - Une transaction BEP-20 exacte n'est pas rejetée uniquement parce que les 12 confirmations arrivent après l'expiration du devis: le serveur vérifie l'horodatage du bloc et marque `latePayment` dans l'audit, afin de ne pas bloquer automatiquement un transfert déjà exécuté. Le devis expiré n'autorise pas un nouvel envoi depuis l'interface.
 
 - Vérification actuelle: PR #2, checkpoint `ab4604520ec1301ef3460dd7e5576a973d6eaf2d`, run GitHub Actions #115 — 96/96 tests PASS, `node --check public/assets/app.js` PASS et `npm run build` PASS. Ces résultats ne remplacent pas un test E2E dans Cloudflare Preview.
+
+
+## Reprise durable des paiements BNB
+- Appliquer les migrations dans l'ordre jusqu'à `0007_checkout_resume.sql` sur la base D1 de Preview après vérification du schéma existant. La migration 0007 ajoute uniquement `sender_wallet_address` à `crypto_payment_attempts`.
+- Le binding D1 doit être nommé `DB`. `GET /api/me/checkouts` récupère les commandes pending du membre Google authentifié; le hash et l'adresse publique sont enregistrés dans D1 lors du premier appel de confirmation après l'envoi wallet.
+- Après fermeture ou rechargement du navigateur, le membre se reconnecte avec Google puis ouvre **Mon espace > Paiements à reprendre** et choisit **Reprendre**. Les transferts en attente peuvent être revérifiés sans reconnecter le wallet, car seule l'adresse publique déjà associée à la tentative est utilisée pour vérifier l'événement Transfer.
+- Ne jamais persister le jeton Google, la seed phrase ou une clé privée. Le hash et l'adresse publique sont des références de suivi, pas des secrets.
+- Cette reprise ne rend pas le paiement actif: conserver `BSC_CHECKOUT_ENABLED` absent/faux. La recette Preview doit rester bloquée tant que l'activation du checkout n'a pas été explicitement autorisée.
