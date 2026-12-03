@@ -29,10 +29,14 @@ function xmlValue(xml, name) {
   return xml.slice(valueStart, end).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
 }
 
+function compareText(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 function canonicalQuery(entries) {
   return entries
     .map(([key, value]) => [awsEncode(key), awsEncode(value)])
-    .sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]))
+    .sort((a, b) => compareText(a[0], b[0]) || compareText(a[1], b[1]))
     .map(([key, value]) => key + "=" + value)
     .join("&");
 }
@@ -74,7 +78,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
 
     const canonicalHeaderEntries = [...requestHeaders.entries()]
       .map(([name, value]) => [name.toLowerCase(), value.trim().replace(/\s+/g, " ")])
-      .sort((a, b) => a[0].localeCompare(b[0]));
+      .sort((a, b) => compareText(a[0], b[0]));
     const canonicalHeaders = "host:" + endpoint.host + "\n" +
       canonicalHeaderEntries.map(([name, value]) => name + ":" + value + "\n").join("");
     const signedHeaders = ["host", ...canonicalHeaderEntries.map(([name]) => name)].sort().join(";");
