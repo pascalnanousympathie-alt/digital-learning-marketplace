@@ -3,7 +3,7 @@
 ## Snapshot (2026-12-03)
 - GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public).
 - Default branch: `main`; latest verified main HEAD remains `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
-- Working branch: `feature/live-catalogue-api`, PR #2 open and not merged. Latest verified PR head: `f7745a3b8845e5804b57df51a52e9acc31ef1fa6` (documentation-only commits after the tested code checkpoint).
+- Working branch: `feature/live-catalogue-api`, PR #2 open and not merged. Latest verified PR head at this checkpoint: `ab4604520ec1301ef3460dd7e5576a973d6eaf2d` (documentation-only changes after the application-code fixes).
 - Latest GitHub Actions Linux CI: PR run #110, ID `47019318060`, conclusion SUCCESS; 96/96 tests PASS, browser JavaScript syntax PASS, production asset build PASS.
 - No Cloudflare Preview/Production deployment, remote D1 migration, wallet signature, or real payment has been performed. BNB checkout remains fail-closed by default.
 - Local path recorded in earlier device checks: `~/learning-marketplace`; the current verification was performed through the GitHub branch and Actions, not by modifying a local Termux worktree.
