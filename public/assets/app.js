@@ -145,7 +145,7 @@ async function openProductDetail(product) {
       <p class="product-detail-description">${escapeHtml(detail.description || "Aucune description supplémentaire.")}</p>
       <div class="product-detail-stats"><span>${stats.videos} vidéos</span><span>${stats.documents} documents</span><span>${formatDuration(stats.durationSeconds)} au total</span><span>${formatBytes(stats.bytes)}</span></div>
       <h3>Contenu inclus</h3><ul class="product-detail-files">${mediaList}</ul>
-      <div class="product-detail-purchase"><div><small>Prix d’accès</small><strong>${money(detail.priceMga ?? detail.price)}</strong></div><button id="product-detail-checkout" class="btn btn-primary" type="button" ${product.source === "api" ? "" : "disabled"}>Préparer le paiement BNB</button></div>
+      <div class="product-detail-purchase"><div><small>Prix d’accès</small><strong>${money(detail.priceMga ?? detail.price)}</strong></div><button id="product-detail-checkout" class="btn btn-primary" type="button" ${["api","resume"].includes(product.source) ? "" : "disabled"}>Préparer le paiement BNB</button></div>
       <div id="product-detail-checkout-panel"></div>
       <p class="product-detail-notice">Le serveur bloque le checkout tant que le feature flag BNB n’est pas activé. Aucun transfert n’est envoyé sans clic explicite puis validation dans votre wallet.</p>
     `;
@@ -176,6 +176,10 @@ function renderProductCheckoutPanel() {
       </div>`;
     return;
   }
+  if (quote.expiresAt && Date.parse(quote.expiresAt) <= Date.now()) {
+    panel.innerHTML = '<div class="checkout-state"><strong>Cotation expirée</strong><small>Aucun nouveau transfert ne sera lancé avec cette cotation.</small><button id="product-detail-renew-quote" class="btn-small" type="button">Préparer un nouveau devis</button></div>';
+    return;
+  }
   panel.innerHTML = `
     <div class="checkout-state">
       <strong>Devis BNB Smart Chain</strong>
@@ -192,7 +196,7 @@ function renderProductCheckoutPanel() {
 
 async function prepareProductCheckout() {
   const product = activeProduct;
-  if (!product || product.source !== "api") return;
+  if (!product || !["api", "resume"].includes(product.source)) return;
   if (!idToken || !currentUser) { notify("Connectez-vous avec Google avant de préparer un achat."); return; }
   const existingState = checkoutStatesByProduct.get(product.id);
   if (existingState && (existingState.transactionHash || existingState.phase === "paid" ||
@@ -293,7 +297,8 @@ async function sendProductPayment() {
     state.phase = "submitted";
     checkoutStatesByProduct.set(state.productId, state);
     if (checkoutState === state) renderProductCheckoutPanel();
-    notify("Transaction envoyée. Vérifiez les confirmations blockchain.");
+    notify("Transaction envoyée. Enregistrement sécurisé du suivi en cours.");
+    await confirmProductPayment();
   } catch (error) {
     if (error.code === 4001) notify("Transaction refusée dans le wallet; aucun paiement n'a été envoyé.");
     else notify(error.message || "Envoi BNB impossible.");
@@ -423,6 +428,28 @@ async function renderWallet() {
   }
 }
 
+function renderPendingCheckouts(items = []) {
+  const list = document.querySelector("#pending-checkouts-list");
+  if (!list) return;
+  if (!items.length) {
+    list.innerHTML = '<div class="empty-state">Aucun paiement en attente. Les commandes non réglées apparaîtront ici.</div>';
+    return;
+  }
+  list.innerHTML = items.map(item => {
+    const tx = item.transactionHash
+      ? '<small>Transaction enregistrée · <code>' + escapeHtml(item.transactionHash) + '</code></small>'
+      : '<small>Devis ' + (Date.parse(item.expiresAt) <= Date.now() ? "expiré" : "valide") + ' · transfert non enregistré</small>';
+    return `<article class="purchased-item pending-checkout-item">
+      <div class="purchased-item-head"><div>
+        <span class="purchased-category">${escapeHtml(item.category || "Formation")}</span>
+        <h3>${escapeHtml(item.title || "Contenu")}</h3>
+        <p>${escapeHtml(item.amountUSDT)} BSC-USD · BNB Smart Chain</p>
+        ${tx}
+      </div><button class="btn-small" type="button" data-resume-checkout="${escapeHtml(item.productId)}">Reprendre</button></div>
+    </article>`;
+  }).join("");
+}
+
 async function renderSpace() {
   document.querySelector("#referral-link").textContent = member.referralCode
     ? buildReferralUrl(location.origin, member.referralCode)
@@ -431,6 +458,8 @@ async function renderSpace() {
   const list = document.querySelector("#purchased-list");
   if (!currentUser || !idToken) {
     document.querySelector("#purchase-count").textContent = "—";
+    checkoutStatesByProduct.clear();
+    renderPendingCheckouts([]);
     renderWallet();
     list.innerHTML = '<div class="empty-state">Connectez-vous pour accéder à votre bibliothèque personnelle.</div>';
     activity.innerHTML = '<div class="activity-item"><strong>Authentification Google</strong><span>En attente</span></div>';
@@ -438,19 +467,58 @@ async function renderSpace() {
   }
   list.innerHTML = '<div class="empty-state">Chargement de vos achats confirmés…</div>';
   try {
-    const { items = [] } = await api("/api/me/purchases");
+    const [purchaseResult, checkoutResult] = await Promise.allSettled([
+      api("/api/me/purchases"),
+      api("/api/me/checkouts")
+    ]);
+    if (purchaseResult.status !== "fulfilled") throw purchaseResult.reason;
+    const { items = [] } = purchaseResult.value;
+    const pending = checkoutResult.status === "fulfilled" ? checkoutResult.value.items || [] : [];
+    checkoutStatesByProduct.clear();
+    for (const item of pending) {
+      const quote = {
+        purchaseId: item.purchaseId,
+        chainId: item.chainId,
+        tokenContract: item.tokenContract,
+        tokenSymbol: item.tokenSymbol,
+        tokenDecimals: item.tokenDecimals,
+        amountUSDT: item.amountUSDT,
+        recipient: item.recipient,
+        status: item.status,
+        expiresAt: item.expiresAt
+      };
+      const product = {
+        id: item.productId, source:"resume", title:item.title,
+        seller:item.seller || "", category:item.category || "",
+        description:item.description || "", price:item.priceMga || 0, media:[]
+      };
+      checkoutStatesByProduct.set(item.productId, {
+        productId:item.productId, product, quote,
+        phase:item.transactionHash ? "confirming" : "quoted",
+        transactionHash:item.transactionHash || null,
+        senderAddress:item.senderAddress || null,
+        confirmations:0, sending:false, confirming:false
+      });
+    }
+    renderPendingCheckouts(pending);
     renderWallet();
     document.querySelector("#purchase-count").textContent = String(items.length);
     list.innerHTML = items.length ? items.map(item => `<article class="purchased-item"><div class="purchased-item-head"><div><span class="purchased-category">${escapeHtml(item.category)}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description || "")}</p></div><span class="paid-pill">PAYÉ · DÉBLOQUÉ</span></div><div class="purchased-files">${item.media.length ? item.media.map(file => `<div class="purchased-file"><span><strong>${file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : "Document"}</strong> · ${escapeHtml(file.filename)} · ${formatBytes(file.byteSize)}</span><div><button class="btn-small purchased-view" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-mime="${escapeHtml(file.mimeType)}" data-filename="${escapeHtml(file.filename)}">Consulter</button><button class="btn-small purchased-download" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-filename="${escapeHtml(file.filename)}">Télécharger</button></div></div>`).join("") : '<span class="moderation-meta">Votre achat est confirmé. Les fichiers seront disponibles dès validation du contenu.</span>'}</div></article>`).join("") : '<div class="empty-state">Aucun achat payé pour le moment. Vos contenus débloqués apparaîtront ici après confirmation du paiement.</div>';
     activity.innerHTML = [
       ["Authentification Google", "Connecté"],
       ["Bibliothèque personnelle", `${items.length} achat(s) payé(s)`],
+      ["Paiements BNB en attente", `${pending.length} commande(s) à reprendre`],
       ["Wallet interne", "Consultation MGA · opérations désactivées"]
     ].map(item => `<div class="activity-item"><strong>${escapeHtml(item[0])}</strong><span>${escapeHtml(item[1])}</span></div>`).join("");
+    if (checkoutResult.status !== "fulfilled") {
+      renderPendingCheckouts([]);
+      document.querySelector("#pending-checkouts-list").innerHTML = `<div class="empty-state">${escapeHtml(checkoutResult.reason?.message || "Suivi des paiements momentanément indisponible.")}</div>`;
+    }
   } catch (error) {
     document.querySelector("#purchase-count").textContent = "—";
     renderWallet();
     list.innerHTML = `<div class="empty-state">${escapeHtml(error.message)} <button class="btn-small" id="retry-purchases" type="button">Réessayer</button></div>`;
+    document.querySelector("#pending-checkouts-list").innerHTML = '<div class="empty-state">Suivi des paiements indisponible.</div>';
     activity.innerHTML = '<div class="activity-item"><strong>Bibliothèque personnelle</strong><span>Indisponible</span></div>';
   }
 }
@@ -616,6 +684,7 @@ document.querySelector("#product-detail-dialog").addEventListener("click", async
   else if (event.target.closest("#product-detail-connect-wallet")) { await connectBscWallet(); renderProductCheckoutPanel(); }
   else if (event.target.closest("#product-detail-pay")) await sendProductPayment();
   else if (event.target.closest("#product-detail-confirm")) await confirmProductPayment();
+  else if (event.target.closest("#product-detail-renew-quote")) await prepareProductCheckout();
   else if (event.target.closest("#product-detail-library")) { document.querySelector("#product-detail-dialog").close(); setView("espace"); }
 });
 document.querySelector("#copy-referral").addEventListener("click", async () => {
@@ -786,6 +855,16 @@ async function openPurchasedMedia(button, download = false) {
   } catch (error) { notify(error.message); }
   finally { button.disabled = false; }
 }
+
+document.querySelector("#pending-checkouts-list").addEventListener("click", event => {
+  const button = event.target.closest("[data-resume-checkout]");
+  if (!button) return;
+  const state = checkoutStatesByProduct.get(button.dataset.resumeCheckout);
+  if (!state?.product) { notify("Cette commande ne peut pas être reprise depuis le catalogue."); return; }
+  checkoutState = state;
+  activeProduct = null;
+  openProductDetail(state.product);
+});
 
 document.querySelector("#purchased-list").addEventListener("click", async event => {
   const view = event.target.closest(".purchased-view");
