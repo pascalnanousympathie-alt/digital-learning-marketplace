@@ -49,14 +49,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
   }
 
   const region = endpoint.hostname.slice(3, -".backblazeb2.com".length);
-  const signingKeyPromise = (async () => {
-    const dateKey = await hmac(encoder.encode("AWS4" + applicationKey), currentDate);
-    const regionKey = await hmac(dateKey, region);
-    const serviceKey = await hmac(regionKey, "s3");
-    return hmac(serviceKey, "aws4_request");
-  });
-
-  async function request(method, key, { query = [], headers = {}, body, payloadHash } = {}) {
+  async function request(method, key, { query = [], headers = {}, body, payloadHash, allowNotFound = false } = {}) {
     const date = new Date();
     const amzDate = date.toISOString().replace(/[:-]|\\.\\d{3}/g, "");
     const dateStamp = amzDate.slice(0, 8);
@@ -91,6 +84,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
       ", SignedHeaders=" + signedHeaders + ", Signature=" + signature);
 
     const response = await fetchImpl(url, { method, headers: requestHeaders, ...(body === undefined ? {} : { body }) });
+    if (allowNotFound && response.status === 404) return response;
     if (!response.ok) {
       const detail = (await response.text().catch(() => "")).slice(0, 300);
       throw new Error("Backblaze B2 S3 request failed (" + response.status + ")" + (detail ? ": " + detail.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim() : ""));
@@ -155,7 +149,8 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
     },
     resumeMultipartUpload,
     async get(key) {
-      const response = await request("GET", key);
+      const response = await request("GET", key, { allowNotFound: true });
+      if (response.status === 404) return null;
       return {
         body: response.body,
         size: Number(response.headers.get("content-length")) || undefined,
