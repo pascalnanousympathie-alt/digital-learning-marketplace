@@ -6,7 +6,7 @@
 - Working branch: `feature/live-catalogue-api`; PR #2 remains OPEN and NOT MERGED.
 - Latest CI-tested commit: `bf59d1f9b39b48655301dda589666b217c53e18e`; PR run #171 / ID `47022732189` and push run #170 / ID `47022729288` both SUCCESS. Evidence: 103/103 Node tests PASS, browser JavaScript syntax check PASS, production build PASS.
 - Google OAuth Web Client ID has been supplied by the operator. It is deliberately not stored in Git. Cloudflare Preview still needs the text variable `GOOGLE_CLIENT_ID`; do not add a Client Secret or API key.
-- Cloudflare Preview is NOT verified: no confirmed Pages Preview URL, D1 Preview database/binding `DB`, R2 private bucket/binding `MEDIA_BUCKET`, or remote migrations. No Cloudflare deployment or Production configuration has been performed.
+- Cloudflare Preview is NOT configured. The authenticated Opera session can read same-origin Cloudflare API JSON endpoints, but the Dashboard SPA hangs on `Workers & Pages`. Verified by read-only API calls: Pages projects `total_count=0`; D1 databases `total_count=0`; R2 bucket listing returns error 10042 (`Please enable R2 through the Cloudflare Dashboard`). A D1 Preview create request returned HTTP 403 and a subsequent GET still returned zero databases. No resource was created.
 - Keep `BSC_CHECKOUT_ENABLED` absent/false. No real payment, wallet signature, migration, merge, or Production change has been performed.
 - Current repository edits are through GitHub. No local Termux worktree/status has been verified in this session.
 ## Implemented prototype
@@ -245,3 +245,13 @@
 - Browser sign-in now fetches this endpoint. The duplicate blank static config file was removed, so the same Cloudflare variable feeds the Google GIS button and backend token-audience verification.
 - Updated Google/Cloudflare instructions with exact Preview OAuth origin, D1 Preview database name, D1/R2 binding locations and migration order 0001–0007. No real credential or infrastructure identifier was added.
 - Cloudflare account authorization, Google Client ID creation, Preview bindings/deployment and D1 remote migrations remain BLOCKED pending operator setup. No production change or billing action occurred.
+
+
+## Diagnostic Cloudflare/Opera — 2026-12-03
+- Browser Connector itself responds: `list_tabs`, `screenshot` and `tab_content` work on a simple same-origin API JSON page. The failure is specific to the Cloudflare Dashboard SPA route: it stays at `Loading dashboard` or shows `Timeout — Request timed out`; `tab_content` on the SPA times out.
+- Resource pressure was observed during the diagnosis: 15 renderer processes against the launcher's soft limit of 4; `MemAvailable` fell to about 142 MB and `SwapFree` to about 0. A renderer used about 32% CPU and about 551 MB RSS. Closing only the test/debug tabs removed that renderer and raised `MemAvailable` to about 921 MB. The Dashboard SPA still timed out after cleanup, so memory pressure contributed but is not the only cause.
+- Authenticated read-only same-origin API checks succeeded: `GET /api/v4/accounts/{account_id}/pages/projects` returned `success: true`, `total_count: 0`; `GET /api/v4/accounts/{account_id}/d1/database` returned `success: true`, `total_count: 0`.
+- `GET /api/v4/accounts/{account_id}/r2/buckets` returned `success: false`, error 10042: `Please enable R2 through the Cloudflare Dashboard`.
+- One attempted D1 Preview create (`digital-learning-marketplace-preview`) returned HTTP 403. A fresh GET confirmed the database list remained empty. No repeated POST was sent.
+- No Cloudflare Pages project, D1 database, R2 bucket, binding, migration, deployment, production change, or payment was created/performed. Do not infer a Pages project from the repository name or an assumed Pages URL.
+- Current practical workaround: use read-only same-origin API JSON routes through the authenticated Opera session when possible; avoid the Dashboard SPA while it is timing out. Write operations need a valid Cloudflare authorization with the specific D1/R2 write permissions; no API token is present in Termux and no secret was requested or copied.

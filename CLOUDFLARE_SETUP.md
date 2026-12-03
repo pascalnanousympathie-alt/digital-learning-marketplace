@@ -134,4 +134,16 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - L'opérateur a fourni le Google OAuth Web Client ID. Ne pas l'inscrire dans Git; la configuration distante attend uniquement la variable texte Preview `GOOGLE_CLIENT_ID`.
 - Le domaine OAuth Preview exact n'est pas encore vérifié. Le champ `name` de `wrangler.toml` et le nom du dépôt ne prouvent pas le nom du projet Cloudflare Pages. N'utiliser aucune origine déduite/présumée comme domaine réel. Après création du projet, prendre l'alias Preview exact affiché par Cloudflare: `https://feature-live-catalogue-api.<nom-pages-réel>.pages.dev`, puis l'autoriser dans Google.
 - L'origine proposée précédemment à partir d'un nom de projet supposé n'a pas été vérifiée; ne la considérer comme valide qu'après comparaison avec le vrai domaine Pages.
-- Aucun accès Cloudflare authentifié exploitable n'a été disponible dans cette session: aucun projet, binding, bucket, base D1, migration distante ou déploiement n'a été créé/modifié. Ne pas toucher à Production.
+- Une session Cloudflare authentifiée est accessible via Opera, mais l'interface SPA Dashboard est instable. Les API JSON same-origin permettent les lectures; l'écriture D1 renvoie HTTP 403 et R2 demande activation depuis le Dashboard. Aucun projet Pages, base D1, bucket R2, binding, migration distante ou déploiement n'a été créé/modifié. Ne pas toucher à Production.
+
+
+## Résultats du diagnostic du Dashboard — 2026-12-03
+- Le Browser Connector répond sur les pages JSON simples de même origine. Le Dashboard SPA (notamment `/workers-and-pages`) reste bloqué sur `Loading dashboard` ou affiche `Timeout — Request timed out`. Le problème n'est donc pas une panne générale du Browser Connector.
+- Le profil Opera était sous forte pression mémoire: 15 renderers pour une limite souple de 4, environ 142 MB de RAM disponible, swap presque épuisé, et un renderer à ~32% CPU/~551 MB RSS. La fermeture des tabs de test a supprimé ce renderer et remonté la RAM disponible à ~921 MB; le SPA Dashboard continue toutefois à échouer après nettoyage.
+- Via l'URL JSON de même origine, les lectures authentifiées suivantes ont fonctionné:
+  - `GET /api/v4/accounts/{account_id}/pages/projects`: succès, `total_count=0`.
+  - `GET /api/v4/accounts/{account_id}/d1/database`: succès, `total_count=0`.
+  - `GET /api/v4/accounts/{account_id}/r2/buckets`: erreur 10042, activer R2 depuis le Dashboard.
+- La tentative de création du D1 Preview `digital-learning-marketplace-preview` a renvoyé HTTP 403; le GET suivant confirme qu'aucune base n'a été créée. Aucun second POST n'a été tenté.
+- Aucun projet Pages, D1, bucket R2, binding, migration ou déploiement n'a été créé. Le Client ID n'est pas inclus dans Git; ne pas utiliser ni partager de cookie, token, Client Secret ou clé API.
+- Pour la suite: rétablir l'accès à l'interface Dashboard ou fournir une autorisation Cloudflare limitée aux opérations D1/R2 nécessaires. Ne jamais activer un plan payant, ajouter un moyen de paiement, ni modifier Production sans instruction explicite.
