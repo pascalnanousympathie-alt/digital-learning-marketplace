@@ -49,10 +49,18 @@ function updateAuthUI() {
   profile.textContent = currentUser ? (currentUser.displayName || "M").trim().slice(0,1).toUpperCase() : "?";
   profile.title = currentUser ? currentUser.displayName : "Profil non connecté";
 }
-function initializeGoogleSignIn() {
-  const clientId = window.MARKETPLACE_CONFIG?.googleClientId;
+async function initializeGoogleSignIn() {
+  const target = document.querySelector("#google-signin");
+  let clientId = "";
+  try {
+    const response = await fetch("/api/config", { headers: { Accept:"application/json" } });
+    const config = await response.json().catch(() => ({}));
+    if (response.ok && typeof config.googleClientId === "string") clientId = config.googleClientId;
+  } catch {
+    // Keep authentication unavailable rather than guessing or using a stale client ID.
+  }
   if (!clientId) {
-    document.querySelector("#google-signin").textContent = "OAuth à configurer";
+    target.textContent = "OAuth à configurer";
     return;
   }
   const waitForGoogle = () => {
@@ -70,7 +78,7 @@ function initializeGoogleSignIn() {
         idToken = null; currentUser = null; updateAuthUI(); notify(error.message);
       }
     } });
-    google.accounts.id.renderButton(document.querySelector("#google-signin"), { theme:"outline", size:"medium", text:"signin_with", shape:"pill" });
+    google.accounts.id.renderButton(target, { theme:"outline", size:"medium", text:"signin_with", shape:"pill" });
   };
   waitForGoogle();
 }
