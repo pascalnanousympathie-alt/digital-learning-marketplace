@@ -15,10 +15,12 @@ export async function onRequestGet({ request, env }) {
         c.transaction_hash AS transactionHash,
         c.sender_wallet_address AS senderAddress,
         c.expires_at AS expiresAt,
-        pr.title, pr.description, pr.category, pr.price_mga AS priceMga
+        pr.title, pr.description, pr.category, pr.price_mga AS priceMga,
+        u.display_name AS seller
       FROM crypto_payment_attempts c
       JOIN purchases p ON p.id = c.purchase_id
       LEFT JOIN products pr ON pr.id = p.product_id
+      LEFT JOIN users u ON u.id = pr.owner_user_id
       WHERE c.buyer_user_id = ?
         AND c.status = 'pending'
         AND p.status = 'pending'
@@ -34,6 +36,7 @@ export async function onRequestGet({ request, env }) {
       description: row.description || "",
       category: row.category || "",
       priceMga: Number(row.priceMga) || 0,
+      seller: row.seller || "",
       chainId: Number(row.chainId),
       tokenContract: row.tokenContract,
       tokenSymbol: row.tokenSymbol,
