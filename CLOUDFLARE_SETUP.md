@@ -94,3 +94,9 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - Après fermeture ou rechargement du navigateur, le membre se reconnecte avec Google puis ouvre **Mon espace > Paiements à reprendre** et choisit **Reprendre**. Les transferts en attente peuvent être revérifiés sans reconnecter le wallet, car seule l'adresse publique déjà associée à la tentative est utilisée pour vérifier l'événement Transfer.
 - Ne jamais persister le jeton Google, la seed phrase ou une clé privée. Le hash et l'adresse publique sont des références de suivi, pas des secrets.
 - Cette reprise ne rend pas le paiement actif: conserver `BSC_CHECKOUT_ENABLED` absent/faux. La recette Preview doit rester bloquée tant que l'activation du checkout n'a pas été explicitement autorisée.
+
+
+## Validation de la reprise checkout — 2026-12-03
+- CI sur le commit `2ab50db7855e83e76d7f403084e5d26d22d0efd8`: PR run #145, **101/101 tests PASS**, syntaxe JavaScript navigateur PASS, production build PASS.
+- La reprise après rechargement est prête côté code, mais nécessite la migration 0007 dans la base D1 Preview et un déploiement Preview des Pages Functions pour être testée de bout en bout.
+- Ces opérations ne sont pas exécutées: aucun accès Cloudflare Preview ni migration distante vérifiée à ce stade. Garder `BSC_CHECKOUT_ENABLED` absent/faux.
