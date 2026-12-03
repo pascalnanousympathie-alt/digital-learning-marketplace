@@ -227,3 +227,11 @@
 - Les tests couvrent la conservation du hash/sender avant le polling RPC, le refus du changement de hash, le refus du changement de wallet, l'authentification/scoping de la récupération checkout et l'absence de métadonnées internes dans la réponse.
 - La migration `0007_checkout_resume.sql` est ajoutée mais non appliquée à Cloudflare D1. La fonction de reprise requiert les migrations 0005 et 0007 sur la même base Preview que les autres tables d'achat.
 - Aucun déploiement, migration distante, paiement réel, signature wallet, ni activation de `BSC_CHECKOUT_ENABLED` n'a été effectué. OAuth Client ID, bindings D1/R2 et Preview restent des prérequis externes.
+
+## 2026-12-03 — Configuration OAuth Google centralisée
+- Suppression du Client ID vide codé dans `public/assets/config.js`; le navigateur lit désormais `GET /api/config`.
+- La même variable Cloudflare Pages `GOOGLE_CLIENT_ID` est utilisée côté navigateur et Pages Functions pour vérifier l'audience. L'endpoint public ne retourne que ce Client ID, jamais un Client Secret, un token ou d'autres variables.
+- Le flux GIS actuel nécessite un OAuth Client ID de type Web application, sans Google API Key, sans Client Secret et sans redirect URI pour le callback JavaScript.
+- Tests ajoutés pour vérifier que l'endpoint ne retourne que le Client ID et reste sûr lorsque la variable n'est pas configurée.
+- Origines Google à autoriser: domaine Preview stable/alias de branche et domaine Production, en HTTPS, sans chemin; configurer Preview en premier. Les variables et bindings Cloudflare doivent être configurés séparément pour Preview et Production.
+- Aucun identifiant réel, secret, credential ou domaine supposé n'a été ajouté au dépôt.
