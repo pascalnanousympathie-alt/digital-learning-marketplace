@@ -3,9 +3,9 @@
 ## Snapshot (2026-12-03)
 - GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public).
 - Default branch: `main`; latest verified main HEAD remains `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
-- Working branch: `feature/live-catalogue-api`, PR #2 open and not merged. Latest verified PR head: `d518278ff2aa2e62f6282efffef96e1aa619f47d`.
-- Latest GitHub Actions Linux CI on that HEAD: PR run #163 / ID `47022462317` and push run #162 / ID `47022456385`; **103/103 tests PASS**, browser JavaScript syntax PASS and production build PASS.
-- Google sign-in no longer reads a static JS config file. The browser calls `GET /api/config`; Cloudflare variable `GOOGLE_CLIENT_ID` supplies the same public Web OAuth Client ID to both browser and server verification.
+- Working branch: `feature/live-catalogue-api`, PR #2 open and not merged. Latest verified PR head: `717f1e03de161fea3289e28f1736bb16c29429b7`.
+- Latest GitHub Actions Linux CI: PR run #166 / ID `47022610151` and push run #165 / ID `47022605411`; **103/103 tests PASS**, browser JavaScript syntax PASS and production build PASS.
+- Google sign-in now reads the public Client ID via `GET /api/config`; Cloudflare variable `GOOGLE_CLIENT_ID` supplies the same value to the browser and backend token verification. No API Key, Client Secret or static config file is required.
 - No Cloudflare Preview/Production deployment, remote D1 migration, wallet signature or real payment has been performed. BNB checkout remains fail-closed by default.
 - Local path recorded in earlier device checks: `~/learning-marketplace`; current branch verification and edits were made through GitHub, not by modifying a local Termux worktree.
 
@@ -236,3 +236,12 @@
 - Tests ajoutés pour vérifier que l'endpoint ne retourne que le Client ID et reste sûr lorsque la variable n'est pas configurée.
 - Origines Google à autoriser: domaine Preview stable/alias de branche et domaine Production, en HTTPS, sans chemin; configurer Preview en premier. Les variables et bindings Cloudflare doivent être configurés séparément pour Preview et Production.
 - Aucun identifiant réel, secret, credential ou domaine supposé n'a été ajouté au dépôt.
+
+
+## CI validation — Google OAuth runtime config + Preview guide — 2026-12-03
+- Latest HEAD: `717f1e03de161fea3289e28f1736bb16c29429b7`; GitHub PR #2 remains open and unmerged.
+- PR run #166 (`47022610151`) and push run #165 (`47022605411`): **103/103 tests PASS**, 0 failures; `node --check public/assets/app.js` PASS; `npm run build` PASS.
+- Added public `GET /api/config` that returns only `GOOGLE_CLIENT_ID`; regression tests verify that client secrets, wallet address and unrelated environment values are never returned and that an unset variable produces an empty safe configuration.
+- Browser sign-in now fetches this endpoint. The duplicate blank static config file was removed, so the same Cloudflare variable feeds the Google GIS button and backend token-audience verification.
+- Updated Google/Cloudflare instructions with exact Preview OAuth origin, D1 Preview database name, D1/R2 binding locations and migration order 0001–0007. No real credential or infrastructure identifier was added.
+- Cloudflare account authorization, Google Client ID creation, Preview bindings/deployment and D1 remote migrations remain BLOCKED pending operator setup. No production change or billing action occurred.
