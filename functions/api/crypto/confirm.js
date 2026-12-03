@@ -29,11 +29,21 @@ export async function onRequestPost({ request, env }) {
   catch { return Response.json({error:"Corps JSON invalide."},{status:400}); }
   if (!body || typeof body !== "object" || Array.isArray(body) || !UUID.test(body.purchaseId || "") || !TX_HASH.test(body.transactionHash||"") || !ADDRESS.test(body.walletAddress||"")) return Response.json({error:"Identifiants de paiement invalides."},{status:400});
   try {
-    const attempt=await env.DB.prepare(`SELECT c.id,c.purchase_id AS purchaseId,c.expected_amount_units AS expectedAmount,c.recipient_address AS recipient,c.token_contract AS tokenContract,c.status,c.expires_at AS expiresAt,p.status AS purchaseStatus FROM crypto_payment_attempts c JOIN purchases p ON p.id=c.purchase_id WHERE c.purchase_id=? AND c.buyer_user_id=? LIMIT 1`).bind(body.purchaseId,user.id).first();
+    const attempt=await env.DB.prepare(`SELECT c.id,c.purchase_id AS purchaseId,c.expected_amount_units AS expectedAmount,c.recipient_address AS recipient,c.token_contract AS tokenContract,c.status,c.transaction_hash AS transactionHash,c.sender_wallet_address AS senderWalletAddress,c.expires_at AS expiresAt,p.status AS purchaseStatus FROM crypto_payment_attempts c JOIN purchases p ON p.id=c.purchase_id WHERE c.purchase_id=? AND c.buyer_user_id=? LIMIT 1`).bind(body.purchaseId,user.id).first();
     if(!attempt)return Response.json({error:"Commande introuvable."},{status:404});
     if(attempt.status==="paid"||attempt.purchaseStatus==="paid")return Response.json({status:"paid"},{headers:{"Cache-Control":"no-store"}});
     if(attempt.status!=="pending"||attempt.purchaseStatus!=="pending")return Response.json({error:"Cette commande n'est plus payable."},{status:409});
     const receiptHash=body.transactionHash.toLowerCase();
+    const sender=body.walletAddress.toLowerCase();
+    if(attempt.transactionHash&&attempt.transactionHash.toLowerCase()!==receiptHash)return Response.json({error:"Une autre transaction est déjà associée à cette commande."},{status:409});
+    if(attempt.senderWalletAddress&&attempt.senderWalletAddress.toLowerCase()!==sender)return Response.json({error:"Cette commande est associée à une autre adresse wallet."},{status:409});
+    if(!attempt.transactionHash||!attempt.senderWalletAddress){
+      const saved=await env.DB.prepare(`UPDATE crypto_payment_attempts SET transaction_hash=?,sender_wallet_address=?,updated_at=? WHERE id=? AND buyer_user_id=? AND status='pending' AND (transaction_hash IS NULL OR transaction_hash=?) AND (sender_wallet_address IS NULL OR lower(sender_wallet_address)=?) AND EXISTS(SELECT 1 FROM purchases WHERE id=? AND status='pending' AND buyer_user_id=?)`).bind(receiptHash,sender,new Date().toISOString(),attempt.id,user.id,receiptHash,sender,attempt.purchaseId,user.id).run();
+      if(!saved?.meta?.changes){
+        const current=await env.DB.prepare(`SELECT transaction_hash AS transactionHash,sender_wallet_address AS senderWalletAddress FROM crypto_payment_attempts WHERE id=? AND buyer_user_id=?`).bind(attempt.id,user.id).first();
+        if(current?.transactionHash?.toLowerCase()!==receiptHash||current?.senderWalletAddress?.toLowerCase()!==sender)return Response.json({error:"Une autre transaction est déjà associée à cette commande."},{status:409});
+      }
+    }
     const rpcUrl=env.BSC_RPC_URL||"https://bsc-dataseed.bnbchain.org";
     if(await rpc(rpcUrl,"eth_chainId",[])!=="0x38")return Response.json({error:"Le RPC ne pointe pas vers BNB Smart Chain mainnet."},{status:503});
     const receipt=await rpc(rpcUrl,"eth_getTransactionReceipt",[receiptHash]);
@@ -45,7 +55,7 @@ export async function onRequestPost({ request, env }) {
     if(!Number.isFinite(minedAt))return Response.json({error:"Horodatage du bloc invalide."},{status:503});
     const latePayment=minedAt>Date.parse(attempt.expiresAt);
     if(receipt.blockHash&&minedBlock.hash&&receipt.blockHash.toLowerCase()!==minedBlock.hash.toLowerCase())return Response.json({error:"Bloc de reçu incohérent."},{status:422});
-    const sender=body.walletAddress.toLowerCase(), recipient=attempt.recipient.toLowerCase(), contract=attempt.tokenContract.toLowerCase(), expected=BigInt(attempt.expectedAmount);
+    const recipient=attempt.recipient.toLowerCase(), contract=attempt.tokenContract.toLowerCase(), expected=BigInt(attempt.expectedAmount);
     const matching=(receipt.logs||[]).filter(log=>log.address?.toLowerCase()===contract&&log.topics?.[0]?.toLowerCase()===TRANSFER_TOPIC&&topicAddress(log.topics?.[1])===sender&&topicAddress(log.topics?.[2])===recipient&&typeof log.data==="string"&&/^0x[0-9a-f]+$/i.test(log.data)&&BigInt(log.data)===expected);
     if(contract!==TOKEN||matching.length!==1)return Response.json({error:"Aucun transfert BEP-20 exact ne correspond à cette commande."},{status:422});
     const currentBlock=BigInt(await rpc(rpcUrl,"eth_blockNumber",[])), receiptBlock=BigInt(receipt.blockNumber);
@@ -54,7 +64,7 @@ export async function onRequestPost({ request, env }) {
     const now=new Date().toISOString();
     const commission = await prepareCommissionPosting(env.DB, attempt.purchaseId, user.id, now);
     const results=await env.DB.batch([
-      env.DB.prepare(`UPDATE crypto_payment_attempts SET status='paid',transaction_hash=?,updated_at=? WHERE id=? AND status='pending' AND transaction_hash IS NULL AND EXISTS(SELECT 1 FROM purchases WHERE id=? AND status='pending' AND buyer_user_id=?)`).bind(receiptHash,now,attempt.id,attempt.purchaseId,user.id),
+      env.DB.prepare(`UPDATE crypto_payment_attempts SET status='paid',updated_at=? WHERE id=? AND status='pending' AND transaction_hash=? AND lower(sender_wallet_address)=? AND EXISTS(SELECT 1 FROM purchases WHERE id=? AND status='pending' AND buyer_user_id=?)`).bind(now,attempt.id,receiptHash,sender,attempt.purchaseId,user.id),
       env.DB.prepare(`UPDATE purchases SET status='paid',paid_at=? WHERE id=? AND buyer_user_id=? AND status='pending' AND EXISTS(SELECT 1 FROM crypto_payment_attempts WHERE id=? AND status='paid' AND transaction_hash=?)`).bind(now,attempt.purchaseId,user.id,attempt.id,receiptHash),
       env.DB.prepare(`INSERT INTO audit_log(id,actor_user_id,action,resource_type,resource_id,metadata_json) SELECT ?,?,'crypto_payment_confirmed','purchase',?,? WHERE EXISTS(SELECT 1 FROM purchases WHERE id=? AND status='paid' AND paid_at=?)`).bind(crypto.randomUUID(),user.id,attempt.purchaseId,JSON.stringify({chainId:56,transactionHash:receiptHash,confirmations,latePayment}),attempt.purchaseId,now),
       ...commission.statements
