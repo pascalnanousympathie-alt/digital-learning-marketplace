@@ -11,7 +11,7 @@ const config = {
 const objectKey = "products/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.pdf";
 
 function response(body = "", status = 200, headers = {}) {
-  return new Response(body, { status, headers });
+  return new Response(status === 204 || status === 304 ? null : body, { status, headers });
 }
 
 test("B2 multipart lifecycle signs requests and preserves private object metadata", async () => {
