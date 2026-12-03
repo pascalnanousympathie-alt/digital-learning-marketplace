@@ -18,7 +18,7 @@ function db({expiresAt=new Date(Date.now()+60000).toISOString(),transactionHash=
       return {
         sql,args:[],
         bind(...args){this.args=args;return this;},
-        async run(){updates.push({sql,args:[...this.args]});return {meta:{changes:1}};},
+        async run(){if(sql.includes("UPDATE crypto_payment_attempts"))updates.push({sql,args:[...this.args]});return {meta:{changes:1}};},
         async first(){
           if(sql.includes("FROM purchases p")&&sql.includes("JOIN products pr"))return{id:"11111111-1111-4111-8111-111111111111",status:"pending",grossAmount:12000,discountAmount:0,netPaidAmount:12000,providerFee:0,sellerUserId:"seller-1",sellerRole:"seller",affiliateUserId:"affiliate-1",adminUserId:"admin-1"};
           if(sql.includes("FROM crypto_payment_attempts"))return{id:"attempt-1",purchaseId:"11111111-1111-4111-8111-111111111111",expectedAmount:amount,recipient,tokenContract:contract,status:"pending",expiresAt,transactionHash,senderWalletAddress,purchaseStatus:"pending"};
