@@ -95,3 +95,7 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - Le navigateur récupère le Client ID via `GET /api/config`; le serveur valide le jeton Google avec la même variable Pages `GOOGLE_CLIENT_ID`.
 - Seul un OAuth 2.0 Client ID de type **Web application** est nécessaire. Aucun Google API Key ni Client Secret n'est utilisé par le flux Google Identity Services actuel.
 - Ajouter les origines JavaScript autorisées exactes pour le domaine Preview et, séparément, le domaine de Production. Le Client ID est public; les ID tokens restent en mémoire seulement.
+
+### CI verification — Google config endpoint
+- PR run #166 and push run #165 on HEAD `717f1e03de161fea3289e28f1736bb16c29429b7`: 103/103 tests PASS, browser JavaScript syntax PASS, production build PASS.
+- The public `GET /api/config` response exposes only the Google OAuth Web Client ID; tests verify no Client Secret or wallet environment data is returned.
