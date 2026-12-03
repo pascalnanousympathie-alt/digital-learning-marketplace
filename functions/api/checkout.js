@@ -37,6 +37,19 @@ export async function onRequestPost({ request, env }) {
     body = JSON.parse(raw);
   } catch { return Response.json({ error: "Corps JSON invalide." }, { status: 400 }); }
   if (!body || typeof body !== "object" || Array.isArray(body) || !UUID.test(body.productId || "")) return Response.json({ error: "Produit invalide." }, { status: 400 });
+  const referralCode = body.referralCode === undefined || body.referralCode === null || body.referralCode === ""
+    ? ""
+    : typeof body.referralCode === "string" ? body.referralCode.trim().toUpperCase() : null;
+  if (referralCode === null || (referralCode && !/^[A-Z0-9-]{4,32}$/i.test(referralCode))) {
+    return Response.json({ error: "Code de parrainage invalide." }, { status: 400 });
+  }
+
+  if (env.BSC_CHECKOUT_ENABLED !== "true") {
+    return Response.json({ error: "Le checkout BNB est désactivé sur cet environnement." }, {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+    });
+  }
 
   const rate = Number(env[RATE_ENV]);
   const recipient = String(env.BSC_PAYMENT_WALLET || "");
@@ -58,6 +71,14 @@ export async function onRequestPost({ request, env }) {
     const product = await env.DB.prepare("SELECT id, owner_user_id AS ownerId, price_mga AS priceMga FROM products WHERE id = ? AND status = 'approved' LIMIT 1").bind(body.productId).first();
     if (!product) return Response.json({ error: "Produit indisponible." }, { status: 404 });
     if (product.ownerId === user.id) return Response.json({ error: "Vous ne pouvez pas acheter votre propre contenu." }, { status: 403 });
+    let referrerUserId = null;
+    if (referralCode) {
+      const referrer = await env.DB.prepare("SELECT user_id AS userId FROM referral_codes WHERE code = ? LIMIT 1").bind(referralCode).first();
+      if (!referrer || referrer.userId === user.id) {
+        return Response.json({ error: "Code de parrainage inconnu ou non applicable." }, { status: 400 });
+      }
+      referrerUserId = referrer.userId;
+    }
     const amountMga = Number(product.priceMga);
     if (!Number.isSafeInteger(amountMga) || amountMga < 1) return Response.json({ error: "Prix du produit invalide." }, { status: 409 });
 
@@ -66,11 +87,18 @@ export async function onRequestPost({ request, env }) {
     const purchaseId = crypto.randomUUID();
     const paymentId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-    await env.DB.batch([
+    const statements = [
       env.DB.prepare(`INSERT INTO purchases (id,buyer_user_id,product_id,gross_amount_mga,discount_amount_mga,net_paid_mga,status) VALUES (?,?,?, ?,0,?,'pending')`).bind(purchaseId,user.id,product.id,amountMga,amountMga),
       env.DB.prepare(`INSERT INTO crypto_payment_attempts (id,purchase_id,buyer_user_id,token_contract,expected_amount_units,expected_amount_display,exchange_rate_mga_per_usdt,recipient_address,idempotency_key,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(paymentId,purchaseId,user.id,TOKEN_CONTRACT,units,amountUSDT,rate,recipient,idempotencyKey,expiresAt),
-      env.DB.prepare(`INSERT INTO audit_log (id,actor_user_id,action,resource_type,resource_id,metadata_json) VALUES (?,?,'crypto_checkout_created','purchase',?,?)`).bind(crypto.randomUUID(),user.id,purchaseId,JSON.stringify({ chainId:56, token:"BSC-USD", amountMga, amountUSDT, rateMGAperUSDT:rate }))
-    ]);
+      env.DB.prepare(`INSERT INTO audit_log (id,actor_user_id,action,resource_type,resource_id,metadata_json) VALUES (?,?,'crypto_checkout_created','purchase',?,?)`).bind(crypto.randomUUID(),user.id,purchaseId,JSON.stringify({ chainId:56, token:"BSC-USD", amountMga, amountUSDT, rateMGAperUSDT: rate, referred: Boolean(referrerUserId) }))
+    ];
+    if (referrerUserId) {
+      statements.push(env.DB.prepare(`INSERT INTO referral_attributions (id, purchase_id, buyer_user_id, referrer_user_id, referral_code)
+        SELECT ?, ?, ?, ?, ? WHERE EXISTS(SELECT 1 FROM purchases WHERE id = ? AND buyer_user_id = ? AND status = 'pending')`).bind(
+        crypto.randomUUID(), purchaseId, user.id, referrerUserId, referralCode, purchaseId, user.id
+      ));
+    }
+    await env.DB.batch(statements);
     return Response.json({ checkout: { purchaseId, chainId:56, chainName:"BNB Smart Chain", tokenSymbol:"BSC-USD", tokenContract:TOKEN_CONTRACT, tokenDecimals:18, amountMGA:amountMga, amountUSDT, recipient, status:"pending", expiresAt, paymentInitiation:"wallet_transfer_required" }, reused:false }, { status:201, headers:{ "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff" } });
   } catch {
     return Response.json({ error: "Création de commande crypto indisponible." }, { status:503, headers:{ "Cache-Control":"no-store" } });

@@ -4,19 +4,22 @@ Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketpl
 
 ## Fiteny sy fomba fiasana
 - Valio amin'ny teny Malagasy, mazava sy porofo. Ny UI sy product copy dia atao amin'ny teny frantsay aloha, raha tsy misy toromarika hafa.
-- Ataovy mivantana ny asa azo tanterahina. Aza mangataka dingana efa azo atao amin'ny tools. Aza mamerina fanontaniana efa voavaly.
+- Ataovy mivantana ny asa azo tanterahina amin'ny tools efa misy; aza mamindra amin'ny user asa teknika azonao atao.
+- Aza mangataka fanamafisana isaky ny dingana mahazatra. Tohizo hatramin'ny farany ny asa azo antoka sy ao anatin'ny fahefana; ajanony ihany raha ilaina ny login/consent an'ny tompony, fanapahan-kevitra tsy azo tsoahina, na hetsika voarara raha tsy nahazo alalana.
+- Ho an'ny login, MFA/OTP, consent, na secret, aza mangataka na mandray ny credential: avelao ny user hanao ilay fifandraisana azo antoka, dia tohizo avy hatrany ny asa sisa.
+- Raha misy sakana tsy azon'ny tools idirana, tohizo ny asa mahaleo tena ary lazao mazava ny porofo sy ny sakana tokana tena ilaina.
 - Aza milaza hoe PASS, fixed, saved, complete na deployed raha tsy misy porofo azo averina jerena.
 - Alohan'ny fanovana: jereo ny repo, branch, git status, HEAD; vakio README.md, PROJECT_STATUS.md, history/commit, ary ny runbook raha misy. Aza reset, clean, stash, rebase, pull, force-push, na overwrite dirty files.
 - Patch kely sy voafetra; test targeted sy regression. Rehefa manova: Save, reopen, verify; soraty ny commit/hash sy ny porofo.
 - Raha misy blocker, lazao BLOCKED miaraka amin'ny diagnostic sy action tena ilaina; tohizo ireo asa mahaleo tena.
 
 ## Source of truth
-- GitHub repo: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (PRIVATE).
+- GitHub repo: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (PUBLIC; verified 2026-12-02).
 - Branch fototra: main. Ny source code ihany no tena loharano marina; aza mamorona repo/app hafa raha tsy misy antony mazava sy fanekena.
 - Replit Agent nofoanana amin'ny workflow noho ny quota. Aza mamerina mamindra asa any amin'ny Replit.
 - Aza mampiasa na manova Railway; aza mampifangaro Supabase projects na resources an'ny tetikasa hafa.
 - Ny anarana “Académie Numérique” dia working title, tsy mbola brand farany.
-- Jereo ny PROJECT_STATUS.md mba hahitana ny état farany voamarina. Aza mihevitra fa mbola marina ny Preview URL/Quick Tunnel taloha raha tsy notsapaina indray.
+- Jereo ny PROJECT_STATUS.md mba hahitana ny état farany voamarina. Efa public ny repository; diniho hatrany ny tsiambaratelo sy ny commit history alohan'ny hampidirana rakitra vaovao. Aza mihevitra fa mbola marina ny Preview URL/Quick Tunnel taloha raha tsy notsapaina indray.
 
 ## Vokatra takiana
 1. Marketplace misy courses (vidéo + PDF), e-books, document packs ary dossiers.
