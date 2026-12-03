@@ -218,3 +218,12 @@
 - Le Google ID token reste uniquement en mémoire de page; aucune clé privée, seed phrase ou token n'est écrit dans localStorage/sessionStorage. Seuls le hash de transaction et l'adresse publique expéditeur sont persistés côté serveur, liés à l'acheteur authentifié.
 - Pré-requis avant Preview: appliquer les migrations 0001 à 0007 dans D1 Preview, configurer Google OAuth Client ID et les bindings; conserver `BSC_CHECKOUT_ENABLED` absent/faux. Aucune migration distante, aucun paiement et aucun déploiement n'a été effectué.
 - CI spécifique à ce changement: en attente du run associé au nouveau HEAD; le run #123 (96/96, syntaxe et build PASS) porte sur le commit précédent et ne certifie pas cette reprise.
+
+
+## Validation finale — reprise checkout — 2026-12-03
+- HEAD vérifié: `2ab50db7855e83e76d7f403084e5d26d22d0efd8`, PR #2 toujours ouverte et non mergée.
+- GitHub Actions push run #144 (`47021059202`) et PR run #145 (`47021064667`): **101/101 tests PASS**, 0 échec; `node --check public/assets/app.js` PASS; `npm run build` PASS.
+- Échec intermédiaire run #143: 3 assertions de tests vérifiant l'enregistrement du hash/sender comptaient également l'`INSERT` d'authentification Google dans le mock DB. La fixture a été corrigée pour ne comptabiliser que l'`UPDATE crypto_payment_attempts`; les 3 tests passent ensuite. Aucun assouplissement du code de sécurité production.
+- Les tests couvrent la conservation du hash/sender avant le polling RPC, le refus du changement de hash, le refus du changement de wallet, l'authentification/scoping de la récupération checkout et l'absence de métadonnées internes dans la réponse.
+- La migration `0007_checkout_resume.sql` est ajoutée mais non appliquée à Cloudflare D1. La fonction de reprise requiert les migrations 0005 et 0007 sur la même base Preview que les autres tables d'achat.
+- Aucun déploiement, migration distante, paiement réel, signature wallet, ni activation de `BSC_CHECKOUT_ENABLED` n'a été effectué. OAuth Client ID, bindings D1/R2 et Preview restent des prérequis externes.
