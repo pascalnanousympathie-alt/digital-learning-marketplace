@@ -32,7 +32,7 @@ function canonicalQuery(entries) {
 }
 
 function safeObjectKey(key) {
-  return typeof key === "string" && key.startsWith("products/") && !/[\\\\\\x00-\\\\\\x1f\\\\\\x7f]/.test(key) &&
+  return typeof key === "string" && key.startsWith("products/") && !key.includes("\\") && !/[\x00-\x1f\x7f]/.test(key) &&
     key.split("/").every(segment => segment && segment !== "." && segment !== "..");
 }
 
