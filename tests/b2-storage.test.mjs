@@ -42,6 +42,7 @@ test("B2 multipart lifecycle signs requests and preserves private object metadat
   assert.equal(calls[0].headers.get("cache-control"), "private, no-store");
   assert.match(calls[0].headers.get("authorization"), /^AWS4-HMAC-SHA256 Credential=test-key-id\//);
   assert.match(calls[0].headers.get("authorization"), /SignedHeaders=.*host/);
+  assert.match(calls[0].headers.get("authorization"), /SignedHeaders=cache-control;content-type;host;x-amz-content-sha256;x-amz-date;x-amz-meta-mediaid;x-amz-meta-productid,/);
 
   const part = await storage.resumeMultipartUpload(objectKey, upload.uploadId).uploadPart(1, new TextEncoder().encode("%PDF-1.7"));
   assert.deepEqual(part, { partNumber: 1, etag: '"part-etag-1"' });
