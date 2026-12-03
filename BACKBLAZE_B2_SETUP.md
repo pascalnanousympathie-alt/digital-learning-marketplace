@@ -1,0 +1,71 @@
+# Stockage privé Backblaze B2 — environnement Preview
+
+Ce guide décrit une alternative à R2 pour les médias privés. L'adaptateur est compatible avec l'interface de stockage utilisée par les Pages Functions: multipart upload, reprise d'un transfert, lecture privée et suppression. Il signe les appels S3 avec AWS Signature Version 4 via Web Crypto; aucune bibliothèque ou clé n'est embarquée dans le navigateur.
+
+## État
+
+- Code: préparé dans la branche isolée `feature/backblaze-b2-private-storage`.
+- Compatibilité R2: conservée. Si le binding Cloudflare `MEDIA_BUCKET` existe, il est prioritaire. Pour utiliser B2, ne pas attacher `MEDIA_BUCKET` à l'environnement Preview.
+- Bucket B2, clés et liaison Pages: non créés/configurés par ce changement.
+- Aucun objet n'a été transféré et aucun déploiement n'a été réalisé.
+- Le stockage doit rester privé. Ne pas activer l'accès public, le partage public ou un endpoint public de bucket.
+
+## 1. Créer le bucket B2
+
+1. Dans Backblaze B2, créer un bucket dédié, par exemple `academy-private-media`.
+2. Choisir **Private** comme accès du bucket.
+3. Relever le nom exact du bucket et sa région.
+4. Construire l'endpoint S3 de la région sous la forme `https://s3.<region>.backblazeb2.com`, par exemple `https://s3.us-west-004.backblazeb2.com`. Utiliser la région réellement affichée pour le bucket; ne pas recopier l'exemple si la région diffère.
+
+## 2. Créer une clé d'application restreinte
+
+Créer une Application Key limitée à ce seul bucket, avec uniquement les permissions nécessaires:
+- lecture des fichiers;
+- écriture des fichiers;
+- suppression des fichiers.
+
+Ne pas créer une clé maître ni une clé couvrant tous les buckets. Copier le Key ID et l'Application Key une seule fois dans le gestionnaire sécurisé; ne jamais les committer, les coller dans un chat, ni les intégrer au JavaScript public.
+
+## 3. Configurer Cloudflare Pages Preview
+
+Dans le projet Pages > Settings > Variables and Secrets, ajouter les variables pour **Preview uniquement**:
+
+| Nom | Type | Valeur |
+|---|---|---|
+| `B2_S3_ENDPOINT` | Variable | Endpoint HTTPS de la région B2 |
+| `B2_BUCKET` | Variable | Nom du bucket privé |
+| `B2_KEY_ID` | Secret | Key ID B2 restreint au bucket |
+| `B2_APPLICATION_KEY` | Secret | Application Key B2 |
+
+Ne pas ajouter ces valeurs à `wrangler.toml`, aux fichiers du dépôt, aux journaux, ni au frontend. Ne pas configurer Production dans cette étape.
+
+Si un binding `MEDIA_BUCKET` R2 est présent dans Preview, il sera utilisé avant B2. Le retirer uniquement de l'environnement Preview après avoir vérifié qu'aucun autre service Preview ne le dépend. Ne modifier aucun binding Production.
+
+## 4. Fonctionnement et sécurité
+
+- Les objets sont créés sous `products/<product-id>/<media-id>.<extension>`.
+- Le serveur signe chaque requête S3 avec SigV4; les clés ne quittent jamais Pages Functions.
+- Le bucket demeure privé. Les API existantes authentifient l'utilisateur et vérifient l'appartenance du produit, le rôle de modération ou l'achat payé avant de lire un objet.
+- Les fichiers restent PDF, MP4 et WebM. Les vérifications MIME, extension et signature de premier bloc restent dans la route d'upload.
+- Les métadonnées d'objet conservent le type de contenu, le cache privé et les identifiants de produit/média.
+- L'interface n'obtient ni URL publique ni identifiants S3.
+- L'endpoint doit être HTTPS et appartenir au domaine S3 régional Backblaze attendu par l'adaptateur.
+
+## 5. Vérification avant activation
+
+Après configuration manuelle de Preview seulement:
+1. Vérifier `GET /api/health`, la connexion Google et les bindings D1 Preview.
+2. Avec un compte vendeur de test autorisé, créer une proposition et envoyer un petit PDF de test.
+3. Vérifier que l'objet est visible dans le bucket privé, qu'il n'est pas accessible publiquement, et qu'il reste au statut `pending`.
+4. Vérifier qu'un membre ordinaire ne peut pas lire un média en attente et qu'un modérateur autorisé peut le prévisualiser.
+5. Après approbation du média et achat marqué `paid` par le flux de test autorisé, vérifier la lecture et le téléchargement par le seul acheteur.
+6. Vérifier l'annulation d'un multipart upload et l'absence de fuite de clé/URL dans les réponses.
+
+Ne pas effectuer de paiement réel, activer `BSC_CHECKOUT_ENABLED`, lancer les migrations distantes, modifier Production ou déployer sans revue/autorisation distincte.
+
+## Limites restantes
+
+- Le changement n'active pas le compte B2, ne crée pas de bucket et ne configure pas Pages.
+- Aucun transfert automatique des objets existants depuis R2 n'est inclus.
+- Le nettoyage périodique des multipart uploads abandonnés et l'inspection antivirus/contenu restent à ajouter avant usage réel.
+- Les quotas, tarifs et limites dépendent du compte B2; les vérifier dans le tableau de bord avant d'activer le service.
