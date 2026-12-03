@@ -23,7 +23,7 @@ function makeDb() {
   return {
     queries,
     prepare(sql) {
-      return {
+      const statement = {
         sql,args:[],
         bind(...args){this.args=args;return this;},
         async run(){return {meta:{changes:1}};},
@@ -46,6 +46,8 @@ function makeDb() {
           }]};
         }
       };
+      queries.push(statement);
+      return statement;
     }
   };
 }
