@@ -35,6 +35,7 @@ test("B2 multipart lifecycle signs requests and preserves private object metadat
   });
   assert.equal(upload.uploadId, "upload-id-123");
   assert.equal(calls[0].method, "POST");
+  assert.match(calls[0].url, /\\?uploads=null$/);
   assert.match(calls[0].url, /academy-private-media\/products\//);
   assert.equal(calls[0].headers.get("x-amz-meta-productid"), "product-1");
   assert.equal(calls[0].headers.get("x-amz-meta-mediaid"), "media-1");
