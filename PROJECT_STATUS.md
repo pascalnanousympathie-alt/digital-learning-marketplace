@@ -261,5 +261,5 @@
 - PR #3, branche `feature/backblaze-b2-private-storage`, ajoute un adaptateur S3 privé Backblaze B2 et conserve la priorité du binding R2 `MEDIA_BUCKET` lorsqu'il existe.
 - Le guide `CLOUDFLARE_SETUP.md` a été mis à jour pour documenter les deux options de stockage Preview: R2 privé ou B2 privé. Pour B2, les quatre paramètres sont `B2_S3_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID` et `B2_APPLICATION_KEY`; les identifiants sont des Secrets et aucun secret ne doit être commité. Ne pas configurer `MEDIA_BUCKET` dans Preview si B2 est choisi.
 - Le guide rappelle les règles Lifecycle B2 recommandées et la séparation Preview/Production. Aucun bucket, clé, binding, migration distante ou déploiement n'a été créé.
-- La documentation a été modifiée sur la branche PR #3 après le CI run #207; le nouveau commit doit repasser le CI avant d'être considéré comme validé.
+- La documentation a été modifiée sur la branche PR #3 et revalidée sur le nouveau HEAD `3e236d24c1e04476ec8fbb21e96f38c8237dc30d`: GitHub Actions push run #211 et PR run #212 réussis, **108/108 tests PASS**, syntaxe navigateur PASS et build PASS.
 - Blocages Cloudflare confirmés: aucun projet Pages ni base D1; une création D1 précédente a renvoyé HTTP 403; l'activation R2 exige une action dans le Dashboard. Aucun abonnement, moyen de paiement, merge ou changement Production n'a été accepté.
