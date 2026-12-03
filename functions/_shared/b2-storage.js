@@ -38,8 +38,7 @@ function canonicalQuery(entries) {
 }
 
 function safeObjectKey(key) {
-  return typeof key === "string" && key.startsWith("products/") && !key.includes("\\") && !/[\x00-\x1f\x7f]/.test(key) &&
-    key.split("/").every(segment => segment && segment !== "." && segment !== "..");
+  return typeof key === "string" && /^products\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:pdf|mp4|webm)$/i.test(key);
 }
 
 function safeEndpoint(value) {
@@ -55,7 +54,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
   const bucket = typeof env.B2_BUCKET === "string" ? env.B2_BUCKET.trim() : "";
   const keyId = typeof env.B2_KEY_ID === "string" ? env.B2_KEY_ID.trim() : "";
   const applicationKey = typeof env.B2_APPLICATION_KEY === "string" ? env.B2_APPLICATION_KEY : "";
-  if (!endpoint || !/^[a-z0-9][a-z0-9.-]{1,62}$/.test(bucket) || !keyId || !applicationKey) {
+  if (!endpoint || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket) || !keyId || !applicationKey) {
     throw new Error("Backblaze B2 private storage configuration is incomplete or invalid.");
   }
 
