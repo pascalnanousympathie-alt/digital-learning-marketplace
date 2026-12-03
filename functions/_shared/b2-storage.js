@@ -127,7 +127,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
           part.partNumber !== index + 1 || typeof part.etag !== "string" || !part.etag)) {
           throw new Error("Invalid multipart completion manifest.");
         }
-        const xml = "<CompleteMultipartUpload>" + parts.map(part =>
+        const xml = '<CompleteMultipartUpload xmlns="http://s3.amazonaws.com/doc/2006-03-01/">' + parts.map(part =>
           "<Part><ETag>" +
           part.etag.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") +
           "</ETag><PartNumber>" + part.partNumber + "</PartNumber></Part>").join("") + "</CompleteMultipartUpload>";
