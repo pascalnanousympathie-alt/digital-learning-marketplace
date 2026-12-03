@@ -84,3 +84,9 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - `GET /api/me/checkouts` renvoie uniquement les commandes en attente du membre authentifié; les données sensibles de commande et les clés internes ne sont pas exposées.
 - Après confirmation explicite de l'envoi dans le wallet, le navigateur soumet immédiatement le hash et l'adresse publique à `POST /api/crypto/confirm`; le serveur les enregistre dans D1 avant le polling RPC. Une reconnexion Google permet ensuite de récupérer les suivis dans **Mon espace**.
 - Appliquer la migration facultative `0007_checkout_resume.sql` après revue de D1 Preview. Aucun token Google, seed phrase ou clé privée n'est conservé dans le navigateur ou dans cette migration.
+
+
+### Validation de la reprise checkout — 2026-12-03
+- Le commit de reprise `2ab50db7855e83e76d7f403084e5d26d22d0efd8` a passé le CI GitHub Actions PR run #145: 101/101 tests, syntaxe navigateur et build PASS.
+- Les tests couvrent la persistance du hash/adresse wallet expéditeur, la protection contre le remplacement de transaction/wallet et la récupération des commandes pending après ré-authentification.
+- La migration 0007 reste facultative et non appliquée à D1 distant; aucune activation BNB, transaction réelle ou publication n'a eu lieu.
