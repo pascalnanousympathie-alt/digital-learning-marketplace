@@ -90,7 +90,7 @@ export async function onRequestPost({ request, env }) {
     const statements = [
       env.DB.prepare(`INSERT INTO purchases (id,buyer_user_id,product_id,gross_amount_mga,discount_amount_mga,net_paid_mga,status) VALUES (?,?,?, ?,0,?,'pending')`).bind(purchaseId,user.id,product.id,amountMga,amountMga),
       env.DB.prepare(`INSERT INTO crypto_payment_attempts (id,purchase_id,buyer_user_id,token_contract,expected_amount_units,expected_amount_display,exchange_rate_mga_per_usdt,recipient_address,idempotency_key,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(paymentId,purchaseId,user.id,TOKEN_CONTRACT,units,amountUSDT,rate,recipient,idempotencyKey,expiresAt),
-      env.DB.prepare(`INSERT INTO audit_log (id,actor_user_id,action,resource_type,resource_id,metadata_json) VALUES (?,?,'crypto_checkout_created','purchase',?,?)`).bind(crypto.randomUUID(),user.id,purchaseId,JSON.stringify({ chainId:56, token:"BSC-USD", amountMga, amountUSDT, rateMGAperUSDT, referred: Boolean(referrerUserId) }))
+      env.DB.prepare(`INSERT INTO audit_log (id,actor_user_id,action,resource_type,resource_id,metadata_json) VALUES (?,?,'crypto_checkout_created','purchase',?,?)`).bind(crypto.randomUUID(),user.id,purchaseId,JSON.stringify({ chainId:56, token:"BSC-USD", amountMga, amountUSDT, rateMGAperUSDT: rate, referred: Boolean(referrerUserId) }))
     ];
     if (referrerUserId) {
       statements.push(env.DB.prepare(`INSERT INTO referral_attributions (id, purchase_id, buyer_user_id, referrer_user_id, referral_code)
