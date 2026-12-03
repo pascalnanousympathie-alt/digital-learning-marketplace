@@ -123,3 +123,8 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - Cloudflare Pages configure les bindings et variables pour Preview et Production séparément. Créer une base D1 Preview dédiée et un bucket R2 Preview privé; ne pas réutiliser une base ou un bucket de production.
 - L'alias de branche Cloudflare est plus stable que l'URL hash de chaque déploiement. Ajouter l'alias `feature-live-catalogue-api.<nom-projet>.pages.dev` aux origines JavaScript autorisées Google une fois le nom Pages connu.
 - Les commandes Wrangler ci-dessus ciblent explicitement `digital-learning-marketplace-preview`. Vérifier le nom réel et l'état vide de cette base avant chaque première exécution; ne jamais appliquer ces commandes au D1 Production.
+
+## Dernière validation CI — 2026-12-03
+- HEAD `717f1e03de161fea3289e28f1736bb16c29429b7`, PR run #166 et push run #165: 103/103 tests PASS; syntaxe JS navigateur et production build PASS.
+- Le test de `GET /api/config` vérifie qu'il ne révèle que le Client ID public et ne divulgue ni Client Secret ni valeurs wallet.
+- La configuration réelle du domaine OAuth, de D1/R2 Preview et des migrations distantes n'est pas encore exécutée.
