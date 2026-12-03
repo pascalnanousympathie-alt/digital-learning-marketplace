@@ -85,4 +85,4 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 
 - Une transaction BEP-20 exacte n'est pas rejetée uniquement parce que les 12 confirmations arrivent après l'expiration du devis: le serveur vérifie l'horodatage du bloc et marque `latePayment` dans l'audit, afin de ne pas bloquer automatiquement un transfert déjà exécuté. Le devis expiré n'autorise pas un nouvel envoi depuis l'interface.
 
-- Vérification actuelle: PR #2, HEAD `f7745a3b8845e5804b57df51a52e9acc31ef1fa6`, run GitHub Actions #110 — 96/96 tests PASS, `node --check public/assets/app.js` PASS et `npm run build` PASS. Ces résultats ne remplacent pas un test E2E dans Cloudflare Preview.
+- Vérification actuelle: PR #2, checkpoint `ab4604520ec1301ef3460dd7e5576a973d6eaf2d`, run GitHub Actions #115 — 96/96 tests PASS, `node --check public/assets/app.js` PASS et `npm run build` PASS. Ces résultats ne remplacent pas un test E2E dans Cloudflare Preview.
