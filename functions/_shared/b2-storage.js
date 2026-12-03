@@ -31,10 +31,15 @@ function canonicalQuery(entries) {
     .join("&");
 }
 
+function safeObjectKey(key) {
+  return typeof key === "string" && key.startsWith("products/") && !/[\\\\\\x00-\\\\\\x1f\\\\\\x7f]/.test(key) &&
+    key.split("/").every(segment => segment && segment !== "." && segment !== "..");
+}
+
 function safeEndpoint(value) {
   let endpoint;
   try { endpoint = new URL(value); } catch { return null; }
-  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== "/" ||
+  if (endpoint.protocol !== "https:" || endpoint.port || endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== "/" ||
       !/^s3\.[a-z0-9-]+\.backblazeb2\.com$/i.test(endpoint.hostname)) return null;
   return endpoint;
 }
@@ -50,6 +55,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
 
   const region = endpoint.hostname.slice(3, -".backblazeb2.com".length);
   async function request(method, key, { query = [], headers = {}, body, payloadHash, allowNotFound = false } = {}) {
+    if (!safeObjectKey(key)) throw new Error("Invalid private object key.");
     const date = new Date();
     const amzDate = date.toISOString().replace(/[:-]|\.\d{3}/g, "");
     const dateStamp = amzDate.slice(0, 8);
@@ -93,7 +99,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
   }
 
   function resumeMultipartUpload(key, uploadId) {
-    if (typeof key !== "string" || !key.startsWith("products/") || typeof uploadId !== "string" || !uploadId) {
+    if (!safeObjectKey(key) || typeof uploadId !== "string" || !uploadId) {
       throw new Error("Invalid private multipart upload reference.");
     }
     return {
@@ -133,7 +139,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
 
   return {
     async createMultipartUpload(key, options = {}) {
-      if (typeof key !== "string" || !key.startsWith("products/")) throw new Error("Invalid private object key.");
+      if (!safeObjectKey(key)) throw new Error("Invalid private object key.");
       const headers = {};
       if (options.httpMetadata?.contentType) headers["content-type"] = options.httpMetadata.contentType;
       if (options.httpMetadata?.cacheControl) headers["cache-control"] = options.httpMetadata.cacheControl;
