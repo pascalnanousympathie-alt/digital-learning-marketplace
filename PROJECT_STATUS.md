@@ -263,3 +263,13 @@
 - Le guide rappelle les règles Lifecycle B2 recommandées et la séparation Preview/Production. Aucun bucket, clé, binding, migration distante ou déploiement n'a été créé.
 - La documentation a été modifiée sur la branche PR #3 et revalidée sur le nouveau HEAD `3e236d24c1e04476ec8fbb21e96f38c8237dc30d`: GitHub Actions push run #211 et PR run #212 réussis, **108/108 tests PASS**, syntaxe navigateur PASS et build PASS.
 - Blocages Cloudflare confirmés: aucun projet Pages ni base D1; une création D1 précédente a renvoyé HTTP 403; l'activation R2 exige une action dans le Dashboard. Aucun abonnement, moyen de paiement, merge ou changement Production n'a été accepté.
+
+## 2026-12-03 — B2 SigV4 / multipart protocol hardening (PR #3)
+- Latest PR #3 HEAD: `4b4066242fc2211c2e517b88921c074266cb2ac6`; branch `feature/backblaze-b2-private-storage`; PR remains Draft/Open and unmerged, targeting `feature/live-catalogue-api`.
+- Corrected AWS Signature Version 4 canonical header ordering: `host` is included in the same lexicographically sorted canonical-header list as the signed request headers.
+- Multipart completion XML now includes the S3 namespace `http://s3.amazonaws.com/doc/2006-03-01/`, matching Backblaze's official Complete Multipart Upload request example. Regression tests assert the namespace and exact sorted `SignedHeaders` sequence.
+- Confirmed that the initiation query `?uploads=null` is intentional: Backblaze's official S3 Create Multipart Upload documentation uses that exact request form. No change was needed there.
+- Latest GitHub Actions push run #223 (ID `47052801544`) and PR run #224 (ID `47052805623`): **108/108 tests PASS**, 0 failures; browser JavaScript syntax check PASS; production asset build PASS.
+- An intermediate test commit had a malformed escaped newline and failed at test-file parsing; it was corrected in the next commit. The latest HEAD above is the one with both CI runs successful.
+- Read-only Cloudflare Dashboard check: D1 page reports no databases and usage `0/10`; navigation to the D1 create route did not become ready in the 10-second browser deadline. No create request was retried. R2 page still presents `Get started with R2`; terms show `$0.00` due now, but subscription automatically renews and usage beyond free limits is billable. The R2 subscription button was not activated.
+- No Pages project, D1 database, R2 subscription/bucket, B2 bucket/key, binding, remote migration, payment, merge or deployment was created.
