@@ -51,6 +51,17 @@ Si un binding `MEDIA_BUCKET` R2 est présent dans Preview, il sera utilisé avan
 - L'interface n'obtient ni URL publique ni identifiants S3.
 - L'endpoint doit être HTTPS et appartenir au domaine S3 régional Backblaze attendu par l'adaptateur.
 
+## 4 bis. Cycle de vie et suppressions
+
+B2 conserve les versions précédentes. Un `DELETE` S3 sans `versionId` crée un marqueur de suppression; il ne purge pas immédiatement la version de données précédente. Configurer une règle de cycle de vie pour le préfixe `products/` afin d'éviter que les anciennes versions et transferts abandonnés ne s'accumulent.
+
+Configuration recommandée à examiner dans les paramètres Lifecycle du bucket:
+- supprimer les versions non courantes après **7 jours**;
+- annuler les multipart uploads incomplets après **7 jours**;
+- ne pas définir d'expiration sur la version courante des objets `products/`.
+
+Conserver la période de 7 jours comme fenêtre de récupération; l'ajuster seulement après avoir défini la politique de rétention des contenus. Les règles B2 sont appliquées périodiquement, pas instantanément. Vérifier les règles affichées après sauvegarde.
+
 ## 5. Vérification avant activation
 
 Après configuration manuelle de Preview seulement:
