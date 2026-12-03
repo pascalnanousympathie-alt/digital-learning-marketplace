@@ -14,7 +14,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Dernière validation CI (2026-12-03)** — PR #2, commit `de9eff9771551713d9ceee9f9f7162838b5ea5a3`: 96/96 tests PASS, `node --check public/assets/app.js` PASS, `npm run build` PASS. Run [#104](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47018937931). PR #2 reste ouverte et non mergée. Cela ne valide pas encore l'intégration Cloudflare/D1/R2 en Preview.
+**Dernière validation CI (2026-12-03)** — PR #2, HEAD `f7745a3b8845e5804b57df51a52e9acc31ef1fa6`: 96/96 tests PASS, `node --check public/assets/app.js` PASS, `npm run build` PASS. Run [#110](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47019318060). PR #2 reste ouverte et non mergée. Cela ne valide pas encore l'intégration Cloudflare/D1/R2 en Preview.
 
 ## Lancer localement
 
