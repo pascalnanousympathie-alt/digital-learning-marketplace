@@ -76,12 +76,12 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
     requestHeaders.set("x-amz-content-sha256", bodyHash);
     requestHeaders.set("x-amz-date", amzDate);
 
-    const canonicalHeaderEntries = [...requestHeaders.entries()]
-      .map(([name, value]) => [name.toLowerCase(), value.trim().replace(/\s+/g, " ")])
-      .sort((a, b) => compareText(a[0], b[0]));
-    const canonicalHeaders = "host:" + endpoint.host + "\n" +
-      canonicalHeaderEntries.map(([name, value]) => name + ":" + value + "\n").join("");
-    const signedHeaders = ["host", ...canonicalHeaderEntries.map(([name]) => name)].sort().join(";");
+    const canonicalHeaderEntries = [
+      ["host", endpoint.host],
+      ...[...requestHeaders.entries()].map(([name, value]) => [name.toLowerCase(), value.trim().replace(/\s+/g, " ")])
+    ].sort((a, b) => compareText(a[0], b[0]));
+    const canonicalHeaders = canonicalHeaderEntries.map(([name, value]) => name + ":" + value + "\n").join("");
+    const signedHeaders = canonicalHeaderEntries.map(([name]) => name).join(";");
     const canonicalRequest = [method, path, queryString, canonicalHeaders, signedHeaders, bodyHash].join("\n");
     const scope = dateStamp + "/" + region + "/s3/aws4_request";
     const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, await sha256(canonicalRequest)].join("\n");
