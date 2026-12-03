@@ -3,8 +3,8 @@
 ## Snapshot (2026-12-03)
 - GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public).
 - Default branch: `main`; latest verified main HEAD remains `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
-- Working branch: `feature/live-catalogue-api`, PR #2 open and not merged. Latest verified PR head: `de9eff9771551713d9ceee9f9f7162838b5ea5a3`.
-- Latest GitHub Actions Linux CI: run #104, ID `47018937931`, conclusion SUCCESS; 96/96 tests PASS, browser JavaScript syntax PASS, production asset build PASS.
+- Working branch: `feature/live-catalogue-api`, PR #2 open and not merged. Latest verified PR head: `f7745a3b8845e5804b57df51a52e9acc31ef1fa6` (documentation-only commits after the tested code checkpoint).
+- Latest GitHub Actions Linux CI: PR run #110, ID `47019318060`, conclusion SUCCESS; 96/96 tests PASS, browser JavaScript syntax PASS, production asset build PASS.
 - No Cloudflare Preview/Production deployment, remote D1 migration, wallet signature, or real payment has been performed. BNB checkout remains fail-closed by default.
 - Local path recorded in earlier device checks: `~/learning-marketplace`; the current verification was performed through the GitHub branch and Actions, not by modifying a local Termux worktree.
 
@@ -199,8 +199,8 @@
 - Payment expiry safety: confirmation now reads the mined block timestamp. An exact matching transfer is not discarded solely because confirmations arrive after quote expiry; late confirmations are marked in the audit and surfaced to the member. The UI prevents starting a new transfer from an expired quote. Regression cases were added; CI still pending.
 
 ## Validation evidence — 2026-12-03
-- Latest PR head: `de9eff9771551713d9ceee9f9f7162838b5ea5a3`; branch `feature/live-catalogue-api`; PR #2 open, not merged.
-- GitHub Actions run #104 / ID `47018937931`: **96/96 Node tests PASS**, 0 failures; `node --check public/assets/app.js` PASS; `npm run build` PASS.
+- Latest PR head: `f7745a3b8845e5804b57df51a52e9acc31ef1fa6`; branch `feature/live-catalogue-api`; PR #2 open, not merged.
+- GitHub Actions PR run #110 / ID `47019318060`: **96/96 Node tests PASS**, 0 failures; `node --check public/assets/app.js` PASS; `npm run build` PASS. Run #104 / ID `47018937931` also passed on the immediately preceding application-code commit.
 - Root causes fixed during this validation:
   - Checkout returned 503 because its audit metadata referenced an undefined exchange-rate identifier; it now explicitly records the validated `rate` value.
   - Refund-route test mock omitted the SQL text from prepared-statement objects; the mock now records it so the assertions inspect the real prepared SQL.
