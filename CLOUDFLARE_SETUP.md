@@ -26,31 +26,31 @@ Références officielles:
 
 1. Dans Cloudflare Dashboard > Workers & Pages > D1 SQL Database, créer une base dédiée `digital-learning-marketplace-preview`. Garder la Production sur une base séparée.
 2. Copier son identifiant D1 dans le Dashboard uniquement. Ne pas le mettre dans un fichier public ni le transmettre dans un chat.
-3. Dans Pages > Settings > Functions > D1 database bindings, ajouter le binding **DB** et sélectionner cette base.
+3. Dans Pages > Settings > Bindings > Add > D1 database bindings, ajouter le binding **DB** et sélectionner cette base.
 4. Utiliser uniquement une base D1 **Preview neuve et distincte** pour le premier test. Après vérification qu'elle est vide, appliquer les migrations dans l'ordre `0001` à `0007`. Les migrations `0005_bsc_crypto_payments.sql`, `0006_commission_wallet_posting.sql` et `0007_checkout_resume.sql` ajoutent respectivement les tentatives BNB, le ledger de commissions et la reprise des paiements. Elles sont nécessaires pour tester le schéma complet du flux BNB, mais leur présence ne l'active pas: `BSC_CHECKOUT_ENABLED` doit rester absent/faux. `0006` crée une identité système non connectable et un compte de compensation MGA gelé; le code de confirmation exige aussi un compte admin humain existant. Vérifier les tables, index et triggers après chaque migration.
 5. Avant de promouvoir un compte, vérifier son `auth_subject` dans `users`; promouvoir seulement un compte connu et autorisé. Ne jamais exposer une route web de promotion de rôle.
 
 Si Wrangler est installé et connecté localement, la commande d'application distante utilise le nom réel de la base créée :
 
 ```sh
-npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0001_initial_schema.sql
-npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0002_payments_referrals_audit.sql
-npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0003_media_multipart_uploads.sql
-npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0004_payment_attempts.sql
+npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=migrations/0001_initial_schema.sql
+npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=migrations/0002_payments_referrals_audit.sql
+npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=migrations/0003_media_multipart_uploads.sql
+npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=migrations/0004_payment_attempts.sql
 # Sur une base Preview neuve uniquement, après vérification du nom de la base:
-npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0005_bsc_crypto_payments.sql
-npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0006_commission_wallet_posting.sql
-npx wrangler d1 execute digital-learning-marketplace --remote --file=migrations/0007_checkout_resume.sql
+npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=migrations/0005_bsc_crypto_payments.sql
+npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=migrations/0006_commission_wallet_posting.sql
+npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=migrations/0007_checkout_resume.sql
 ```
 
 Ne pas lancer ces migrations à l'aveugle sur une base existante: vérifier d'abord son état pour éviter une réapplication.
 
 ## 3. Déployer Pages (après les étapes précédentes)
 
-1. Connecter le dépôt GitHub `pascalnanousympathie-alt/digital-learning-marketplace` à Cloudflare Pages.
+1. Connecter le dépôt GitHub `pascalnanousympathie-alt/digital-learning-marketplace` à Cloudflare Pages et définir `main` comme branche Production. Autoriser les Preview deployments pour la branche `feature/live-catalogue-api` (l'alias de Preview attendu est `feature-live-catalogue-api.<nom-projet>.pages.dev`).
 2. Build command : `npm run build`.
 3. Build output directory : `dist`.
-4. Vérifier que le répertoire `functions/` est inclus dans la racine du projet Pages (il est à la racine du dépôt, pas dans `public/`).
+4. Vérifier que le répertoire `functions/` est inclus dans la racine du projet Pages (il est à la racine du dépôt, pas dans `public/`). La configuration de build reste `npm run build` avec sortie `dist`.
 5. Configurer le binding D1 `DB`, le binding R2 privé `MEDIA_BUCKET` et la variable `GOOGLE_CLIENT_ID` dans l'environnement **Preview**. Les paramètres Preview et Production sont indépendants; ne pas configurer ou déployer Production dans cette étape.
 6. Déployer uniquement en Preview et tester `/api/health`, `/api/me`, la soumission vendeur (403 sans achat payé), et la modération (403 pour un rôle member).
 7. Ne passer en production qu'après revue explicite, tests de sécurité et configuration des domaines OAuth de production.
@@ -60,7 +60,7 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 ## 4. R2 privé — code prêt, binding à configurer
 
 1. Créer un bucket privé séparé pour les médias; ne jamais activer l'accès public ni le domaine public R2.
-2. Dans Pages > Settings > Functions > R2 bucket bindings, ajouter le binding **MEDIA_BUCKET** vers ce bucket.
+2. Dans Pages > Settings > Bindings > Add > R2 bucket, ajouter le binding **MEDIA_BUCKET** vers ce bucket pour **Preview** uniquement.
 3. L'upload vendeur utilise le protocole multipart: `POST` crée un transfert, `PUT?action=part` envoie chaque bloc, `GET` retrouve les blocs reçus, `POST?action=complete` assemble l'objet et `DELETE` annule. Le formulaire accepte PDF, MP4 et WebM; il n'existe plus de plafond fixe de 25 MiB. La taille des blocs s'adapte de 8 à 64 MiB, jusqu'à 10 000 blocs (625 GiB théoriques); les limites de requête, mémoire, durée et quota du plan Cloudflare peuvent réduire la taille réellement transférable. Le quota reste de 30 médias par produit. Le serveur vérifie MIME, extension, signature du premier bloc, propriétaire et statut produit; il conserve les objets privés et les métadonnées en `pending` dans D1.
 4. Le binding `MEDIA_BUCKET` doit rester privé. Aucun lien public ni clé d'objet n'est renvoyé au navigateur. Avant activation réelle, ajouter l'inspection antivirus/contenu et configurer le nettoyage des multipart uploads abandonnés. Sans `MEDIA_BUCKET`, `DB` et la migration `0003`, l'API n'est pas opérationnelle.
 
@@ -117,3 +117,9 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - Dans Pages Preview, définir uniquement la variable texte `GOOGLE_CLIENT_ID`. C'est le même Client ID Web public que les Pages Functions utilisent pour vérifier le jeton.
 - N'ajouter aucun `GOOGLE_API_KEY`, `GOOGLE_CLIENT_SECRET` ni secret Google supplémentaire pour le flux GIS actuel. Ne pas mettre de secret dans la variable publiée par `/api/config`.
 - La migration 0007 doit être exécutée après 0005 et 0006 pour la reprise durable des commandes BNB. Les migrations Preview et Production doivent rester séparées; ne jamais exécuter les commandes distantes sur une base existante sans inspection préalable.
+
+
+## Remarques Preview/Production
+- Cloudflare Pages configure les bindings et variables pour Preview et Production séparément. Créer une base D1 Preview dédiée et un bucket R2 Preview privé; ne pas réutiliser une base ou un bucket de production.
+- L'alias de branche Cloudflare est plus stable que l'URL hash de chaque déploiement. Ajouter l'alias `feature-live-catalogue-api.<nom-projet>.pages.dev` aux origines JavaScript autorisées Google une fois le nom Pages connu.
+- Les commandes Wrangler ci-dessus ciblent explicitement `digital-learning-marketplace-preview`. Vérifier le nom réel et l'état vide de cette base avant chaque première exécution; ne jamais appliquer ces commandes au D1 Production.
