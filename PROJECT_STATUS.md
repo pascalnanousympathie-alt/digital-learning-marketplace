@@ -408,3 +408,12 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - L'interface Cloudflare Workers & Pages fonctionne de nouveau. Le flux GitHub integration est ouvert et affiche la boîte de dialogue de sélection du dépôt.
 - Le bouton `Connect GitHub account` redirige vers la page officielle GitHub sign-in. Aucun compte GitHub n'est authentifié dans cet onglet pour le moment; le propriétaire doit faire le login et accepter explicitement l'autorisation OAuth.
 - Après autorisation, sélectionner `pascalnanousympathie-alt/digital-learning-marketplace`; configurer le projet Git Pages en Preview uniquement et suspendre les déploiements automatiques de la branche de production avant toute publication Production. Aucun projet Pages, binding ou deployment n'existe encore.
+
+
+## Correction — choix du workflow Git Cloudflare (2026-12-04)
+
+- Le menu général `Create application → From Git repository` ouvre le nouveau flux Workers Builds (« Create a Worker »), et non le flux Pages historique. Il avait été ouvert pour diagnostic; aucun Worker ni projet n'y a été créé. L'onglet OAuth correspondant à ce premier essai a été fermé.
+- Le workflow Pages approprié a été identifié sur la page `/workers-and-pages/create/pages`, qui affiche « Get started with Pages » et deux options distinctes. Le lien « Get started » de la carte **Import an existing Git repository** cible `/pages/new/provider/github`; la seconde carte « Drag and drop your files » (upload) n'a pas été choisie.
+- Sur la page Pages GitHub, le bouton « Connect GitHub » a ouvert un nouvel onglet GitHub Sign in. Cet onglet est maintenant actif dans Opera et correspond au flux Pages. Il attend la connexion et le consentement OAuth du propriétaire du compte.
+- Après login et autorisation, le flux Pages affiche les étapes « Select repository → Set up builds and deployments → Deploy site ». Sélectionner le dépôt `pascalnanousympathie-alt/digital-learning-marketplace`; vérifier la configuration Preview et le contrôle des déploiements Production avant toute action « Deploy site ».
+- Aucun dépôt n'a encore été sélectionné, aucun Pages project/binding/Preview secret n'a été créé, et aucun déploiement n'a été déclenché.
