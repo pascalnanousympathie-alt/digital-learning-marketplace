@@ -350,3 +350,9 @@
 - Local worktree /data/data/com.termux/files/home/learning-marketplace toujours dirty sur work/commission-ledger-bsc, HEAD d9243563535b49d746620dde412f548ab305bfac; les 12 fichiers modifiés et 13 entrées untracked sont préservés. Aucun pull/checkout/reset/stash/clean n'a été fait.
 - PR #2 reste OPEN/non mergée; PR #3 reste Draft/Open/non mergée. Aucun déploiement Production, paiement, transfert wallet ou activation BNB. Garder BSC_CHECKOUT_ENABLED absent/faux.
 - Suite sûre: vérifier la liste products/ avec la clé restreinte, achever un GET S3 SigV4 sans écriture; ensuite rétablir le Dashboard SPA Pages, créer/configurer uniquement Preview, ajouter les secrets Preview, puis effectuer les tests E2E Preview. Production reste isolée.
+
+
+## 2026-12-04 — validation S3 SigV4 avec l'adaptateur du PR #3
+- L'adaptateur exact du dépôt, functions/_shared/b2-storage.js (blob SHA 983afc2efd68b9252dd5e2cc8542792e73045633), a été copié temporairement hors du worktree puis exécuté localement avec la clé restreinte; aucune modification du repo local n'a eu lieu.
+- GET SigV4 vers un chemin absent sous products/ a reçu HTTP 404 attendu et l'adaptateur a retourné null (**PASS**). Cela confirme l'acceptation de la signature et des restrictions bucket/préfixe par le endpoint S3 Backblaze.
+- Aucun objet n'a été uploadé, modifié ou supprimé. Le cycle multipart write/complete/abort doit être validé dans Pages Preview, une fois le projet Pages créé.
