@@ -1,14 +1,40 @@
 # PROJECT_STATUS — Académie Numérique
 
-## Snapshot (2026-12-03)
-- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public).
-- Default branch: `main`; latest verified base commit: `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
-- Working branch: `feature/live-catalogue-api`; PR #2 remains OPEN and NOT MERGED.
-- Latest CI-tested commit: `bf59d1f9b39b48655301dda589666b217c53e18e`; PR run #171 / ID `47022732189` and push run #170 / ID `47022729288` both SUCCESS. Evidence: 103/103 Node tests PASS, browser JavaScript syntax check PASS, production build PASS.
-- Google OAuth Web Client ID has been supplied by the operator. It is deliberately not stored in Git. Cloudflare Preview still needs the text variable `GOOGLE_CLIENT_ID`; do not add a Client Secret or API key.
-- Cloudflare Preview is NOT configured. The authenticated Opera session can read same-origin Cloudflare API JSON endpoints, but the Dashboard SPA hangs on `Workers & Pages`. Verified by read-only API calls: Pages projects `total_count=0`; D1 databases `total_count=0`; R2 bucket listing returns error 10042 (`Please enable R2 through the Cloudflare Dashboard`). A D1 Preview create request returned HTTP 403 and a subsequent GET still returned zero databases. No resource was created.
-- Keep `BSC_CHECKOUT_ENABLED` absent/false. No real payment, wallet signature, migration, merge, or Production change has been performed.
-- Current repository edits are through GitHub. No local Termux worktree/status has been verified in this session.
+## Snapshot (2026-12-04 — latest verified state)
+- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public; visibility unchanged).
+- PR #2 `feature/live-catalogue-api`: OPEN, not merged; HEAD `2760e875d88604f5d1f30e21012bf7171b6d583a`. PR CI run #175 / ID `47036102594`: 103/103 tests PASS, browser JavaScript syntax PASS, production asset build PASS.
+- PR #3 `feature/backblaze-b2-private-storage`: OPEN, Draft, based on PR #2; HEAD `088d8948e63edc88620927d70ebb47138aa5f60c`. Push run #250 / ID `47327781626` and PR run #251 / ID `47327789281`: 109/109 tests PASS, browser JavaScript syntax PASS, production asset build PASS. CI is isolated test/build evidence, not a live provider integration test.
+- PR #3 remains 46 commits ahead of PR #2 and zero behind. Correct dependency order remains PR #2 review/merge first, then PR #3 only after review. Neither PR has a submitted review or inline review thread at the latest check. No merge has been performed.
+- Multipart completion failure cleanup is fixed: abort the incomplete remote multipart upload, then best-effort delete a possibly completed object; regression tests cover cleanup and D1 upload-state removal.
+
+### Cloudflare Preview — verified 2026-12-04
+- D1 database `digital-learning-marketplace-preview` exists: ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`.
+- Remote D1 migrations `0001_initial_schema.sql` through `0007_checkout_resume.sql` have now been applied to this Preview database and recorded in `d1_migrations` (seven entries). Read-only verification found all 17 application tables, plus Cloudflare/internal and migration-tracking tables; `PRAGMA foreign_key_check` returned no violations. The `crypto_payment_attempts.sender_wallet_address` column from migration 0007 is present.
+- Migration 0006 intentionally inserted one non-login system commission-clearing user and a frozen MGA clearing wallet. No member, seller, purchase, or payment test data was created. No rollback was performed.
+- Cloudflare Pages project list GET returned HTTP 200 with `total_count=0`; the Workers & Pages Dashboard displayed “No projects found”.
+- A Pages project create POST (project name `academie-numerique-preview`, Preview D1 binding only, Preview branch `feature/backblaze-b2-private-storage`, automatic Production deployments disabled) returned HTTP 403 with Cloudflare “Sorry, you have been blocked” security challenge HTML (Ray ID `a64b6d5f0bdfaec8`). No Pages project or binding was created. Do not bypass the challenge or repeatedly retry the same POST. Pages Preview deployment remains BLOCKED pending a permitted Dashboard/UI or Cloudflare-side resolution.
+- The Cloudflare cookie banner was dismissed with “Reject All”; “Accept All Cookies” was not selected.
+- No remote Production database was accessed or changed. No Pages deployment has occurred.
+
+### Backblaze B2
+- Existing bucket: `academie-numerique-private`, ID `2862564770e34b0ead230917`, endpoint `https://s3.us-east-005.backblazeb2.com`, Private, encryption enabled. Last verified bucket inventory was 0 objects.
+- No restricted bucket-scoped Application Key is active. The intended key must be limited to this bucket and prefix `products/`, read/write/delete only, and stored only as Preview secrets.
+- The last actual key-creation attempt returned `Your session has expired. Please login.`; no key was generated. Current browser tabs include Backblaze Sign In pages. The account's current eligibility/phone-verification state has not been conclusively rechecked in this latest pass.
+- Never use or repeat the Master Application Key previously exposed in chat. Do not put any B2 credentials in Git, logs, browser frontend code, or chat.
+
+### OAuth, payment and deployment safety
+- Google OAuth Web Client ID has been created by the operator, but Preview `GOOGLE_CLIENT_ID` and the live browser OAuth flow are unverified.
+- Keep `BSC_CHECKOUT_ENABLED` absent/false. No real BNB payment, wallet signature, external refund, or withdrawal has been performed.
+- No Production deployment, Production binding change, remote Production migration, merge, billing upgrade, payment-method change, or repository visibility change has been performed.
+- Desktop Commander device `180f91b9-bd61-462c-9e9a-6146f515268d` is online; Opera CDP endpoint `127.0.0.1:9247` responds. No noVNC restart was performed. No local repository worktree was modified or overwritten.
+
+### Next safe sequence
+1. Resolve Cloudflare's explicit security challenge for Pages project creation through an authorized Dashboard flow or Cloudflare support; do not bypass the challenge.
+2. Reauthenticate Backblaze in the existing browser session if needed, confirm the account permits key creation, then create a bucket-scoped key for `products/` and keep the credentials private.
+3. After Pages exists, configure only Preview: D1 binding `DB`, either private B2 secrets or private R2 binding, and `GOOGLE_CLIENT_ID`. Never configure Production in this step.
+4. Deploy only the selected Preview branch and run authenticated Preview E2E tests for Google sign-in, RBAC, catalogue, multipart upload/resume, moderation preview and paid-content access. Keep BNB checkout disabled.
+5. Review PR #2 before considering any merge; PR #3 depends on it. Keep Production and real payments disabled pending separate explicit approval.
+
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
 - Catalogue/search and product cards.
@@ -255,3 +281,139 @@
 - One attempted D1 Preview create (`digital-learning-marketplace-preview`) returned HTTP 403. A fresh GET confirmed the database list remained empty. No repeated POST was sent.
 - No Cloudflare Pages project, D1 database, R2 bucket, binding, migration, deployment, production change, or payment was created/performed. Do not infer a Pages project from the repository name or an assumed Pages URL.
 - Current practical workaround: use read-only same-origin API JSON routes through the authenticated Opera session when possible; avoid the Dashboard SPA while it is timing out. Write operations need a valid Cloudflare authorization with the specific D1/R2 write permissions; no API token is present in Termux and no secret was requested or copied.
+
+
+## 2026-12-03 — Backblaze B2 Preview alternative
+- PR #3, branche `feature/backblaze-b2-private-storage`, ajoute un adaptateur S3 privé Backblaze B2 et conserve la priorité du binding R2 `MEDIA_BUCKET` lorsqu'il existe.
+- Le guide `CLOUDFLARE_SETUP.md` a été mis à jour pour documenter les deux options de stockage Preview: R2 privé ou B2 privé. Pour B2, les quatre paramètres sont `B2_S3_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID` et `B2_APPLICATION_KEY`; les identifiants sont des Secrets et aucun secret ne doit être commité. Ne pas configurer `MEDIA_BUCKET` dans Preview si B2 est choisi.
+- Le guide rappelle les règles Lifecycle B2 recommandées et la séparation Preview/Production. Aucun bucket, clé, binding, migration distante ou déploiement n'a été créé.
+- La documentation a été modifiée sur la branche PR #3 et revalidée sur le nouveau HEAD `3e236d24c1e04476ec8fbb21e96f38c8237dc30d`: GitHub Actions push run #211 et PR run #212 réussis, **108/108 tests PASS**, syntaxe navigateur PASS et build PASS.
+- Blocages Cloudflare confirmés: aucun projet Pages ni base D1; une création D1 précédente a renvoyé HTTP 403; l'activation R2 exige une action dans le Dashboard. Aucun abonnement, moyen de paiement, merge ou changement Production n'a été accepté.
+
+## 2026-12-03 — B2 SigV4 / multipart protocol hardening (PR #3)
+- Latest PR #3 HEAD: `4b4066242fc2211c2e517b88921c074266cb2ac6`; branch `feature/backblaze-b2-private-storage`; PR remains Draft/Open and unmerged, targeting `feature/live-catalogue-api`.
+- Corrected AWS Signature Version 4 canonical header ordering: `host` is included in the same lexicographically sorted canonical-header list as the signed request headers.
+- Multipart completion XML now includes the S3 namespace `http://s3.amazonaws.com/doc/2006-03-01/`, matching Backblaze's official Complete Multipart Upload request example. Regression tests assert the namespace and exact sorted `SignedHeaders` sequence.
+- Confirmed that the initiation query `?uploads=null` is intentional: Backblaze's official S3 Create Multipart Upload documentation uses that exact request form. No change was needed there.
+- Latest GitHub Actions push run #223 (ID `47052801544`) and PR run #224 (ID `47052805623`): **108/108 tests PASS**, 0 failures; browser JavaScript syntax check PASS; production asset build PASS.
+- An intermediate test commit had a malformed escaped newline and failed at test-file parsing; it was corrected in the next commit. The latest HEAD above is the one with both CI runs successful.
+- Read-only Cloudflare Dashboard check: D1 page reports no databases and usage `0/10`; navigation to the D1 create route did not become ready in the 10-second browser deadline. No create request was retried. R2 page still presents `Get started with R2`; terms show `$0.00` due now, but subscription automatically renews and usage beyond free limits is billable. The R2 subscription button was not activated.
+- No Pages project, D1 database, R2 subscription/bucket, B2 bucket/key, binding, remote migration, payment, merge or deployment was created.
+
+
+## Latest verified checkpoint — 2026-12-04
+
+### GitHub and CI
+- Repository visibility is currently **public**; do not change visibility without explicit operator authorization.
+- PR #2 (feature/live-catalogue-api) remains OPEN and not merged at HEAD 2760e875d88604f5d1f30e21012bf7171b6d583a. Latest inspected PR CI run #175 / ID 47036102594: 103/103 tests PASS, 0 failures; browser JavaScript syntax check PASS; production asset build PASS.
+- PR #3 (feature/backblaze-b2-private-storage) remains OPEN and Draft at HEAD b526a49bbb610a0c499d36a1eea55815eec6bf14, based on PR #2 HEAD. Latest inspected PR CI run #226 / ID 47052919362: 108/108 tests PASS, 0 failures; browser JavaScript syntax check PASS; production asset build PASS.
+- PR #2 and PR #3 have no submitted reviews or inline review threads at this checkpoint. Keep the dependency order: review/merge PR #2 before considering PR #3. No merge has been performed.
+- The CI jobs completed all required steps successfully. These are isolated test/build checks, not live Cloudflare or B2 integration tests.
+
+### Cloudflare Preview
+- The Dashboard session displayed the D1 database named digital-learning-marketplace-preview; a previous direct API read identified database ID 8ff2703d-da67-41ff-8b3d-a933c74fe809. The database schema has **not** been authoritatively inspected. Do not infer emptiness from the deprecated num_tables field.
+- Attempts to query/write D1 through the authenticated browser session were blocked by HTTP 403 / Dashboard security challenge. Migrations 0001–0007 passed isolated SQLite validation only; they have not been applied to remote D1.
+- Cloudflare Pages project creation and Preview bindings remain unverified/not completed. Keep Production separate. Keep BSC_CHECKOUT_ENABLED absent or false.
+
+### Backblaze B2
+- Existing bucket: academie-numerique-private, bucket ID 2862564770e34b0ead230917, region endpoint https://s3.us-east-005.backblazeb2.com, access **Private**, encryption enabled, object lock disabled, currently 0 objects.
+- No restricted Application Key is active for this bucket. The earlier over-broad key was deleted and verified absent.
+- B2 API access is blocked by the account state (grace period ended / account not in good standing) and required phone verification. Do not create a key until B2 API access is restored and the key can be scoped to this bucket with read/write/delete only.
+- A Master Application Key was exposed in chat. Treat it as compromised, never use or repeat it, and rotate/revoke only after the operator confirms dependent services have been migrated safely.
+
+### Security and limitations
+- Read-only mirror audit inspected 4 branch refs and 194 commits. The targeted current-tree secret-pattern scan found no matches; the history scan found one false positive consisting only of the environment-variable name B2_APPLICATION_KEY. No sensitive credential filenames were found. This is a targeted scan, not a full Gitleaks certification.
+- No real BNB payment, external refund, Production deployment, remote D1 migration, repository visibility change, or merge was performed.
+- The local Termux project worktree was not located by the bounded read-only search in this session; no local worktree files were modified.
+
+### Next safe sequence
+1. Restore Backblaze account/API eligibility and phone verification; then create a bucket-scoped read/write/delete Application Key and store it only in Preview secrets.
+2. Obtain an authoritative D1 schema listing via an authenticated, permitted Cloudflare path; reconcile existing tables before any migration.
+3. Create/configure Cloudflare Pages Preview and bind only the Preview D1 and private storage backend.
+4. Run authenticated Preview E2E tests for Google sign-in, RBAC, catalogue, multipart upload/resume, moderation preview, paid-content access and fail-closed checkout.
+5. Keep Production, live payments and BNB activation disabled until separate explicit approval.
+
+## 2026-12-04 — nouveau checkpoint après réparation Termux et création de la clé B2
+
+### Backblaze B2
+- Termux réparé: python-pip 26.3-1, libexpat 2.11.0; pyexpat PASS. B2 CLI 5.0.4 / b2sdk 2.13.6 installé et b2 account get retourne 0 avec l'autorisation Master déjà confirmée par l'opérateur.
+- Clé permanente academie-numerique-preview créée avec succès. Restrictions vérifiées par b2 key list --long: bucket academie-numerique-private (ID 2862564770e34b0ead230917), préfixe products/, capacités listBuckets,listFiles,readFiles,writeFiles,deleteFiles, aucune expiration.
+- Le secret n'est conservé que dans un fichier local Termux protégé en mode 0600. Aucun secret ni clé complète n'a été commité. Le Master est utilisé uniquement pour l'administration B2; la clé restreinte est celle prévue pour Pages Preview.
+- Une clé limitée à ce bucket ne doit pas être utilisée pour bucket list global; toujours fournir le bucket et le préfixe. L'intégration réelle S3 SigV4 et le cycle multipart n'ont pas encore reçu un test de bout en bout. Aucun objet n'a été uploadé ni supprimé.
+
+### Cloudflare
+- D1 Preview demeure migrée (migrations 0001–0007 déjà appliquées; 17 tables; contrôle des clés étrangères sans violation). Ne pas réappliquer les migrations.
+- La session Cloudflare est authentifiée, mais Workers & Pages reste sur « Loading dashboard » avec le conteneur React principal vide lors du dernier diagnostic. Le listing Pages précédent renvoyait total_count=0; la tentative de création antérieure avait reçu HTTP 403/WAF (Ray ID a64b6d5f0bdfaec8). Aucun nouveau POST identique, contournement WAF, projet Pages, binding ou déploiement n'a été effectué.
+- GOOGLE_CLIENT_ID Preview et les quatre variables B2 Preview restent à configurer après création légitime du projet Pages. La variable MEDIA_BUCKET ne doit pas être configurée si le backend B2 est choisi.
+
+### État général et garde-fous
+- Local worktree /data/data/com.termux/files/home/learning-marketplace toujours dirty sur work/commission-ledger-bsc, HEAD d9243563535b49d746620dde412f548ab305bfac; les 12 fichiers modifiés et 13 entrées untracked sont préservés. Aucun pull/checkout/reset/stash/clean n'a été fait.
+- PR #2 reste OPEN/non mergée; PR #3 reste Draft/Open/non mergée. Aucun déploiement Production, paiement, transfert wallet ou activation BNB. Garder BSC_CHECKOUT_ENABLED absent/faux.
+- Suite sûre: vérifier la liste products/ avec la clé restreinte, achever un GET S3 SigV4 sans écriture; ensuite rétablir le Dashboard SPA Pages, créer/configurer uniquement Preview, ajouter les secrets Preview, puis effectuer les tests E2E Preview. Production reste isolée.
+
+
+## 2026-12-04 — validation S3 SigV4 avec l'adaptateur du PR #3
+- L'adaptateur exact du dépôt, functions/_shared/b2-storage.js (blob SHA 983afc2efd68b9252dd5e2cc8542792e73045633), a été copié temporairement hors du worktree puis exécuté localement avec la clé restreinte; aucune modification du repo local n'a eu lieu.
+- GET SigV4 vers un chemin absent sous products/ a reçu HTTP 404 attendu et l'adaptateur a retourné null (**PASS**). Cela confirme l'acceptation de la signature et des restrictions bucket/préfixe par le endpoint S3 Backblaze.
+- Aucun objet n'a été uploadé, modifié ou supprimé. Le cycle multipart write/complete/abort doit être validé dans Pages Preview, une fois le projet Pages créé.
+
+
+## CI after latest operational/documentation updates — 2026-12-04
+- Latest PR #3 HEAD: 4b19b916a1fda94d38a69fc7ba70ff1f765a4eed.
+- GitHub Actions push run #264 (ID 47401253840) and pull_request run #265 (ID 47401261849) both completed with conclusion **success**.
+- The Ubuntu job reported **109 tests passed, 0 failed**; browser JavaScript syntax check PASS; production asset build PASS. All required job steps completed successfully.
+- These are isolated CI tests/builds only. They do not prove Pages deployment, D1 binding, live B2 multipart writes, or production readiness.
+
+
+## Duplicate-key audit — 2026-12-04
+- A subsequent read-only b2 key list found **two** separate Application Key records with the same name academie-numerique-preview. Both records show the same bucket academie-numerique-private, prefix products/, capabilities listBuckets/listFiles/readFiles/writeFiles/deleteFiles, and no expiration.
+- The locally protected key file matches the second record; that exact saved key was used by the successful read-only S3 SigV4 GET test above. No secret or full key identifier is recorded here.
+- The other matching record was not used or revoked. No key deletion was performed because its dependency/ownership is not established. Do not create another duplicate; review the unused record before any revocation decision.
+
+
+## Cloudflare Dashboard / Pages investigation — additional checkpoint 2026-12-04
+
+- Rechecked the authenticated Dashboard in Opera. The Workers & Pages route and the official Support route (including the documented `?to=/:account/support` route) both render only “Loading dashboard”; the React root remains empty.
+- The current Dashboard entry bundle `/assets/app.855531ae.js` returns HTTP 200 with JavaScript content type (1191 bytes), but its imported chunks `/assets/cf-rolldown-runtime.1e8a5d20.js` and `/assets/cf-init.e0a8b10e.js` return HTTP 200 with `text/html`, `cf-cache-status: BYPASS`, and `cache-control: no-store`. In the authenticated browser, `cf-init-core` reports `TypeError: Failed to fetch`; other Dashboard API requests time out or report `ERR_TUNNEL_CONNECTION_FAILED`. Read-only same-origin probes returned HTTP 200 for `/api/v4/system/bootstrap`, account organizations, and the Pages projects list; the Pages projects result array remains empty. The account Access-organizations endpoint returned HTTP 403.
+- The public Cloudflare status page currently lists Dashboard, API, and Pages as Operational. The separate Cloudflare Observability Dashboard/API incident on Dec 4, 2026 (12:52–15:29 UTC) is resolved and does not establish the cause of this persistent account/session-specific Dashboard failure. Do not describe this as a confirmed global outage.
+- The external support URL attempted in the browser redirected to developer documentation; the Dashboard Support route remains on “Loading dashboard”. The Cloudflare Community site showed a “Just a moment...” challenge. No challenge was bypassed, no support case was submitted, and no public post was published.
+- The account is on the Free plan. Cloudflare's current support guidance limits Free-plan support cases to billing, account, and registrar issues; technical issues are directed to the Community/Discord. This Dashboard access problem may need to be raised as an account-access issue if the Support portal becomes available.
+- Wrangler CLI installation was attempted only in a temporary directory outside the repository. npm/pnpm installs did not finish within reasonable resource use and were terminated; no Wrangler binary or OAuth credential was installed. No API token was created or requested.
+- **Do not create a Direct Upload Pages project as a workaround.** Cloudflare's current documentation states that a Direct Upload project cannot later be switched to Git integration. The intended GitHub-connected Pages project therefore remains the required architecture; preserve it until the authenticated Git integration flow is working.
+- No identical POST to the blocked Dashboard endpoint was repeated; no WAF challenge was bypassed. No Pages project, binding, Preview secret, or deployment was created.
+
+References: Cloudflare Status (https://www.cloudflarestatus.com/services); incident history (https://www.cloudflarestatus.com/incidents/d8gph0w0uzdx); Pages Git integration (https://developers.cloudflare.com/pages/configuration/git-integration/); Direct Upload limitations (https://developers.cloudflare.com/pages/get-started/direct-upload/); Cloudflare support plans (https://developers.cloudflare.com/support/contacting-cloudflare-support/).
+
+
+## Cloudflare Pages Git integration progress — latest check 2026-12-04
+
+- The authenticated Workers & Pages Dashboard has recovered from the earlier blank/loading state. Current UI shows the main Workers & Pages content and the account's empty project list.
+- The official creation menu exposes **From Git repository**, with the GitHub submenu option. The GitHub integration flow was opened at `/workers-and-pages/create?method=github-repository` and the repository-selection dialog appeared. This is the required Git-connected route; Direct Upload was not selected.
+- The dialog indicates that no GitHub provider connection exists yet and provides a **Connect GitHub account** action. That action redirected to the official GitHub OAuth sign-in page (“Sign in to GitHub to continue to Cloudflare Workers and Pages”). The operator must complete GitHub sign-in and explicitly review/approve OAuth consent in the browser. No password, OTP, passkey, or consent was handled by the assistant.
+- No repository has yet been selected, and no Pages project, binding, Preview secret, or deployment has been created. The next step after user-controlled OAuth consent is selecting `pascalnanousympathie-alt/digital-learning-marketplace` and configuring the Preview-only settings.
+- Keep the Git integration architecture. Do not choose “Upload your static files” or Direct Upload; Cloudflare documents that Direct Upload projects cannot later be converted to Git integration.
+- Support portal still failed to render its account page; Community remains gated by a Cloudflare challenge. No case/post submitted and no challenge bypassed.
+
+
+## 2026-12-04 — correction critique de l'upload multipart
+
+- Root cause confirmé dans `functions/api/products/[id]/media.js`: `uploadRecord()` sélectionnait `total_size`, mais omettait `part_size`, pourtant consommé ensuite par les handlers PUT, GET et complete. La valeur manquante devenait `NaN`, ce qui bloquait la validation de taille de chaque bloc.
+- La migration `0003_media_multipart_uploads.sql` contient bien la colonne `part_size INTEGER NOT NULL CHECK (part_size >= 5242880)`; le défaut était exclusivement dans la projection SQL de lecture.
+- Correction appliquée dans PR #3: `part_size` ajouté à la projection `uploadRecord()`. Le mock de `tests/media-upload.test.mjs` simule désormais la projection D1 en ne renvoyant que les colonnes explicitement sélectionnées, afin de détecter ce type de régression.
+- La première PR CI après la modification du mock (#282) a échoué à cause d'un échappement incorrect dans le regex du mock; ce test-only problème a été corrigé immédiatement. La PR CI suivante **#284** est SUCCESS: **109 tests passés, 0 échec**, syntaxe JavaScript navigateur PASS et build production assets PASS.
+- Le commit actuel de PR #3 après ce correctif est `9e482137bae3a7a0ddf383672acc3c41cf999487`. PR #3 demeure OPEN/Draft/non fusionnée, base `feature/live-catalogue-api`.
+
+## 2026-12-04 — statut du raccordement GitHub Pages
+
+- L'interface Cloudflare Workers & Pages fonctionne de nouveau. Le flux GitHub integration est ouvert et affiche la boîte de dialogue de sélection du dépôt.
+- Le bouton `Connect GitHub account` redirige vers la page officielle GitHub sign-in. Aucun compte GitHub n'est authentifié dans cet onglet pour le moment; le propriétaire doit faire le login et accepter explicitement l'autorisation OAuth.
+- Après autorisation, sélectionner `pascalnanousympathie-alt/digital-learning-marketplace`; configurer le projet Git Pages en Preview uniquement et suspendre les déploiements automatiques de la branche de production avant toute publication Production. Aucun projet Pages, binding ou deployment n'existe encore.
+
+
+## Correction — choix du workflow Git Cloudflare (2026-12-04)
+
+- Le menu général `Create application → From Git repository` ouvre le nouveau flux Workers Builds (« Create a Worker »), et non le flux Pages historique. Il avait été ouvert pour diagnostic; aucun Worker ni projet n'y a été créé. L'onglet OAuth correspondant à ce premier essai a été fermé.
+- Le workflow Pages approprié a été identifié sur la page `/workers-and-pages/create/pages`, qui affiche « Get started with Pages » et deux options distinctes. Le lien « Get started » de la carte **Import an existing Git repository** cible `/pages/new/provider/github`; la seconde carte « Drag and drop your files » (upload) n'a pas été choisie.
+- Sur la page Pages GitHub, le bouton « Connect GitHub » a ouvert un nouvel onglet GitHub Sign in. Cet onglet est maintenant actif dans Opera et correspond au flux Pages. Il attend la connexion et le consentement OAuth du propriétaire du compte.
+- Après login et autorisation, le flux Pages affiche les étapes « Select repository → Set up builds and deployments → Deploy site ». Sélectionner le dépôt `pascalnanousympathie-alt/digital-learning-marketplace`; vérifier la configuration Preview et le contrôle des déploiements Production avant toute action « Deploy site ».
+- Aucun dépôt n'a encore été sélectionné, aucun Pages project/binding/Preview secret n'a été créé, et aucun déploiement n'a été déclenché.

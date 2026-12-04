@@ -18,7 +18,7 @@ function token() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount = 0, failBatch = false } = {}) {
-  const state = { upload: null, objects: new Map(), audits: [], media: [], nextUpload: 1 };
+  const state = { upload: null, objects: new Map(), audits: [], media: [], nextUpload: 1, failComplete: false };
   const DB = {
     prepare(sql) {
       let args = [];
@@ -32,7 +32,13 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
           if (sql.includes("media_count")) return { media_count:mediaCount };
           if (sql.includes("upload_count")) return { upload_count:activeCount + (state.upload ? 1 : 0) };
           if (sql.includes("FROM media_multipart_uploads")) {
-            return state.upload && state.upload.upload_id === args[0] && state.upload.owner_user_id === args[1] && state.upload.product_id === args[2] ? { ...state.upload } : null;
+            if (!state.upload || state.upload.upload_id !== args[0] || state.upload.owner_user_id !== args[1] || state.upload.product_id !== args[2]) return null;
+            const columns = sql.match(/SELECT\s+([\s\S]*?)\s+FROM\s+media_multipart_uploads/i)?.[1];
+            if (!columns) throw new Error("Invalid media multipart SELECT projection in test");
+            return Object.fromEntries(columns.split(",").map(column => {
+              const name = column.trim().split(/\s+AS\s+/i).at(-1).trim();
+              return [name, state.upload[name]];
+            }));
           }
           return null;
         },
@@ -75,6 +81,7 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
           return { partNumber, etag:"etag-" + partNumber };
         },
         async complete(parts) {
+          if (state.failComplete) throw new Error("Simulated multipart completion failure");
           assert.equal(parts.length, upload.parts.size);
           upload.completed = true;
           upload.bytes = Buffer.concat([...upload.parts.entries()].sort((a,b)=>a[0]-b[0]).map(entry=>entry[1]));
@@ -160,6 +167,18 @@ test("multipart completion writes pending media and audit without exposing objec
   assert.equal(Object.hasOwn(payload.media,"private_object_key"),false);
   assert.equal(env.state.media.length,1);
   assert.equal(env.state.audits.at(-1).action,"seller_media_uploaded");
+  assert.equal(env.state.upload,null);
+}));
+
+test("multipart completion failure aborts the incomplete storage upload and removes its D1 state", async () => withKeys(async () => {
+  const env = makeEnv();
+  const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
+  const { uploadId } = await create.json();
+  await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
+  env.state.failComplete = true;
+  const complete = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"complete",uploadId}),{"Content-Type":"application/json"}), env, params });
+  assert.equal(complete.status,503);
+  assert.equal(env.state.objects.size,0);
   assert.equal(env.state.upload,null);
 }));
 

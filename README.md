@@ -7,14 +7,14 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Catalogue connecté à GET /api/products pour afficher les produits approuvés et leurs statistiques agrégées côté serveur (pagination par pages de 50, avec recherche et filtres côté serveur); mode de démonstration local explicitement signalé si Pages Functions/D1 ne répond pas.
 - Fiches produit avec statistiques calculees depuis les objets media.
 - Soumission vendeur via API D1, après au moins un achat payé vérifié côté serveur (nécessite Pages Functions + D1 configurés).
-- Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (pas de plafond fixe de 25 MiB; blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs; limites Cloudflare/R2 applicables); nécessite les bindings Cloudflare `DB` et `MEDIA_BUCKET` ainsi que la migration `0003`.
+- Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs); nécessite D1 Preview et la migration `0003`. Le stockage peut utiliser le binding R2 privé `MEDIA_BUCKET` ou l’adaptateur S3 privé Backblaze B2 via les secrets Preview documentés dans [BACKBLAZE_B2_SETUP.md](BACKBLAZE_B2_SETUP.md).
 - Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
-- Wallet MGA consultable en lecture seule via le ledger D1. La comptabilisation atomique des commissions et l'inversion comptable refund/chargeback sont présentes dans PR #2 et CI-verified (96/96 tests); elles restent toutefois inactives tant que les migrations D1 distantes et le feature flag ne sont pas configurés.
+- Wallet MGA consultable en lecture seule via le ledger D1. La comptabilisation atomique des commissions et l'inversion comptable refund/chargeback sont présentes dans PR #2; PR #2 a passé 103/103 tests. PR #3 ajoute le stockage privé B2. Son dernier commit de code avant les actualisations documentaires `6c39b7104639de319b010d6110ad6a29c8dd8e13` a passé 109/109 tests, syntaxe navigateur et build (run #241). Ces résultats CI ne valident pas l'intégration Cloudflare/B2 en direct.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Dernière validation CI (2026-12-03)** — PR #2, HEAD `ab4604520ec1301ef3460dd7e5576a973d6eaf2d`: 96/96 tests PASS, `node --check public/assets/app.js` PASS, `npm run build` PASS. Run [#115](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47019465066). PR #2 reste ouverte et non mergée. Cela ne valide pas encore l'intégration Cloudflare/D1/R2 en Preview.
+**Dernière validation CI (2026-12-04)** — PR #2, HEAD `2760e875d88604f5d1f30e21012bf7171b6d583a`: 103/103 tests PASS, syntaxe navigateur et build PASS (run [#175](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47036102594)). PR #3, dernier commit de code `6c39b7104639de319b010d6110ad6a29c8dd8e13`: 109/109 tests PASS, syntaxe navigateur et build PASS (run [#241](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47326290518)). Les deux PR restent ouvertes, PR #3 reste Draft. Ces résultats CI ne valident pas l'intégration Cloudflare/B2 en direct.
 
 ## Lancer localement
 
@@ -99,3 +99,10 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 ### CI verification — Google config endpoint
 - PR run #166 and push run #165 on HEAD `717f1e03de161fea3289e28f1736bb16c29429b7`: 103/103 tests PASS, browser JavaScript syntax PASS, production build PASS.
 - The public `GET /api/config` response exposes only the Google OAuth Web Client ID; tests verify no Client Secret or wallet environment data is returned.
+
+
+### Infrastructure checkpoint — 2026-12-04
+- Le dépôt est actuellement public; aucun changement de visibilité n'a été effectué.
+- La base D1 Preview digital-learning-marketplace-preview est visible dans le Dashboard, mais son schéma n'est pas encore vérifié et aucune migration distante n'a été appliquée.
+- Le bucket B2 privé academie-numerique-private existe déjà, mais l'accès API est bloqué par l'état du compte et la vérification du téléphone. Aucune Application Key restreinte n'est active.
+- Pages Preview, bindings, Google OAuth runtime et tests E2E restent à terminer. Garder BSC_CHECKOUT_ENABLED absent/faux.
