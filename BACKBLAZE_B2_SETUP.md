@@ -94,3 +94,14 @@ Ne pas effectuer de paiement réel, activer `BSC_CHECKOUT_ENABLED`, lancer les m
 ## Note de sécurité importante — 2026-12-04
 - Le Master Application Key Backblaze ne peut pas être utilisé avec l'API S3-compatible. Utiliser une Application Key dédiée et limitée au bucket; ne jamais placer le Master Key dans les secrets de l'application.
 - Le bucket academie-numerique-private existe déjà (ID 2862564770e34b0ead230917, endpoint s3.us-east-005.backblazeb2.com). L'accès API reste bloqué par l'état du compte et la vérification du téléphone; aucune clé dédiée n'est active.
+
+## État opérationnel vérifié — 2026-12-04 (mise à jour)
+
+- Le CLI Backblaze B2 est installé dans Termux: **b2 5.0.4 / b2sdk 2.13.6**. L'environnement Python a été réparé en mettant à jour python-pip vers 26.3-1 et libexpat vers 2.11.0; pyexpat s'importe correctement.
+- L'autorisation Master utilisée localement par l'opérateur est confirmée par b2 account get (code retour 0). Le Master sert uniquement à administrer B2 et à créer la clé dédiée; il ne doit pas être configuré dans Pages, dans le code ou dans le frontend.
+- Une nouvelle Application Key permanente a été créée avec le nom academie-numerique-preview, restreinte au bucket academie-numerique-private (ID 2862564770e34b0ead230917) et au préfixe products/. b2 key list --long confirme les capacités listBuckets,listFiles,readFiles,writeFiles,deleteFiles et aucune date d'expiration (-).
+- La valeur secrète est conservée uniquement dans un fichier local Termux protégé (mode 0600); aucune valeur de clé, identifiant complet ou secret n'a été ajouté au dépôt ou au chat. Ne jamais la copier dans Git, dans un fichier Wrangler suivi ou dans le frontend.
+- Une clé limitée à un seul bucket ne peut pas énumérer tous les buckets du compte. Pour les opérations de lecture/listage, toujours cibler explicitement academie-numerique-private et un chemin sous products/; un bucket list global refusé avec cette clé est attendu.
+- **Intégration S3 SigV4 réelle et upload restent à tester** depuis Pages Preview. Aucun objet de test n'a été envoyé, lu ou supprimé pendant cette configuration. Ne pas marquer l'intégration de bout en bout comme PASS avant un test Preview contrôlé.
+- Pages Preview n'existe pas encore: aucune variable/secret B2 ni binding n'a été configuré côté Cloudflare. Utiliser les quatre paramètres Preview décrits plus haut après la création du projet; ne pas configurer Production.
+- Le Master Application Key exposé dans une ancienne conversation n'a pas été réutilisé. L'autorisation locale actuelle est celle que l'opérateur vient de confirmer; une rotation/révocation du Master compromis doit rester une opération distincte, après vérification des dépendances du compte.
