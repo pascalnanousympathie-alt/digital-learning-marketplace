@@ -273,3 +273,36 @@
 - An intermediate test commit had a malformed escaped newline and failed at test-file parsing; it was corrected in the next commit. The latest HEAD above is the one with both CI runs successful.
 - Read-only Cloudflare Dashboard check: D1 page reports no databases and usage `0/10`; navigation to the D1 create route did not become ready in the 10-second browser deadline. No create request was retried. R2 page still presents `Get started with R2`; terms show `$0.00` due now, but subscription automatically renews and usage beyond free limits is billable. The R2 subscription button was not activated.
 - No Pages project, D1 database, R2 subscription/bucket, B2 bucket/key, binding, remote migration, payment, merge or deployment was created.
+
+
+## Latest verified checkpoint — 2026-12-04
+
+### GitHub and CI
+- Repository visibility is currently **public**; do not change visibility without explicit operator authorization.
+- PR #2 (feature/live-catalogue-api) remains OPEN and not merged at HEAD 2760e875d88604f5d1f30e21012bf7171b6d583a. Latest inspected PR CI run #175 / ID 47036102594: 103/103 tests PASS, 0 failures; browser JavaScript syntax check PASS; production asset build PASS.
+- PR #3 (feature/backblaze-b2-private-storage) remains OPEN and Draft at HEAD b526a49bbb610a0c499d36a1eea55815eec6bf14, based on PR #2 HEAD. Latest inspected PR CI run #226 / ID 47052919362: 108/108 tests PASS, 0 failures; browser JavaScript syntax check PASS; production asset build PASS.
+- PR #2 and PR #3 have no submitted reviews or inline review threads at this checkpoint. Keep the dependency order: review/merge PR #2 before considering PR #3. No merge has been performed.
+- The CI jobs completed all required steps successfully. These are isolated test/build checks, not live Cloudflare or B2 integration tests.
+
+### Cloudflare Preview
+- The Dashboard session displayed the D1 database named digital-learning-marketplace-preview; a previous direct API read identified database ID 8ff2703d-da67-41ff-8b3d-a933c74fe809. The database schema has **not** been authoritatively inspected. Do not infer emptiness from the deprecated num_tables field.
+- Attempts to query/write D1 through the authenticated browser session were blocked by HTTP 403 / Dashboard security challenge. Migrations 0001–0007 passed isolated SQLite validation only; they have not been applied to remote D1.
+- Cloudflare Pages project creation and Preview bindings remain unverified/not completed. Keep Production separate. Keep BSC_CHECKOUT_ENABLED absent or false.
+
+### Backblaze B2
+- Existing bucket: academie-numerique-private, bucket ID 2862564770e34b0ead230917, region endpoint https://s3.us-east-005.backblazeb2.com, access **Private**, encryption enabled, object lock disabled, currently 0 objects.
+- No restricted Application Key is active for this bucket. The earlier over-broad key was deleted and verified absent.
+- B2 API access is blocked by the account state (grace period ended / account not in good standing) and required phone verification. Do not create a key until B2 API access is restored and the key can be scoped to this bucket with read/write/delete only.
+- A Master Application Key was exposed in chat. Treat it as compromised, never use or repeat it, and rotate/revoke only after the operator confirms dependent services have been migrated safely.
+
+### Security and limitations
+- Read-only mirror audit inspected 4 branch refs and 194 commits. The targeted current-tree secret-pattern scan found no matches; the history scan found one false positive consisting only of the environment-variable name B2_APPLICATION_KEY. No sensitive credential filenames were found. This is a targeted scan, not a full Gitleaks certification.
+- No real BNB payment, external refund, Production deployment, remote D1 migration, repository visibility change, or merge was performed.
+- The local Termux project worktree was not located by the bounded read-only search in this session; no local worktree files were modified.
+
+### Next safe sequence
+1. Restore Backblaze account/API eligibility and phone verification; then create a bucket-scoped read/write/delete Application Key and store it only in Preview secrets.
+2. Obtain an authoritative D1 schema listing via an authenticated, permitted Cloudflare path; reconcile existing tables before any migration.
+3. Create/configure Cloudflare Pages Preview and bind only the Preview D1 and private storage backend.
+4. Run authenticated Preview E2E tests for Google sign-in, RBAC, catalogue, multipart upload/resume, moderation preview, paid-content access and fail-closed checkout.
+5. Keep Production, live payments and BNB activation disabled until separate explicit approval.
