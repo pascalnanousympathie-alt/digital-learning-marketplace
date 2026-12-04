@@ -33,10 +33,10 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
           if (sql.includes("upload_count")) return { upload_count:activeCount + (state.upload ? 1 : 0) };
           if (sql.includes("FROM media_multipart_uploads")) {
             if (!state.upload || state.upload.upload_id !== args[0] || state.upload.owner_user_id !== args[1] || state.upload.product_id !== args[2]) return null;
-            const columns = sql.match(/SELECT\\s+([\\s\\S]*?)\\s+FROM\\s+media_multipart_uploads/i)?.[1];
+            const columns = sql.match(/SELECT\s+([\s\S]*?)\s+FROM\s+media_multipart_uploads/i)?.[1];
             if (!columns) throw new Error("Invalid media multipart SELECT projection in test");
             return Object.fromEntries(columns.split(",").map(column => {
-              const name = column.trim().split(/\\s+AS\\s+/i).at(-1).trim();
+              const name = column.trim().split(/\s+AS\s+/i).at(-1).trim();
               return [name, state.upload[name]];
             }));
           }
