@@ -1,14 +1,17 @@
 # PROJECT_STATUS — Académie Numérique
 
-## Snapshot (2026-12-03)
-- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public).
-- Default branch: `main`; latest verified base commit: `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
-- Working branch: `feature/live-catalogue-api`; PR #2 remains OPEN and NOT MERGED.
-- Latest CI-tested commit: `bf59d1f9b39b48655301dda589666b217c53e18e`; PR run #171 / ID `47022732189` and push run #170 / ID `47022729288` both SUCCESS. Evidence: 103/103 Node tests PASS, browser JavaScript syntax check PASS, production build PASS.
-- Google OAuth Web Client ID has been supplied by the operator. It is deliberately not stored in Git. Cloudflare Preview still needs the text variable `GOOGLE_CLIENT_ID`; do not add a Client Secret or API key.
-- Cloudflare Preview is NOT configured. The authenticated Opera session can read same-origin Cloudflare API JSON endpoints, but the Dashboard SPA hangs on `Workers & Pages`. Verified by read-only API calls: Pages projects `total_count=0`; D1 databases `total_count=0`; R2 bucket listing returns error 10042 (`Please enable R2 through the Cloudflare Dashboard`). A D1 Preview create request returned HTTP 403 and a subsequent GET still returned zero databases. No resource was created.
-- Keep `BSC_CHECKOUT_ENABLED` absent/false. No real payment, wallet signature, migration, merge, or Production change has been performed.
-- Current repository edits are through GitHub. No local Termux worktree/status has been verified in this session.
+## Snapshot (2026-12-04)
+- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public; no visibility change made).
+- PR #2 `feature/live-catalogue-api`: OPEN, NOT MERGED; HEAD `2760e875d88604f5d1f30e21012bf7171b6d583a`. Latest recorded PR CI run #175 / ID `47036102594`: 103/103 tests PASS, browser JavaScript syntax PASS, production asset build PASS.
+- PR #3 `feature/backblaze-b2-private-storage`: OPEN, Draft, based on PR #2; HEAD `c44ccf7625155c9d6157de492754492955b2dc4d`. Latest push CI run #233 / ID `47324248926`: 108/108 tests PASS, browser JavaScript syntax PASS, production asset build PASS. These are isolated CI tests, not live service integration tests.
+- Correct merge order remains PR #2 first, then PR #3 after review. Neither PR has a submitted review or inline review thread at the latest check.
+- Cloudflare account API read-only checks: D1 database `digital-learning-marketplace-preview` exists (ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`, created 2026-12-03). The Pages projects endpoint returns an empty list. D1 SQL schema inspection is BLOCKED by HTTP 403 Cloudflare security challenge; no remote migration has been applied. Do not infer that the database is empty.
+- Backblaze B2: private bucket `academie-numerique-private` exists with encryption enabled and 0 objects at last verified check. No restricted bucket-scoped Application Key is active. API access was previously blocked by account standing / phone verification; re-check account status before attempting key creation. Never use the Master Application Key for S3.
+- Google OAuth Web Client ID has been created by the operator; the Preview `GOOGLE_CLIENT_ID` variable and live browser OAuth flow remain unverified.
+- Keep `BSC_CHECKOUT_ENABLED` absent/false. No real payment, wallet signature, migration, merge, Pages deployment, or Production change has been performed.
+- Desktop Commander device `180f91b9-bd61-462c-9e9a-6146f515268d` is Online; Opera CDP responds on `127.0.0.1:9247`. No terminal session is active. No noVNC restart or process cleanup was performed.
+- No local Git worktree status was verified in this step. Do not reset, clean, stash, rebase, pull, or overwrite unknown local changes.
+
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
 - Catalogue/search and product cards.
