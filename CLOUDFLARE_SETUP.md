@@ -254,3 +254,21 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - No repository has yet been selected, and no Pages project, binding, Preview secret, or deployment has been created. The next step after user-controlled OAuth consent is selecting `pascalnanousympathie-alt/digital-learning-marketplace` and configuring the Preview-only settings.
 - Keep the Git integration architecture. Do not choose “Upload your static files” or Direct Upload; Cloudflare documents that Direct Upload projects cannot later be converted to Git integration.
 - Support portal still failed to render its account page; Community remains gated by a Cloudflare challenge. No case/post submitted and no challenge bypassed.
+
+
+## Dernier état — récupération du Dashboard et raccordement GitHub (2026-12-04)
+
+- Le Dashboard Workers & Pages est de nouveau rendu dans Opera: le root React est chargé (279 KB), la navigation, le contenu de la page et le menu « Create application » sont visibles. Le problème initial de page vide/chargement est donc **récupéré à ce contrôle**; les erreurs de console anciennes ne doivent plus être considérées comme le statut actuel sans nouveau diagnostic.
+- Menu validé: « Create application » → « From Git repository » → « Connect GitHub ». Le flux est resté sur l'option GitHub; les options Upload/Direct Upload n'ont pas été utilisées.
+- Le dialogue Select a repository s'est ouvert et demandait de connecter un compte GitHub. Le bouton Connect GitHub account a redirigé vers GitHub Sign in avec le message « Sign in to GitHub to continue to Cloudflare Workers and Pages ». L'onglet GitHub est actuellement actif dans Opera.
+- **Action requise du propriétaire du compte:** terminer le login GitHub et examiner/accepter l'autorisation OAuth de Cloudflare Workers and Pages. Aucune information d'identification, OTP, passkey ou consentement n'a été saisie par l'assistant. Restreindre l'installation au dépôt `pascalnanousympathie-alt/digital-learning-marketplace` si GitHub propose le choix des dépôts.
+- Après l'autorisation, sélectionner le dépôt ci-dessus, puis confirmer les paramètres avant toute création: projet cible `academie-numerique-preview`; répertoire racine `/`; build `npm run build`; sortie `dist`; branche Preview `feature/backblaze-b2-private-storage`; branche de production `main` avec déploiement automatique de Production désactivé jusqu'à validation explicite. Ne pas cliquer sur Begin setup/Deploy avant de vérifier que le flux permet de garder Production en pause.
+- Après création du projet seulement: configurer le binding D1 `DB` vers `digital-learning-marketplace-preview` (ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`) et les variables Preview `GOOGLE_CLIENT_ID`, `B2_S3_ENDPOINT`, `B2_BUCKET`, puis les secrets Preview `B2_KEY_ID` et `B2_APPLICATION_KEY`. Ne pas ajouter de binding Production ni exposer les secrets côté navigateur.
+- Pages API vérifiée précédemment: HTTP 200, success true, tableau de projets vide. Aucun projet, liaison, secret Preview ou déploiement n'a encore été créé.
+- Garder `BSC_CHECKOUT_ENABLED` absent/faux. Ne pas fusionner PR #2/#3 et ne pas modifier Production.
+
+## Code applicatif — correctif upload multipart
+
+- Le correctif PR #3 ajoute `part_size` à la projection SQL `uploadRecord()`. La migration 0003 avait déjà la colonne; son omission dans le SELECT provoquait une taille attendue NaN pour les blocs.
+- Le mock de test renvoie désormais uniquement les colonnes SELECT, et la suite vérifie ce comportement. PR CI #284: 109/109 tests PASS, syntaxe navigateur PASS, build PASS. PR CI #286 (après documentation): même résultat, 109/109 PASS et build PASS.
+- PR #3 reste Draft/Open/non fusionnée; le dernier commit de documentation courant est `73ff476cac5a50d7dea824841836f57fc90f1785`.
