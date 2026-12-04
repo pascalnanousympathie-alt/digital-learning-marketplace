@@ -217,3 +217,9 @@ Cet état est plus récent que les étapes préparatoires ci-dessus; il décrit 
 ### Sécurité / déploiement
 - Garder BSC_CHECKOUT_ENABLED absent/faux. Ne pas activer R2 payant, ajouter un moyen de paiement, exécuter une migration distante, effectuer un paiement réel ou toucher à Production sans autorisation séparée.
 - PR #3 reste Draft/Open, non fusionnée. Ces changements d'état ne prouvent pas un déploiement ni un test d'intégration.
+
+
+## Test B2 complémentaire — 2026-12-04
+- Le code de l'adaptateur B2 du PR #3 (blob SHA 983afc2efd68b9252dd5e2cc8542792e73045633) a été exécuté localement avec le secret restreint local et l'endpoint us-east-005.
+- Une requête GET SigV4 en lecture seule sur un chemin absent sous products/ retourne HTTP 404 attendu et l'adaptateur retourne null: la signature et l'accès au bucket/préfixe sont acceptés par B2. Aucun objet n'a été créé ou supprimé.
+- Les tests multipart avec écriture/suppression restent réservés à Pages Preview; aucun secret n'est configuré dans Cloudflare tant que le projet Pages n'est pas créé.
