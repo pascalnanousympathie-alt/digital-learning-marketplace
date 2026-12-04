@@ -272,3 +272,12 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Le correctif PR #3 ajoute `part_size` à la projection SQL `uploadRecord()`. La migration 0003 avait déjà la colonne; son omission dans le SELECT provoquait une taille attendue NaN pour les blocs.
 - Le mock de test renvoie désormais uniquement les colonnes SELECT, et la suite vérifie ce comportement. PR CI #284: 109/109 tests PASS, syntaxe navigateur PASS, build PASS. PR CI #286 (après documentation): même résultat, 109/109 PASS et build PASS.
 - PR #3 reste Draft/Open/non fusionnée; le dernier commit de documentation courant est `73ff476cac5a50d7dea824841836f57fc90f1785`.
+
+
+## Correction — choix du workflow Git Cloudflare (2026-12-04)
+
+- Le menu général `Create application → From Git repository` ouvre le nouveau flux Workers Builds (« Create a Worker »), et non le flux Pages historique. Il avait été ouvert pour diagnostic; aucun Worker ni projet n'y a été créé. L'onglet OAuth correspondant à ce premier essai a été fermé.
+- Le workflow Pages approprié a été identifié sur la page `/workers-and-pages/create/pages`, qui affiche « Get started with Pages » et deux options distinctes. Le lien « Get started » de la carte **Import an existing Git repository** cible `/pages/new/provider/github`; la seconde carte « Drag and drop your files » (upload) n'a pas été choisie.
+- Sur la page Pages GitHub, le bouton « Connect GitHub » a ouvert un nouvel onglet GitHub Sign in. Cet onglet est maintenant actif dans Opera et correspond au flux Pages. Il attend la connexion et le consentement OAuth du propriétaire du compte.
+- Après login et autorisation, le flux Pages affiche les étapes « Select repository → Set up builds and deployments → Deploy site ». Sélectionner le dépôt `pascalnanousympathie-alt/digital-learning-marketplace`; vérifier la configuration Preview et le contrôle des déploiements Production avant toute action « Deploy site ».
+- Aucun dépôt n'a encore été sélectionné, aucun Pages project/binding/Preview secret n'a été créé, et aucun déploiement n'a été déclenché.
