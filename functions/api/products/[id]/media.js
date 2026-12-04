@@ -44,7 +44,7 @@ async function contextFor({ request, env, productId }) {
   return { user, product, mediaBucket };
 }
 async function uploadRecord(env, uploadId, userId, productId) {
-  return env.DB.prepare(`SELECT id, product_id, owner_user_id, media_id, object_key, upload_id, original_filename, mime_type, total_size, uploaded_parts_json, status FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1`).bind(uploadId, userId, productId).first();
+  return env.DB.prepare(`SELECT id, product_id, owner_user_id, media_id, object_key, upload_id, original_filename, mime_type, total_size, part_size, uploaded_parts_json, status FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1`).bind(uploadId, userId, productId).first();
 }
 
 export async function onRequestPost({ request, env, params }) {
