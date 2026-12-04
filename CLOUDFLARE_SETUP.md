@@ -173,3 +173,26 @@ Aucun lien public ni clé d'objet n'est renvoyé au navigateur. Avant usage rée
 - Cloudflare Pages project and Preview bindings remain unverified/not configured. Keep Production isolated and BSC_CHECKOUT_ENABLED absent/false.
 - Existing B2 bucket academie-numerique-private is private and encrypted, but B2 API access is blocked by account standing / phone verification. No restricted Application Key is active.
 - PR #2 CI run #175: 103/103 tests PASS. PR #3 latest HEAD CI run #228: 108/108 tests PASS, JS syntax and build PASS. CI does not prove live Cloudflare/B2 operation.
+
+## Latest verified infrastructure checkpoint — 2026-12-04
+
+Cet état est plus récent que les étapes préparatoires ci-dessus; il décrit ce qui a été réellement vérifié le 2026-12-04.
+
+### D1 Preview
+- La base `digital-learning-marketplace-preview` existe (ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`).
+- Les migrations `0001_initial_schema.sql` à `0007_checkout_resume.sql` ont été appliquées à cette base Preview et sont enregistrées dans `d1_migrations`.
+- Vérification en lecture seule: 17 tables applicatives présentes; `PRAGMA foreign_key_check` ne retourne aucune violation; la colonne `crypto_payment_attempts.sender_wallet_address` est présente.
+- La migration 0006 crée intentionnellement un utilisateur système non connectable et un wallet de compensation MGA gelé. Aucun compte membre, vendeur, achat ou paiement de test n'a été créé.
+- Ne pas réappliquer les migrations sur cette base déjà migrée. Ne jamais cibler D1 Production.
+
+### Cloudflare Pages
+- L'API de liste des projets Pages renvoie HTTP 200 et `total_count=0`; le Dashboard indique également « No projects found ».
+- La tentative de création du projet `academie-numerique-preview` avec binding D1 Preview uniquement et déploiements Production automatiques désactivés a reçu HTTP 403, page HTML Cloudflare « Sorry, you have been blocked » (Ray ID `a64b6d5f0bdfaec8`).
+- Aucun projet Pages, binding Pages ou déploiement n'a été créé. Résoudre le challenge via un parcours Dashboard autorisé ou le support Cloudflare; ne pas contourner le WAF et ne pas répéter le même POST bloqué.
+- Le bandeau de cookies a été fermé avec « Reject All »; « Accept All Cookies » n'a pas été sélectionné.
+
+### Sécurité / état non résolu
+- Le bucket B2 privé `academie-numerique-private` (ID `2862564770e34b0ead230917`) existe et son chiffrement est activé.
+- Aucune Application Key restreinte active n'a été vérifiée. La dernière soumission de création a retourné « Your session has expired. Please login. »; aucune clé n'a été générée.
+- Le Client ID OAuth Google existe côté opérateur, mais la variable Preview `GOOGLE_CLIENT_ID` et le flux de connexion réel restent à vérifier.
+- Garder `BSC_CHECKOUT_ENABLED` absent/faux. Aucun merge, déploiement Production, paiement réel ou migration D1 Production n'a été réalisé.
