@@ -24,7 +24,7 @@ Après restauration de l'accès B2 API et validation du compte, créer une Appli
 - écriture des fichiers;
 - suppression des fichiers.
 
-Ne pas créer une clé maître ni une clé couvrant tous les buckets. Copier le Key ID et l'Application Key une seule fois dans le gestionnaire sécurisé; ne jamais les committer, les coller dans un chat, ni les intégrer au JavaScript public.
+Ne pas créer une clé maître ni une clé couvrant tous les buckets. Le Master Application Key du compte n'est pas accepté par l'API S3-compatible Backblaze: utiliser une Application Key dédiée au bucket. Copier le Key ID et l'Application Key une seule fois dans le gestionnaire sécurisé; ne jamais les committer, les coller dans un chat, ni les intégrer au JavaScript public.
 
 ## 3. Configurer Cloudflare Pages Preview
 
@@ -89,3 +89,8 @@ Ne pas effectuer de paiement réel, activer `BSC_CHECKOUT_ENABLED`, lancer les m
 - [S3 Complete Multipart Upload](https://www.backblaze.com/apidocs/s3-complete-multipart-upload)
 - [S3 Delete Object et versions](https://www.backblaze.com/apidocs/s3-delete-object)
 - [Lifecycle rules et versions non courantes](https://www.backblaze.com/apidocs/s3-put-lifecycle-configuration)
+
+
+## Note de sécurité importante — 2026-12-04
+- Le Master Application Key Backblaze ne peut pas être utilisé avec l'API S3-compatible. Utiliser une Application Key dédiée et limitée au bucket; ne jamais placer le Master Key dans les secrets de l'application.
+- Le bucket academie-numerique-private existe déjà (ID 2862564770e34b0ead230917, endpoint s3.us-east-005.backblazeb2.com). L'accès API reste bloqué par l'état du compte et la vérification du téléphone; aucune clé dédiée n'est active.
