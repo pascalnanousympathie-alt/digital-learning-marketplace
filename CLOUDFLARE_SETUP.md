@@ -244,3 +244,13 @@ Cet état est plus récent que les étapes préparatoires ci-dessus; il décrit 
 - No identical POST to the blocked Dashboard endpoint was repeated; no WAF challenge was bypassed. No Pages project, binding, Preview secret, or deployment was created.
 
 References: Cloudflare Status (https://www.cloudflarestatus.com/services); incident history (https://www.cloudflarestatus.com/incidents/d8gph0w0uzdx); Pages Git integration (https://developers.cloudflare.com/pages/configuration/git-integration/); Direct Upload limitations (https://developers.cloudflare.com/pages/get-started/direct-upload/); Cloudflare support plans (https://developers.cloudflare.com/support/contacting-cloudflare-support/).
+
+
+## Cloudflare Pages Git integration progress — latest check 2026-12-04
+
+- The authenticated Workers & Pages Dashboard has recovered from the earlier blank/loading state. Current UI shows the main Workers & Pages content and the account's empty project list.
+- The official creation menu exposes **From Git repository**, with the GitHub submenu option. The GitHub integration flow was opened at `/workers-and-pages/create?method=github-repository` and the repository-selection dialog appeared. This is the required Git-connected route; Direct Upload was not selected.
+- The dialog indicates that no GitHub provider connection exists yet and provides a **Connect GitHub account** action. That action redirected to the official GitHub OAuth sign-in page (“Sign in to GitHub to continue to Cloudflare Workers and Pages”). The operator must complete GitHub sign-in and explicitly review/approve OAuth consent in the browser. No password, OTP, passkey, or consent was handled by the assistant.
+- No repository has yet been selected, and no Pages project, binding, Preview secret, or deployment has been created. The next step after user-controlled OAuth consent is selecting `pascalnanousympathie-alt/digital-learning-marketplace` and configuring the Preview-only settings.
+- Keep the Git integration architecture. Do not choose “Upload your static files” or Direct Upload; Cloudflare documents that Direct Upload projects cannot later be converted to Git integration.
+- Support portal still failed to render its account page; Community remains gated by a Cloudflare challenge. No case/post submitted and no challenge bypassed.
