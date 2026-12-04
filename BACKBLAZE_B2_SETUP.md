@@ -119,3 +119,9 @@ Ne pas effectuer de paiement réel, activer `BSC_CHECKOUT_ENABLED`, lancer les m
 - GitHub Actions push run #264 (ID 47401253840) and pull_request run #265 (ID 47401261849) both completed with conclusion **success**.
 - The Ubuntu job reported **109 tests passed, 0 failed**; browser JavaScript syntax check PASS; production asset build PASS. All required job steps completed successfully.
 - These are isolated CI tests/builds only. They do not prove Pages deployment, D1 binding, live B2 multipart writes, or production readiness.
+
+
+## Duplicate-key audit — 2026-12-04
+- A subsequent read-only b2 key list found **two** separate Application Key records with the same name academie-numerique-preview. Both records show the same bucket academie-numerique-private, prefix products/, capabilities listBuckets/listFiles/readFiles/writeFiles/deleteFiles, and no expiration.
+- The locally protected key file matches the second record; that exact saved key was used by the successful read-only S3 SigV4 GET test above. No secret or full key identifier is recorded here.
+- The other matching record was not used or revoked. No key deletion was performed because its dependency/ownership is not established. Do not create another duplicate; review the unused record before any revocation decision.
