@@ -332,3 +332,21 @@
 3. Create/configure Cloudflare Pages Preview and bind only the Preview D1 and private storage backend.
 4. Run authenticated Preview E2E tests for Google sign-in, RBAC, catalogue, multipart upload/resume, moderation preview, paid-content access and fail-closed checkout.
 5. Keep Production, live payments and BNB activation disabled until separate explicit approval.
+
+## 2026-12-04 — nouveau checkpoint après réparation Termux et création de la clé B2
+
+### Backblaze B2
+- Termux réparé: python-pip 26.3-1, libexpat 2.11.0; pyexpat PASS. B2 CLI 5.0.4 / b2sdk 2.13.6 installé et b2 account get retourne 0 avec l'autorisation Master déjà confirmée par l'opérateur.
+- Clé permanente academie-numerique-preview créée avec succès. Restrictions vérifiées par b2 key list --long: bucket academie-numerique-private (ID 2862564770e34b0ead230917), préfixe products/, capacités listBuckets,listFiles,readFiles,writeFiles,deleteFiles, aucune expiration.
+- Le secret n'est conservé que dans un fichier local Termux protégé en mode 0600. Aucun secret ni clé complète n'a été commité. Le Master est utilisé uniquement pour l'administration B2; la clé restreinte est celle prévue pour Pages Preview.
+- Une clé limitée à ce bucket ne doit pas être utilisée pour bucket list global; toujours fournir le bucket et le préfixe. L'intégration réelle S3 SigV4 et le cycle multipart n'ont pas encore reçu un test de bout en bout. Aucun objet n'a été uploadé ni supprimé.
+
+### Cloudflare
+- D1 Preview demeure migrée (migrations 0001–0007 déjà appliquées; 17 tables; contrôle des clés étrangères sans violation). Ne pas réappliquer les migrations.
+- La session Cloudflare est authentifiée, mais Workers & Pages reste sur « Loading dashboard » avec le conteneur React principal vide lors du dernier diagnostic. Le listing Pages précédent renvoyait total_count=0; la tentative de création antérieure avait reçu HTTP 403/WAF (Ray ID a64b6d5f0bdfaec8). Aucun nouveau POST identique, contournement WAF, projet Pages, binding ou déploiement n'a été effectué.
+- GOOGLE_CLIENT_ID Preview et les quatre variables B2 Preview restent à configurer après création légitime du projet Pages. La variable MEDIA_BUCKET ne doit pas être configurée si le backend B2 est choisi.
+
+### État général et garde-fous
+- Local worktree /data/data/com.termux/files/home/learning-marketplace toujours dirty sur work/commission-ledger-bsc, HEAD d9243563535b49d746620dde412f548ab305bfac; les 12 fichiers modifiés et 13 entrées untracked sont préservés. Aucun pull/checkout/reset/stash/clean n'a été fait.
+- PR #2 reste OPEN/non mergée; PR #3 reste Draft/Open/non mergée. Aucun déploiement Production, paiement, transfert wallet ou activation BNB. Garder BSC_CHECKOUT_ENABLED absent/faux.
+- Suite sûre: vérifier la liste products/ avec la clé restreinte, achever un GET S3 SigV4 sans écriture; ensuite rétablir le Dashboard SPA Pages, créer/configurer uniquement Preview, ajouter les secrets Preview, puis effectuer les tests E2E Preview. Production reste isolée.
