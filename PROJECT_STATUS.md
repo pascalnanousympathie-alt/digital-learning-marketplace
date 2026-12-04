@@ -356,3 +356,10 @@
 - L'adaptateur exact du dépôt, functions/_shared/b2-storage.js (blob SHA 983afc2efd68b9252dd5e2cc8542792e73045633), a été copié temporairement hors du worktree puis exécuté localement avec la clé restreinte; aucune modification du repo local n'a eu lieu.
 - GET SigV4 vers un chemin absent sous products/ a reçu HTTP 404 attendu et l'adaptateur a retourné null (**PASS**). Cela confirme l'acceptation de la signature et des restrictions bucket/préfixe par le endpoint S3 Backblaze.
 - Aucun objet n'a été uploadé, modifié ou supprimé. Le cycle multipart write/complete/abort doit être validé dans Pages Preview, une fois le projet Pages créé.
+
+
+## CI after latest operational/documentation updates — 2026-12-04
+- Latest PR #3 HEAD: 4b19b916a1fda94d38a69fc7ba70ff1f765a4eed.
+- GitHub Actions push run #264 (ID 47401253840) and pull_request run #265 (ID 47401261849) both completed with conclusion **success**.
+- The Ubuntu job reported **109 tests passed, 0 failed**; browser JavaScript syntax check PASS; production asset build PASS. All required job steps completed successfully.
+- These are isolated CI tests/builds only. They do not prove Pages deployment, D1 binding, live B2 multipart writes, or production readiness.
