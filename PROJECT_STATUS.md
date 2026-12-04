@@ -1,17 +1,39 @@
 # PROJECT_STATUS — Académie Numérique
 
-## Snapshot (2026-12-04)
-- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public; no visibility change made).
-- PR #2 `feature/live-catalogue-api`: OPEN, NOT MERGED; HEAD `2760e875d88604f5d1f30e21012bf7171b6d583a`. Latest PR CI run #175 / ID `47036102594`: 103/103 tests PASS, browser JavaScript syntax PASS, production asset build PASS.
-- PR #3 `feature/backblaze-b2-private-storage`: OPEN, Draft, based on PR #2. Latest code fix HEAD `6c39b7104639de319b010d6110ad6a29c8dd8e13`; push run #241 / ID `47326290518` and PR run #242 / ID `47326305875` both PASS: 109/109 tests, browser JavaScript syntax, production asset build. The only later branch updates in this snapshot are documentation-only; verify CI on the exact latest branch head before merge.
-- PR #3 contains 46 commits ahead of PR #2 and zero commits behind. Correct merge order remains PR #2 first, then PR #3 after review. Neither PR has a submitted review or inline review thread at the latest check.
-- Multipart completion failure cleanup is fixed: abort the incomplete remote multipart upload, then best-effort delete any object if the provider completed it before an error surfaced. Regression test covers abort and D1 upload-state cleanup.
-- Cloudflare read-only account API checks: D1 database `digital-learning-marketplace-preview` exists (ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`, created 2026-12-03). Pages projects endpoint returns an empty list. Read-only D1 SQL query and Pages project creation both return HTTP 403 Cloudflare security challenge. No Pages project was created and no remote migration was applied. Do not infer that the D1 database is empty.
-- Backblaze B2: private bucket `academie-numerique-private` exists with encryption enabled and 0 objects at last verified check. No restricted bucket-scoped Application Key is active. The latest Opera key-creation attempt returned `Your session has expired. Please login.` and redirected the Application Keys tab to Sign In; no key was generated and no credentials were entered. Reauthenticate the existing browser session before retrying. Never use the Master Application Key for S3.
-- Google OAuth Web Client ID has been created by the operator; Preview `GOOGLE_CLIENT_ID` and live browser OAuth flow remain unverified.
-- Keep `BSC_CHECKOUT_ENABLED` absent/false. No real payment, wallet signature, remote migration, merge, Pages deployment, or Production change has been performed.
-- Desktop Commander device `180f91b9-bd61-462c-9e9a-6146f515268d` is Online; Opera CDP responds on `127.0.0.1:9247`. No terminal session is active. No noVNC restart or process cleanup was performed.
-- No local Git worktree status was verified in this step. Do not reset, clean, stash, rebase, pull, or overwrite unknown local changes.
+## Snapshot (2026-12-04 — latest verified state)
+- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public; visibility unchanged).
+- PR #2 `feature/live-catalogue-api`: OPEN, not merged; HEAD `2760e875d88604f5d1f30e21012bf7171b6d583a`. PR CI run #175 / ID `47036102594`: 103/103 tests PASS, browser JavaScript syntax PASS, production asset build PASS.
+- PR #3 `feature/backblaze-b2-private-storage`: OPEN, Draft, based on PR #2; HEAD `088d8948e63edc88620927d70ebb47138aa5f60c`. Push run #250 / ID `47327781626` and PR run #251 / ID `47327789281`: 109/109 tests PASS, browser JavaScript syntax PASS, production asset build PASS. CI is isolated test/build evidence, not a live provider integration test.
+- PR #3 remains 46 commits ahead of PR #2 and zero behind. Correct dependency order remains PR #2 review/merge first, then PR #3 only after review. Neither PR has a submitted review or inline review thread at the latest check. No merge has been performed.
+- Multipart completion failure cleanup is fixed: abort the incomplete remote multipart upload, then best-effort delete a possibly completed object; regression tests cover cleanup and D1 upload-state removal.
+
+### Cloudflare Preview — verified 2026-12-04
+- D1 database `digital-learning-marketplace-preview` exists: ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`.
+- Remote D1 migrations `0001_initial_schema.sql` through `0007_checkout_resume.sql` have now been applied to this Preview database and recorded in `d1_migrations` (seven entries). Read-only verification found all 17 application tables, plus Cloudflare/internal and migration-tracking tables; `PRAGMA foreign_key_check` returned no violations. The `crypto_payment_attempts.sender_wallet_address` column from migration 0007 is present.
+- Migration 0006 intentionally inserted one non-login system commission-clearing user and a frozen MGA clearing wallet. No member, seller, purchase, or payment test data was created. No rollback was performed.
+- Cloudflare Pages project list GET returned HTTP 200 with `total_count=0`; the Workers & Pages Dashboard displayed “No projects found”.
+- A Pages project create POST (project name `academie-numerique-preview`, Preview D1 binding only, Preview branch `feature/backblaze-b2-private-storage`, automatic Production deployments disabled) returned HTTP 403 with Cloudflare “Sorry, you have been blocked” security challenge HTML (Ray ID `a64b6d5f0bdfaec8`). No Pages project or binding was created. Do not bypass the challenge or repeatedly retry the same POST. Pages Preview deployment remains BLOCKED pending a permitted Dashboard/UI or Cloudflare-side resolution.
+- The Cloudflare cookie banner was dismissed with “Reject All”; “Accept All Cookies” was not selected.
+- No remote Production database was accessed or changed. No Pages deployment has occurred.
+
+### Backblaze B2
+- Existing bucket: `academie-numerique-private`, ID `2862564770e34b0ead230917`, endpoint `https://s3.us-east-005.backblazeb2.com`, Private, encryption enabled. Last verified bucket inventory was 0 objects.
+- No restricted bucket-scoped Application Key is active. The intended key must be limited to this bucket and prefix `products/`, read/write/delete only, and stored only as Preview secrets.
+- The last actual key-creation attempt returned `Your session has expired. Please login.`; no key was generated. Current browser tabs include Backblaze Sign In pages. The account's current eligibility/phone-verification state has not been conclusively rechecked in this latest pass.
+- Never use or repeat the Master Application Key previously exposed in chat. Do not put any B2 credentials in Git, logs, browser frontend code, or chat.
+
+### OAuth, payment and deployment safety
+- Google OAuth Web Client ID has been created by the operator, but Preview `GOOGLE_CLIENT_ID` and the live browser OAuth flow are unverified.
+- Keep `BSC_CHECKOUT_ENABLED` absent/false. No real BNB payment, wallet signature, external refund, or withdrawal has been performed.
+- No Production deployment, Production binding change, remote Production migration, merge, billing upgrade, payment-method change, or repository visibility change has been performed.
+- Desktop Commander device `180f91b9-bd61-462c-9e9a-6146f515268d` is online; Opera CDP endpoint `127.0.0.1:9247` responds. No noVNC restart was performed. No local repository worktree was modified or overwritten.
+
+### Next safe sequence
+1. Resolve Cloudflare's explicit security challenge for Pages project creation through an authorized Dashboard flow or Cloudflare support; do not bypass the challenge.
+2. Reauthenticate Backblaze in the existing browser session if needed, confirm the account permits key creation, then create a bucket-scoped key for `products/` and keep the credentials private.
+3. After Pages exists, configure only Preview: D1 binding `DB`, either private B2 secrets or private R2 binding, and `GOOGLE_CLIENT_ID`. Never configure Production in this step.
+4. Deploy only the selected Preview branch and run authenticated Preview E2E tests for Google sign-in, RBAC, catalogue, multipart upload/resume, moderation preview and paid-content access. Keep BNB checkout disabled.
+5. Review PR #2 before considering any merge; PR #3 depends on it. Keep Production and real payments disabled pending separate explicit approval.
 
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
