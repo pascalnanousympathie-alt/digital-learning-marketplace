@@ -281,3 +281,18 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Sur la page Pages GitHub, le bouton « Connect GitHub » a ouvert un nouvel onglet GitHub Sign in. Cet onglet est maintenant actif dans Opera et correspond au flux Pages. Il attend la connexion et le consentement OAuth du propriétaire du compte.
 - Après login et autorisation, le flux Pages affiche les étapes « Select repository → Set up builds and deployments → Deploy site ». Sélectionner le dépôt `pascalnanousympathie-alt/digital-learning-marketplace`; vérifier la configuration Preview et le contrôle des déploiements Production avant toute action « Deploy site ».
 - Aucun dépôt n'a encore été sélectionné, aucun Pages project/binding/Preview secret n'a été créé, et aucun déploiement n'a été déclenché.
+
+
+## Paramètres Pages Preview préparés — à appliquer après OAuth GitHub
+
+- Framework preset: **None / Other** (site statique + Pages Functions).
+- Root directory: `/`; build command: `npm run build`; build output directory: `dist`.
+- Build variable `NODE_VERSION=24` pour aligner le runtime de build Pages sur le CI GitHub Actions. Le Build Image v3 Pages utilise Node 22 par défaut, mais `NODE_VERSION` permet de fixer la version; le code de build utilise `import.meta.dirname`.
+- Ajouter le binding D1 `DB` **dans l'environnement Preview uniquement** vers `digital-learning-marketplace-preview` (ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`). Ne pas configurer un binding Production.
+- Variables d'environnement Preview: `GOOGLE_CLIENT_ID` (valeur publique du client Web OAuth), `B2_S3_ENDPOINT=https://s3.us-east-005.backblazeb2.com`, `B2_BUCKET=academie-numerique-private`.
+- Secrets Preview: `B2_KEY_ID` et `B2_APPLICATION_KEY`. Entrer le secret directement dans l'interface Cloudflare; ne jamais l'inscrire dans Git, Wrangler suivi ou le frontend.
+- Garder `MEDIA_BUCKET` **absent** dans Preview lorsque B2 est utilisé: `getMediaBucket()` privilégie intentionnellement le binding R2 `MEDIA_BUCKET` lorsqu'il existe.
+- Production branch cible: `main`; Preview branch autorisée: `feature/backblaze-b2-private-storage`. Avant toute action finale de création/déploiement, vérifier dans le formulaire que les déploiements automatiques de Production peuvent être suspendus; ne pas déployer la branche `main` tant que le propriétaire n'a pas validé Preview.
+- Aucun de ces paramètres n'est encore configuré côté Cloudflare: le projet Pages n'existe pas et l'OAuth GitHub Pages attend toujours le login/consentement du propriétaire.
+
+Référence Cloudflare Pages build image: https://developers.cloudflare.com/pages/configuration/build-image/; build configuration: https://developers.cloudflare.com/pages/configuration/build-configuration/.
