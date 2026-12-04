@@ -393,3 +393,18 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - No repository has yet been selected, and no Pages project, binding, Preview secret, or deployment has been created. The next step after user-controlled OAuth consent is selecting `pascalnanousympathie-alt/digital-learning-marketplace` and configuring the Preview-only settings.
 - Keep the Git integration architecture. Do not choose “Upload your static files” or Direct Upload; Cloudflare documents that Direct Upload projects cannot later be converted to Git integration.
 - Support portal still failed to render its account page; Community remains gated by a Cloudflare challenge. No case/post submitted and no challenge bypassed.
+
+
+## 2026-12-04 — correction critique de l'upload multipart
+
+- Root cause confirmé dans `functions/api/products/[id]/media.js`: `uploadRecord()` sélectionnait `total_size`, mais omettait `part_size`, pourtant consommé ensuite par les handlers PUT, GET et complete. La valeur manquante devenait `NaN`, ce qui bloquait la validation de taille de chaque bloc.
+- La migration `0003_media_multipart_uploads.sql` contient bien la colonne `part_size INTEGER NOT NULL CHECK (part_size >= 5242880)`; le défaut était exclusivement dans la projection SQL de lecture.
+- Correction appliquée dans PR #3: `part_size` ajouté à la projection `uploadRecord()`. Le mock de `tests/media-upload.test.mjs` simule désormais la projection D1 en ne renvoyant que les colonnes explicitement sélectionnées, afin de détecter ce type de régression.
+- La première PR CI après la modification du mock (#282) a échoué à cause d'un échappement incorrect dans le regex du mock; ce test-only problème a été corrigé immédiatement. La PR CI suivante **#284** est SUCCESS: **109 tests passés, 0 échec**, syntaxe JavaScript navigateur PASS et build production assets PASS.
+- Le commit actuel de PR #3 après ce correctif est `9e482137bae3a7a0ddf383672acc3c41cf999487`. PR #3 demeure OPEN/Draft/non fusionnée, base `feature/live-catalogue-api`.
+
+## 2026-12-04 — statut du raccordement GitHub Pages
+
+- L'interface Cloudflare Workers & Pages fonctionne de nouveau. Le flux GitHub integration est ouvert et affiche la boîte de dialogue de sélection du dépôt.
+- Le bouton `Connect GitHub account` redirige vers la page officielle GitHub sign-in. Aucun compte GitHub n'est authentifié dans cet onglet pour le moment; le propriétaire doit faire le login et accepter explicitement l'autorisation OAuth.
+- Après autorisation, sélectionner `pascalnanousympathie-alt/digital-learning-marketplace`; configurer le projet Git Pages en Preview uniquement et suspendre les déploiements automatiques de la branche de production avant toute publication Production. Aucun projet Pages, binding ou deployment n'existe encore.
