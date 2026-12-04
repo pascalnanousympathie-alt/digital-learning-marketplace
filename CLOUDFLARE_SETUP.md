@@ -165,3 +165,11 @@ Aucun lien public ni clé d'objet n'est renvoyé au navigateur. Avant usage rée
 - La tentative de création du D1 Preview `digital-learning-marketplace-preview` a renvoyé HTTP 403; le GET suivant confirme qu'aucune base n'a été créée. Aucun second POST n'a été tenté.
 - Aucun projet Pages, D1, bucket R2, binding, migration ou déploiement n'a été créé. Le Client ID n'est pas inclus dans Git; ne pas utiliser ni partager de cookie, token, Client Secret ou clé API.
 - Pour la suite: rétablir l'accès à l'interface Dashboard ou fournir une autorisation Cloudflare limitée aux opérations D1/R2 nécessaires. Ne jamais activer un plan payant, ajouter un moyen de paiement, ni modifier Production sans instruction explicite.
+
+
+## Latest infrastructure checkpoint — 2026-12-04 (supersedes older dashboard snapshots)
+- D1 database digital-learning-marketplace-preview is now visible in the authenticated Dashboard (ID 8ff2703d-da67-41ff-8b3d-a933c74fe809). Its schema is not yet authoritatively inspected. Do not run the migration commands above until the existing schema is listed and reconciled.
+- The earlier read-only API listing and later Dashboard view were inconsistent. SQL read/write requests through the browser session currently receive HTTP 403 / security challenge. Migrations 0001–0007 have only passed isolated SQLite validation; none has been applied remotely.
+- Cloudflare Pages project and Preview bindings remain unverified/not configured. Keep Production isolated and BSC_CHECKOUT_ENABLED absent/false.
+- Existing B2 bucket academie-numerique-private is private and encrypted, but B2 API access is blocked by account standing / phone verification. No restricted Application Key is active.
+- PR #2 CI run #175: 103/103 tests PASS. PR #3 latest HEAD CI run #228: 108/108 tests PASS, JS syntax and build PASS. CI does not prove live Cloudflare/B2 operation.
