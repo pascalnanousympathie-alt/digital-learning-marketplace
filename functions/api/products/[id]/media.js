@@ -112,7 +112,8 @@ export async function onRequestPost({ request, env, params }) {
         env.DB.prepare("DELETE FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ?").bind(uploadId, ctx.user.id)
       ]);
     } catch {
-      try { await ctx.mediaBucket.delete(record.object_key); } catch { /* best-effort cleanup */ }
+      try { await ctx.mediaBucket.resumeMultipartUpload(record.object_key, uploadId).abort(); } catch { /* upload may already be completed or expired */ }
+      try { await ctx.mediaBucket.delete(record.object_key); } catch { /* best-effort cleanup if completion created an object */ }
       try { await env.DB.prepare("DELETE FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ?").bind(uploadId, ctx.user.id).run(); } catch { /* stale row will expire with cleanup */ }
       return json({ error: "Finalisation du média indisponible; le fichier n'a pas été publié." }, 503);
     }
