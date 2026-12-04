@@ -196,3 +196,24 @@ Cet état est plus récent que les étapes préparatoires ci-dessus; il décrit 
 - Aucune Application Key restreinte active n'a été vérifiée. La dernière soumission de création a retourné « Your session has expired. Please login. »; aucune clé n'a été générée.
 - Le Client ID OAuth Google existe côté opérateur, mais la variable Preview `GOOGLE_CLIENT_ID` et le flux de connexion réel restent à vérifier.
 - Garder `BSC_CHECKOUT_ENABLED` absent/faux. Aucun merge, déploiement Production, paiement réel ou migration D1 Production n'a été réalisé.
+
+## Vérification la plus récente — 2026-12-04 (après le diagnostic B2)
+
+### Pages Preview
+- Le compte Cloudflare est authentifié dans la session Opera et la navigation du Dashboard est visible. Toutefois, la route Workers & Pages reste bloquée sur « Loading dashboard »; le conteneur React principal reste vide lors des contrôles DOM. Aucun formulaire de création Pages exploitable n'est actuellement affiché.
+- La dernière tentative de création API connue a reçu HTTP 403 avec la page Cloudflare « Sorry, you have been blocked » et le Ray ID a64b6d5f0bdfaec8. Aucune nouvelle tentative POST identique n'a été faite et aucun contournement WAF n'est autorisé.
+- Le listing Pages précédent indiquait total_count=0. Aucun projet academie-numerique-preview, alias pages.dev, binding Pages ou déploiement n'a été créé/vérifié. Le projet reste **BLOCKED** jusqu'au rétablissement d'un parcours Dashboard autorisé.
+
+### D1 Preview
+- La base digital-learning-marketplace-preview (ID 8ff2703d-da67-41ff-8b3d-a933c74fe809) est déjà migrée avec 0001–0007; 17 tables applicatives et PRAGMA foreign_key_check sans violation ont été vérifiés précédemment.
+- Ne pas réappliquer les migrations ni cibler Production. Aucun binding Pages ne peut être configuré tant que le projet Pages n'existe pas.
+
+### Backblaze B2 — mise à jour d'état
+- Le bucket privé et chiffré academie-numerique-private (ID 2862564770e34b0ead230917, endpoint https://s3.us-east-005.backblazeb2.com) est toujours le bucket prévu.
+- Le CLI B2 5.0.4 est installé et l'autorisation locale Master est confirmée. Une Application Key permanente academie-numerique-preview a été créée et vérifiée par b2 key list --long: bucket unique academie-numerique-private, préfixe products/, capacités listBuckets,listFiles,readFiles,writeFiles,deleteFiles, sans expiration.
+- Le secret reste dans un fichier local Termux protégé en mode 0600; il n'est pas dans le dépôt. L'essai bucket list global avec cette clé restreinte est rejeté par conception; les opérations futures doivent spécifier le bucket et le préfixe. Le test S3 SigV4 de lecture, multipart upload et suppression attend toujours un environnement Pages Preview; aucun objet de test n'a été créé.
+- Aucune variable ou secret B2 n'a été configuré dans Cloudflare puisque le projet Pages n'existe pas.
+
+### Sécurité / déploiement
+- Garder BSC_CHECKOUT_ENABLED absent/faux. Ne pas activer R2 payant, ajouter un moyen de paiement, exécuter une migration distante, effectuer un paiement réel ou toucher à Production sans autorisation séparée.
+- PR #3 reste Draft/Open, non fusionnée. Ces changements d'état ne prouvent pas un déploiement ni un test d'intégration.
