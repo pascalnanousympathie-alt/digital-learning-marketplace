@@ -6,7 +6,7 @@ Ce guide décrit une alternative à R2 pour les médias privés. L'adaptateur es
 
 - Code: préparé dans la branche isolée `feature/backblaze-b2-private-storage`.
 - Compatibilité R2: conservée. Si le binding Cloudflare `MEDIA_BUCKET` existe, il est prioritaire. Pour utiliser B2, ne pas attacher `MEDIA_BUCKET` à l'environnement Preview.
-- Bucket B2, clés et liaison Pages: non créés/configurés par ce changement.
+- Bucket B2: le bucket privé academie-numerique-private existe (ID 2862564770e34b0ead230917, région us-east-005, chiffrement activé, 0 objet au dernier contrôle). Aucune Application Key restreinte n'est active; l'accès API est bloqué par l'état du compte et la vérification du téléphone. La liaison Pages Preview n'est pas configurée.
 - Aucun objet n'a été transféré et aucun déploiement n'a été réalisé.
 - Le stockage doit rester privé. Ne pas activer l'accès public, le partage public ou un endpoint public de bucket.
 
@@ -19,7 +19,7 @@ Ce guide décrit une alternative à R2 pour les médias privés. L'adaptateur es
 
 ## 2. Créer une clé d'application restreinte
 
-Créer une Application Key limitée à ce seul bucket, avec uniquement les permissions nécessaires:
+Après restauration de l'accès B2 API et validation du compte, créer une Application Key limitée à ce seul bucket, avec uniquement les permissions nécessaires:
 - lecture des fichiers;
 - écriture des fichiers;
 - suppression des fichiers.
