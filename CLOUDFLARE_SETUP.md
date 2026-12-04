@@ -223,3 +223,10 @@ Cet état est plus récent que les étapes préparatoires ci-dessus; il décrit 
 - Le code de l'adaptateur B2 du PR #3 (blob SHA 983afc2efd68b9252dd5e2cc8542792e73045633) a été exécuté localement avec le secret restreint local et l'endpoint us-east-005.
 - Une requête GET SigV4 en lecture seule sur un chemin absent sous products/ retourne HTTP 404 attendu et l'adaptateur retourne null: la signature et l'accès au bucket/préfixe sont acceptés par B2. Aucun objet n'a été créé ou supprimé.
 - Les tests multipart avec écriture/suppression restent réservés à Pages Preview; aucun secret n'est configuré dans Cloudflare tant que le projet Pages n'est pas créé.
+
+
+## CI after latest operational/documentation updates — 2026-12-04
+- Latest PR #3 HEAD: 4b19b916a1fda94d38a69fc7ba70ff1f765a4eed.
+- GitHub Actions push run #264 (ID 47401253840) and pull_request run #265 (ID 47401261849) both completed with conclusion **success**.
+- The Ubuntu job reported **109 tests passed, 0 failed**; browser JavaScript syntax check PASS; production asset build PASS. All required job steps completed successfully.
+- These are isolated CI tests/builds only. They do not prove Pages deployment, D1 binding, live B2 multipart writes, or production readiness.
