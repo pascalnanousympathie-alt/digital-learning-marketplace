@@ -1,5 +1,4 @@
 export const STORAGE_FREE_BYTES = 100_000_000;
-export const USD_MICROS_PER_DOLLAR = 1_000_000;
 export const MGA_MICROS_PER_UNIT = 1_000_000;
 export const STORAGE_FEE_USD_MICROS_PER_GB = 100_000; // $0.10 / decimal GB
 
@@ -9,9 +8,13 @@ export function calculateStorageFeeUsdMicros(totalBytes) {
     throw new TypeError("Taille de stockage invalide.");
   }
   if (bytes <= STORAGE_FREE_BYTES) return 0;
-  // Decimal GB (1 GB = 1,000,000,000 bytes); round only to the
-  // nearest micro-dollar, never to a whole GB.
-  return Math.ceil(bytes / 10_000);
+  // Decimal GB (1 GB = 1,000,000,000 bytes); round up only to one
+  // micro-dollar to avoid undercharging, never to a whole GB.
+  const numerator = BigInt(bytes) * BigInt(STORAGE_FEE_USD_MICROS_PER_GB);
+  const denominator = 1_000_000_000n;
+  const amount = Number((numerator + denominator - 1n) / denominator);
+  if (!Number.isSafeInteger(amount)) throw new RangeError("Frais de stockage hors limites USD.");
+  return amount;
 }
 
 export function calculateInvoiceMGA(usdAmountMicros, rateMGA) {
