@@ -1,6 +1,6 @@
 import { authenticateRequest, authErrorResponse } from "../_shared/rbac.js";
 
-const UUID = /^[0-9a-f-]{36}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOKEN_CONTRACT = "0x55d398326f99059fF775485246999027B3197955";
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const RATE_ENV = "MGA_PER_USDT";
@@ -24,6 +24,7 @@ export async function onRequestPost({ request, env }) {
   let user;
   try { user = await authenticateRequest(request, env); }
   catch (error) { return authErrorResponse(error); }
+
 
   const idempotencyKey = request.headers.get("idempotency-key") || "";
   if (idempotencyKey.length < 8 || idempotencyKey.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(idempotencyKey)) {
@@ -59,18 +60,26 @@ export async function onRequestPost({ request, env }) {
 
   try {
     const existing = await env.DB.prepare(`SELECT c.purchase_id AS purchaseId, p.product_id AS productId,
-      c.chain_id AS chainId, c.token_contract AS tokenContract, c.expected_amount_display AS amountUSDT,
+      p.net_paid_mga AS amountMGA, c.chain_id AS chainId, c.token_contract AS tokenContract,
+      c.token_decimals AS tokenDecimals, c.expected_amount_display AS amountUSDT,
       c.recipient_address AS recipient, c.status, c.expires_at AS expiresAt
       FROM crypto_payment_attempts c JOIN purchases p ON p.id = c.purchase_id
       WHERE c.buyer_user_id = ? AND c.idempotency_key = ? LIMIT 1`).bind(user.id, idempotencyKey).first();
     if (existing) {
       if (existing.productId !== body.productId) return Response.json({ error: "Clé d'idempotence déjà utilisée pour un autre produit." }, { status: 409 });
+      if (existing.status === "pending" && Date.parse(existing.expiresAt) <= Date.now()) {
+        return Response.json({ error: "La cotation existante a expiré. Relancez la préparation pour créer une nouvelle commande." }, { status: 409, headers: { "Cache-Control": "no-store" } });
+      }
       return Response.json({ checkout: existing, reused: true }, { headers: { "Cache-Control": "no-store" } });
     }
 
-    const product = await env.DB.prepare("SELECT id, owner_user_id AS ownerId, price_mga AS priceMga FROM products WHERE id = ? AND status = 'approved' LIMIT 1").bind(body.productId).first();
+    const product = await env.DB.prepare("SELECT p.id, p.owner_user_id AS ownerId, p.price_mga AS priceMga, owner.role AS ownerRole FROM products p JOIN users owner ON owner.id = p.owner_user_id WHERE p.id = ? AND p.status = 'approved' LIMIT 1").bind(body.productId).first();
     if (!product) return Response.json({ error: "Produit indisponible." }, { status: 404 });
     if (product.ownerId === user.id) return Response.json({ error: "Vous ne pouvez pas acheter votre propre contenu." }, { status: 403 });
+    if (product.ownerRole !== "admin") {
+      const platformAdmin = await env.DB.prepare("SELECT id FROM users WHERE role = 'admin' ORDER BY created_at ASC, id ASC LIMIT 1").first();
+      if (!platformAdmin?.id) return Response.json({ error: "Le compte administrateur de la plateforme n'est pas configuré; paiement suspendu." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
     let referrerUserId = null;
     if (referralCode) {
       const referrer = await env.DB.prepare("SELECT user_id AS userId FROM referral_codes WHERE code = ? LIMIT 1").bind(referralCode).first();

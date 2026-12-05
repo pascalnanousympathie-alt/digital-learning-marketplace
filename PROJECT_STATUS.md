@@ -255,3 +255,14 @@
 - One attempted D1 Preview create (`digital-learning-marketplace-preview`) returned HTTP 403. A fresh GET confirmed the database list remained empty. No repeated POST was sent.
 - No Cloudflare Pages project, D1 database, R2 bucket, binding, migration, deployment, production change, or payment was created/performed. Do not infer a Pages project from the repository name or an assumed Pages URL.
 - Current practical workaround: use read-only same-origin API JSON routes through the authenticated Opera session when possible; avoid the Dashboard SPA while it is timing out. Write operations need a valid Cloudflare authorization with the specific D1/R2 write permissions; no API token is present in Termux and no secret was requested or copied.
+
+
+## 2026-12-05 — Isolated PR #2 reversal integration candidate
+- Created a separate worktree and branch `work/commission-ledger-integration` from PR #2 head `2760e875d88604f5d1f30e21012bf7171b6d583a`; the previously pushed `work/commission-ledger-bsc` branch remains untouched.
+- Added `0008_purchase_reversals.sql` rather than duplicating migration 0006/0007. It uses the existing frozen clearing user `00000000-0000-4000-8000-000000000006` and adds immutable purchase-reversal records plus SQL guards for paid purchases, commission reversal provenance and valid wallet accounts.
+- Replaced the preliminary reversal endpoint in this candidate with the stricter BSC refund/chargeback flow: refunds require a full matching return transfer on BNB Smart Chain with 12 confirmations; chargebacks require an external reference. The server never sends a transfer or holds a private key.
+- Adapted reversal settlement to PR #2's wallet posting model (`purchase_commission` transaction type and `purchase-commission:<purchase>:<role>:<beneficiary>` idempotency key) and the frozen clearing wallet. It does not create the WIP branch's second clearing identity.
+- Added a SQLite migration/ledger verification script and an additional Linux CI step. The script applies migrations 0001–0008 in an in-memory DB and checks balanced settlement/reversal, immutable audit records, no-overdraft protection and foreign keys.
+- Local checks on this candidate so far: all migrations 0001–0008 apply in SQLite; foreign-key check clean; wallet balances return to zero after settlement and reversal; targeted tests cover checkout/referrals, commission posting, refund/chargeback and BNB confirmation. Full test/build and GitHub CI are still pending.
+- This remains an isolated integration candidate: it has not been pushed, opened as a PR, merged, or deployed. No remote D1 migration or Production change has been made. Keep `BSC_CHECKOUT_ENABLED` absent/false.
+- Cloudflare Pages wizard is reachable, but GitHub connection currently stops at GitHub sign-in; OAuth authorization has not been accepted. The account owner must complete that authorization locally.
