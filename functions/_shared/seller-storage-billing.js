@@ -78,3 +78,13 @@ export function parseOfficialUsdMgaRate(html) {
   const publishedAt = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).toISOString();
   return { rateMGA: rate, publishedAt };
 }
+
+
+export function sellerStorageActivationAt(firstApprovedAt, policyEffectiveAt) {
+  const firstApproved = Date.parse(firstApprovedAt);
+  const policyEffective = Date.parse(policyEffectiveAt);
+  if (!Number.isFinite(firstApproved) || !Number.isFinite(policyEffective)) {
+    throw new TypeError("Date d'approbation ou d'activation de politique invalide.");
+  }
+  return firstApproved <= policyEffective ? policyEffectiveAt : firstApprovedAt;
+}
