@@ -1,4 +1,4 @@
-import { addCalendarMonth } from "./seller-storage-billing.js";
+import { addCalendarMonth, sellerStorageActivationAt } from "./seller-storage-billing.js";
 
 export const CLEARING_AUTH_SUBJECT = "system:commission-clearing";
 export const CLEARING_USER_ID = "00000000-0000-4000-8000-000000000006";
@@ -84,11 +84,19 @@ export async function prepareCommissionPosting(DB, purchaseId, buyerUserId, paid
       FROM seller_storage_accounts WHERE seller_user_id = ? LIMIT 1
     `).bind(purchase.sellerUserId).first();
     const activation = storageAccount || await DB.prepare(`
-      SELECT effective_at AS activatedAt, NULL AS nextBillingAt
-      FROM seller_storage_policy_settings WHERE id = 1
-    `).first();
+      SELECT MIN(COALESCE(p.reviewed_at, p.created_at)) AS firstApprovedAt,
+        s.effective_at AS policyEffectiveAt
+      FROM products p
+      CROSS JOIN seller_storage_policy_settings s
+      WHERE p.owner_user_id = ? AND p.status = 'approved' AND s.id = 1
+      GROUP BY s.effective_at
+    `).bind(purchase.sellerUserId).first();
+    const activatedAt = storageAccount?.activatedAt ||
+      (activation?.firstApprovedAt && activation?.policyEffectiveAt
+        ? sellerStorageActivationAt(activation.firstApprovedAt, activation.policyEffectiveAt)
+        : null);
     const nextBillingAt = storageAccount?.nextBillingAt ||
-      (activation?.activatedAt ? addCalendarMonth(activation.activatedAt) : null);
+      (activatedAt ? addCalendarMonth(activatedAt) : null);
     const unpaidInvoice = await DB.prepare(`
       SELECT id FROM seller_storage_invoices
       WHERE seller_user_id = ? AND period_start <= ?
