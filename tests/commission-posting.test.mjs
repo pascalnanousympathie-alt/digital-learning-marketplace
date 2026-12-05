@@ -108,6 +108,22 @@ test("unpaid storage invoice redirects seller's future commission before wallet 
   ]);
 });
 
+test("seller commission resumes on sales after the storage invoice is paid", async () => {
+  const DB = mockDb({
+    storageAccount: {
+      activatedAt: "2026-11-10T10:00:00.000Z",
+      nextBillingAt: "2027-01-10T10:00:00.000Z"
+    },
+    unpaidInvoice: null
+  });
+  const result = await prepareCommissionPosting(DB, "purchase-1", "buyer", "2026-12-12T10:00:00.000Z");
+  assert.deepEqual(result.allocations, [
+    { beneficiaryUserId: "seller", beneficiaryRole: "seller", amountMGA: 6000 },
+    { beneficiaryUserId: "affiliate", beneficiaryRole: "affiliate", amountMGA: 3000 },
+    { beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 3000 }
+  ]);
+});
+
 test("fails closed when the clearing migration or a beneficiary wallet is unavailable", async () => {
   await assert.rejects(() => prepareCommissionPosting(mockDb({ clearing: null }), "purchase-1", "buyer", "2026-12-02T10:00:00.000Z"), /compensation MGA/);
   await assert.rejects(() => prepareCommissionPosting(mockDb({ beneficiaryAccount: { id: "frozen", status: "frozen" } }), "purchase-1", "buyer", "2026-12-02T10:00:00.000Z"), /gelé ou fermé/);
