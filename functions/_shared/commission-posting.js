@@ -84,9 +84,9 @@ export async function prepareCommissionPosting(DB, purchaseId, buyerUserId, paid
       FROM seller_storage_accounts WHERE seller_user_id = ? LIMIT 1
     `).bind(purchase.sellerUserId).first();
     const activation = storageAccount || await DB.prepare(`
-      SELECT MIN(reviewed_at) AS activatedAt, NULL AS nextBillingAt
-      FROM products WHERE owner_user_id = ? AND status = 'approved'
-    `).bind(purchase.sellerUserId).first();
+      SELECT effective_at AS activatedAt, NULL AS nextBillingAt
+      FROM seller_storage_policy_settings WHERE id = 1
+    `).first();
     const nextBillingAt = storageAccount?.nextBillingAt ||
       (activation?.activatedAt ? addCalendarMonth(activation.activatedAt) : null);
     const unpaidInvoice = await DB.prepare(`
