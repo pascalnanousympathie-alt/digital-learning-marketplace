@@ -27,7 +27,7 @@ Références officielles:
 1. Dans Cloudflare Dashboard > Workers & Pages > D1 SQL Database, créer une base dédiée `digital-learning-marketplace-preview`. Garder la Production sur une base séparée.
 2. Copier son identifiant D1 dans le Dashboard uniquement. Ne pas le mettre dans un fichier public ni le transmettre dans un chat.
 3. Dans Pages > Settings > Bindings > Add > D1 database bindings, ajouter le binding **DB** et sélectionner cette base.
-4. Utiliser uniquement une base D1 **Preview neuve et distincte** pour le premier test. Après vérification qu'elle est vide, appliquer les migrations dans l'ordre `0001` à `0007`. Les migrations `0005_bsc_crypto_payments.sql`, `0006_commission_wallet_posting.sql` et `0007_checkout_resume.sql` ajoutent respectivement les tentatives BNB, le ledger de commissions et la reprise des paiements. Elles sont nécessaires pour tester le schéma complet du flux BNB, mais leur présence ne l'active pas: `BSC_CHECKOUT_ENABLED` doit rester absent/faux. `0006` crée une identité système non connectable et un compte de compensation MGA gelé; le code de confirmation exige aussi un compte admin humain existant. Vérifier les tables, index et triggers après chaque migration.
+4. Utiliser uniquement une base D1 **Preview neuve et distincte** pour le premier test. Après vérification qu'elle est vide, appliquer les migrations dans l'ordre `0001` à `0008` depuis la branche d'intégration commission/reversal. Les migrations `0005_bsc_crypto_payments.sql`, `0006_commission_wallet_posting.sql` et `0007_checkout_resume.sql` ajoutent les tentatives BNB, le ledger de commissions et la reprise des paiements. `0008_purchase_reversals.sql` ajoute le journal immuable des refunds/chargebacks et les garde-fous SQL associés, en réutilisant le compte de compensation gelé créé par `0006` (aucun deuxième compte système). La présence de ces migrations n'active pas les paiements: `BSC_CHECKOUT_ENABLED` doit rester absent/faux. `0006` crée une identité système non connectable et un compte de compensation MGA gelé; le code de confirmation exige aussi un compte admin humain existant. Vérifier les tables, index et triggers après chaque migration.
 5. Avant de promouvoir un compte, vérifier son `auth_subject` dans `users`; promouvoir seulement un compte connu et autorisé. Ne jamais exposer une route web de promotion de rôle.
 
 Si Wrangler est installé et connecté localement, la commande d'application distante utilise le nom réel de la base créée :
@@ -41,6 +41,8 @@ npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=mig
 npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=migrations/0005_bsc_crypto_payments.sql
 npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=migrations/0006_commission_wallet_posting.sql
 npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=migrations/0007_checkout_resume.sql
+# Après intégration de la branche qui contient le schéma de reversal:
+npx wrangler d1 execute digital-learning-marketplace-preview --remote --file=migrations/0008_purchase_reversals.sql
 ```
 
 Ne pas lancer ces migrations à l'aveugle sur une base existante: vérifier d'abord son état pour éviter une réapplication.
@@ -89,9 +91,9 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - BLOCKED pour paiement effectif: `BSC_CHECKOUT_ENABLED` reste absent/faux, les migrations BNB restent facultatives et non appliquées au D1 distant, et aucun environnement Preview n'est configuré. Aucun transfert wallet, paiement réel, migration distante ni déploiement n'a été exécuté.
 
 ## Inversion comptable d'un achat
-- `POST /api/admin/purchases/:id/reverse` est réservé au rôle D1 `admin`; `decision=refund|chargeback` et un motif de 5 à 1000 caractères sont requis.
-- L'endpoint marque l'achat `refunded` ou `chargeback`, révoque les commissions et inverse les écritures wallet disponibles dans un batch D1 équilibré. Le déclencheur SQL de la migration `0006` interdit qu'un débit rende un wallet membre négatif; les fonds réservés ou insuffisants bloquent l'opération pour revue manuelle.
-- Cette route est une inversion comptable interne uniquement: elle n'envoie aucun remboursement crypto sur la blockchain et ne retourne pas les fonds au payeur. Aucune route de remboursement externe n'est activée.
+- `POST /api/admin/purchases/:id/reverse` est réservé au rôle D1 `admin`; le corps exige `kind=refund|chargeback`, un `externalReference` et un motif de 5 à 1000 caractères. Un `refund` exige aussi le hash BSC du transfert retour intégral; un `chargeback` n'accepte pas de hash.
+- L'endpoint revalide le paiement initial et le retour BSC (contrat, expéditeur, destinataire, montant exact, réseau 56 et 12 confirmations), écrit un `purchase_reversals` immuable, révoque les commissions et inverse les écritures wallet disponibles dans un batch D1 équilibré. Il réutilise le compte de compensation gelé de `0006`; les commissions réservées ou les soldes MGA insuffisants bloquent l'opération. Aucun transfert externe n'est envoyé par le serveur.
+- Le serveur n'envoie jamais de transfert externe et ne détient aucune clé privée. Pour `refund`, l'administrateur doit fournir le hash d'un transfert intégral déjà envoyé au wallet du payeur; l'API ne fait que vérifier ce reçu et comptabiliser l'inversion. Pour `chargeback`, elle enregistre la référence du litige sans prétendre envoyer des fonds.
 
 - Une transaction BEP-20 exacte n'est pas rejetée uniquement parce que les 12 confirmations arrivent après l'expiration du devis: le serveur vérifie l'horodatage du bloc et marque `latePayment` dans l'audit, afin de ne pas bloquer automatiquement un transfert déjà exécuté. Le devis expiré n'autorise pas un nouvel envoi depuis l'interface.
 
@@ -99,7 +101,7 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 
 
 ## Reprise durable des paiements BNB
-- Appliquer les migrations dans l'ordre jusqu'à `0007_checkout_resume.sql` sur la base D1 de Preview après vérification du schéma existant. La migration 0007 ajoute uniquement `sender_wallet_address` à `crypto_payment_attempts`.
+- Appliquer les migrations dans l'ordre jusqu'à `0008_purchase_reversals.sql` sur la base D1 de Preview après vérification du schéma existant et seulement après intégration de la branche dédiée. La migration 0007 ajoute `sender_wallet_address` à `crypto_payment_attempts`; la migration 0008 ajoute le journal et les triggers de reversal.
 - Le binding D1 doit être nommé `DB`. `GET /api/me/checkouts` récupère les commandes pending du membre Google authentifié; le hash et l'adresse publique sont enregistrés dans D1 lors du premier appel de confirmation après l'envoi wallet.
 - Après fermeture ou rechargement du navigateur, le membre se reconnecte avec Google puis ouvre **Mon espace > Paiements à reprendre** et choisit **Reprendre**. Les transferts en attente peuvent être revérifiés sans reconnecter le wallet, car seule l'adresse publique déjà associée à la tentative est utilisée pour vérifier l'événement Transfer.
 - Ne jamais persister le jeton Google, la seed phrase ou une clé privée. Le hash et l'adresse publique sont des références de suivi, pas des secrets.

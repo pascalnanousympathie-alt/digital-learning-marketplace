@@ -34,6 +34,9 @@ jobs:
       - name: Run test suite
         run: npm test
 
+      - name: Verify SQLite migrations and financial reversal invariants
+        run: python3 scripts/verify-purchase-reversal-schema.py
+
       - name: Check browser JavaScript syntax
         run: node --check public/assets/app.js
 

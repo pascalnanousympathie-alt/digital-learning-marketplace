@@ -255,3 +255,38 @@
 - One attempted D1 Preview create (`digital-learning-marketplace-preview`) returned HTTP 403. A fresh GET confirmed the database list remained empty. No repeated POST was sent.
 - No Cloudflare Pages project, D1 database, R2 bucket, binding, migration, deployment, production change, or payment was created/performed. Do not infer a Pages project from the repository name or an assumed Pages URL.
 - Current practical workaround: use read-only same-origin API JSON routes through the authenticated Opera session when possible; avoid the Dashboard SPA while it is timing out. Write operations need a valid Cloudflare authorization with the specific D1/R2 write permissions; no API token is present in Termux and no secret was requested or copied.
+
+
+## 2026-12-05 — Isolated PR #2 reversal integration candidate
+- Created a separate worktree and branch `work/commission-ledger-integration` from PR #2 head `2760e875d88604f5d1f30e21012bf7171b6d583a`; the previously pushed `work/commission-ledger-bsc` branch remains untouched.
+- Added `0008_purchase_reversals.sql` rather than duplicating migration 0006/0007. It uses the existing frozen clearing user `00000000-0000-4000-8000-000000000006` and adds immutable purchase-reversal records plus SQL guards for paid purchases, commission reversal provenance and valid wallet accounts.
+- Replaced the preliminary reversal endpoint in this candidate with the stricter BSC refund/chargeback flow: refunds require a full matching return transfer on BNB Smart Chain with 12 confirmations; chargebacks require an external reference. The server never sends a transfer or holds a private key.
+- Adapted reversal settlement to PR #2's wallet posting model (`purchase_commission` transaction type and `purchase-commission:<purchase>:<role>:<beneficiary>` idempotency key) and the frozen clearing wallet. It does not create the WIP branch's second clearing identity.
+- Added a SQLite migration/ledger verification script and an additional Linux CI step. The script applies migrations 0001–0008 in an in-memory DB and checks balanced settlement/reversal, immutable audit records, no-overdraft protection and foreign keys.
+- Local checks on this candidate so far: all migrations 0001–0008 apply in SQLite; foreign-key check clean; wallet balances return to zero after settlement and reversal; targeted tests cover checkout/referrals, commission posting, refund/chargeback and BNB confirmation. Full test/build and GitHub CI are still pending.
+- This remains an isolated integration candidate: it has not been pushed, opened as a PR, merged, or deployed. No remote D1 migration or Production change has been made. Keep `BSC_CHECKOUT_ENABLED` absent/false.
+- Cloudflare Pages wizard is reachable, but GitHub connection currently stops at GitHub sign-in; OAuth authorization has not been accepted. The account owner must complete that authorization locally.
+
+## Superseding operational checkpoint — 2026-12-05 (PR #4 integration worktree)
+
+This section supersedes older Cloudflare/Pages and validation statements above where they conflict.
+
+### Repository and code verification
+- Worktree: `work/commission-ledger-integration`; HEAD before this status-only update: `158d3bc6d38b46d852fd80e3fa846dbc142a39dc`; tracking branch synchronized and clean before update.
+- Local Termux verification on this exact code: `npm test` **106/106 PASS**, 0 failures, 0 skipped; `npm run build` PASS (`public/` copied to `dist/`); the Git status was clean immediately before this status-only documentation edit.
+- PR #2 is OPEN, not merged, base `main`, head `2760e875d88604f5d1f30e21012bf7171b6d583a`; Linux CI PR run #175 / ID `47036102594` SUCCESS.
+- PR #3 is OPEN and Draft, not merged, base `feature/live-catalogue-api`. Its current head from GitHub is `cb8077c275b17463b103e2343a4d05f727a23a58`; CI push run #292 / ID `47425538305` and PR run #293 / ID `47425549108` SUCCESS.
+- PR #4 is OPEN and Draft, not merged, base `feature/live-catalogue-api`, head `158d3bc6d38b46d852fd80e3fa846dbc142a39dc`; CI push run #295 / ID `47482176768` and PR run #296 / ID `47482221156` SUCCESS. It adds migration 0008 and a guarded, auditable refund/chargeback reversal. A refund requires a separately submitted, exact matching BSC return transfer with 12 confirmations; the server never sends funds or holds a private key.
+- PR #2 → PR #3/PR #4 dependency order remains important. Do not merge PR #3 or #4 before their base PR #2. No PR has been merged.
+
+### Cloudflare and Backblaze infrastructure
+- Cloudflare account is signed in in Opera. GitHub login for the Cloudflare Workers and Pages OAuth flow has succeeded, but the explicit GitHub OAuth consent is STILL PENDING in tab `555746982` (GitHub page title: `Authorize Cloudflare Workers and Pages`). The account owner must click Authorize. Do not click it on the owner's behalf.
+- D1 Preview database `digital-learning-marketplace-preview`, ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`, is recorded in PR #3 as existing with migrations 0001–0007 applied, 17 application tables, and a clean foreign-key check. Do not reapply migrations 0001–0007. Migration 0008 is local/PR #4 only and has NOT been applied remotely.
+- Backblaze B2 private bucket `academie-numerique-private` (ID `2862564770e34b0ead230917`) is recorded as encrypted. A bucket/prefix-scoped restricted application key for `products/` exists; a read-only SigV4 smoke test against the repository adapter returned the expected 404 for a nonexistent object, and the restricted-prefix inventory returned zero objects. No upload/delete test was performed. Never read or print the local key file.
+- Cloudflare Pages project and GitHub repository selection are NOT completed. No Pages bindings, Preview secrets or deployment exist. The Dashboard account home currently renders, but the GitHub OAuth consent screen is still open in the other tab.
+- Google OAuth Web Client ID was supplied by the operator, but `GOOGLE_CLIENT_ID` is not yet configured in Cloudflare Pages Preview. B2 Preview variables/secrets are not yet configured in Pages.
+- BNB checkout/confirmation remain fail-closed; keep `BSC_CHECKOUT_ENABLED` absent/false. No real payment, wallet signature, external refund, Production deployment/configuration, or Production migration has occurred.
+
+### Documentation and orchestration
+- `PARALLEL_ORCHESTRATION_RUNBOOK.md` was searched for under the project parent directory and was not found. No replacement runbook was fabricated. Use this status checkpoint and the PR/CI evidence above as the current operational record until the canonical runbook is restored.
+- Earlier entries in this file contain historical snapshots and are not current when contradicted by this superseding checkpoint.
