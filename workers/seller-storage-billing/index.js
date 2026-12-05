@@ -195,7 +195,7 @@ async function settleUnpaidInvoices(DB, nowIso) {
           SELECT ?, ?, 'seller_storage_invoice_paid', 'seller_storage_invoice', ?, ?
           WHERE EXISTS (SELECT 1 FROM seller_storage_invoices WHERE id = ? AND status = 'paid')
         `).bind(
-          crypto.randomUUID(), invoice.sellerId, invoice.id,
+          crypto.randomUUID(), CLEARING_USER_ID, invoice.id,
           JSON.stringify({ amountMGA: amount, currency: "MGA" }), invoice.id
         )
       ]);
