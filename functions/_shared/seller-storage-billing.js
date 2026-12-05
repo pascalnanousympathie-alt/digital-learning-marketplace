@@ -29,7 +29,7 @@ export function calculateInvoiceMGA(usdAmountMicros, rateMGA) {
   const denominator = 1_000_000_000_000n;
   const amountMGA = Number((numerator + denominator - 1n) / denominator);
   if (!Number.isSafeInteger(amountMGA)) throw new RangeError("Facture hors limites MGA.");
-  return { amountMGA, rateMGA: rate, rateMGA micros: rateMicros };
+  return { amountMGA, rateMGA: rate, rateMGAMicros: rateMicros };
 }
 
 export function addCalendarMonth(isoDate) {
