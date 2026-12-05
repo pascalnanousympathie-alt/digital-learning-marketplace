@@ -26,6 +26,7 @@ function makeDb({ owner = "seller-1" } = {}) {
       queries.push(sql);
       return {
         bind(...args) { this.args = args; return this; },
+        async run() { return { meta: { changes: 1 } }; },
         async first() {
           if (sql.includes("FROM users")) return { id: owner, displayName: "Seller", role: "seller", kycStatus: "verified" };
           if (sql.includes("FROM seller_storage_accounts")) return { activatedAt: "2026-01-10T00:00:00.000Z", nextBillingAt: "2026-02-10T00:00:00.000Z" };
