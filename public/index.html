@@ -42,8 +42,9 @@
         <button class="filter-chip" data-category="Design">Design</button>
         <button class="filter-chip" data-category="Développement">Développement</button>
       </div>
-      <div class="results-line"><span id="result-count">0 contenu</span><span class="sort-label">Sélection recommandée</span></div>
+      <div class="results-line"><span id="result-count">0 contenu</span><span class="sort-label">Contenus approuvés · plus récents</span></div>
       <div id="product-grid" class="product-grid" aria-live="polite"></div>
+      <div id="catalogue-pagination" class="catalogue-pagination" aria-live="polite"></div>
     </section>
     <section class="bottom-cta"><div><p class="eyebrow">VOUS AVEZ UNE EXPERTISE ?</p><h2>Votre savoir peut devenir<br>la prochaine formation préférée.</h2></div><button class="btn btn-light" data-go="vendeur">Proposer un contenu <span>→</span></button></section>
   </section>
@@ -51,7 +52,8 @@
   <section id="view-espace" class="view content-view">
     <div class="page-intro"><p class="eyebrow">VOTRE TABLEAU DE BORD</p><h1>Mon espace</h1><p>Suivez vos achats, votre activité et vos gains de parrainage.</p></div>
     <div class="stats-grid">
-      <article class="stat-card"><span>Solde disponible</span><strong id="wallet-available">—</strong><small>Solde MGA réellement comptabilisé</small></article>
+      <article class="stat-card"><span>Solde disponible</span><strong id="wallet-available">—</strong><small>Solde MGA comptabilisé après réserves</small></article>
+      <article class="stat-card"><span>Commissions disponibles</span><strong id="wallet-commission-available">—</strong><small>Incluses au solde MGA</small></article>
       <article class="stat-card"><span>Commissions en attente</span><strong id="wallet-pending">—</strong><small>Non encore créditées</small></article>
       <article class="stat-card"><span>Montant réservé</span><strong id="wallet-reserved">—</strong><small>Retraits en cours de traitement</small></article>
       <article class="stat-card accent-stat"><span>Mes achats terminés</span><strong id="purchase-count">—</strong><small>Achats confirmés et payés</small></article>
@@ -76,6 +78,44 @@
   </section>
 </main>
 <footer><div class="footer-brand">académie<span> numérique</span></div><span>© 2026 — Apprendre, progresser, transmettre.</span><span class="footer-note">Prototype indépendant · Paiements désactivés</span></footer>
+<dialog id="checkout-dialog" class="checkout-dialog" aria-labelledby="checkout-title">
+  <div class="checkout-dialog-head">
+    <div><p class="eyebrow">PAIEMENT CRYPTO · BNB SMART CHAIN</p><h2 id="checkout-title">Préparer votre achat</h2></div>
+    <button id="checkout-close" class="btn-small" type="button">Fermer</button>
+  </div>
+  <div class="checkout-dialog-body">
+    <div class="checkout-product-summary">
+      <div><span class="checkout-label">Contenu sélectionné</span><strong id="checkout-product-title">—</strong></div>
+      <div><span class="checkout-label">Prix catalogue en MGA</span><strong id="checkout-product-price">—</strong></div>
+    </div>
+    <label class="checkout-field">Code de parrainage (facultatif)
+      <input id="checkout-referral-code" type="text" maxlength="32" autocomplete="off" placeholder="Code de parrainage">
+    </label>
+    <div class="checkout-wallet-row">
+      <div><strong>Wallet acheteur</strong><p id="checkout-wallet-status" class="form-message" role="status">Aucun wallet connecté.</p></div>
+      <button id="checkout-connect-wallet" class="btn btn-primary" type="button">Connect Wallet</button>
+    </div>
+    <button id="checkout-create" class="btn btn-primary btn-wide" type="button">Calculer le montant BNB</button>
+    <section id="checkout-quote" class="checkout-quote" hidden>
+      <p class="eyebrow">COTATION SERVEUR</p>
+      <div class="checkout-quote-amount"><span id="checkout-amount-usdt">—</span><small id="checkout-amount-mga">—</small></div>
+      <div class="checkout-detail"><span>Réseau</span><strong>BNB Smart Chain · Chain ID 56</strong></div>
+      <div class="checkout-detail"><span>Token</span><strong>Binance-Peg BSC-USD · BEP-20</strong></div>
+      <div class="checkout-detail"><span>Contrat du token</span><strong id="checkout-token-contract" class="checkout-address">—</strong></div>
+      <div class="checkout-detail"><span>Adresse destinataire</span><strong id="checkout-recipient" class="checkout-address">—</strong></div>
+      <button id="checkout-copy-recipient" class="btn-small" type="button">Copier l'adresse</button>
+      <div class="checkout-detail"><span>Commande</span><code id="checkout-purchase-id">—</code></div>
+      <div class="checkout-detail"><span>Expiration</span><strong id="checkout-expiry">—</strong></div>
+      <div class="notice checkout-notice"><span>ⓘ</span><p>Le site ne déclenche aucun transfert. L'envoi depuis votre wallet est une action manuelle distincte. Ne validez que si vous avez vérifié le réseau, le token, le montant et l'adresse.</p></div>
+      <label class="checkout-field">Hash de la transaction BNB
+        <input id="checkout-transaction-hash" type="text" maxlength="66" autocomplete="off" spellcheck="false" placeholder="0x…" inputmode="text">
+      </label>
+      <button id="checkout-confirm" class="btn btn-primary btn-wide" type="button" disabled>Vérifier la transaction</button>
+    </section>
+    <p id="checkout-message" class="form-message checkout-message" role="status">Aucun paiement n'a été envoyé.</p>
+    <p class="checkout-security-note">Le site ne demande jamais de phrase de récupération, de clé privée ou de code secret.</p>
+  </div>
+</dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <dialog id="media-preview-dialog" class="media-preview-dialog" aria-label="Lecteur de contenu sécurisé">
   <div class="media-preview-header"><strong id="media-preview-title">Aperçu sécurisé</strong><button id="media-preview-close" class="btn-small" type="button">Fermer</button></div>

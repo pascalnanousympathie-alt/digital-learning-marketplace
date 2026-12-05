@@ -1,11 +1,26 @@
-import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, isPublicProduct, buildReferralUrl } from "./domain.js";
+import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, buildReferralUrl } from "./domain.js";
+import {
+  filterCatalogueProducts,
+  mergeCataloguePage,
+  buildCataloguePageUrl,
+  cataloguePageHasMore,
+  validBscWalletAddress,
+  validBscTransactionHash
+} from "./catalogue.js";
 
-const seedProducts = [
-  { id:"p1", ownerType:"seller", seller:"Miora Andria", category:"Business", title:"Lancer son activité en ligne", description:"Les fondamentaux pour structurer une offre, trouver ses premiers clients et vendre avec méthode.", price:29000, rating:"4,9", media:[{type:"video",durationSeconds:2100,bytes:184000000},{type:"video",durationSeconds:1560,bytes:142000000},{type:"pdf",bytes:4200000},{type:"document",bytes:1800000}], status:"approved", icon:"↗", cover:"cover-1" },
-  { id:"p2", ownerType:"admin", seller:"Académie Numérique", category:"Numérique", title:"Maîtriser les outils numériques", description:"Une méthode claire pour organiser son travail, collaborer et gagner du temps au quotidien.", price:19000, rating:"4,8", media:[{type:"video",durationSeconds:2700,bytes:220000000},{type:"pdf",bytes:7300000},{type:"pdf",bytes:2100000}], status:"approved", icon:"⌘", cover:"cover-2" },
-  { id:"p3", ownerType:"seller", seller:"Hery Design", category:"Design", title:"Les bases du design graphique", description:"Couleurs, composition et identité visuelle : développez un regard solide et créez vos premiers supports.", price:35000, rating:"5,0", media:[{type:"video",durationSeconds:3900,bytes:340000000},{type:"video",durationSeconds:1800,bytes:190000000},{type:"pdf",bytes:9800000}], status:"approved", icon:"✳", cover:"cover-3" },
-  { id:"p4", ownerType:"seller", seller:"Tiana R.", category:"Développement", title:"Créer son premier site web", description:"Comprendre HTML, CSS et les bases du web avec un parcours guidé et des exercices pratiques.", price:49000, rating:"4,9", media:[{type:"video",durationSeconds:5400,bytes:520000000},{type:"video",durationSeconds:2400,bytes:210000000},{type:"pdf",bytes:6200000},{type:"document",bytes:1200000}], status:"approved", icon:"</>", cover:"cover-4" }
-];
+let catalogueProducts = [];
+let catalogueLoading = false;
+let catalogueError = null;
+let catalogueNextPageError = null;
+let catalogueOffset = 0;
+let catalogueHasMore = false;
+let catalogueRequestVersion = 0;
+let catalogueAbortController = null;
+const CATALOGUE_PAGE_SIZE = 50;
+let checkoutProduct = null;
+let activeCheckout = null;
+let checkoutBusy = false;
+const checkoutIdempotencyKeys = new Map();
 
 const member = { name:"", referralCode:"" };
 let idToken = null;
@@ -19,6 +34,7 @@ let pendingMultipartIds = new Map();
 let sellerSubmissionBusy = false;
 let connectedWalletAddress = null;
 const BSC_CHAIN_ID = "0x38";
+const BSC_TOKEN_CONTRACT = "0x55d398326f99059fF775485246999027B3197955";
 const BSC_CHAIN_PARAMS = { chainId:BSC_CHAIN_ID, chainName:"BNB Smart Chain", nativeCurrency:{name:"BNB",symbol:"BNB",decimals:18}, rpcUrls:["https://bsc-dataseed.bnbchain.org"], blockExplorerUrls:["https://bscscan.com"] };
 
 function authHeaders() { return idToken ? { Authorization: `Bearer ${idToken}` } : {}; }
@@ -64,7 +80,6 @@ function money(value) { return new Intl.NumberFormat("fr-FR").format(value) + " 
 function escapeHtml(value="") {
   return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[char]);
 }
-function allProducts() { return seedProducts.filter(isPublicProduct); }
 function notify(message) {
   const toast = document.querySelector("#toast");
   toast.textContent = message; toast.classList.add("show");
@@ -78,37 +93,293 @@ function setView(name) {
   if (name === "vendeur") renderEligibility();
   window.scrollTo({top:0,behavior:"smooth"});
 }
-function renderProducts() {
-  const products = allProducts().filter(isPublicProduct).filter(product => {
-    const categoryMatch = activeCategory === "Tous" || product.category === activeCategory;
-    const haystack = (product.title + " " + product.description + " " + product.seller).toLowerCase();
-    return categoryMatch && haystack.includes(query.toLowerCase());
-  });
-  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu");
-  document.querySelector("#product-grid").innerHTML = products.length ? products.map(product => {
-    const stats = getContentStats(product.media);
-    return `<article class="product-card">
-      <div class="product-cover ${escapeHtml(product.cover || "cover-2")}"><span class="cover-category">${escapeHtml(product.category)}</span><span class="cover-icon">${escapeHtml(product.icon || "✦")}</span></div>
-      <div class="card-body"><div class="card-meta"><span>PAR ${escapeHtml(product.seller)}</span><span>★ ${escapeHtml(product.rating || "Nouveau")}</span></div>
-        <h3>${escapeHtml(product.title)}</h3><p class="product-desc">${escapeHtml(product.description)}</p>
-        <div class="content-stats"><span>▶ ${stats.videos} vidéos</span><span>▤ ${stats.documents} documents</span><span>◷ ${formatDuration(stats.durationSeconds)}</span><span>↓ ${formatBytes(stats.bytes)}</span></div>
-        <div class="card-bottom"><div class="price">${money(product.price)} <small>/ accès</small></div><button class="card-link" data-product="${escapeHtml(product.id)}">Découvrir →</button></div>
-      </div></article>`;
-  }).join("") : '<div class="empty-state">Aucun contenu ne correspond à votre recherche.</div>';
+async function loadProducts({ reset = true } = {}) {
+  if (!reset && (catalogueLoading || !catalogueHasMore)) return;
+  if (reset) {
+    catalogueRequestVersion += 1;
+    catalogueAbortController?.abort();
+    catalogueProducts = [];
+    catalogueOffset = 0;
+    catalogueHasMore = false;
+    catalogueError = null;
+    catalogueNextPageError = null;
+    catalogueLoading = false;
+    document.querySelector("#product-grid").innerHTML = '<div class="empty-state">Chargement du catalogue approuvé…</div>';
+    document.querySelector("#result-count").textContent = "Chargement…";
+  }
+
+  const requestVersion = catalogueRequestVersion;
+  const requestOffset = reset ? 0 : catalogueOffset;
+  const controller = new AbortController();
+  catalogueAbortController = controller;
+  catalogueLoading = true;
+  renderCataloguePagination();
+
+  try {
+    const url = buildCataloguePageUrl({
+      limit: CATALOGUE_PAGE_SIZE,
+      offset: requestOffset,
+      category: activeCategory,
+      query
+    });
+    const payload = await api(url, { signal: controller.signal });
+    if (requestVersion !== catalogueRequestVersion) return;
+    const rows = Array.isArray(payload.items) ? payload.items : [];
+    catalogueProducts = mergeCataloguePage(catalogueProducts, rows, reset);
+    catalogueOffset = requestOffset + rows.length;
+    catalogueHasMore = cataloguePageHasMore(rows, CATALOGUE_PAGE_SIZE);
+    catalogueError = null;
+    catalogueNextPageError = null;
+    renderProducts();
+  } catch (error) {
+    if (requestVersion !== catalogueRequestVersion || error.name === "AbortError") return;
+    if (reset) {
+      catalogueProducts = [];
+      catalogueError = error.message;
+    } else {
+      catalogueNextPageError = error.message;
+    }
+    renderProducts();
+  } finally {
+    if (requestVersion === catalogueRequestVersion) {
+      catalogueLoading = false;
+      renderProducts();
+    }
+  }
 }
+function renderCataloguePagination() {
+  const container = document.querySelector("#catalogue-pagination");
+  if (catalogueNextPageError) {
+    container.innerHTML = `<p class="catalogue-page-error">Impossible de charger la suite : ${escapeHtml(catalogueNextPageError)}</p><button class="btn-small" id="retry-load-more" type="button">Réessayer</button>`;
+    return;
+  }
+  if (!catalogueHasMore && !(catalogueLoading && catalogueProducts.length)) {
+    container.innerHTML = "";
+    return;
+  }
+  container.innerHTML = `<button class="btn btn-primary" id="load-more-products" type="button" ${catalogueLoading ? "disabled" : ""}>${catalogueLoading ? "Chargement…" : "Charger plus"}</button>`;
+}
+function renderProducts() {
+  const products = filterCatalogueProducts(catalogueProducts, activeCategory, query);
+  const countLabel = products.length === 1 ? " contenu" : " contenus";
+  const shownLabel = products.length === 1 ? " affiché" : " affichés";
+  document.querySelector("#result-count").textContent = `${products.length}${countLabel}${catalogueHasMore ? shownLabel : ""}`;
+  if (!products.length) {
+    document.querySelector("#product-grid").innerHTML = catalogueError
+      ? `<div class="empty-state">Catalogue indisponible : ${escapeHtml(catalogueError)} <button class="btn-small" id="retry-catalogue" type="button">Réessayer</button></div>`
+      : catalogueLoading && catalogueOffset === 0
+        ? '<div class="empty-state">Chargement du catalogue approuvé…</div>'
+        : '<div class="empty-state">Aucun contenu approuvé ne correspond à votre recherche.</div>';
+    renderCataloguePagination();
+    return;
+  }
+  document.querySelector("#product-grid").innerHTML = products.map(product => {
+    const coverClass = product.category === "Numérique" ? "cover-2"
+      : product.category === "Design" ? "cover-3"
+      : product.category === "Développement" ? "cover-4" : "";
+    return `<article class="product-card">
+      <div class="product-cover ${coverClass}"><span class="cover-category">${escapeHtml(product.category)}</span><span class="cover-icon">✦</span></div>
+      <div class="card-body"><div class="card-meta"><span>PAR ${escapeHtml(product.seller)}</span><span>Contenu approuvé</span></div>
+        <h3>${escapeHtml(product.title)}</h3><p class="product-desc">${escapeHtml(product.description)}</p>
+        <div class="content-stats"><span>▶ ${product.videoCount} vidéos</span><span>▤ ${product.documentCount} documents</span><span>◷ ${formatDuration(product.durationSeconds)}</span><span>↓ ${formatBytes(product.byteSize)}</span></div>
+        <div class="card-bottom"><div class="price">${money(product.priceMga)} <small>/ accès</small></div><button class="card-link" data-buy-product="${escapeHtml(product.id)}">Acheter →</button></div>
+      </div></article>`;
+  }).join("");
+  renderCataloguePagination();
+}
+function updateCheckoutWalletUI() {
+  const status = document.querySelector("#checkout-wallet-status");
+  const connect = document.querySelector("#checkout-connect-wallet");
+  const hash = document.querySelector("#checkout-transaction-hash").value.trim();
+  const confirm = document.querySelector("#checkout-confirm");
+  const hasWallet = Boolean(connectedWalletAddress && validBscWalletAddress(connectedWalletAddress));
+  const matchesCheckoutWallet = Boolean(
+    hasWallet && activeCheckout &&
+    activeCheckout.walletAddress.toLowerCase() === connectedWalletAddress.toLowerCase()
+  );
+  status.textContent = hasWallet
+    ? `Wallet BNB connecté · ${connectedWalletAddress.slice(0, 6)}…${connectedWalletAddress.slice(-4)}`
+    : "Connectez votre wallet sur BNB Smart Chain pour préparer la commande.";
+  connect.textContent = hasWallet ? "Wallet connecté" : "Connect Wallet";
+  confirm.disabled = checkoutBusy || !activeCheckout || !matchesCheckoutWallet || !validBscTransactionHash(hash);
+  if (activeCheckout && hasWallet && !matchesCheckoutWallet) {
+    status.textContent = "Le wallet actif est différent de celui utilisé pour préparer cette commande.";
+  }
+}
+
+function openCheckout(productId) {
+  if (!currentUser || !idToken) {
+    notify("Connectez-vous avec Google avant de préparer un achat.");
+    return;
+  }
+  const product = catalogueProducts.find(item => item.id === productId);
+  if (!product) {
+    notify("Ce contenu n'est plus disponible dans le catalogue approuvé.");
+    return;
+  }
+  checkoutProduct = product;
+  activeCheckout = null;
+  document.querySelector("#checkout-product-title").textContent = product.title;
+  document.querySelector("#checkout-product-price").textContent = money(product.priceMga);
+  document.querySelector("#checkout-referral-code").value =
+    (new URLSearchParams(location.search).get("ref") || "").trim().toUpperCase();
+  document.querySelector("#checkout-quote").hidden = true;
+  document.querySelector("#checkout-transaction-hash").value = "";
+  document.querySelector("#checkout-create").disabled = false;
+  document.querySelector("#checkout-create").textContent = "Calculer le montant BNB";
+  document.querySelector("#checkout-message").textContent =
+    "Étape de préparation uniquement. Aucun transfert n'est envoyé par le site.";
+  document.querySelector("#checkout-dialog").showModal();
+  updateCheckoutWalletUI();
+}
+
+async function createCheckout() {
+  if (!checkoutProduct || !idToken || !currentUser) {
+    notify("Connectez-vous et choisissez un contenu approuvé.");
+    return;
+  }
+  if (!connectedWalletAddress || !validBscWalletAddress(connectedWalletAddress)) {
+    document.querySelector("#checkout-message").textContent = "Connectez d'abord un wallet sur BNB Smart Chain.";
+    return;
+  }
+  if (checkoutBusy) return;
+
+  const referralCode = document.querySelector("#checkout-referral-code").value.trim().toUpperCase();
+  const keyScope = `${checkoutProduct.id}:${referralCode}`;
+  let idempotencyKey = checkoutIdempotencyKeys.get(keyScope);
+  if (!idempotencyKey) {
+    idempotencyKey = crypto.randomUUID();
+    checkoutIdempotencyKeys.set(keyScope, idempotencyKey);
+  }
+
+  const button = document.querySelector("#checkout-create");
+  const message = document.querySelector("#checkout-message");
+  checkoutBusy = true;
+  button.disabled = true;
+  button.textContent = "Calcul de la cotation…";
+  try {
+    const body = { productId: checkoutProduct.id };
+    if (referralCode) body.referralCode = referralCode;
+    const payload = await api("/api/checkout", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKey
+      },
+      body: JSON.stringify(body)
+    });
+    if (!payload.checkout?.purchaseId || !validBscWalletAddress(payload.checkout.recipient) ||
+        payload.checkout.tokenContract?.toLowerCase() !== BSC_TOKEN_CONTRACT.toLowerCase() ||
+        !/^[0-9]+(?:\.[0-9]{1,6})?$/.test(String(payload.checkout.amountUSDT || "")) ||
+        !Number.isSafeInteger(Number(payload.checkout.amountMGA)) ||
+        payload.checkout.chainId !== 56 ||
+        !Number.isFinite(Date.parse(payload.checkout.expiresAt))) {
+      throw new Error("La réponse de cotation est incomplète ou invalide.");
+    }
+
+    activeCheckout = { ...payload.checkout, walletAddress: connectedWalletAddress };
+    document.querySelector("#checkout-amount-usdt").textContent = `${payload.checkout.amountUSDT} BSC-USD`;
+    document.querySelector("#checkout-amount-mga").textContent = money(payload.checkout.amountMGA);
+    document.querySelector("#checkout-token-contract").textContent = payload.checkout.tokenContract;
+    document.querySelector("#checkout-recipient").textContent = payload.checkout.recipient;
+    document.querySelector("#checkout-purchase-id").textContent = payload.checkout.purchaseId;
+    document.querySelector("#checkout-expiry").textContent =
+      new Date(payload.checkout.expiresAt).toLocaleString("fr-FR");
+    document.querySelector("#checkout-quote").hidden = false;
+    document.querySelector("#checkout-transaction-hash").value = "";
+    message.textContent =
+      "Cotation créée. Le site n'envoie aucune transaction : le transfert manuel depuis le wallet reste une action distincte de votre part.";
+  } catch (error) {
+    if (error.message.includes("cotation existante a expiré")) {
+      checkoutIdempotencyKeys.delete(keyScope);
+      message.textContent = "La cotation a expiré. Cliquez à nouveau sur « Calculer le montant BNB » pour obtenir une nouvelle commande.";
+      button.textContent = "Recréer une cotation";
+    } else {
+      message.textContent = error.message;
+      button.textContent = "Réessayer la cotation";
+    }
+    button.disabled = false;
+  } finally {
+    checkoutBusy = false;
+    if (activeCheckout) button.textContent = "Cotation créée";
+    else if (!button.disabled && !button.textContent.includes("Recréer")) button.textContent = "Réessayer la cotation";
+    updateCheckoutWalletUI();
+  }
+}
+
+async function confirmCheckoutPayment() {
+  const hashInput = document.querySelector("#checkout-transaction-hash");
+  const hash = hashInput.value.trim();
+  const message = document.querySelector("#checkout-message");
+  if (!activeCheckout || !validBscTransactionHash(hash)) {
+    message.textContent = "Saisissez un hash de transaction BNB valide.";
+    return;
+  }
+  if (!connectedWalletAddress ||
+      activeCheckout.walletAddress.toLowerCase() !== connectedWalletAddress.toLowerCase()) {
+    message.textContent = "Reconnectez le même wallet que celui ayant envoyé le paiement.";
+    return;
+  }
+  if (checkoutBusy) return;
+
+  checkoutBusy = true;
+  updateCheckoutWalletUI();
+  document.querySelector("#checkout-create").disabled = true;
+  message.textContent = "Vérification de la transaction et des confirmations BNB…";
+  try {
+    const result = await api("/api/crypto/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        purchaseId: activeCheckout.purchaseId,
+        transactionHash: hash,
+        walletAddress: activeCheckout.walletAddress
+      })
+    });
+    if (result.status === "confirming") {
+      message.textContent = `Transaction détectée : ${result.confirmations}/${result.required} confirmations. Relancez la vérification après quelques blocs.`;
+      return;
+    }
+    if (result.status !== "paid") throw new Error("Le paiement n'a pas pu être confirmé.");
+    document.querySelector("#checkout-dialog").close();
+    activeCheckout = null;
+    checkoutProduct = null;
+    renderSpace();
+    notify("Paiement vérifié. Le contenu payé sera chargé dans votre bibliothèque.");
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    checkoutBusy = false;
+    document.querySelector("#checkout-create").disabled = false;
+    updateCheckoutWalletUI();
+  }
+}
+
+async function copyCheckoutRecipient() {
+  if (!activeCheckout?.recipient) return;
+  try {
+    await navigator.clipboard.writeText(activeCheckout.recipient);
+    notify("Adresse BNB copiée.");
+  } catch {
+    document.querySelector("#checkout-message").textContent = "Copie indisponible; sélectionnez l'adresse affichée.";
+  }
+}
+
 async function renderWallet() {
   const available = document.querySelector("#wallet-available");
   const pending = document.querySelector("#wallet-pending");
+  const commissionAvailable = document.querySelector("#wallet-commission-available");
   const reserved = document.querySelector("#wallet-reserved");
   const history = document.querySelector("#wallet-history-list");
   if (!idToken || !currentUser) {
-    available.textContent = pending.textContent = reserved.textContent = "—";
+    available.textContent = commissionAvailable.textContent = pending.textContent = reserved.textContent = "—";
     history.innerHTML = '<div class="empty-state">Connectez-vous pour consulter le portefeuille.</div>';
     return;
   }
   try {
     const wallet = await api("/api/me/wallet");
     available.textContent = money(wallet.availableMGA);
+    commissionAvailable.textContent = money(wallet.availableCommissionsMGA);
     pending.textContent = money(wallet.pendingCommissionsMGA);
     reserved.textContent = money(wallet.reservedMGA);
     history.innerHTML = wallet.history.length ? wallet.history.map(entry => {
@@ -119,7 +390,7 @@ async function renderWallet() {
       return `<div class="activity-item"><strong>${escapeHtml(label)} · ${escapeHtml(entry.referenceType || "wallet")}</strong><span>${amount >= 0 ? "+" : "−"}${money(Math.abs(amount))} · ${escapeHtml(entry.postedAt || "")}</span></div>`;
     }).join("") : '<div class="empty-state">Aucun mouvement MGA comptabilisé pour le moment. Le solde affiché reste à zéro tant qu’aucune écriture validée n’existe.</div>';
   } catch (error) {
-    available.textContent = pending.textContent = reserved.textContent = "Indisponible";
+    available.textContent = commissionAvailable.textContent = pending.textContent = reserved.textContent = "Indisponible";
     history.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
   }
 }
@@ -261,17 +532,22 @@ async function connectBscWallet() {
     connectedWalletAddress = accounts[0];
     status.textContent = `Connecté · ${accounts[0].slice(0,6)}…${accounts[0].slice(-4)} · BNB Smart Chain`;
     button.textContent = "Effacer";
+    updateCheckoutWalletUI();
     notify("Wallet connecté à BNB Smart Chain.");
   } catch (error) {
     if (error.code === 4001) notify("Connexion refusée dans le wallet.");
     else notify(error.message || "Connexion wallet impossible.");
-  } finally { button.disabled = false; }
+  } finally {
+    button.disabled = false;
+    updateCheckoutWalletUI();
+  }
 }
 document.querySelector("#wallet-connect").addEventListener("click", () => {
   if (connectedWalletAddress) {
     connectedWalletAddress = null;
     document.querySelector("#wallet-status").textContent = "Adresse effacée de cette page; l’autorisation du wallet reste inchangée.";
     document.querySelector("#wallet-connect").textContent = "Connect Wallet";
+    updateCheckoutWalletUI();
     return;
   }
   connectBscWallet();
@@ -280,10 +556,20 @@ if (window.ethereum?.on) window.ethereum.on("accountsChanged", accounts => {
   connectedWalletAddress = Array.isArray(accounts) && accounts[0] ? accounts[0] : null;
   document.querySelector("#wallet-status").textContent = connectedWalletAddress ? `Connecté · ${connectedWalletAddress.slice(0,6)}…${connectedWalletAddress.slice(-4)}` : "Wallet déconnecté.";
   document.querySelector("#wallet-connect").textContent = connectedWalletAddress ? "Effacer" : "Connect Wallet";
+  updateCheckoutWalletUI();
 });
 if (window.ethereum?.on) window.ethereum.on("chainChanged", chainId => {
   if (chainId !== BSC_CHAIN_ID) { connectedWalletAddress = null; document.querySelector("#wallet-status").textContent = "Le wallet a changé de réseau. Reconnectez-le à BNB Chain."; document.querySelector("#wallet-connect").textContent = "Connect Wallet"; }
+  else if (connectedWalletAddress) document.querySelector("#wallet-status").textContent = `Connecté · ${connectedWalletAddress.slice(0,6)}…${connectedWalletAddress.slice(-4)} · BNB Smart Chain`;
+  updateCheckoutWalletUI();
 });
+
+document.querySelector("#checkout-close").addEventListener("click", () => document.querySelector("#checkout-dialog").close());
+document.querySelector("#checkout-connect-wallet").addEventListener("click", () => connectBscWallet());
+document.querySelector("#checkout-create").addEventListener("click", createCheckout);
+document.querySelector("#checkout-confirm").addEventListener("click", confirmCheckoutPayment);
+document.querySelector("#checkout-copy-recipient").addEventListener("click", copyCheckoutRecipient);
+document.querySelector("#checkout-transaction-hash").addEventListener("input", updateCheckoutWalletUI);
 
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => setView(button.dataset.go)));
@@ -292,13 +578,29 @@ document.querySelector("#filters").addEventListener("click", event => {
   const button = event.target.closest("[data-category]"); if (!button) return;
   activeCategory = button.dataset.category;
   document.querySelectorAll(".filter-chip").forEach(chip => chip.classList.toggle("active", chip === button));
-  renderProducts();
+  clearTimeout(catalogueSearchTimer);
+  loadProducts({ reset:true });
 });
-document.querySelector("#search-input").addEventListener("input", event => { query = event.target.value.trim(); renderProducts(); });
+let catalogueSearchTimer = null;
+document.querySelector("#search-input").addEventListener("input", event => {
+  query = event.target.value.trim();
+  clearTimeout(catalogueSearchTimer);
+  catalogueSearchTimer = setTimeout(() => {
+    catalogueSearchTimer = null;
+    loadProducts({ reset:true });
+  }, 250);
+});
+document.querySelector("#catalogue-pagination").addEventListener("click", event => {
+  if (event.target.closest("#retry-load-more")) catalogueNextPageError = null;
+  if (event.target.closest("#load-more-products, #retry-load-more")) loadProducts({ reset:false });
+});
 document.querySelector("#product-grid").addEventListener("click", event => {
-  const button = event.target.closest("[data-product]"); if (!button) return;
-  const product = allProducts().find(item => item.id === button.dataset.product);
-  notify(product ? product.title + " — aperçu de démonstration" : "Contenu introuvable");
+  if (event.target.closest("#retry-catalogue")) {
+    loadProducts();
+    return;
+  }
+  const button = event.target.closest("[data-buy-product]");
+  if (button) openCheckout(button.dataset.buyProduct);
 });
 document.querySelector("#copy-referral").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(buildReferralUrl(location.origin, member.referralCode)); notify("Lien global copié."); }
@@ -505,7 +807,7 @@ document.querySelector("#moderation-list").addEventListener("click", async event
 });
 document.querySelector("#profile-button").addEventListener("click", () => notify(currentUser ? `Connecté : ${currentUser.displayName}` : "Connectez-vous avec Google."));
 
-renderProducts();
+loadProducts();
 renderSpace();
 renderEligibility();
 renderModeration();

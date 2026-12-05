@@ -22,10 +22,25 @@ export async function onRequestGet({ request, env }) {
       LIMIT 1
     `).bind(user.id).first();
 
-    const pending = await env.DB.prepare(`
-      SELECT COALESCE(SUM(amount_mga), 0) AS amount
-      FROM commission_ledger
-      WHERE beneficiary_user_id = ? AND status = 'pending'
+    const commissions = await env.DB.prepare(`
+      SELECT
+        COALESCE(SUM(CASE WHEN c.status = 'pending' THEN c.amount_mga ELSE 0 END), 0) AS pending,
+        COALESCE(SUM(CASE WHEN c.status = 'available' AND EXISTS (
+          SELECT 1
+          FROM wallet_transactions wt
+          JOIN wallet_ledger_entries e ON e.transaction_id = wt.id
+          JOIN wallet_accounts wa ON wa.id = e.account_id
+          WHERE wt.status = 'posted'
+            AND wt.reference_type = 'commission'
+            AND wt.reference_id = c.id
+            AND wa.user_id = c.beneficiary_user_id
+            AND wa.currency = 'MGA'
+            AND e.currency = 'MGA'
+            AND e.direction = 'credit'
+            AND e.amount_minor = c.amount_mga
+        ) THEN c.amount_mga ELSE 0 END), 0) AS available
+      FROM commission_ledger c
+      WHERE c.beneficiary_user_id = ?
     `).bind(user.id).first();
 
     const reserved = await env.DB.prepare(`
@@ -51,8 +66,10 @@ export async function onRequestGet({ request, env }) {
 
     const balance = Number(account?.ledger_balance || 0);
     const reservedAmount = Number(reserved?.amount || 0);
-    const pendingAmount = Number(pending?.amount || 0);
-    if (![balance, reservedAmount, pendingAmount].every(Number.isSafeInteger) || balance < 0 || reservedAmount < 0 || pendingAmount < 0) {
+    const pendingAmount = Number(commissions?.pending || 0);
+    const availableCommissionAmount = Number(commissions?.available || 0);
+    if (![balance, reservedAmount, pendingAmount, availableCommissionAmount].every(Number.isSafeInteger) ||
+        balance < 0 || reservedAmount < 0 || pendingAmount < 0 || availableCommissionAmount < 0) {
       throw new Error("Wallet totals are outside the supported MGA range.");
     }
 
@@ -61,6 +78,7 @@ export async function onRequestGet({ request, env }) {
       balanceMGA: balance,
       reservedMGA: reservedAmount,
       availableMGA: Math.max(0, balance - reservedAmount),
+      availableCommissionsMGA: availableCommissionAmount,
       pendingCommissionsMGA: pendingAmount,
       history: (history.results || []).map(row => ({
         id: row.id,

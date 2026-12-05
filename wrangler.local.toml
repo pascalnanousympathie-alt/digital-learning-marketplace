@@ -1,0 +1,19 @@
+# LOCAL DEVELOPMENT ONLY. Wrangler Pages Dev requires this file copied as wrangler.toml in a temporary wrapper directory.
+# Dummy D1 ID and bucket name are for the local emulator, not Cloudflare resources.
+# Never use this config with `wrangler pages deploy` or any `--remote` command.
+name = "digital-learning-marketplace-local"
+compatibility_date = "2026-12-02"
+pages_build_output_dir = "./dist"
+
+[vars]
+BSC_CHECKOUT_ENABLED = "false"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "digital-learning-marketplace-local"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "./migrations"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "digital-learning-marketplace-media-local"
