@@ -1,3 +1,5 @@
+import { addCalendarMonth } from "./seller-storage-billing.js";
+
 export const CLEARING_AUTH_SUBJECT = "system:commission-clearing";
 export const CLEARING_USER_ID = "00000000-0000-4000-8000-000000000006";
 
@@ -5,7 +7,7 @@ function validMGA(value) {
   return Number.isSafeInteger(Number(value)) && Number(value) >= 0;
 }
 
-export function calculatePurchaseCommissions({ netPaidMGA, sellerUserId, sellerRole, affiliateUserId, adminUserId }) {
+export function calculatePurchaseCommissions({ netPaidMGA, sellerUserId, sellerRole, affiliateUserId, adminUserId, sellerStorageUnpaid = false }) {
   const net = Number(netPaidMGA);
   if (!Number.isSafeInteger(net) || net <= 0 || !sellerUserId || !adminUserId) {
     throw new TypeError("Données de répartition des commissions invalides.");
@@ -13,8 +15,15 @@ export function calculatePurchaseCommissions({ netPaidMGA, sellerUserId, sellerR
 
   const allocations = [];
   const add = (beneficiaryUserId, beneficiaryRole, amountMGA) => {
-    if (amountMGA > 0) allocations.push({ beneficiaryUserId, beneficiaryRole, amountMGA });
+    if (amountMGA <= 0) return;
+    const existing = allocations.find(item =>
+      item.beneficiaryUserId === beneficiaryUserId && item.beneficiaryRole === beneficiaryRole
+    );
+    if (existing) existing.amountMGA += amountMGA;
+    else allocations.push({ beneficiaryUserId, beneficiaryRole, amountMGA });
   };
+  const sellerBeneficiaryId = sellerStorageUnpaid ? adminUserId : sellerUserId;
+  const sellerBeneficiaryRole = sellerStorageUnpaid ? "admin" : "seller";
 
   if (sellerRole === "admin") {
     const affiliate = affiliateUserId ? Math.floor(net / 2) : 0;
@@ -22,17 +31,17 @@ export function calculatePurchaseCommissions({ netPaidMGA, sellerUserId, sellerR
     add(sellerUserId, "admin", net - affiliate);
   } else if (affiliateUserId === sellerUserId) {
     const seller = Math.floor(net / 2);
-    add(sellerUserId, "seller", seller);
+    add(sellerBeneficiaryId, sellerBeneficiaryRole, seller);
     add(adminUserId, "admin", net - seller);
   } else if (affiliateUserId) {
     const seller = Math.floor(net / 2);
     const affiliate = Math.floor(net / 4);
-    add(sellerUserId, "seller", seller);
+    add(sellerBeneficiaryId, sellerBeneficiaryRole, seller);
     add(affiliateUserId, "affiliate", affiliate);
     add(adminUserId, "admin", net - seller - affiliate);
   } else {
     const seller = Math.floor(net / 2);
-    add(sellerUserId, "seller", seller);
+    add(sellerBeneficiaryId, sellerBeneficiaryRole, seller);
     add(adminUserId, "admin", net - seller);
   }
 
@@ -68,12 +77,35 @@ export async function prepareCommissionPosting(DB, purchaseId, buyerUserId, paid
       Number(purchase.providerFee) > Number(purchase.grossAmount)) {
     throw new Error("Montants de commande incohérents.");
   }
+  let sellerStorageUnpaid = false;
+  if (purchase.sellerRole !== "admin") {
+    const storageAccount = await DB.prepare(`
+      SELECT activated_at AS activatedAt, next_billing_at AS nextBillingAt
+      FROM seller_storage_accounts WHERE seller_user_id = ? LIMIT 1
+    `).bind(purchase.sellerUserId).first();
+    const activation = storageAccount || await DB.prepare(`
+      SELECT effective_at AS activatedAt, NULL AS nextBillingAt
+      FROM seller_storage_policy_settings WHERE id = 1
+    `).first();
+    const nextBillingAt = storageAccount?.nextBillingAt ||
+      (activation?.activatedAt ? addCalendarMonth(activation.activatedAt) : null);
+    const unpaidInvoice = await DB.prepare(`
+      SELECT id FROM seller_storage_invoices
+      WHERE seller_user_id = ? AND period_start <= ?
+        AND (status = 'unpaid' OR paid_at > ?)
+      LIMIT 1
+    `).bind(purchase.sellerUserId, paidAt, paidAt).first();
+    sellerStorageUnpaid = Boolean(unpaidInvoice) ||
+      Boolean(nextBillingAt && Date.parse(paidAt) >= Date.parse(nextBillingAt));
+  }
+
   const allocations = calculatePurchaseCommissions({
     netPaidMGA: Number(purchase.netPaidAmount),
     sellerUserId: purchase.sellerUserId,
     sellerRole: purchase.sellerRole,
     affiliateUserId: purchase.affiliateUserId || null,
-    adminUserId: purchase.adminUserId
+    adminUserId: purchase.adminUserId,
+    sellerStorageUnpaid
   });
 
   const clearing = await DB.prepare(`

@@ -13,6 +13,20 @@ test("external seller and affiliate split net MGA 50/25/25 with exact rounding",
   ]);
 });
 
+test("unpaid seller storage redirects the seller half to admin while affiliate keeps 25 percent", () => {
+  assert.deepEqual(calculatePurchaseCommissions({
+    netPaidMGA: 12000, sellerUserId: "seller", sellerRole: "seller",
+    affiliateUserId: "affiliate", adminUserId: "admin", sellerStorageUnpaid: true
+  }), [
+    { beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 9000 },
+    { beneficiaryUserId: "affiliate", beneficiaryRole: "affiliate", amountMGA: 3000 }
+  ]);
+  assert.deepEqual(calculatePurchaseCommissions({
+    netPaidMGA: 12000, sellerUserId: "seller", sellerRole: "seller",
+    affiliateUserId: null, adminUserId: "admin", sellerStorageUnpaid: true
+  }), [{ beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 12000 }]);
+});
+
 test("without an affiliate the seller and admin split the net 50/50", () => {
   assert.deepEqual(calculatePurchaseCommissions({
     netPaidMGA: 12000, sellerUserId: "seller", sellerRole: "seller",
@@ -34,7 +48,13 @@ test("admin-owned content splits 50/50 with an external affiliate", () => {
   }).map(item => [item.beneficiaryRole, item.amountMGA]), [["affiliate", 6000], ["admin", 6000]]);
 });
 
-function mockDb({ clearing = { id: "clearing-wallet", status: "frozen" }, beneficiaryAccount = null } = {}) {
+function mockDb({
+  clearing = { id: "clearing-wallet", status: "frozen" },
+  beneficiaryAccount = null,
+  storageAccount = null,
+  activation = null,
+  unpaidInvoice = null
+} = {}) {
   const statements = [];
   return {
     statements,
@@ -48,6 +68,9 @@ function mockDb({ clearing = { id: "clearing-wallet", status: "frozen" }, benefi
             netPaidAmount: 12000, providerFee: 0, sellerUserId: "seller",
             sellerRole: "seller", affiliateUserId: "affiliate", adminUserId: "admin"
           };
+          if (sql.includes("FROM seller_storage_accounts")) return storageAccount;
+          if (sql.includes("MIN(reviewed_at)")) return activation;
+          if (sql.includes("FROM seller_storage_invoices")) return unpaidInvoice;
           if (sql.includes("FROM wallet_accounts wa JOIN users u")) return clearing;
           if (sql.includes("FROM wallet_accounts WHERE user_id")) return beneficiaryAccount;
           return null;
@@ -72,6 +95,33 @@ test("prepares balanced, idempotent wallet transactions for each commission bene
     "purchase-commission:purchase-1:admin:admin"
   ]);
   assert.ok(result.statements.filter(item => /commission_ledger|wallet_transactions|wallet_ledger_entries|wallet_accounts/.test(item.sql)).every(item => item.sql.includes("status = 'paid' AND paid_at = ?")));
+});
+
+test("unpaid storage invoice redirects seller's future commission before wallet posting", async () => {
+  const DB = mockDb({
+    unpaidInvoice: { id: "invoice-unpaid" }
+  });
+  const result = await prepareCommissionPosting(DB, "purchase-1", "buyer", "2026-12-02T10:00:00.000Z");
+  assert.deepEqual(result.allocations, [
+    { beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 9000 },
+    { beneficiaryUserId: "affiliate", beneficiaryRole: "affiliate", amountMGA: 3000 }
+  ]);
+});
+
+test("seller commission resumes on sales after the storage invoice is paid", async () => {
+  const DB = mockDb({
+    storageAccount: {
+      activatedAt: "2026-11-10T10:00:00.000Z",
+      nextBillingAt: "2027-01-10T10:00:00.000Z"
+    },
+    unpaidInvoice: null
+  });
+  const result = await prepareCommissionPosting(DB, "purchase-1", "buyer", "2026-12-12T10:00:00.000Z");
+  assert.deepEqual(result.allocations, [
+    { beneficiaryUserId: "seller", beneficiaryRole: "seller", amountMGA: 6000 },
+    { beneficiaryUserId: "affiliate", beneficiaryRole: "affiliate", amountMGA: 3000 },
+    { beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 3000 }
+  ]);
 });
 
 test("fails closed when the clearing migration or a beneficiary wallet is unavailable", async () => {
