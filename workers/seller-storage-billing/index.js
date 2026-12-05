@@ -88,7 +88,17 @@ async function createDueInvoices(DB, rate, nowIso) {
       DB.prepare(`
         UPDATE seller_storage_accounts SET next_billing_at = ?
         WHERE seller_user_id = ? AND next_billing_at = ?
-      `).bind(periodEnd, account.sellerId, periodStart)
+      `).bind(periodEnd, account.sellerId, periodStart),
+      DB.prepare(`
+        INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json)
+        SELECT ?, ?, 'seller_storage_invoice_created', 'seller_storage_invoice', ?, ?
+        WHERE EXISTS (SELECT 1 FROM seller_storage_invoices WHERE id = ?)
+      `).bind(
+        crypto.randomUUID(), CLEARING_USER_ID, invoiceId,
+        JSON.stringify({ sellerId: account.sellerId, periodStart, periodEnd, storageBytes: bytes,
+          usdAmountMicros: usdMicros, amountMGA: converted.amountMGA, fxRateMGA: rate.rateMGA,
+          fxPublishedAt: rate.publishedAt }), invoiceId
+      )
     ]);
   }
   return (due.results || []).length;
@@ -207,16 +217,24 @@ export async function runStorageBilling({ DB, fetchImpl = fetch, now = new Date(
   const due = await DB.prepare(`
     SELECT COUNT(*) AS count FROM seller_storage_accounts WHERE next_billing_at <= ?
   `).bind(nowIso).first();
-  const rate = Number(due?.count || 0) > 0 ? await loadOfficialRate(fetchImpl) : null;
+  let rate = null;
+  let fxUnavailable = false;
+  if (Number(due?.count || 0) > 0) {
+    try { rate = await loadOfficialRate(fetchImpl); }
+    catch { fxUnavailable = true; }
+  }
   const invoicesCreated = rate ? await createDueInvoices(DB, rate, nowIso) : 0;
+  // Existing invoices can still be paid even if the official FX page is temporarily down.
   const invoicesPaid = await settleUnpaidInvoices(DB, nowIso);
-  return { invoicesCreated, invoicesPaid, fxPublishedAt: rate?.publishedAt || null };
+  return { invoicesCreated, invoicesPaid, fxPublishedAt: rate?.publishedAt || null, fxUnavailable };
 }
 
 export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(runStorageBilling({ DB: env.DB }).then(result => {
       console.log("Seller storage billing completed", result);
+    }).catch(error => {
+      console.error("Seller storage billing failed", String(error?.message || "unknown error"));
     }));
   }
 };
