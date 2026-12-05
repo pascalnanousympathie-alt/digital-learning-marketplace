@@ -149,3 +149,13 @@ Le `npm run dev` actuel sert les fichiers statiques uniquement; il ne simule pas
 - La tentative de création du D1 Preview `digital-learning-marketplace-preview` a renvoyé HTTP 403; le GET suivant confirme qu'aucune base n'a été créée. Aucun second POST n'a été tenté.
 - Aucun projet Pages, D1, bucket R2, binding, migration ou déploiement n'a été créé. Le Client ID n'est pas inclus dans Git; ne pas utiliser ni partager de cookie, token, Client Secret ou clé API.
 - Pour la suite: rétablir l'accès à l'interface Dashboard ou fournir une autorisation Cloudflare limitée aux opérations D1/R2 nécessaires. Ne jamais activer un plan payant, ajouter un moyen de paiement, ni modifier Production sans instruction explicite.
+
+
+## 2026-12-05 — Preview storage: Backblaze B2 first, Cloudflare R2 for Production later
+
+- The media API now selects the existing private Cloudflare R2 binding `MEDIA_BUCKET` when present; otherwise it uses the Backblaze B2 S3-compatible adapter when all four B2 settings are present.
+- Preview configuration uses `B2_BUCKET=academie-numerique-private` and `B2_S3_ENDPOINT=https://s3.us-east-005.backblazeb2.com`. Configure `B2_KEY_ID` and `B2_APPLICATION_KEY` only as encrypted Cloudflare Pages **Preview** secrets. Do not commit credentials, paste them into chat, or set them in Production.
+- The B2 adapter supports private multipart create/part/complete/abort, authenticated object read and delete, AWS Signature Version 4, and strict `products/<uuid>/<uuid>.(pdf|mp4|webm)` object-key validation. R2 remains preferred automatically when the `MEDIA_BUCKET` binding exists.
+- The B2 application key must be restricted to the `academie-numerique-private` bucket and `products/` prefix, with only the read/write/delete capabilities required by these operations. Keep the bucket private and do not enable public access.
+- B2 Preview integration is not operational until both encrypted secrets are present and an authenticated upload/read/delete smoke test has passed. CI mocks do not prove credentials or live B2 access.
+- Production is intentionally not configured for B2 or R2. When the owner is ready to activate R2, migrate objects, verify counts and SHA-256, test private access and rollback, and only then switch the Production binding. Keep B2 as backup until recovery is verified.
