@@ -1,5 +1,14 @@
 -- Seller storage billing: one free calendar month after first approved listing.
 -- Monetary snapshots are immutable; only invoice settlement state may change.
+-- Existing sellers receive their free month from policy activation, not retroactively
+-- from an approval date that predates the storage-fee policy.
+CREATE TABLE seller_storage_policy_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  effective_at TEXT NOT NULL
+);
+INSERT OR IGNORE INTO seller_storage_policy_settings (id, effective_at)
+VALUES (1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+
 CREATE TABLE seller_storage_accounts (
   seller_user_id TEXT PRIMARY KEY REFERENCES users(id),
   activated_at TEXT NOT NULL,
