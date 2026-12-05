@@ -25,7 +25,7 @@ test("USD invoice is converted using the snapshotted BFM MGA rate", () => {
   const result = calculateInvoiceMGA(150_000, 4_570.17);
   assert.equal(result.amountMGA, 686);
   assert.equal(result.rateMGA, 4_570.17);
-  assert.equal(result.rateMGA micros, 4_570_170_000);
+  assert.equal(result.rateMGAMicros, 4_570_170_000);
 });
 
 test("calendar month addition clamps month-end dates without overflowing", () => {
