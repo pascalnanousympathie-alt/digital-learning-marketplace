@@ -25,12 +25,12 @@ async function loadOfficialRate(fetchImpl = fetch) {
 
 async function bootstrapApprovedSellers(DB) {
   const rows = await DB.prepare(`
-    SELECT p.owner_user_id AS sellerId, MIN(p.reviewed_at) AS activatedAt
+    SELECT p.owner_user_id AS sellerId, s.effective_at AS activatedAt
     FROM products p
+    CROSS JOIN seller_storage_policy_settings s
     LEFT JOIN seller_storage_accounts a ON a.seller_user_id = p.owner_user_id
-    WHERE p.status = 'approved' AND a.seller_user_id IS NULL
-      AND p.reviewed_at IS NOT NULL
-    GROUP BY p.owner_user_id
+    WHERE p.status = 'approved' AND a.seller_user_id IS NULL AND s.id = 1
+    GROUP BY p.owner_user_id, s.effective_at
     LIMIT ?
   `).bind(MAX_SELLERS_PER_RUN).all();
   for (const row of rows.results || []) {
