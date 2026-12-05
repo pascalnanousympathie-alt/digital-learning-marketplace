@@ -1,3 +1,4 @@
+import { addCalendarMonth } from "../../_shared/seller-storage-billing.js";
 import {
   authenticateRequest,
   authErrorResponse,
@@ -138,7 +139,16 @@ export async function onRequestPost({ request, env }) {
           SELECT 1 FROM products
           WHERE id = ? AND status = ? AND reviewed_at = ?
         )
-      `).bind(eventId, productId, reviewer.id, decision, storedReason, productId, decision, reviewedAt)
+      `).bind(eventId, productId, reviewer.id, decision, storedReason, productId, decision, reviewedAt),
+      ...(decision === "approved" ? [
+        env.DB.prepare(`
+          INSERT OR IGNORE INTO seller_storage_accounts
+            (seller_user_id, activated_at, next_billing_at)
+          SELECT owner_user_id, ?, ?
+          FROM products
+          WHERE id = ? AND status = 'approved' AND reviewed_at = ?
+        `).bind(reviewedAt, addCalendarMonth(reviewedAt), productId, reviewedAt)
+      ] : [])
     ]);
 
     const eventChanges = Number(results?.[2]?.meta?.changes || 0);
