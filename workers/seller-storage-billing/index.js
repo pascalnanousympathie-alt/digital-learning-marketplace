@@ -2,7 +2,8 @@ import {
   addCalendarMonth,
   calculateInvoiceMGA,
   calculateStorageFeeUsdMicros,
-  parseOfficialUsdMgaRate
+  parseOfficialUsdMgaRate,
+  sellerStorageActivationAt
 } from "../../functions/_shared/seller-storage-billing.js";
 import { CLEARING_USER_ID } from "../../functions/_shared/commission-posting.js";
 
@@ -25,7 +26,9 @@ async function loadOfficialRate(fetchImpl = fetch) {
 
 async function bootstrapApprovedSellers(DB) {
   const rows = await DB.prepare(`
-    SELECT p.owner_user_id AS sellerId, s.effective_at AS activatedAt
+    SELECT p.owner_user_id AS sellerId,
+      MIN(COALESCE(p.reviewed_at, p.created_at)) AS firstApprovedAt,
+      s.effective_at AS policyEffectiveAt
     FROM products p
     CROSS JOIN seller_storage_policy_settings s
     LEFT JOIN seller_storage_accounts a ON a.seller_user_id = p.owner_user_id
@@ -34,11 +37,12 @@ async function bootstrapApprovedSellers(DB) {
     LIMIT ?
   `).bind(MAX_SELLERS_PER_RUN).all();
   for (const row of rows.results || []) {
-    const nextBillingAt = addCalendarMonth(row.activatedAt);
+    const activatedAt = sellerStorageActivationAt(row.firstApprovedAt, row.policyEffectiveAt);
+    const nextBillingAt = addCalendarMonth(activatedAt);
     await DB.prepare(`
       INSERT OR IGNORE INTO seller_storage_accounts (seller_user_id, activated_at, next_billing_at)
       VALUES (?, ?, ?)
-    `).bind(row.sellerId, row.activatedAt, nextBillingAt).run();
+    `).bind(row.sellerId, activatedAt, nextBillingAt).run();
   }
 }
 
