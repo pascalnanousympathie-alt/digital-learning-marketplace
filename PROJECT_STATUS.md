@@ -290,3 +290,16 @@ This section supersedes older Cloudflare/Pages and validation statements above w
 ### Documentation and orchestration
 - `PARALLEL_ORCHESTRATION_RUNBOOK.md` was searched for under the project parent directory and was not found. No replacement runbook was fabricated. Use this status checkpoint and the PR/CI evidence above as the current operational record until the canonical runbook is restored.
 - Earlier entries in this file contain historical snapshots and are not current when contradicted by this superseding checkpoint.
+
+
+## Superseding checkpoint — Preview B2 adapter integration (2026-12-05 18:00 UTC)
+
+- Active working branch: `feat/seller-storage-fees-mga-wallet`. The seller-storage free-month correction and B2 integration are on this branch only; PRs remain unmerged and Production remains untouched.
+- Integrated the previously isolated `feature/backblaze-b2-private-storage` adapter into the active branch without merging that branch wholesale.
+- Media storage selection: use Cloudflare R2 `MEDIA_BUCKET` when present; otherwise use the private Backblaze B2 S3-compatible adapter when `B2_BUCKET`, `B2_S3_ENDPOINT`, `B2_KEY_ID` and `B2_APPLICATION_KEY` are available.
+- B2 adapter uses AWS SigV4 and supports private multipart create/upload/complete/abort, object read and delete. Object keys are restricted to `products/<uuid>/<uuid>.(pdf|mp4|webm)`; media API continues to enforce authenticated seller ownership and reviewer roles.
+- Preview currently has plaintext settings `B2_BUCKET=academie-numerique-private` and `B2_S3_ENDPOINT=https://s3.us-east-005.backblazeb2.com`. Cloudflare Pages Preview config inspection showed only those settings plus existing non-secret variables; it did not show `B2_KEY_ID` or `B2_APPLICATION_KEY`. The adapter therefore cannot authenticate to B2 yet. Do not request or commit the key material; add both values only as encrypted Preview secrets using the operator's secure Dashboard flow.
+- Added mocked SigV4/multipart lifecycle tests. Linux CI run #347 / ID `47551023279` on code commit `6e806c0ef9a0fcd695b0673a2cc9c38f4bc45b18`: full test suite, SQLite reversal invariants, seller-storage/MGA-wallet invariants, browser JS syntax and build all SUCCESS.
+- Preview deployment of the final documentation commit `c7c52e86adcb6a34741daf1f85b816ca0d732e4c` was created as `db70e8c2-2a89-4b9f-a261-45f0c0bbd7a2`; last observed stage was `queued`. Recheck before claiming deployment success.
+- No real B2 upload/read/delete was run in this checkpoint because Preview credentials are not configured. Mock tests do not prove live storage access. Do not enable public bucket access.
+- Production remains intentionally unconfigured for both B2 and R2. Future Production target is private Cloudflare R2 after account activation, object migration, count/SHA-256 verification and rollback testing. Keep B2 as backup until recovery is proven.
