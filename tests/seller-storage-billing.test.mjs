@@ -34,7 +34,7 @@ test("calendar month addition clamps month-end dates without overflowing", () =>
 });
 
 test("official Malagasy Customs publication parser reads BFM weekly USD/MGA table", () => {
-  const html = `<h2>COURS DE CHANGE</h2><p>05/12/2026</p><table><tr><td>USD</td><td>4 570,17</td></tr></table>`;
+  const html = `<a>07/12/2026</a><h2>COURS DE CHANGE</h2><p>05/12/2026</p><table><tr><td>USD</td><td>4 570,17</td></tr></table>`;
   assert.deepEqual(parseOfficialUsdMgaRate(html), {
     rateMGA: 4570.17,
     publishedAt: "2026-12-05T00:00:00.000Z"
