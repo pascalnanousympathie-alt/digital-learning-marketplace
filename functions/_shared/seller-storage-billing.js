@@ -66,9 +66,9 @@ export function parseOfficialUsdMgaRate(html) {
   if (!Number.isFinite(rate) || rate < 100 || rate > 100_000) {
     throw new Error("Le taux USD/MGA publié est invalide.");
   }
-  const usdPosition = html.search(/>\\s*USD\\s*</i);
+  const usdPosition = html.search(/>\s*USD\s*</i);
   const precedingHtml = usdPosition >= 0 ? html.slice(0, usdPosition) : html;
-  const dates = [...precedingHtml.matchAll(/(\\d{2}\\/\\d{2}\\/\\d{4})/g)];
+  const dates = [...precedingHtml.matchAll(/(\d{2}\/\d{2}\/\d{4})/g)];
   const dateValue = dates.at(-1)?.[1];
   if (!dateValue) throw new Error("La date de publication du taux est absente.");
   const [day, month, year] = dateValue.split("/");
