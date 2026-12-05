@@ -9,6 +9,9 @@
 - While any invoice is unpaid, or a billing period is due but its invoice has not yet been generated, the seller's share on new sales is credited to the admin. The affiliate's share is unchanged. Sales, checkout, downloads and buyer access are not blocked. Commissions already credited to the admin are never clawed back.
 - Invoice snapshots and wallet ledger entries are immutable/auditable; invoice and wallet transaction identifiers are idempotent.
 
+## Seller invoice history API
+Authenticated sellers can read their own storage snapshot and the latest 50 invoices, including the locked USD/MGA rate and settlement timestamps, at `GET /api/me/storage-invoices`. The endpoint scopes every query to the authenticated user.
+
 ## Official exchange-rate source
 The worker reads https://www.douanes.gov.mg/cours-de-change/. The official page states that its weekly rate is calculated from the average rates supplied by Banque Centrale de Madagascar during the preceding week. The worker rejects a missing, malformed, future-dated or older-than-14-days publication. It does not silently fall back to a commercial converter or a manually invented rate.
 
