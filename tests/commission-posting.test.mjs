@@ -69,7 +69,7 @@ function mockDb({
             sellerRole: "seller", affiliateUserId: "affiliate", adminUserId: "admin"
           };
           if (sql.includes("FROM seller_storage_accounts")) return storageAccount;
-          if (sql.includes("MIN(reviewed_at)")) return activation;
+          if (sql.includes("MIN(COALESCE(p.reviewed_at, p.created_at))")) return activation;
           if (sql.includes("FROM seller_storage_invoices")) return unpaidInvoice;
           if (sql.includes("FROM wallet_accounts wa JOIN users u")) return clearing;
           if (sql.includes("FROM wallet_accounts WHERE user_id")) return beneficiaryAccount;
@@ -143,4 +143,34 @@ test("admin-owned content preserves the affiliate half even when the admin owns 
     netPaidMGA: 12000, sellerUserId: "admin", sellerRole: "admin",
     affiliateUserId: "admin", adminUserId: "admin"
   }).map(item => [item.beneficiaryRole, item.amountMGA]), [["affiliate", 6000], ["admin", 6000]]);
+});
+
+
+test("new seller free month starts at first product approval, not policy activation", async () => {
+  const DB = mockDb({
+    activation: {
+      firstApprovedAt: "2026-12-20T10:00:00.000Z",
+      policyEffectiveAt: "2026-12-05T15:19:56.521Z"
+    }
+  });
+  const result = await prepareCommissionPosting(DB, "purchase-1", "buyer", "2026-12-25T10:00:00.000Z");
+  assert.deepEqual(result.allocations, [
+    { beneficiaryUserId: "seller", beneficiaryRole: "seller", amountMGA: 6000 },
+    { beneficiaryUserId: "affiliate", beneficiaryRole: "affiliate", amountMGA: 3000 },
+    { beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 3000 }
+  ]);
+});
+
+test("existing seller free month starts at policy activation when first approval predates it", async () => {
+  const DB = mockDb({
+    activation: {
+      firstApprovedAt: "2026-11-01T10:00:00.000Z",
+      policyEffectiveAt: "2026-12-05T15:19:56.521Z"
+    }
+  });
+  const result = await prepareCommissionPosting(DB, "purchase-1", "buyer", "2027-01-06T10:00:00.000Z");
+  assert.deepEqual(result.allocations, [
+    { beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 9000 },
+    { beneficiaryUserId: "affiliate", beneficiaryRole: "affiliate", amountMGA: 3000 }
+  ]);
 });
