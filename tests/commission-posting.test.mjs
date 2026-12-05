@@ -18,8 +18,8 @@ test("unpaid seller storage redirects the seller half to admin while affiliate k
     netPaidMGA: 12000, sellerUserId: "seller", sellerRole: "seller",
     affiliateUserId: "affiliate", adminUserId: "admin", sellerStorageUnpaid: true
   }), [
-    { beneficiaryUserId: "affiliate", beneficiaryRole: "affiliate", amountMGA: 3000 },
-    { beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 9000 }
+    { beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 9000 },
+    { beneficiaryUserId: "affiliate", beneficiaryRole: "affiliate", amountMGA: 3000 }
   ]);
   assert.deepEqual(calculatePurchaseCommissions({
     netPaidMGA: 12000, sellerUserId: "seller", sellerRole: "seller",
@@ -103,8 +103,8 @@ test("unpaid storage invoice redirects seller's future commission before wallet 
   });
   const result = await prepareCommissionPosting(DB, "purchase-1", "buyer", "2026-12-02T10:00:00.000Z");
   assert.deepEqual(result.allocations, [
-    { beneficiaryUserId: "affiliate", beneficiaryRole: "affiliate", amountMGA: 3000 },
-    { beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 9000 }
+    { beneficiaryUserId: "admin", beneficiaryRole: "admin", amountMGA: 9000 },
+    { beneficiaryUserId: "affiliate", beneficiaryRole: "affiliate", amountMGA: 3000 }
   ]);
 });
 
