@@ -4,6 +4,7 @@ import {
   forbiddenResponse,
   hasAnyRole
 } from "../../../_shared/rbac.js";
+import { getMediaBucket } from "../../../_shared/b2-storage.js";
 
 const REVIEW_ROLES = ["moderator", "admin"];
 const SAFE_TYPES = new Set(["application/pdf", "video/mp4", "video/webm"]);
@@ -17,7 +18,8 @@ export async function onRequestGet({ request, env, params }) {
     return authErrorResponse(error);
   }
   if (!reviewer) return forbiddenResponse();
-  if (!env.MEDIA_BUCKET) {
+  const mediaBucket = getMediaBucket(env);
+  if (!mediaBucket) {
     return Response.json({ error: "Stockage privé des médias non configuré." }, {
       status: 503, headers: { "Cache-Control": "no-store" }
     });
@@ -48,7 +50,7 @@ export async function onRequestGet({ request, env, params }) {
       });
     }
 
-    const object = await env.MEDIA_BUCKET.get(media.objectKey);
+    const object = await mediaBucket.get(media.objectKey);
     if (!object) {
       return Response.json({ error: "Fichier média introuvable dans le stockage." }, {
         status: 404, headers: { "Cache-Control": "no-store" }
