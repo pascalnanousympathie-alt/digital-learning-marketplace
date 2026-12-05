@@ -1,7 +1,7 @@
 # Seller storage billing (Preview-ready code; not deployed)
 
 ## Policy
-- The first approved listing starts the seller's one-calendar-month free period.
+- For sellers already active when the policy migration is applied, the one-calendar-month free period starts at policy activation (no retroactive charge). For new sellers, the first approved listing starts that free period.
 - Storage is measured in decimal bytes: 1 MB = 1,000,000 bytes and 1 GB = 1,000,000,000 bytes.
 - Up to and including 100,000,000 bytes is free. Above that threshold, the fee is $0.10 per decimal GB per month, prorated against the full stored size (not only the excess over 100 MB).
 - USD amounts are snapshotted in micro-dollars. MGA conversion uses the official weekly USD/MGA average published by the Malagasy Customs Directorate from rates supplied by BFM. The invoice stores the rate, publication date, source label and URL. MGA is rounded up to the next whole Ariary.
