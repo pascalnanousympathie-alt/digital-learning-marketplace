@@ -7,6 +7,8 @@
 - L'inspection est exposée à POST /api/admin/media/:id/inspect, réservée à admin et exécutée uniquement via le binding Cloudflare privé MEDIA_SCANNER.
 - Chaque média finalisé crée un enregistrement media_inspections.status='pending'. La modération exige un état clean avec identité/version du scanner, version de signatures, SHA-256 et date de scan.
 - Aucun endpoint navigateur/public ne peut créer un résultat clean. Les résultats proviennent exclusivement du service lié côté serveur.
+- Le corps de réponse du scanner est lu en streaming et limité à 4 096 octets réels (pas seulement après allocation); une réponse chunked qui dépasse la limite est annulée et l'inspection échoue fermée.
+- Régression locale du 2026-12-06 : réponses chunked valides acceptées; réponses chunked surdimensionnées annulées, état `error`, aucune attestation `clean` ni audit de succès.
 - Les migrations 0010 et 0011 ont été appliquées et relues dans D1 Preview le 2026-12-06; aucune migration Production, aucun nettoyage réel, aucune purge réelle ni scan réel n'a été exécuté.
 
 ## Nettoyage multipart

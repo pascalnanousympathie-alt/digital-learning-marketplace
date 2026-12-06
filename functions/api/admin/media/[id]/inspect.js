@@ -27,6 +27,41 @@ function validSha256(value) {
   return typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
 }
 
+async function readBoundedText(response, maxBytes) {
+  const declaredLength = response.headers.get("content-length");
+  if (declaredLength && /^\d+$/.test(declaredLength) && Number(declaredLength) > maxBytes) {
+    try { await response.body?.cancel(); } catch { /* The size check already failed closed. */ }
+    throw new Error("scanner_response_too_large");
+  }
+  if (!response.body) throw new Error("scanner_response_empty");
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        try { await reader.cancel(); } catch { /* The size check already failed closed. */ }
+        throw new Error("scanner_response_too_large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 async function markInspectionError(env, inspectionId, leaseToken, code) {
   await env.DB.prepare(`
     UPDATE media_inspections
@@ -119,8 +154,8 @@ export async function onRequestPost({ request, env, params }) {
 
   let result;
   try {
-    const raw = await scannerResponse.text();
-    if (!scannerResponse.ok || raw.length > 4096) throw new Error("scanner_response_invalid");
+    const raw = await readBoundedText(scannerResponse, 4096);
+    if (!scannerResponse.ok) throw new Error("scanner_response_invalid");
     result = JSON.parse(raw);
   } catch {
     try { await markInspectionError(env, media.inspection_id, leaseToken, "scanner_invalid_response"); } catch { /* lease expiry permits retry */ }

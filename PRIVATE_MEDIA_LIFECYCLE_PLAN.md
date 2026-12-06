@@ -67,6 +67,7 @@ Ne jamais déduire l'abandon de `created_at` seul.
 - purge refusée pour média `pending`, `approved`, ou lié à un entitlement;
 - purge autorisée uniquement pour média `rejected` par admin D1 avec motif;
 - scanner `error`/timeout bloque toujours approbation et exposition publique;
+- réponse scanner JSON limitée à 4 KiB avec lecture streaming; les réponses chunked surdimensionnées sont annulées et ne peuvent jamais devenir `clean`;
 - tests de concurrence, audit, ownership, RBAC et non-divulgation des clés d'objet.
 
 **Garde de lancement :** pas d'ouverture des uploads vendeurs réels tant que l'inspection fail-closed, la réconciliation multipart et la purge contrôlée ne sont pas implémentées et testées. Aucun objet B2 existant n'a été supprimé dans le cadre de cette analyse.

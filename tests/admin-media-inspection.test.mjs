@@ -22,8 +22,24 @@ function token() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 
-function makeEnv({ role = "admin", reviewStatus = "pending", claimChanges = 1, scannerStatus = "clean", invalidScanner = false, scannerThrows = false } = {}) {
-  const state = { inspectionStatus: "pending", leaseToken: null, attempts: 0, audit: [], scannerCalls: 0 };
+function makeEnv({
+  role = "admin",
+  reviewStatus = "pending",
+  claimChanges = 1,
+  scannerStatus = "clean",
+  invalidScanner = false,
+  scannerThrows = false,
+  scannerResponsePayload = null,
+  scannerChunked = false
+} = {}) {
+  const state = {
+    inspectionStatus: "pending",
+    leaseToken: null,
+    attempts: 0,
+    audit: [],
+    scannerCalls: 0,
+    scannerResponseCanceled: false
+  };
   const DB = {
     prepare(sql) {
       let args = [];
@@ -93,7 +109,27 @@ function makeEnv({ role = "admin", reviewStatus = "pending", claimChanges = 1, s
             signatureDatabaseVersion: "2026-12-06",
             sha256
           };
-      return new Response(JSON.stringify(result), { status: 200, headers: { "content-type": "application/json" } });
+      const payload = scannerResponsePayload ?? JSON.stringify(result);
+      if (scannerChunked) {
+        const bytes = new TextEncoder().encode(payload);
+        let offset = 0;
+        const stream = new ReadableStream({
+          pull(controller) {
+            if (offset >= bytes.length) {
+              controller.close();
+              return;
+            }
+            const end = Math.min(offset + 1024, bytes.length);
+            controller.enqueue(bytes.slice(offset, end));
+            offset = end;
+          },
+          cancel() {
+            state.scannerResponseCanceled = true;
+          }
+        });
+        return new Response(stream, { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response(payload, { status: 200, headers: { "content-type": "application/json" } });
     }
   };
   return { DB, MEDIA_BUCKET, MEDIA_SCANNER, GOOGLE_CLIENT_ID: clientId, state };
@@ -154,6 +190,31 @@ test("scanner failure and malformed results become error, never clean", async ()
     assert.equal(env.state.inspectionStatus, "error");
     assert.deepEqual(env.state.audit, []);
   }
+}));
+
+test("scanner JSON is read correctly across response stream chunks", async () => withKeys(async () => {
+  const env = makeEnv({ scannerChunked: true });
+  const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal((await response.json()).status, "clean");
+  assert.equal(env.state.inspectionStatus, "clean");
+}));
+
+test("oversized chunked scanner responses are cancelled and fail closed", async () => withKeys(async () => {
+  const payload = JSON.stringify({
+    status: "clean",
+    scannerName: "ClamAV",
+    scannerVersion: "1.4.0",
+    signatureDatabaseVersion: "2026-12-06",
+    sha256,
+    unexpected: "x".repeat(5000)
+  });
+  const env = makeEnv({ scannerResponsePayload: payload, scannerChunked: true });
+  const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+  assert.equal(response.status, 503);
+  assert.equal(env.state.inspectionStatus, "error");
+  assert.equal(env.state.scannerResponseCanceled, true);
+  assert.deepEqual(env.state.audit, []);
 }));
 
 test("already approved media and concurrent scan leases cannot be scanned", async () => withKeys(async () => {
