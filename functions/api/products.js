@@ -44,21 +44,30 @@ export async function onRequestPost({ request, env }) {
   }
 
   try {
-    const eligibility = await env.DB.prepare(
-      "SELECT COUNT(*) AS completed_count FROM purchases WHERE buyer_user_id = ? AND status = 'paid'"
-    ).bind(user.id).first();
-    if (!eligibility || Number(eligibility.completed_count) < 1) {
-      return Response.json({ error: "Un achat terminé est requis pour proposer un contenu." }, { status: 403 });
+    // Only the D1-backed admin role may bootstrap the first formation without a paid purchase.
+    // The role is loaded by authenticateRequest from D1; token claims never grant this bypass.
+    const isAdminBootstrap = user.role === "admin";
+    if (!isAdminBootstrap) {
+      const eligibility = await env.DB.prepare(
+        "SELECT COUNT(*) AS completed_count FROM purchases WHERE buyer_user_id = ? AND status = 'paid'"
+      ).bind(user.id).first();
+      if (!eligibility || Number(eligibility.completed_count) < 1) {
+        return Response.json({ error: "Un achat terminé est requis pour proposer un contenu." }, { status: 403 });
+      }
     }
 
     const id = crypto.randomUUID();
+    const auditAction = isAdminBootstrap ? "admin_bootstrap_product_created" : "seller_submission_created";
     const statements = [
       env.DB.prepare(
         "INSERT INTO products (id, owner_user_id, title, description, category, price_mga, status) VALUES (?, ?, ?, ?, ?, ?, 'pending')"
       ).bind(id, user.id, title, description, category, price),
       env.DB.prepare(
-        "INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_submission_created', 'product', ?, ?)"
-      ).bind(crypto.randomUUID(), user.id, id, JSON.stringify({ status: "pending" }))
+        "INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, ?, 'product', ?, ?)"
+      ).bind(crypto.randomUUID(), user.id, auditAction, id, JSON.stringify({
+        status: "pending",
+        submissionType: isAdminBootstrap ? "admin_bootstrap" : "seller"
+      }))
     ];
     await env.DB.batch(statements);
     return Response.json({ product: { id, title, category, priceMga: price, status: "pending" } }, {
