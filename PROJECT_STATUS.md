@@ -549,3 +549,12 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Cloudflare Pages Preview deployment 5c1f0f26-adf7-4ff7-98ff-5ae652fa6439 for code commit 4ce7241: all stages SUCCESS. Root, health, catalogue and config endpoints HTTP 200; D1/B2 configured; payments disabled; unauthenticated buyer-media route HTTP 401 with no-store/nosniff.
 - Full local suite remains 123/123 PASS; moderation targeted 5/5; media-upload/B2 targeted 19/19; build and syntax/diff checks PASS.
 - The separate Workers Builds failure was traced to a non-Pages Worker build: npm run build passed, then npx wrangler preview failed because the separate Worker config had no [previews] block. The Worker has no custom domains/routes/bindings and its current trigger is main-only. It was not changed or deployed.
+
+## 2026-12-06 — media scanner configuration health diagnostic
+
+- Reconnected to the existing Pascal Desktop Commander Termux device. The canonical active worktree is `/data/data/com.termux/files/home/learning-marketplace-admin-bootstrap`, branch `feat/admin-bootstrap-independent`, based on PR #7. It was clean at HEAD `1b57779f036a863be2db95f504d8ed8c171d7b52` before this patch. Other Académie worktrees were also checked and were clean; none was switched, reset, cleaned, stashed, rebased or pulled.
+- Code commit `f2f60942e517eeefbb18b2946c67d6ba5cb5c710` adds `mediaScanner: configured|not-configured` to `GET /api/health`, based only on whether `MEDIA_SCANNER.fetch` exists. It does not expose service details or credentials and does not claim scanner health or a completed scan.
+- Added a regression test for both absent and present scanner bindings. Targeted health tests: **5/5 PASS**. Full Termux suite: **150/150 PASS**, 0 failures; `npm run build` PASS; `node --check` for the health function, health tests and browser app PASS; `git diff --check` PASS.
+- Updated README.md and MEDIA_SECURITY_OPERATIONS.md to explain the diagnostic limitation. No migration, secret, service binding, scanner, storage object, payment, wallet or Production resource was changed.
+- Preview has not yet received this commit at the time of this checkpoint; post-push CI and deployment verification remain pending. `MEDIA_SCANNER` is still unconfigured, so media inspection must continue to fail closed.
+- `PARALLEL_ORCHESTRATION_RUNBOOK.md` is absent from this repository/worktree; no substitute runbook was fabricated.
