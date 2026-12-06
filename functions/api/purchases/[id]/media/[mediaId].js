@@ -1,4 +1,5 @@
 import { authenticateRequest, authErrorResponse } from "../../../../_shared/rbac.js";
+import { getMediaBucket } from "../../../../_shared/b2-storage.js";
 
 const SAFE_TYPES = new Set(["application/pdf", "video/mp4", "video/webm"]);
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -12,7 +13,8 @@ export async function onRequestGet({ request, env, params }) {
   if (!UUID.test(purchaseId) || !UUID.test(mediaId)) {
     return Response.json({ error: "Identifiant invalide." }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
-  if (!env.MEDIA_BUCKET) {
+  const mediaBucket = getMediaBucket(env);
+  if (!mediaBucket) {
     return Response.json({ error: "Stockage privé non configuré." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
   try {
@@ -28,7 +30,7 @@ export async function onRequestGet({ request, env, params }) {
     if (!SAFE_TYPES.has(media.mimeType) || typeof media.objectKey !== "string" || !media.objectKey.startsWith("products/")) {
       return Response.json({ error: "Type de fichier non autorisé." }, { status: 415, headers: { "Cache-Control": "no-store" } });
     }
-    const object = await env.MEDIA_BUCKET.get(media.objectKey);
+    const object = await mediaBucket.get(media.objectKey);
     if (!object) return Response.json({ error: "Fichier indisponible." }, { status: 404, headers: { "Cache-Control": "no-store" } });
     const fallback = media.mimeType === "application/pdf" ? "document.pdf" : media.mimeType === "video/mp4" ? "video.mp4" : "video.webm";
     const filename = String(media.filename || fallback).replace(/[\\"\r\n]/g, "_").slice(0, 160) || fallback;
