@@ -802,3 +802,35 @@ This checkpoint supersedes older Preview deployment URLs and records a fresh rea
 6. Keep Production, live BSC checkout, payouts, withdrawals and seller billing disabled.
 
 No private media was transmitted to an external scanner. No database rows, objects, credentials or payment resources were modified during this Preview verification.
+
+
+## 2026-12-06 — OAuth configuration safety correction and Production secret cleanup
+
+### GitHub / CI
+- Current `main` HEAD: `35ae91e5148dc4f3b7837d3598ceb9f04fd3b7c4`.
+- Main CI run #500 on this exact commit: SUCCESS. Test suite 157/157; SQLite migration/financial invariants, browser JavaScript syntax and build all PASS.
+- PR #13 (fresh Preview verification checkpoint) merged as `92a03be3564f757fcf2ea51d3ff95af4c1802420`.
+- PR #14 (remove unverified OAuth client ID) merged as `35ae91e5148dc4f3b7837d3598ceb9f04fd3b7c4`.
+
+### OAuth — fail closed until dedicated marketplace client exists
+- Historical setup evidence establishes that OAuth client files previously available belonged to Mada Commander or Nanou Cyber Defense AI, not a verified Académie Numérique Google Cloud project. The previously configured Preview client ID was therefore unverified for this marketplace and has been removed.
+- Removed the `GOOGLE_CLIENT_ID` entry from tracked `wrangler.toml`; the file now states that a value may be added only after creating a dedicated Académie Numérique Web OAuth client.
+- Cloudflare Pages API PATCH removed only `deployment_configs.preview.env_vars.GOOGLE_CLIENT_ID`. Read-after-write verified it is absent; all other Preview variables, D1 binding and B2 Preview secrets were preserved.
+- PR #14 Preview deployment `9a7967db-2529-473a-9734-79818094d3e0`: all stages SUCCESS; URL `https://9a7967db.academie-numerique-preview.pages.dev/`.
+- Opera verified `GET /api/config` returns `{"googleClientId":""}` and the homepage displays `OAuth à configurer` instead of initializing Google Sign-In with an unverified ID.
+- No Google login, account selection, consent, OAuth credential creation or secret handling was performed. A dedicated marketplace Web OAuth client and its authorized Preview JavaScript origin are still required.
+
+### Production secret hygiene
+- A read-only Pages project inspection found Production environment entries named `B2_KEY_ID` and `B2_APPLICATION_KEY`; the API redacts secret values, so no secret material was read.
+- Removed only those two unused Production environment-variable entries through the Pages project API. Read-after-write verified both names are absent from Production.
+- Confirmed the corresponding B2 secret entries remain present in Preview and were not rewritten.
+- Production deployments remain disabled (`production_deployments_enabled=false`). The latest main deployment record `05d3a248-f25d-4785-b154-2cb46388512b` is `is_skipped=true` with reason `production_deployments_disabled`; no Production deployment occurred.
+- No Production database, bucket, payment, checkout, wallet, payout or withdrawal configuration was enabled.
+
+### Remaining blockers
+- `MEDIA_SCANNER` remains absent. The inspection API continues to fail closed; no private media was sent to a third-party scanner and no media was approved.
+- B2 Preview is configured but still lacks a verified authenticated multipart upload→GET→delete lifecycle test. Secret values remain unread.
+- OAuth remains unavailable until a dedicated marketplace Web Client ID and the correct Preview origin are configured.
+- D1 Preview has zero purchases; real buyer-positive download remains unverified. `BSC_CHECKOUT_ENABLED=false`.
+- PR #5 and #6 remain OPEN/Draft because the seller storage-fee and automatic MGA wallet-debit policy is not approved.
+- Keep Production, live payment, wallet transfers, withdrawals and seller billing disabled.
