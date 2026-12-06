@@ -9,9 +9,9 @@
 - Preview-only Pages configuration includes D1 binding `DB`, Google Web Client ID, and private Backblaze B2 environment settings. B2 key values are secrets and are never read back or stored in Git. Health status reports configuration shape, not proof of a live object upload.
 - D1 Preview database `digital-learning-marketplace-preview` (UUID `8ff2703d-da67-41ff-8b3d-a933c74fe809`) has migrations `0001` through `0009` applied in order. A fresh `PRAGMA foreign_key_check` returned no violations.
 - Current D1 counts at the last read-only inspection: 1 admin and 1 member, both with linked Google subjects; 0 products, 0 media assets, 0 seller storage accounts, and 0 seller storage invoices.
-- Public Preview routes `/api/health`, `/api/config`, and `/api/products` returned HTTP 200. Protected `/api/me` and `/api/admin/moderation` returned HTTP 401 without a bearer token, as expected.
-- Latest verified branch CI: run #377 / ID `47633781723` on commit `fcd9de124c6af9bf7c4cdd94429054c5a47635e8`, 132/132 Node tests PASS, SQLite financial and storage invariants PASS, browser JS syntax PASS, build PASS.
-- Latest successful Pages Preview deployment for that commit: `https://c6f5d68b.academie-numerique-preview.pages.dev`.
+- Public Preview routes `/api/health`, `/api/config`, and `/api/products` returned HTTP 200. Protected routes return HTTP 401 without a bearer token, as expected; the authenticated Preview app session successfully loaded `/api/admin/moderation` with HTTP 200.
+- Latest verified branch CI on commit `1e869fdf724406b6cf2db703ab27e9b705a93956`: Actions runs #379 / ID `47633920494` and #380 / ID `47633925485` both completed successfully with 132/132 tests, SQLite financial/storage invariants, browser JavaScript syntax, and build all PASS. The separate Cloudflare Workers Builds check failed; the Cloudflare Pages Preview check succeeded.
+- Latest successful Pages Preview deployment for commit `1e869fdf`: deployment `b48d3220-cc6d-4eca-837c-8f3c5feed4a0`, unique URL `https://b48d3220.academie-numerique-preview.pages.dev`, stable branch alias `https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev`.
 - BNB checkout remains fail-closed: `BSC_CHECKOUT_ENABLED=false`. No live payment, wallet transfer, external refund, Production deployment, or merge has been performed.
 - Repository mutations in this work session are through GitHub API commits. No local repository worktree was found during the Termux inspection; do not claim local `git status` or branch cleanliness.
 
@@ -43,11 +43,11 @@
 
 ## Current remaining production gaps
 
-- The first real formation has not yet been submitted. The D1 admin account must sign in through the Preview UI; after submission the record remains `pending` until an authorized moderator/admin reviews and approves it.
+- Google admin sign-in has now succeeded in Preview using the stable branch alias. The seller UI reports `Administrateur — première formation autorisée`, the submit control is enabled, and the authenticated moderation API returns HTTP 200. No first formation has been submitted yet; when submitted it must remain `pending` until reviewed and approved.
 - Non-admin sellers still need at least one paid purchase. Since BNB checkout is intentionally disabled, this eligibility path cannot be completed by a real member purchase yet.
 - The Preview B2 configuration is present, and the adapter has isolated regression tests. A real Preview multipart upload, object read, moderation preview and download have not yet been completed end-to-end.
 - Malware/content inspection and automated cleanup of abandoned multipart uploads remain outstanding before accepting untrusted customer files at scale.
-- Google sign-in has not been fully exercised end-to-end in the current Preview browser session. Never copy bearer tokens out of the browser or use a token supplied by logs.
+- The Preview Google sign-in flow was exercised through the branch alias and returned `Connexion réussie`; the app shows `CONNECTÉ`, admin eligibility, and a successful authenticated moderation request. The unique deployment URL returned Google `origin_mismatch`, so use the stable branch alias. The bearer ID token remains in page memory and must not be extracted or shared.
 - There is a separate Workers Builds configuration for the same repository whose deploy command targets a Worker even though the primary application is Pages. Its previous build failed with a missing Worker entry point. This does not block the verified Pages Preview deployment; do not confuse the two pipelines or deploy a Worker as a workaround.
 - Keep Production deployments disabled, `BSC_CHECKOUT_ENABLED=false`, and all payment/withdrawal/wallet-transfer operations off until separately reviewed and authorized.
 
@@ -340,3 +340,14 @@ This checkpoint supersedes the older Cloudflare/Preview/B2 statements above wher
 - No live B2 upload, download, checksum comparison, or delete was performed in this checkpoint. No secret values were read or changed, no D1 rows were inserted/updated/deleted, no B2 objects were written/deleted, and no Production change, merge, payment, or wallet action occurred.
 - Next safe step: the operator signs in with Google on the Preview site; the normal seller eligibility condition must be met through the intended product flow before an owned draft/pending product exists. Then perform a temporary private PDF lifecycle test and verify its checksum before deleting the test object and metadata.
 
+## Superseding operational checkpoint — 2026-12-06 09:58 UTC (Google admin sign-in)
+
+This checkpoint supersedes earlier Preview authentication and deployment notes above where they conflict.
+
+- Working Preview origin: https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev/. Google Identity Services accepted this branch alias. The unique deployment origin https://b48d3220.academie-numerique-preview.pages.dev produced Google error 400 `origin_mismatch`; do not use that URL for Google login unless its exact origin is added to the OAuth Web Client's allowed JavaScript origins.
+- The operator completed the Google sign-in flow in Opera. The Preview UI showed `Connexion réussie`, `CONNECTÉ`, and the signed-in display name. The seller page showed `Administrateur — première formation autorisée` and an enabled submit button, which is derived from the D1-backed user returned by the app's Google callback.
+- The authenticated moderation page loaded successfully. Network verification observed `GET /api/admin/moderation` returning HTTP 200; the page showed `Aucune proposition en attente`. This verifies the admin moderation gate but does not create or approve any content.
+- Preview health returned `mode=application`, `database=configured`, `storage=configured`, `storageProvider=b2`, and `payments=disabled`. This is adapter/configuration readiness only, not evidence of a successful live B2 upload/read.
+- No title, description, price change, file, product, media row, or moderation decision was submitted in this browser session. The first real formation still needs its actual owner-provided content and media.
+- Latest code commit remains `1e869fdf724406b6cf2db703ab27e9b705a93956` at the time of this checkpoint. PR #6 remains open/Draft and unmerged. Actions runs #379 and #380 both pass 132/132 tests and build checks; Pages deploy is successful. The separate Workers Builds check remains failed and is not the Pages deployment.
+- Production remains untouched; automatic Production deployment is disabled, BNB checkout remains false, and no real payments, withdrawals, or wallet transfers have been performed.
