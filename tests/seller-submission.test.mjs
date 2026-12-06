@@ -110,7 +110,7 @@ test("admin can bootstrap the first formation without a purchase but it stays pe
     assert.equal(payload.product.status, "pending");
     assert.equal(DB.writes.length, 2);
     assert.match(DB.writes[0].sql, /'pending'/);
-    assert.match(DB.writes[1].sql, /admin_bootstrap_product_created/);
+    assert.equal(DB.writes[1].args[2], "admin_bootstrap_product_created");
     const auditMetadata = JSON.parse(DB.writes[1].args[4]);
     assert.deepEqual(auditMetadata, {
       status: "pending",
