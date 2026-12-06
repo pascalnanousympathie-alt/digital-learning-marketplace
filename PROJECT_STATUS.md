@@ -834,3 +834,15 @@ No private media was transmitted to an external scanner. No database rows, objec
 - D1 Preview has zero purchases; real buyer-positive download remains unverified. `BSC_CHECKOUT_ENABLED=false`.
 - PR #5 and #6 remain OPEN/Draft because the seller storage-fee and automatic MGA wallet-debit policy is not approved.
 - Keep Production, live payment, wallet transfers, withdrawals and seller billing disabled.
+
+
+## 2026-12-06 — Stable Preview branch for dedicated Google OAuth
+
+- Created a long-lived Git branch named `preview` from current `main` HEAD `f9b0d0e504d839eb373e4204aa0830374e4111c3`; no application code or Production configuration was changed.
+- Cloudflare Pages automatically built branch `preview` as deployment `7a19535c-6697-4387-95d6-e5a16f6f1845`; all stages (queued, initialize, clone, build, deploy) SUCCESS.
+- Stable branch alias: `https://preview.academie-numerique-preview.pages.dev/`.
+- Opera verified `GET https://preview.academie-numerique-preview.pages.dev/api/config` returns `{"googleClientId":""}`. The Preview environment still has no unverified OAuth ID.
+- Use the exact Authorized JavaScript origin `https://preview.academie-numerique-preview.pages.dev` (without trailing slash) when creating the dedicated Académie Numérique Google OAuth Web client. No redirect URI is required for the current Google Identity Services JavaScript callback.
+- This `preview` branch is a snapshot of `main` at the commit above; after future application changes, fast-forward it from `main` and verify the Preview deployment before relying on the stable alias.
+- Main at checkpoint: `f9b0d0e504d839eb373e4204aa0830374e4111c3`; CI #506 SUCCESS, 157/157. Production remains disabled.
+- Remaining blockers are unchanged: no trusted private antivirus service, no dedicated OAuth Web client yet, no genuine paid Preview purchase, and unapproved seller storage billing. Keep payments, payouts and Production disabled.
