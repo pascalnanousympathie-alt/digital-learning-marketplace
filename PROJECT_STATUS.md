@@ -636,3 +636,16 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - L'interface rappelle qu'un binding présent ne suffit pas : le serveur exige toujours une inspection durable clean pour chaque fichier. L'API admin reste l'autorité; aucun contrôle côté navigateur ne remplace le contrôle serveur.
 - Nouveau helper canAttemptMediaApproval testé : node --test tests/domain.test.mjs 17/17 PASS. Après le premier patch UI, le full suite séquentiel a donné 152/152 PASS; après le dernier durcissement du cas média absent/invalide, les tests ciblés, node --check, npm run build et git diff --check ont tous PASS.
 - Modifiés : public/assets/app.js, public/assets/domain.js, public/assets/styles.css, public/index.html, tests/domain.test.mjs. Aucun changement backend, migration, binding, secret, paiement ou Production.
+
+## 2026-12-06 — Duplicate Workers Builds configuration disconnected
+
+- With explicit user authorization, deleted only the duplicate Worker Builds configuration for script tag `b6b9a53667cb4eda92497ea536fe0c09` using the documented Cloudflare Builds API operation. Cloudflare returned `success: true`.
+- Verification: GET of the Worker build configuration now returns HTTP 404 / `No build configuration associated with that script tag`; GET of its trigger list returns an empty array. The prior active trigger `e6cc77a7-0866-445d-b075-ddbc47be7fc0` and the earlier disabled trigger are no longer registered. Historical build records remain visible; the latest was the already-known failed `d125125a-7bd7-4ea3-8a2e-519a7a240236` for commit `faf1be7`, created before disconnection.
+- The Worker script itself remains present and was not deleted. Cloudflare Pages project `academie-numerique-preview` remains Git-connected to this repository, Preview deployments remain enabled, and `production_deployments_enabled=false`. Latest Pages deployment remains `2d8837f8` for commit `faf1be7`, with deploy stage `success`.
+- GitHub Actions on `faf1be7`: push run #459 and PR run #460 both `completed/success`. No code or production deployment was changed by this infrastructure operation.
+- Cloudflare API PATCH operations that previously returned HTTP 500 were reported through Cloudflare feedback, submission `7f157979-84a4-44f6-a70a-eed0e532dd6f`.
+
+### Remaining scanner limitation
+- `MEDIA_SCANNER` remains unconfigured. Server-side inspection fails closed and the moderation UI disables approval for proposals with files. No private media was transmitted to an external scanner.
+- ClamAV documentation confirms a technical per-file ceiling of 2 GiB; files beyond that are skipped, and `MaxScanSize` is a separate aggregate extraction limit. This cannot satisfy the marketplace's unrestricted upload envelope by itself. The Android device's previously measured available RAM/storage is insufficient to host a robust always-on scanner safely.
+- Do not enable approval or mark files clean until a trusted private scanner can scan each complete object and return an exact byte-count attestation. No free, private, verified scanner covering all accepted media types and sizes has yet been established.
