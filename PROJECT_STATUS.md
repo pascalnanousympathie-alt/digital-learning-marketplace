@@ -2,18 +2,18 @@
 
 ## Snapshot (2026-12-06 — current)
 
-- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public); default branch `main`, last verified main HEAD `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
-- Active implementation branch: `feat/admin-first-formation-bootstrap`; PR #6 is OPEN and Draft, stacked on `feat/seller-storage-fees-mga-wallet`. PRs #2–#6 remain open; do not merge the stack out of dependency order.
+- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (PRIVATE; visibility rechecked after authorized change); default branch main, last verified main HEAD 6b49e1f20dba1070f97421cb8a8d8d655b1680c7 (unchanged).
+- Active implementation branch: feat/admin-first-formation-bootstrap; HEAD 86589233b71cb28dd692e4ba2602fd4c4e0726cd; PR #6 OPEN/Draft/mergeable after syncing PR #5 base 36a86ae01d5b414df1c5fa0fc3a7487da354b8e8. PRs #2–#6 remain open; #2 is ready-for-review and #3–#6 remain Draft.
 - PR #6 contains the D1-admin bootstrap path: only the role loaded from D1 can bypass the paid-purchase rule, and every new product is written as `pending` with an audit event.
 - Cloudflare Pages project `academie-numerique-preview` exists and is connected to this GitHub repository. The `main` branch is configured as Production, but automatic Production deployments are disabled; branch previews are enabled.
-- Preview-only Pages configuration includes D1 binding `DB`, Google Web Client ID, and private Backblaze B2 environment settings. B2 key values are secrets and are never read back or stored in Git. Health status reports configuration shape, not proof of a live object upload.
+- Preview-only Pages configuration includes D1 binding DB, Google Web Client ID, B2_BUCKET and B2_S3_ENDPOINT plain-text variables, plus B2_KEY_ID and B2_APPLICATION_KEY secrets. Only names/types were inspected; secret values were not read. Controlled Preview multipart create/part/abort passed; complete/get/admin-review/buyer-download remain unverified.
 - D1 Preview database `digital-learning-marketplace-preview` (UUID `8ff2703d-da67-41ff-8b3d-a933c74fe809`) has migrations `0001` through `0009` applied in order. A fresh `PRAGMA foreign_key_check` returned no violations.
-- Current D1 counts at the last read-only inspection: 1 admin and 1 member, both with linked Google subjects; 0 products, 0 media assets, 0 seller storage accounts, and 0 seller storage invoices.
-- Public Preview routes `/api/health`, `/api/config`, and `/api/products` returned HTTP 200. Protected routes return HTTP 401 without a bearer token, as expected; the authenticated Preview app session successfully loaded `/api/admin/moderation` with HTTP 200.
-- Latest verified branch CI on commit `ba1b0cc149bb6a2e71a0109c1df43de0d87f548d`: GitHub Actions runs `47636890156` and `47636895067` both completed successfully with 132/132 tests, SQLite financial/storage invariants, browser JavaScript syntax, and build all PASS. The separate Cloudflare Workers Builds check failed; the Cloudflare Pages Preview check succeeded.
-- Latest successful Pages Preview deployment for commit `ba1b0cc`: deployment `7b58477b-a46f-48e7-960c-a396a871f4dd`, unique URL `https://7b58477b.academie-numerique-preview.pages.dev`, stable branch alias `https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev`.
+- Current D1 counts after cleanup of the temporary Preview upload test: 2 users (1 admin, 1 member), 0 products, 0 media assets, 0 multipart uploads, 0 purchases, 0 commission entries, 0 wallet transactions/entries, 0 seller storage accounts and 0 seller storage invoices. Foreign-key check returned no violations.
+- Unauthenticated Preview routes `/api/health`, `/api/config`, and `/api/products` returned HTTP 200. Protected routes return HTTP 401 without a bearer token, as expected; the authenticated Preview app session successfully loaded `/api/admin/moderation` with HTTP 200.
+- Latest verified PR #6 CI on commit 86589233b71cb28dd692e4ba2602fd4c4e0726cd: GitHub Actions runs 47639654315 and 47639658736 succeeded. Local full suite 132/132 PASS; npm run build PASS; JS syntax PASS; verify-purchase-reversal-schema.py PASS; verify-seller-storage-schema.py PASS; git diff --check PASS. PR #5 CI runs 47639032111 and 47639036573 also succeeded on 36a86ae.
+- Latest successful Pages Preview deployment for PR #6 commit 86589233: deployment 9523e7df-3edf-43c7-81c0-9fc752493914; unique URL https://9523e7df.academie-numerique-preview.pages.dev; stable branch alias https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev.
 - BNB checkout remains fail-closed: `BSC_CHECKOUT_ENABLED=false`. No live payment, wallet transfer, external refund, Production deployment, or merge has been performed.
-- Repository mutations in this work session are through GitHub API commits. No local repository worktree was found during the Termux inspection; do not claim local `git status` or branch cleanliness.
+- Local Git state was inspected without reset/clean/stash/rebase/pull. work/commission-ledger-bsc at 1863d565 and work/commission-ledger-integration at e1306d5 remain clean. A separate PR #6 sync worktree is clean at 86589233 (detached HEAD for the pushed PR branch).
 
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
@@ -23,7 +23,7 @@
 - Global referral URL helper.
 - Commission split helpers for 50/50 and 50/25/25 policies, net of discount with provider fees separate.
 - Wallet D1 schema/migrations; last commit adds triggers requiring pending same-currency transactions and balanced debit/credit entries before posting.
-- Cloudflare Pages Functions include health, public product-read, Google-authenticated member, paid-purchase-gated seller submission and reviewer-only moderation endpoints with invalid-body and refusal-reason validation (prototype; cloud bindings not configured).
+- Cloudflare Pages Functions include health, public product-read, Google-authenticated member, paid-purchase-gated seller submission and reviewer-only moderation endpoints with invalid-body and refusal-reason validation (Preview bindings configured; Production remains unconfigured and disabled).
 - Real payments, withdrawals, KYC, custody and external-wallet signing are not enabled.
 
 ## Verified on 2026-12-02 in Termux
@@ -45,7 +45,7 @@
 
 - Google admin sign-in has now succeeded in Preview using the stable branch alias. The seller UI reports `Administrateur — première formation autorisée`, the submit control is enabled, and the authenticated moderation API returns HTTP 200. No first formation has been submitted yet; when submitted it must remain `pending` until reviewed and approved.
 - Non-admin sellers still need at least one paid purchase. Since BNB checkout is intentionally disabled, this eligibility path cannot be completed by a real member purchase yet.
-- The Preview B2 configuration is present, and the adapter has isolated regression tests. A real Preview multipart upload, object read, moderation preview and download have not yet been completed end-to-end.
+- Preview B2 multipart initiate, one-part upload and abort were exercised through the authenticated app: HTTP 200 for create, PUT part and DELETE abort. The temporary product was deleted; D1 confirms no product/media/multipart rows remain. Multipart completion, completed-object GET, moderation stream and buyer download remain unverified.
 - Malware/content inspection and automated cleanup of abandoned multipart uploads remain outstanding before accepting untrusted customer files at scale.
 - The Preview Google sign-in flow was exercised through the branch alias and returned `Connexion réussie`; the app shows `CONNECTÉ`, admin eligibility, and a successful authenticated moderation request. The unique deployment URL returned Google `origin_mismatch`, so use the stable branch alias. The bearer ID token remains in page memory and must not be extracted or shared.
 - There is a separate Workers Builds configuration for the same repository whose deploy command targets a Worker even though the primary application is Pages. Its previous build failed with a missing Worker entry point. This does not block the verified Pages Preview deployment; do not confuse the two pipelines or deploy a Worker as a workaround.
@@ -351,3 +351,26 @@ This checkpoint supersedes earlier Preview authentication and deployment notes a
 - No title, description, price change, file, product, media row, or moderation decision was submitted in this browser session. The first real formation still needs its actual owner-provided content and media.
 - Latest code commit remains `1e869fdf724406b6cf2db703ab27e9b705a93956` at the time of this checkpoint. PR #6 remains open/Draft and unmerged. Actions runs #379 and #380 both pass 132/132 tests and build checks; Pages deploy is successful. The separate Workers Builds check remains failed and is not the Pages deployment.
 - Production remains untouched; automatic Production deployment is disabled, BNB checkout remains false, and no real payments, withdrawals, or wallet transfers have been performed.
+
+
+## Superseding operational checkpoint — 2026-12-06 (repository privacy, Preview security and B2 multipart)
+
+This checkpoint supersedes earlier visibility, local-worktree and B2 test statements above where they conflict.
+
+- Repository visibility was changed from public to PRIVATE with the owner's explicit authorization. GitHub API and gh api both returned private=true and visibility=private. The default branch remains main at 6b49e1f20dba1070f97421cb8a8d8d655b1680c7; no main commit was created.
+- PR #5 received commit 36a86ae01d5b414df1c5fa0fc3a7487da354b8e8, adding X-Frame-Options DENY and Content-Security-Policy frame-ancestors 'none'; object-src 'none'; base-uri 'self' to static Pages responses. PR #5 CI runs 47639032111 and 47639036573 succeeded.
+- PR #6 was synced with the latest PR #5 base by a normal merge commit, then received commit 86589233b71cb28dd692e4ba2602fd4c4e0726cd to add X-Content-Type-Options nosniff to 401/403/500/503 authentication and authorization error responses. PR #6 remains Draft and mergeable; no merge to main occurred.
+- PR #6 CI runs 47639654315 and 47639658736 completed successfully. Local full suite: 132/132 tests passed; npm run build passed; JavaScript syntax and git diff --check passed; both financial schema scripts passed, including migrations 0001–0009, foreign-key checks, purchase reversal immutability, balanced commission reversals, seller invoice immutability and no-overdraft checks.
+- Latest Pages Preview deployment is 9523e7df-3edf-43c7-81c0-9fc752493914 for commit 86589233, with stable alias https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev. It succeeded. Smoke tests: static page HTTP 200 with frame/CSP headers; health/catalogue HTTP 200; unauthenticated product submission and admin-media review returned HTTP 401 with Cache-Control no-store and X-Content-Type-Options nosniff.
+- Preview B2 secrets and D1 binding names/types were verified without reading secret values. Through the authenticated Preview UI, a temporary test product was created, a one-part B2 multipart upload was initiated (HTTP 200), the part was uploaded (HTTP 200), and the multipart upload was aborted (HTTP 200). The temporary product was deleted with guarded D1 cleanup and a cleanup audit event was inserted. Final D1 inspection: 0 products, 0 media assets, 0 multipart upload rows; foreign-key check returned no violations. No completed B2 object was created or downloaded.
+- A read-only heuristic scan covered 839 reachable Git objects / 273 unique blobs. It found two generic keyword-pattern matches confined to test files; no PEM private-key, GitHub token, AWS access-key, Google API-key or Slack-token patterns were found. This is not a dedicated Gitleaks/TruffleHog audit; neither scanner is installed locally, so secret-history review remains a residual risk. No .env file is tracked in the active worktree.
+- GitHub branch-protection/ruleset endpoints returned HTTP 403 stating that private-repository protection requires GitHub Pro or a public repository. No paid upgrade was made; branch protection is therefore not enforced by GitHub on the current free private plan.
+- PR #5 seller-storage fee policy and automatic MGA wallet debit remain unapproved and Draft. No scheduled billing Worker was deployed and no automatic seller debit was enabled. PR #6 remains stacked on PR #5 until that policy is accepted or the dependency is refactored.
+- Production deployments remain disabled, BSC_CHECKOUT_ENABLED=false, and no real payments, withdrawals, external refunds, production secrets or production deployment were performed.
+
+### Next actions
+1. Review PR #2 catalogue/checkout and PR #3 B2 adapter independently; preserve dependency order with PR #4 reversals.
+2. Complete Preview B2 object lifecycle testing (multipart completion, private GET, admin moderation stream and buyer-only download) with a cleanup path before accepting real customer files.
+3. Decide whether seller storage fees and automatic MGA wallet debit are part of the business policy. Keep PR #5 and dependent PR #6 unmerged until resolved.
+4. Add malware/content inspection and abandoned multipart cleanup before production readiness.
+5. Keep Production and all real payment/withdrawal flows disabled until the separate release review.
