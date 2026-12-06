@@ -417,3 +417,29 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Sur la page Pages GitHub, le bouton « Connect GitHub » a ouvert un nouvel onglet GitHub Sign in. Cet onglet est maintenant actif dans Opera et correspond au flux Pages. Il attend la connexion et le consentement OAuth du propriétaire du compte.
 - Après login et autorisation, le flux Pages affiche les étapes « Select repository → Set up builds and deployments → Deploy site ». Sélectionner le dépôt `pascalnanousympathie-alt/digital-learning-marketplace`; vérifier la configuration Preview et le contrôle des déploiements Production avant toute action « Deploy site ».
 - Aucun dépôt n'a encore été sélectionné, aucun Pages project/binding/Preview secret n'a été créé, et aucun déploiement n'a été déclenché.
+
+
+## Superseding operational checkpoint — 2026-12-06
+
+### Git and pull requests
+- Private repository: `pascalnanousympathie-alt/digital-learning-marketplace`. Verified GitHub `main` HEAD: `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
+- Local Termux worktrees are clean: `work/commission-ledger-bsc` at `1863d565` (2 commits ahead and 1 behind `main`); `work/commission-ledger-integration` at `e1306d5`; PR #6 sync detached at `6cfb3fe`; B2 test-fix worktree at `b9df58f`. No reset, clean, stash, rebase, or pull was used.
+- PR #2 OPEN/Ready for review; PR #3 OPEN/Draft; PR #4 OPEN/Draft; PR #5 OPEN/Draft; PR #6 OPEN/Draft. No PR has been merged. PR #5 storage-fee and automatic MGA wallet-debit policy is not approved; PR #6 depends on it and stays Draft.
+
+### Preview evidence
+- Stable Pages Preview alias: `https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev/`. Root HTTP 200; `GET /api/products?limit=1&offset=0` HTTP 200; `GET /api/health` HTTP 200. Health reports D1 configured, B2 configured (`storageProvider=b2`), and payments disabled.
+- Unauthenticated `GET /api/admin/media/:id` returns HTTP 401 with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. Unauthenticated moderation, product submission, checkout, crypto confirmation, and admin reversal requests returned HTTP 401.
+- Health and catalogue checks do not prove the B2 object lifecycle. Prior controlled Preview test verified multipart create/part/abort; completion, private object GET, moderator stream, and buyer-only download remain outstanding. No test product or object is retained.
+
+### Latest B2 test correction
+- Fixed the B2 multipart unit test: completion path now ends with object deletion and does not abort an already-completed upload; a separate test covers create → part → abort on an active upload.
+- Commit `b9df58fb69b08f1a3a755a4e0c0786d26f068487` on PR #3. CI run `47641706490`: 110/110 tests PASS, browser JavaScript syntax PASS, production build PASS. Targeted Termux B2 tests 6/6 PASS; Termux build and diff checks PASS.
+
+### Review findings
+- PR #2 review comment `6210199293`: an existing pending idempotency-key checkout can be returned before the `BSC_CHECKOUT_ENABLED` guard. Decide whether disabled mode must hide existing checkout details or whether read-only recovery is intended; add a regression test and align confirmation behavior.
+- PR #3 review comment `6210189473` identified a fake test aborting an already-completed multipart upload; corrected by commit `b9df58f`.
+
+### Safety and blockers
+- `BSC_CHECKOUT_ENABLED=false`. No Production deployment, remote Production migration, live payment, external refund, wallet transfer, withdrawal, or merge.
+- Malware/content inspection and abandoned multipart cleanup are still required before real seller uploads.
+- Full live B2 completion/GET/moderator/buyer-download integration remains BLOCKED until authenticated admin/member Preview sessions are available; user-controlled sign-in/consent is not automated.

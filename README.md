@@ -10,11 +10,11 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs); nécessite D1 Preview et la migration `0003`. Le stockage peut utiliser le binding R2 privé `MEDIA_BUCKET` ou l’adaptateur S3 privé Backblaze B2 via les secrets Preview documentés dans [BACKBLAZE_B2_SETUP.md](BACKBLAZE_B2_SETUP.md).
 - Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
-- Wallet MGA consultable en lecture seule via le ledger D1. La comptabilisation atomique des commissions et l'inversion comptable refund/chargeback sont présentes dans PR #2; PR #2 a passé 103/103 tests. PR #3 ajoute le stockage privé B2. Son dernier commit de code avant les actualisations documentaires `6c39b7104639de319b010d6110ad6a29c8dd8e13` a passé 109/109 tests, syntaxe navigateur et build (run #241). Ces résultats CI ne valident pas l'intégration Cloudflare/B2 en direct.
+- Wallet MGA consultable en lecture seule via le ledger D1. La comptabilisation atomique des commissions et l'inversion comptable refund/chargeback sont présentes dans PR #2; PR #2 a passé 103/103 tests. PR #3 ajoute le stockage privé B2. Son dernier commit vérifié `b9df58fb69b08f1a3a755a4e0c0786d26f068487` a passé 110/110 tests, syntaxe navigateur et build (run #396). Ces résultats CI ne valident pas le cycle Cloudflare/B2 réel complet.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Dernière validation CI (2026-12-04)** — PR #2, HEAD `2760e875d88604f5d1f30e21012bf7171b6d583a`: 103/103 tests PASS, syntaxe navigateur et build PASS (run [#175](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47036102594)). PR #3, dernier commit de code `6c39b7104639de319b010d6110ad6a29c8dd8e13`: 109/109 tests PASS, syntaxe navigateur et build PASS (run [#241](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47326290518)). Les deux PR restent ouvertes, PR #3 reste Draft. Ces résultats CI ne valident pas l'intégration Cloudflare/B2 en direct.
+**Dernière validation CI (2026-12-06)** — PR #2, HEAD `2760e875d88604f5d1f30e21012bf7171b6d583a`: 103/103 tests PASS, syntaxe navigateur et build PASS (run `47036102594`). PR #3, HEAD `b9df58fb69b08f1a3a755a4e0c0786d26f068487`: 110/110 tests PASS, syntaxe navigateur et build PASS (run `47641706490`). Les PR #2–#6 restent ouvertes et non fusionnées; #3–#6 sont Draft. Ces tests CI ne prouvent pas le cycle B2 réel complet ni l'état prêt pour Production.
 
 ## Lancer localement
 
@@ -30,7 +30,7 @@ Cloudflare Pages + Pages Functions + D1 + R2. Les services gratuits ont des limi
 
 ## Securite
 
-Ce projet n’est pas encore prêt pour la production: OAuth, D1 et R2 doivent être configurés dans Cloudflare; le mode catalogue de démonstration reste un fallback si Pages Functions/D1 est indisponible. Le catalogue est relié au devis BNB, à l'envoi BEP-20 après clic explicite dans le wallet et à la vérification on-chain. Le checkout et la confirmation restent refusés par défaut tant que BSC_CHECKOUT_ENABLED n'est pas exactement true. Aucune transaction réelle, migration distante ni publication Pages n'a été exécutée. Avant mise en production, configurer et tester les bindings, ajouter l’inspection antivirus/contenu, la protection anti-fraude, les adaptateurs prestataires et les tests de bout en bout. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
+Ce projet n’est pas encore prêt pour la production. Le Preview Cloudflare Pages est maintenant accessible via l'alias stable `https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev/`. Les vérifications du 2026-12-06 donnent HTTP 200 pour la page, `GET /api/products` et `GET /api/health`; ce dernier indique D1 configuré, stockage B2 configuré et paiements désactivés. Une lecture admin de média sans authentification retourne HTTP 401 avec `Cache-Control: no-store` et `X-Content-Type-Options: nosniff`. Ces contrôles ne prouvent pas encore le cycle réel B2 completion/GET/stream/download, ni la préparation Production. Le checkout BNB reste bloqué par défaut; aucune transaction réelle, migration distante de Production, payout ou publication Production n'a été effectuée. Avant toute ouverture des uploads vendeurs, ajouter et tester l'inspection antivirus/contenu, le nettoyage des multipart abandonnés et les contrôles anti-fraude. Ne jamais stocker les mots de passe en clair, les seed phrases ou les clés privées.
 
 ## Authentification et RBAC côté serveur — socle technique
 
@@ -106,3 +106,14 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - La base D1 Preview digital-learning-marketplace-preview est visible dans le Dashboard, mais son schéma n'est pas encore vérifié et aucune migration distante n'a été appliquée.
 - Le bucket B2 privé academie-numerique-private existe déjà, mais l'accès API est bloqué par l'état du compte et la vérification du téléphone. Aucune Application Key restreinte n'est active.
 - Pages Preview, bindings, Google OAuth runtime et tests E2E restent à terminer. Garder BSC_CHECKOUT_ENABLED absent/faux.
+
+
+## Infrastructure checkpoint — 2026-12-06 (supersedes the operational state above)
+
+- GitHub repository visibility: **private**. Verified `main` HEAD: `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
+- Cloudflare Pages stable Preview alias: `https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev/`. Root and public products API return HTTP 200. Health returns HTTP 200 and reports D1 configured, B2 configured (`storageProvider=b2`), payments disabled. Unauthenticated admin-media access returns HTTP 401 with `no-store` and `nosniff` headers.
+- This is configuration/liveness and access-control evidence only. A controlled earlier Preview check exercised multipart create/part/abort. Multipart completion, private object GET, moderator streaming, and buyer-only download have **not** yet been completed against live B2. No test product or object is retained.
+- PR #3 latest commit `b9df58fb69b08f1a3a755a4e0c0786d26f068487`; CI run `47641706490`: 110/110 tests PASS, browser syntax PASS, build PASS. Its B2 multipart test now separates successful completion/object deletion from aborting an active multipart upload.
+- PR #2 remains OPEN/Ready for review; PR #3–#6 remain OPEN/Draft. PR #4 CI `47488690703` and PR #6 CI `47640254248` succeeded. PR #5's automatic seller storage-fee/MGA wallet-debit policy remains unapproved; keep PR #5 and dependent PR #6 Draft.
+- Review item on PR #2: existing pending checkout retrieval currently precedes the BSC feature-flag guard. The intended disabled-mode recovery semantics and regression test still need resolution. Keep `BSC_CHECKOUT_ENABLED=false`.
+- No Production deployment, Production migration, live payment/refund, wallet movement, withdrawal, or merge was performed. Content inspection and abandoned-upload cleanup remain before real seller uploads.
