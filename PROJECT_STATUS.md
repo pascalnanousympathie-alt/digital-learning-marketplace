@@ -9,9 +9,9 @@
 - PR #4: OPEN/Draft, HEAD `e1306d5f459fe38e20ad308ac8d243c2cd992bf1`; migration 0008 remains stacked on PR #2.
 - PR #5: OPEN/Draft; seller storage fee policy and automatic MGA wallet debits remain unapproved. PR #6 depends on it and stays Draft.
 - PR #6: OPEN/Draft, HEAD `6cfb3fe6d6f924575c451fece76f69d7e6fa592e`.
-- PR #7: OPEN/Draft, latest HEAD `909479329d8eabf695c0805eac5c98d81514e32b`, based on PR #3. It includes the D1-backed admin bootstrap, buyer-media authorization-order hardening, Preview-only runtime bindings, and the private-media lifecycle design plan. No merge.
-- Current PR #7 Preview branch alias: `https://feat-admin-bootstrap-indepen.academie-numerique-preview.pages.dev/`; deployment `736289d3-b434-423c-8baf-df819cfe7748` (short host `736289d3`) completed successfully. Root, `/api/health`, `/api/products?limit=1&offset=0`, and `/api/config` return HTTP 200; health reports D1/B2 configured and payments disabled. Unauthenticated buyer-media request returns HTTP 401 with `no-store` and `nosniff`.
-- Latest CI for PR #7: push run #421 (`47652008586`) and PR run #422 (`47652014115`) SUCCESS; test, browser syntax and build steps all completed.
+- PR #7: OPEN/Draft, latest HEAD `1dfeaed508e6fdf7aa06a092e2fa02887510a133`, based on PR #3. It includes the D1-backed admin bootstrap, buyer-media authorization-order hardening, Preview-only runtime bindings, and the private-media lifecycle design plan. No merge.
+- Current PR #7 Preview branch alias: `https://feat-admin-bootstrap-indepen.academie-numerique-preview.pages.dev/`; deployment `61da1413-271d-4e35-899c-44655981b904` (short host `61da1413`) completed successfully. Root, `/api/health`, `/api/products?limit=1&offset=0`, and `/api/config` return HTTP 200; health reports D1/B2 configured and payments disabled. Unauthenticated buyer-media request returns HTTP 401 with `no-store` and `nosniff`.
+- Latest CI for PR #7: push run #425 (`47652806292`) and PR run #426 (`47652811305`) SUCCESS; test, browser syntax and build steps all completed.
 - Google OAuth was previously completed on the older stable Preview alias. A later attempt on deployment hash origin `https://06b1ef18.academie-numerique-preview.pages.dev` returned Google `origin_mismatch`; the new PR #7 alias has not yet been authorized/verified in Google Cloud OAuth settings. Do not automate account selection or consent.
 - Synthetic 695-byte PDF QA submission was rejected and never public; its B2 object remains private and has not been purged.
 - Buyer-positive download is unverified because no real paid purchase exists and checkout is disabled. Authenticated non-buyer 404 was verified on the immediately preceding PR #7 deployment; the latest header-only patch has local regression coverage, but its authenticated 404 response headers have not been rechecked live.
@@ -522,3 +522,15 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Added a server-side approval gate in functions/api/admin/moderation.js: every attached media item must have an audit_log record with resource_type media_asset, its exact media ID, and action media_content_inspected_clean. No media means no scan requirement; any uninspected media blocks product approval with HTTP 409 and no D1 moderation batch.
 - If the inspection audit query fails, moderation returns HTTP 503 with no-store/nosniff and performs no approval write. No public route can write a clean-inspection event. Since no scanner is integrated yet, products with files remain private/pending until a trusted internal scanner is implemented.
 - Tests added for missing clean-inspection attestation and inspection-query failure. This is a fail-closed publication gate, not antivirus scanning. Provider, durable scan-state migration and scanner integration remain outstanding.
+
+
+## 2026-12-06 — latest PR #7 Preview and security gates
+
+- Branch feat/admin-bootstrap-independent HEAD 1dfeaed508e6fdf7aa06a092e2fa02887510a133; pushed to origin and worktree clean at checkpoint. PR #7 remains OPEN/Draft, base PR #3; no merge.
+- Termux full suite 123/123 PASS; targeted moderation tests 5/5 PASS; media-upload + B2 adapter tests 19/19 PASS; build, changed JS/test syntax and diff checks PASS.
+- GitHub Actions push #425 (47652806292) and PR #426 (47652811305): SUCCESS; all test, browser syntax and production build steps completed.
+- Preview deployment 61da1413-271d-4e35-899c-44655981b904 (commit 1dfeaed): all Cloudflare Pages stages SUCCESS. Root, health, catalogue and config endpoints HTTP 200; D1/B2 configured, payments disabled; unauthenticated buyer media HTTP 401 with no-store/nosniff.
+- Multipart completion cleanup no longer discards its D1 retry row unless remote abort and object deletion both succeed. B2 abort treats only NoSuchUpload 404 as idempotent success. Regression tests cover cleanup failure and unrelated NoSuchBucket 404.
+- Moderation approval is fail-closed: each media item needs a media_content_inspected_clean audit event; audit query failure returns 503. No scanner/provider is integrated, so products with media cannot be approved yet. This is a publication gate, not antivirus scanning.
+- The authenticated non-buyer 404 and D1 admin smoke test was performed on the previous Preview deployment; the current deployment has public smoke checks and local/CI coverage for the header changes. Positive buyer download remains unverified because no real paid purchase exists and checkout is disabled.
+- Rejected 695-byte QA object remains private in B2; no purge, stale multipart scheduler, last_activity_at migration, or production action was performed. Google OAuth origin for the current branch alias still needs verification in Google Cloud settings.
