@@ -46,8 +46,8 @@ Aucune tâche de purge n'a été créée et aucun objet B2 n'a été supprimé. 
 Le binding MEDIA_SCANNER doit être un Cloudflare Service Binding vers un service interne de confiance. Le contrat attendu est :
 - requête POST https://media-scanner.internal/scan avec le flux binaire du média;
 - en-têtes serveur Content-Type, X-Media-Id, X-Media-Size et X-Media-Product-Id;
-- réponse JSON de taille maximale 4 KiB contenant status (clean ou infected), scannerName, scannerVersion, signatureDatabaseVersion et sha256 (64 caractères hexadécimaux);
-- le scanner doit consommer le flux entier, calculer lui-même SHA-256, vérifier la taille reçue, utiliser une base de signatures active et renvoyer clean uniquement après inspection complète;
+- réponse JSON de taille maximale 4 KiB contenant status (clean ou infected), scannerName, scannerVersion, signatureDatabaseVersion, sha256 (64 caractères hexadécimaux) et bytesScanned (entier égal à la taille exacte de l'objet);
+- le scanner doit consommer le flux entier, calculer lui-même SHA-256 et renvoyer bytesScanned comme entier exactement égal à X-Media-Size; l'API refuse désormais tout résultat dont le nombre d'octets manque, n'est pas un entier sûr ou diffère de la taille privée D1. Le scanner doit utiliser une base de signatures active et renvoyer clean uniquement après inspection complète;
 - timeout, erreur, réponse incomplète ou scanner absent : état error/pending, jamais clean; le média reste privé;
 - les fichiers ne doivent pas être envoyés à un service public tiers sans revue de confidentialité, de quota et de coût.
 

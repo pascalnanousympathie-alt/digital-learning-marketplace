@@ -560,3 +560,10 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Cloudflare Pages Preview deployment `6c7bcd5a-ab40-424a-9166-a98f1d8da962` (`https://6c7bcd5a.academie-numerique-preview.pages.dev/`) serves commit `5e7b609`; all queued/initialize/clone/build/deploy stages SUCCESS. Smoke checks: `/`, `/api/health`, `/api/products?limit=1&offset=0`, `/api/config` HTTP 200; `/api/me` HTTP 401; unauthenticated cleanup and purge-process POSTs HTTP 401. Health reports D1 configured, `mediaScanner=not-configured`, payments disabled and B2 configured.
 - `MEDIA_SCANNER` remains unconfigured; inspection must continue to fail closed. No real antivirus scan, media approval, external media transfer, migration, Production deployment or billing activation was performed.
 - `PARALLEL_ORCHESTRATION_RUNBOOK.md` is absent from this repository/worktree; no substitute runbook was fabricated.
+
+## 2026-12-06 — scanner must attest the complete object size
+
+- L'API d'inspection exige maintenant bytesScanned sous forme d'entier sûr et strictement égal à media_assets.byte_size avant d'enregistrer clean ou infected. Une réponse absente, partielle, excédentaire ou de type incorrect passe à error, sans audit de succès.
+- bytesScanned est inclus dans les métadonnées d'audit et dans la réponse admin; aucun détail interne ni credential n'est ajouté.
+- Régression ajoutée pour 7, 9, 0, chaîne 8 et null contre un objet de 8 octets; tous doivent échouer fermés. Le résultat complet de 8 octets reste accepté.
+- Il s'agit d'un renforcement du contrat avec le futur service de confiance, pas d'un scanner réel. MEDIA_SCANNER reste absent et aucun fichier privé n'a été transmis à un service externe.

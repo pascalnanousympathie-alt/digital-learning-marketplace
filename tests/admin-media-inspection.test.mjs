@@ -30,7 +30,8 @@ function makeEnv({
   invalidScanner = false,
   scannerThrows = false,
   scannerResponsePayload = null,
-  scannerChunked = false
+  scannerChunked = false,
+  scannerBytesScanned = 8
 } = {}) {
   const state = {
     inspectionStatus: "pending",
@@ -107,7 +108,8 @@ function makeEnv({
             scannerName: "ClamAV",
             scannerVersion: "1.4.0",
             signatureDatabaseVersion: "2026-12-06",
-            sha256
+            sha256,
+            bytesScanned: scannerBytesScanned
           };
       const payload = scannerResponsePayload ?? JSON.stringify(result);
       if (scannerChunked) {
@@ -168,6 +170,7 @@ test("clean scanner result is durably recorded with scanner identity and audit",
   const body = await response.json();
   assert.equal(body.status, "clean");
   assert.equal(body.scanner, "ClamAV");
+  assert.equal(body.bytesScanned, 8);
   assert.equal(env.state.inspectionStatus, "clean");
   assert.deepEqual(env.state.audit, ["media_content_inspected_clean"]);
   assert.equal(env.state.attempts, 1);
@@ -180,6 +183,16 @@ test("infected scanner result is recorded but never treated as clean", async () 
   assert.equal((await response.json()).status, "infected");
   assert.equal(env.state.inspectionStatus, "infected");
   assert.deepEqual(env.state.audit, ["media_content_inspected_infected"]);
+}));
+
+test("scanner cannot attest a full scan unless its byte count exactly matches the private object", async () => withKeys(async () => {
+  for (const scannerBytesScanned of [7, 9, 0, "8", null]) {
+    const env = makeEnv({ scannerBytesScanned });
+    const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+    assert.equal(response.status, 503);
+    assert.equal(env.state.inspectionStatus, "error");
+    assert.deepEqual(env.state.audit, []);
+  }
 }));
 
 test("scanner failure and malformed results become error, never clean", async () => withKeys(async () => {
