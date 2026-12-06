@@ -724,3 +724,44 @@ Production remains intentionally disabled. No secrets or payment credentials wer
 - Added regression cases for missing/false `scanComplete` and missing/true `limitsExceeded`.
 - ClamAV adapter note: Cisco-Talos documents an internal 2 GiB `MaxFileSize` ceiling and a separate archive `MaxScanSize`. A future adapter must set `AlertExceedsMax yes` and map all exceeded limits, timeouts and incomplete scans to a non-clean error. Source: https://blog.clamav.net/2023/08/clamav-120-feature-version-and-111-102.html and https://github.com/Cisco-Talos/clamav/blob/main/docs/man/clamd.conf.5.in.
 - This is protocol hardening only. `MEDIA_SCANNER` is still not configured; no scanner is deployed and no private media has been transmitted externally.
+
+
+## 2026-12-06 — Post-PR #10/#11 operational checkpoint
+
+This checkpoint records the verified state after the README corrections in PR #10 and the D1 Preview migration clarification in PR #11. The PRs in this checkpoint are documentation-only; no runtime code or production resources were changed.
+
+### GitHub / CI
+- `main` at checkpoint: `b7c057f2ff34d45e798417013e464536b2084613` (merge of PR #11).
+- PRs #2, #3, #4, #7, #8, #9, #10 and #11 are MERGED. PR #5 (seller storage fees / automatic MGA wallet debit) and dependent PR #6 remain OPEN/Draft and unmerged because the seller billing policy is not approved.
+- PR #10 documentation commit `b1b4a684efbf2364dc17cec7713949418b29f741`, merge commit `cefd182b4526ffff198196990dce5c27eee48493`; PR CI run #483 SUCCESS.
+- PR #11 documentation commit `66cfb6c894a59e607479fec11451fcada2f7bee5`, merge commit `b7c057f2ff34d45e798417013e464536b2084613`; PR CI run #487 SUCCESS.
+- Latest main push CI run #488 (`47682069325`) SUCCESS: 157/157 tests; SQLite/financial invariants, browser syntax and build PASS.
+- PR #10 and #11 changed documentation only. No source behavior, D1 schema, secret, B2 object, checkout flag, or Production setting was modified.
+
+### Cloudflare Pages / Worker Build
+- Pages project `academie-numerique-preview` remains connected to the private GitHub repository. Preview deployments enabled; `production_deployments_enabled=false`.
+- Latest main record after PR #11: deployment `36370082-d5d0-4fef-bbf7-a77b3c08d335`, commit `b7c057f2ff34d45e798417013e464536b2084613`, environment `production`, `is_skipped=true`, reason `production_deployments_disabled`. This is a skipped record, not a Production deployment.
+- Duplicate Worker Build config for script tag `57f67ca341dd4f0ebd09d604a165bb3a`: GET returns HTTP 404 / no build configuration; trigger list is empty. The Worker script `digital-learning-marketplace` still exists and was not deleted. Pages Git integration remains separate and active.
+- Current Preview alias from PR #9: `https://feat-scanner-completeness-at.academie-numerique-preview.pages.dev/`, deployment `528d9c4e-e98c-4529-b399-6032adb0d718`, commit `7f7225514b7c834980dcd9e390ab02ace540d5f2`, all deployment stages SUCCESS.
+- Latest Preview smoke evidence: `/`, `/api/health`, `/api/products`, `/api/config` return HTTP 200; unauthenticated `/api/me` and `/api/admin/moderation` return HTTP 401.
+- Health reports D1 configured, storage configured via B2, `mediaScanner=not-configured`, and payments disabled. Presence of encrypted B2 secret bindings does not prove that the credentials authenticate or that the full B2 lifecycle works.
+
+### D1 Preview — read-only audit
+- Database `digital-learning-marketplace-preview`, UUID `8ff2703d-da67-41ff-8b3d-a933c74fe809`: 24 tables; migration records `0001` through `0011`.
+- Important exception: `0009_seller_storage_billing.sql` exists in Preview from the unmerged PR #5 branch. It is not in main and remains unapproved. Do not apply it to Production or copy the Preview migration history blindly.
+- Role counts: 1 `admin`, 1 `member`. Product counts: 1 rejected product. Media counts: 1 rejected media asset. Inspection records: 0. Purchases: 0. Wallet transactions: 0.
+- SELECT/PRAGMA audit queries returned `changed_db=false` and `rows_written=0`; no D1 rows were changed during this audit.
+- PR #11 clarified that migrations 0003 and 0005–0007 are applied to Preview only; none of these observations authorize applying migrations to Production.
+
+### Remaining blockers / safety
+- `MEDIA_SCANNER` binding is absent. The server requires complete-object scanner attestation (`scanComplete=true`, `limitsExceeded=false`, exact `bytesScanned`, SHA-256 and scanner/signature versions). The gate remains fail-closed; media-bearing proposals cannot be approved or published.
+- No free, private, reliable scanner host covering the accepted file types and full size envelope has been established under the Android-only / no-paid-plan / no-third-party-private-media constraints. No private media was sent to an external scanner.
+- Google sign-in has not been reverified on the latest Preview origin. The Preview `/api/config` endpoint returns the public Web Client ID, but this is not proof of a successful login/consent flow.
+- No genuine paid purchase exists in Preview, so buyer-positive download remains unverified. Checkout remains disabled (`BSC_CHECKOUT_ENABLED=false`); no live payment, refund transfer, wallet movement, withdrawal, seller billing, or Production migration/deployment occurred.
+- PR #5/#6 remain Draft; do not merge or activate automatic seller wallet debits / commission diversion without explicit policy approval.
+- Next safe work: establish a trusted private scanner host or explicitly approved private scanning service; then revalidate authenticated Preview upload→scan→moderation→buyer download and a sandbox purchase lifecycle. Keep Production and live settlement disabled.
+
+### Local workspace note
+- Canonical Termux worktree `~/learning-marketplace-admin-bootstrap` was last verified clean on branch `feat/admin-bootstrap-independent`, HEAD `b89cac2c9c2e433f5422d8029fdcb7c6b2f83ffb`; it is not main.
+- A separate worktree `~/learning-marketplace-main-20261206` was created from main for README review. It has an uncommitted duplicate README edit on branch `docs/update-readme-operational-state-20261206`; do not reset/clean it. The corresponding documentation content is already safely committed and merged via PR #10/#11.
+- Subsequent Desktop Commander remote terminal calls timed out even though the Pascal device remained listed Online; noVNC or the device agent was not restarted. Remote usage dashboard reported 25% monthly tool-call allowance remaining.
