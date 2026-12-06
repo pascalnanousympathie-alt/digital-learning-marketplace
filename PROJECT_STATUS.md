@@ -618,3 +618,13 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 
 ### État bloquant
 - Aucun moteur antivirus privé gratuit, vérifié, compatible avec tous les types et tailles acceptés n'a été démontré. Le binding MEDIA_SCANNER reste absent; le scan réel et l'achat payé réel restent BLOCKED.
+
+## 2026-12-06 — correction: Workers Builds auto-trigger remains BLOCKED
+
+- La modification du trigger historique 6190df92-c730-4a49-a80e-65476e7e1abe n'a pas neutralisé durablement les Builds : le push du commit c46242e a généré automatiquement un nouveau trigger e6cc77a7-0866-445d-b075-ddbc47be7fc0 sur la branche feat/admin-bootstrap-independent.
+- Le nouveau Workers Build 099439ed-7339-45e3-9011-07219a2a0421 a exécuté npm run build avec succès, puis a échoué sur npx wrangler preview : le fichier wrangler.toml n'a pas de bloc [previews]. Aucun Worker n'a été publié.
+- GET du build config b6b9a53667cb4eda92497ea536fe0c09 : git_repository.branch=feat/admin-bootstrap-independent, auto_build_enabled=true, previews_enabled=false, deploy_command=npx wrangler preview. Le Worker script déployé affiché par l'API est séparé (tag 57f67ca...), sans routes/domaines/bindings.
+- PATCH du build config b6... visant à basculer sa branche vers __pages_only_disabled__ a répondu HTTP 500 (Cloudflare Ray ID a65c80d5f94e4162-BOM); GET confirme que la configuration n'a pas changé. PATCH du trigger auto-créé e6cc... a également répondu HTTP 500 (Ray ID a65c7c8c99c8002d-BOM et a65c7cf6993bbd55-BOM); aucun changement de ce trigger n'est confirmé.
+- Le trigger historique 6190... reste limité à __pages_only_disabled__, mais le nouveau trigger prouve que l'auto-build du config b6... continue. Le précédent intitulé « trigger neutralisé » décrit uniquement l'ancien trigger et ne signifie pas que le système entier est désactivé.
+- BLOCKED : empêcher durablement les builds Worker requiert une modification ou suppression du build config/raccordement GitHub du Worker dupliqué. Cette opération est une modification/destruction d'intégration Cloudflare hors Pages; ne pas supprimer ni déconnecter sans autorisation explicite. Pages reste fonctionnel et indépendant.
+- Les runs GitHub #455/#456 sur c46242e sont SUCCESS; le Pages Preview d9a8c146 est SUCCESS; les endpoints restent HTTP 200/401 selon authentification; Production deployments = 0.
