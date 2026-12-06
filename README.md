@@ -14,7 +14,7 @@ Marketplace de formations numériques avec un environnement Cloudflare Pages Pre
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Dernière validation CI confirmée (2026-12-06, avant le nouvel incrément d'éligibilité)** — PR #6, HEAD `7e76b95bc32db24e0f2a14dff3f196acaa935714`: 129/129 tests PASS, migrations/contraintes financières PASS, syntaxe JavaScript PASS, build PASS. Run [#375](https://github.com/pascalnanousympathie-alt/actions/runs/47632884740). Pages Preview et D1 sont configurés; les tests de connexion et de stockage réels en navigateur restent à compléter.
+**Dernière validation CI confirmée (2026-12-06)** — PR #6, HEAD `fcd9de124c6af9bf7c4cdd94429054c5a47635e8`: 132/132 tests PASS, migrations/contraintes financières PASS, syntaxe JavaScript PASS, build PASS. Run [#377](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47633781723). La Preview est déployée à [c6f5d68b](https://c6f5d68b.academie-numerique-preview.pages.dev); les tests de connexion Google et d'upload réel restent à compléter.
 
 ## Lancer localement
 

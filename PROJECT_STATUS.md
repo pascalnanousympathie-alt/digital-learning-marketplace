@@ -10,7 +10,8 @@
 - D1 Preview database `digital-learning-marketplace-preview` (UUID `8ff2703d-da67-41ff-8b3d-a933c74fe809`) has migrations `0001` through `0009` applied in order. A fresh `PRAGMA foreign_key_check` returned no violations.
 - Current D1 counts at the last read-only inspection: 1 admin and 1 member, both with linked Google subjects; 0 products, 0 media assets, 0 seller storage accounts, and 0 seller storage invoices.
 - Public Preview routes `/api/health`, `/api/config`, and `/api/products` returned HTTP 200. Protected `/api/me` and `/api/admin/moderation` returned HTTP 401 without a bearer token, as expected.
-- Last verified CI before the current eligibility/UI increment: run #375 / ID `47632884740`, 129/129 Node tests PASS, SQLite financial and storage invariants PASS, browser JS syntax PASS, build PASS.
+- Latest verified branch CI: run #377 / ID `47633781723` on commit `fcd9de124c6af9bf7c4cdd94429054c5a47635e8`, 132/132 Node tests PASS, SQLite financial and storage invariants PASS, browser JS syntax PASS, build PASS.
+- Latest successful Pages Preview deployment for that commit: `https://c6f5d68b.academie-numerique-preview.pages.dev`.
 - BNB checkout remains fail-closed: `BSC_CHECKOUT_ENABLED=false`. No live payment, wallet transfer, external refund, Production deployment, or merge has been performed.
 - Repository mutations in this work session are through GitHub API commits. No local repository worktree was found during the Termux inspection; do not claim local `git status` or branch cleanliness.
 
