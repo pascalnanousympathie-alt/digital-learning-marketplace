@@ -103,3 +103,13 @@ Ne jamais déduire l'abandon de `created_at` seul.
 - Relecture après application : migration 0010 présente comme id 10; toutes les colonnes/index/table/trigger attendus existent; aucune ligne `media_inspections` n'a été créée; aucune ligne média/upload n'a été supprimée ou modifiée par un nettoyage.
 - Tests SQLite frais 0001–0010 PASS; la transition vers `clean` sans identité/version/signature DB/SHA-256/timestamp est rejetée, et un résultat complet est accepté.
 - Production n'a pas été touchée. Le service MEDIA_SCANNER reste absent; aucune analyse antivirus réelle n'a été exécutée.
+
+
+## 2026-12-06 — purge admin contrôlée ajoutée (non exécutée)
+
+- Migration `0011_rejected_media_purge_jobs.sql`: `media_assets.purged_at`, table de tâches immuables, leases/retry, index et triggers anti-modification/suppression des demandes.
+- `POST /api/admin/media/:id/purge` exige admin D1, confirmation explicite et motif; média ET produit doivent être rejetés, aucun achat `paid` ne doit exister. La demande crée une tâche durable/audit et ne supprime rien.
+- `POST /api/admin/media/purge/process` traite au plus 10 tâches, revalide l'éligibilité, exécute un DELETE privé B2 idempotent seulement pour `NoSuchKey`/`NotFound`, puis marque `purged_at` et la tâche `deleted` dans D1 avec audit. Les erreurs restent retryables; les références non éligibles passent en `orphan_review`.
+- B2 DELETE 404 n'est plus traité indistinctement : `NoSuchBucket` reste une erreur, seule l'absence de l'objet est idempotente.
+- Tests ciblés: purge request 4/4, purge processor 5/5, B2 storage 8/8 PASS. Migration 0011 testée en SQLite après 0001–0010.
+- Migration 0011 appliquée et relue uniquement dans D1 Preview le 2026-12-06; 11 migrations enregistrées, `purged_at`, table/index/triggers présents, 0 purge job. Aucun objet réel n'a été supprimé. Le PDF QA rejeté reste privé.

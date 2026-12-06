@@ -120,6 +120,18 @@ test("B2 object lookup maps S3 404 to a missing private object", async () => {
   assert.equal(await storage.get(objectKey), null);
 });
 
+test("B2 object deletion is idempotent only for a missing object, not a missing bucket", async () => {
+  const missingObject = createBackblazeB2Storage(config, async (_url, init) => {
+    assert.equal(init.method, "DELETE");
+    return response("<Error><Code>NoSuchKey</Code></Error>", 404);
+  });
+  await missingObject.delete(objectKey);
+
+  const missingBucket = createBackblazeB2Storage(config, async () =>
+    response("<Error><Code>NoSuchBucket</Code></Error>", 404));
+  await assert.rejects(missingBucket.delete(objectKey), /could not confirm private object deletion/i);
+});
+
 test("B2 adapter rejects unsafe endpoints and incomplete configuration", () => {
   assert.throws(() => createBackblazeB2Storage({ ...config, B2_S3_ENDPOINT: "http://s3.us-west-004.backblazeb2.com" }));
   assert.throws(() => createBackblazeB2Storage({ ...config, B2_S3_ENDPOINT: "https://example.com" }));
