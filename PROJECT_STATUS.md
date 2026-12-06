@@ -765,3 +765,40 @@ This checkpoint records the verified state after the README corrections in PR #1
 - Canonical Termux worktree `~/learning-marketplace-admin-bootstrap` was last verified clean on branch `feat/admin-bootstrap-independent`, HEAD `b89cac2c9c2e433f5422d8029fdcb7c6b2f83ffb`; it is not main.
 - A separate worktree `~/learning-marketplace-main-20261206` was created from main for README review. It has an uncommitted duplicate README edit on branch `docs/update-readme-operational-state-20261206`; do not reset/clean it. The corresponding documentation content is already safely committed and merged via PR #10/#11.
 - Subsequent Desktop Commander remote terminal calls timed out even though the Pascal device remained listed Online; noVNC or the device agent was not restarted. Remote usage dashboard reported 25% monthly tool-call allowance remaining.
+
+
+## 2026-12-06 — Post-PR #12 live Preview verification
+
+This checkpoint supersedes older Preview deployment URLs and records a fresh read-only browser/API verification after PR #12.
+
+### Git / CI
+- Current `main` HEAD at this checkpoint: `6d3d65bcb20e0f8f9598aebca3b2a83a92f3cec5` (PR #12 merge).
+- GitHub Actions run #492 for this exact `main` commit: SUCCESS.
+- Test suite: 157/157; build, browser JavaScript syntax, SQLite migration and financial invariant checks PASS.
+- Open PR #5 and PR #6 remain Draft/unmerged. PR #5 contains the seller storage-fee policy and automatic MGA wallet debit; PR #6 is stacked on PR #5 and also contains those changes. Do not merge either while that policy remains unapproved. The independent admin bootstrap already exists in merged PR #7.
+
+### Latest Pages Preview
+- PR #12 Preview deployment ID: `17c6926a-bca4-4bc9-90d6-c1fe1c7552be`; URL: `https://17c6926a.academie-numerique-preview.pages.dev/`.
+- The deployment completed successfully. Opera Browser Connector opened the Preview and read its accessibility tree.
+- Live `GET /api/health` returned: `ok=true`, `database=configured`, `mediaScanner=not-configured`, `payments=disabled`, `storage=configured`, `storageProvider=b2`. The B2 status is configuration-shape only; no authenticated B2 read/write was performed.
+- Live `GET /api/config` returned the public Google GSI Client ID `630013260230-ltp99rltk31f8qe9ou2k7m7ql2ark7di.apps.googleusercontent.com`. This is a public client identifier, not a secret and not proof of successful OAuth sign-in.
+- Live `GET /api/products` returned `items=[]`; the existing QA product is rejected and therefore not public.
+- Unauthenticated `GET /api/me` and `GET /api/admin/moderation` returned the authentication-required error. No authenticated account or admin data was accessed.
+- The existing Opera Google Cloud Console tab is pointed at project `nanou-cyber-ai-preview` (Nanou Cyber Defense), not a verified Académie Numérique OAuth project. It was not used to edit credentials or grant consent. The correct Google Cloud project and authorized JavaScript origins for this marketplace Client ID remain unverified.
+- The current Preview UI displays Catalogue, Mon espace, Devenir vendeur, Modération and Google sign-in. No product is publicly listed.
+
+### Cloudflare / Production boundary
+- Pages project `academie-numerique-preview` remains connected to GitHub; Preview deployments are enabled.
+- Production deployments remain disabled. The main-branch deployment record is skipped with reason `production_deployments_disabled`; this is not a Production deployment.
+- Duplicate Worker Build configuration remains absent and its trigger list remains empty. The Worker script `digital-learning-marketplace` still exists; it was not deleted.
+- No Pages Production setting, Worker route, D1 Production database, B2 object, secret, payment flag or wallet state was changed in this verification.
+
+### Current blockers / next safe work
+1. Scanner: `MEDIA_SCANNER` is absent. The complete-scan attestation gate remains fail-closed; do not approve media without a trusted private scanner that meets the file-size envelope.
+2. OAuth: identify the correct Google Cloud project for the public Client ID, confirm the authorized Preview origin, and let the account owner perform any required login/consent. Do not reuse Nanou Cyber Defense credentials or consent.
+3. B2: configuration is present, but live authenticated multipart→object GET→delete has not been proven. A temporary private-object lifecycle test requires a safe authenticated admin session and explicit verification of cleanup.
+4. Buyer flow: Preview has zero purchases, and checkout remains disabled. Do not fabricate paid rows; use a real sandbox payment lifecycle only after the provider adapter is ready.
+5. Seller billing: PR #5/#6 remain blocked by the unapproved automatic storage-fee/MGA debit policy.
+6. Keep Production, live BSC checkout, payouts, withdrawals and seller billing disabled.
+
+No private media was transmitted to an external scanner. No database rows, objects, credentials or payment resources were modified during this Preview verification.
