@@ -514,3 +514,11 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Runtime recheck: root HTTP 200; `/api/health` HTTP 200 reports D1 configured, B2 configured (`storageProvider=b2`), payments disabled; `/api/products?limit=1&offset=0` HTTP 200; `/api/config` HTTP 200 with Google Client ID.
 - Unauthenticated buyer-media request returns HTTP 401 with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. The authenticated non-buyer 404 behavior has not yet been retested on this deployment because the Opera page is currently signed out; do not automate user OAuth consent. Positive buyer download remains unverified because no paid purchase exists and checkout remains disabled.
 - PR #7 remains OPEN/Draft, based on PR #3. No merge, Production deployment, migration, payment, wallet movement, or withdrawal was performed.
+
+## 2026-12-06 — Private media lifecycle plan saved
+
+- Added `PRIVATE_MEDIA_LIFECYCLE_PLAN.md` in commit `0ba379da7ff73864b5c02f9a7e72e31939fa47b0`. This is documentation only: no purge endpoint, scheduled cleanup, antivirus integration, migration, or object deletion was implemented or executed.
+- The plan records the observed multipart orphan risk, missing `last_activity_at`, missing durable cleanup retries, idempotent B2 DELETE requirement, rejected-media admin purge gates, fail-closed malware inspection, and the migration-number dependency conflict (`0008` on PR #4, `0009` on PR #5).
+- Preview deployment for that commit: `0081cac5-dc41-4933-b990-a78de36b76ef`, all stages SUCCESS. Root HTTP 200; health reports D1/B2 configured and payments disabled; catalogue and config APIs return HTTP 200; unauthenticated buyer-media returns HTTP 401 with `no-store`/`nosniff`.
+- CI remains verified on the code/config commit `c0a794d56fb51db4250bee4aa40bf941d77c1ec8`: push run #413 and PR run #414 SUCCESS. The later `0ba379d` commit only adds documentation.
+- Browser Connector was unavailable during navigation to the latest Preview. Do not automate OAuth consent; authenticated non-buyer 404 and positive buyer download remain unverified. No real paid purchase exists and BSC checkout remains disabled.
