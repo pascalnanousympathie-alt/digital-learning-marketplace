@@ -45,9 +45,9 @@ Ne jamais déduire l'abandon de `created_at` seul.
 ## 4. Inspection antivirus et contenu
 
 - Les signatures PDF/MP4/WebM actuelles valident seulement le format déclaré; elles ne constituent pas une analyse antivirus.
-- Garder tout upload en stockage privé/quarantaine et `pending`.
-- Ajouter un état d'inspection distinct (`pending`, `clean`, `infected`, `error`) et interdire l'approbation/publication tant que le résultat n'est pas `clean`.
-- En cas d'indisponibilité ou de timeout du scanner, échouer en mode fermé : conserver privé et non publiable, sans considérer le fichier comme propre.
+- Une barrière fail-closed est maintenant ajoutée à l'endpoint de modération : toute approbation est bloquée si un média du produit ne possède pas un événement d'audit `media_content_inspected_clean`; l'indisponibilité de la requête d'audit retourne également 503 et n'écrit aucune décision.
+- Aucun scanner n'est encore connecté et aucun endpoint public ne peut créer cet événement. En conséquence, les produits avec médias ne peuvent pas être approuvés tant qu'un scanner interne fiable n'a pas enregistré un résultat propre; les médias restent privés et `pending`.
+- La prochaine étape est un état d'inspection durable distinct (`pending`, `clean`, `infected`, `error`) et un scanner/quarantaine qui émet l'événement uniquement après inspection complète. En cas d'indisponibilité ou de timeout, conserver privé et non publiable.
 - Ne pas promettre un scanner gratuit ni activer un fournisseur avant validation des quotas, limites de taille, confidentialité et coût.
 
 ## 5. Migration et dépendances Git
@@ -78,3 +78,10 @@ Ne jamais déduire l'abandon de `created_at` seul.
 - B2 abort now treats only the S3 `NoSuchUpload` 404 code as an already-aborted upload; other 404 codes remain errors. Tests cover both cases.
 - Added a regression test where completion fails and object deletion fails; the upload row remains available for later reconciliation. Existing success path still aborts/deletes and removes the D1 row.
 - Targeted tests: media-upload + B2 storage **19/19 PASS**. Full Termux suite: **121/121 PASS**, 0 failures. Build `Build OK`; changed JS/test syntax checks and `git diff --check` PASS. No migration, purge, scheduled cleanup, or malware scanner was activated.
+
+
+## 2026-12-06 — moderation approval fails closed without clean inspection
+
+- PR #7 moderation approval now checks every product media item for a server-side audit event `media_content_inspected_clean` before the D1 approval batch. If any media lacks that event, the API returns HTTP 409 and does not write the moderation batch. If the audit query fails, it returns HTTP 503 and fails closed.
+- No public endpoint can create the clean-inspection event, and no malware scanner is integrated yet. Therefore products with media intentionally remain pending/private until a trusted internal scanner is implemented; products without media can still follow the normal admin approval flow.
+- Added regression tests for uninspected media and inspection-audit database failure. The scanner itself, durable scan-state schema and provider integration remain outstanding; this gate does not claim to scan files.

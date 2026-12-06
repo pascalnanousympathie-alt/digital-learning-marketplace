@@ -515,3 +515,10 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - That authenticated 404 response exposed a separate response-header omission: Cache-Control: no-store was present but X-Content-Type-Options: nosniff was absent on authenticated buyer-route error responses. Added a shared errorResponse() helper to apply both headers to all buyer-media error paths and added regression assertions for 400/404 responses.
 - Termux full suite after this patch: 119/119 PASS, 0 failures; purchased-library targeted tests 7/7 PASS; npm run build Build OK; route/test syntax and git diff --check PASS. Latest patch is awaiting commit, GitHub Actions and Preview deployment verification.
 - The current Preview branch alias differs from the older OAuth-authorized alias. A Google OAuth attempt on a deployment-hash origin previously returned origin_mismatch; do not automate account choice or consent. The authenticated runtime test used the existing admin session on the previously authorized origin and sent its bearer token to the current Preview host without printing the token.
+
+
+## 2026-12-06 — fail-closed moderation inspection gate
+
+- Added a server-side approval gate in functions/api/admin/moderation.js: every attached media item must have an audit_log record with resource_type media_asset, its exact media ID, and action media_content_inspected_clean. No media means no scan requirement; any uninspected media blocks product approval with HTTP 409 and no D1 moderation batch.
+- If the inspection audit query fails, moderation returns HTTP 503 with no-store/nosniff and performs no approval write. No public route can write a clean-inspection event. Since no scanner is integrated yet, products with files remain private/pending until a trusted internal scanner is implemented.
+- Tests added for missing clean-inspection attestation and inspection-query failure. This is a fail-closed publication gate, not antivirus scanning. Provider, durable scan-state migration and scanner integration remain outstanding.

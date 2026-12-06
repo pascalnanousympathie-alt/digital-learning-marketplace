@@ -109,6 +109,36 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ error: "Un motif de refus (5 à 1000 caractères) est requis." }, { status: 400 });
   }
 
+  if (decision === "approved") {
+    let uninspectedMedia;
+    try {
+      uninspectedMedia = await env.DB.prepare(`
+        SELECT m.id
+        FROM media_assets m
+        WHERE m.product_id = ?
+          AND NOT EXISTS (
+            SELECT 1
+            FROM audit_log a
+            WHERE a.resource_type = 'media_asset'
+              AND a.resource_id = m.id
+              AND a.action = 'media_content_inspected_clean'
+          )
+        LIMIT 1
+      `).bind(productId).first();
+    } catch {
+      return Response.json({ error: "Vérification de sécurité des fichiers indisponible." }, {
+        status: 503,
+        headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+      });
+    }
+    if (uninspectedMedia) {
+      return Response.json({ error: "Approbation bloquée : chaque fichier doit d'abord réussir l'inspection de sécurité." }, {
+        status: 409,
+        headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+      });
+    }
+  }
+
   const reviewedAt = new Date().toISOString();
   const eventId = crypto.randomUUID();
   const storedReason = reason || null;

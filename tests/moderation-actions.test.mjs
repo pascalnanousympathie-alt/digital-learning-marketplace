@@ -25,7 +25,7 @@ function makeToken() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 
-function makeDb(role = "moderator", eventChanges = 1) {
+function makeDb(role = "moderator", eventChanges = 1, hasUninspectedMedia = true, failInspectionQuery = false) {
   const batches = [];
   return {
     batches,
@@ -35,7 +35,13 @@ function makeDb(role = "moderator", eventChanges = 1) {
           return {
             sql,
             run: async () => ({ meta: { changes: 1 } }),
-            first: async () => ({ id: "reviewer-1", displayName: "Moderator", role, kycStatus: "not_started" })
+            first: async () => {
+              if (sql.includes("media_content_inspected_clean")) {
+                if (failInspectionQuery) throw new Error("Simulated inspection audit query failure");
+                return hasUninspectedMedia ? { id: "media-123" } : null;
+              }
+              return { id: "reviewer-1", displayName: "Moderator", role, kycStatus: "not_started" };
+            }
           };
         }
       };
@@ -76,7 +82,7 @@ function makeRequest(decision, reason = "") {
 
 test("moderator decision updates product and media in an atomic D1 batch", async () => {
   await withGoogleKeys(async () => {
-    const DB = makeDb("moderator", 1);
+    const DB = makeDb("moderator", 1, false);
     const response = await onRequestPost({
       request: makeRequest("approved"),
       env: { DB, GOOGLE_CLIENT_ID: clientId }
@@ -88,6 +94,35 @@ test("moderator decision updates product and media in an atomic D1 batch", async
     assert.match(DB.batches[0][0].sql, /UPDATE products/);
     assert.match(DB.batches[0][1].sql, /UPDATE media_assets/);
     assert.match(DB.batches[0][2].sql, /INSERT INTO moderation_events/);
+  });
+});
+
+test("moderator cannot approve media until every file has a clean inspection audit", async () => {
+  await withGoogleKeys(async () => {
+    const DB = makeDb("moderator", 1, true);
+    const response = await onRequestPost({
+      request: makeRequest("approved"),
+      env: { DB, GOOGLE_CLIENT_ID: clientId }
+    });
+    assert.equal(response.status, 409);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.match((await response.json()).error, /inspection de sécurité/i);
+    assert.equal(DB.batches.length, 0);
+  });
+});
+
+test("approval fails closed when the inspection audit cannot be checked", async () => {
+  await withGoogleKeys(async () => {
+    const DB = makeDb("admin", 1, false, true);
+    const response = await onRequestPost({
+      request: makeRequest("approved"),
+      env: { DB, GOOGLE_CLIENT_ID: clientId }
+    });
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(DB.batches.length, 0);
   });
 });
 
@@ -105,7 +140,7 @@ test("moderator cannot reject a product without a reason", async () => {
 
 test("a stale moderation decision is reported as a conflict", async () => {
   await withGoogleKeys(async () => {
-    const DB = makeDb("admin", 0);
+    const DB = makeDb("admin", 0, false);
     const response = await onRequestPost({
       request: makeRequest("approved"),
       env: { DB, GOOGLE_CLIENT_ID: clientId }
