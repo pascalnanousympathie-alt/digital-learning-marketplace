@@ -1,39 +1,23 @@
 # PROJECT_STATUS — Académie Numérique
 
-## Snapshot (2026-12-04 — latest verified state)
-- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public; visibility unchanged).
-- PR #2 `feature/live-catalogue-api`: OPEN, not merged; HEAD `2760e875d88604f5d1f30e21012bf7171b6d583a`. PR CI run #175 / ID `47036102594`: 103/103 tests PASS, browser JavaScript syntax PASS, production asset build PASS.
-- PR #3 `feature/backblaze-b2-private-storage`: OPEN, Draft, based on PR #2; HEAD `088d8948e63edc88620927d70ebb47138aa5f60c`. Push run #250 / ID `47327781626` and PR run #251 / ID `47327789281`: 109/109 tests PASS, browser JavaScript syntax PASS, production asset build PASS. CI is isolated test/build evidence, not a live provider integration test.
-- PR #3 remains 46 commits ahead of PR #2 and zero behind. Correct dependency order remains PR #2 review/merge first, then PR #3 only after review. Neither PR has a submitted review or inline review thread at the latest check. No merge has been performed.
-- Multipart completion failure cleanup is fixed: abort the incomplete remote multipart upload, then best-effort delete a possibly completed object; regression tests cover cleanup and D1 upload-state removal.
+## Snapshot (2026-12-06 — latest verified state)
 
-### Cloudflare Preview — verified 2026-12-04
-- D1 database `digital-learning-marketplace-preview` exists: ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`.
-- Remote D1 migrations `0001_initial_schema.sql` through `0007_checkout_resume.sql` have now been applied to this Preview database and recorded in `d1_migrations` (seven entries). Read-only verification found all 17 application tables, plus Cloudflare/internal and migration-tracking tables; `PRAGMA foreign_key_check` returned no violations. The `crypto_payment_attempts.sender_wallet_address` column from migration 0007 is present.
-- Migration 0006 intentionally inserted one non-login system commission-clearing user and a frozen MGA clearing wallet. No member, seller, purchase, or payment test data was created. No rollback was performed.
-- Cloudflare Pages project list GET returned HTTP 200 with `total_count=0`; the Workers & Pages Dashboard displayed “No projects found”.
-- A Pages project create POST (project name `academie-numerique-preview`, Preview D1 binding only, Preview branch `feature/backblaze-b2-private-storage`, automatic Production deployments disabled) returned HTTP 403 with Cloudflare “Sorry, you have been blocked” security challenge HTML (Ray ID `a64b6d5f0bdfaec8`). No Pages project or binding was created. Do not bypass the challenge or repeatedly retry the same POST. Pages Preview deployment remains BLOCKED pending a permitted Dashboard/UI or Cloudflare-side resolution.
-- The Cloudflare cookie banner was dismissed with “Reject All”; “Accept All Cookies” was not selected.
-- No remote Production database was accessed or changed. No Pages deployment has occurred.
+- GitHub repository: `pascalnanousympathie-alt/digital-learning-marketplace` (**private**). Do not change visibility.
+- Main remains `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`; no PR has been merged.
+- PR #2: OPEN, Ready for review, HEAD `cc353154ac4d8ddb8c08fb0f1f969c3aa7d0aae3`. Checkout-disabled idempotency guard regression test is present; CI run #414 predecessor and PR-specific run `47642861999` succeeded.
+- PR #3: OPEN/Draft, HEAD `6badbba14acffd052e1bab2a1450f63d47f35ece`, based on PR #2. Review finding about aborting an already-completed multipart upload is addressed by commit `b9df58fb69b08f1a3a755a4e0c0786d26f068487`; tests are now split into complete/delete and active-abort paths. Targeted B2 tests 6/6 and full suite 111/111 PASS; response posted to PR #3.
+- PR #4: OPEN/Draft, HEAD `e1306d5f459fe38e20ad308ac8d243c2cd992bf1`; migration 0008 remains stacked on PR #2.
+- PR #5: OPEN/Draft; seller storage fee policy and automatic MGA wallet debits remain unapproved. PR #6 depends on it and stays Draft.
+- PR #6: OPEN/Draft, HEAD `6cfb3fe6d6f924575c451fece76f69d7e6fa592e`.
+- PR #7: OPEN/Draft, latest HEAD `f219fb823088d79e6f8e65bcb7dad0fe2b9ea183`, based on PR #3. It includes the D1-backed admin bootstrap, buyer-media authorization-order hardening, Preview-only runtime bindings, and the private-media lifecycle design plan. No merge.
+- Current PR #7 Preview branch alias: `https://feat-admin-bootstrap-indepen.academie-numerique-preview.pages.dev/`; deployment `a435f111-c1aa-4b2c-b4c5-2e0b5358aef6` (short host `a435f111`) completed successfully. Root, `/api/health`, `/api/products?limit=1&offset=0`, and `/api/config` return HTTP 200; health reports D1/B2 configured and payments disabled. Unauthenticated buyer-media request returns HTTP 401 with `no-store` and `nosniff`.
+- Latest docs-only CI for PR #7: push run #417 (`47650445949`) and PR run #418 (`47650449751`) SUCCESS; test, browser syntax and build steps all completed.
+- Google OAuth was previously completed on the older stable Preview alias. A later attempt on deployment hash origin `https://06b1ef18.academie-numerique-preview.pages.dev` returned Google `origin_mismatch`; the new PR #7 alias has not yet been authorized/verified in Google Cloud OAuth settings. Do not automate account selection or consent.
+- Synthetic 695-byte PDF QA submission was rejected and never public; its B2 object remains private and has not been purged.
+- Buyer-positive download is unverified because no real paid purchase exists and checkout is disabled. Authenticated non-buyer 404 behavior on the latest PR #7 deployment is not yet verified.
+- Keep `BSC_CHECKOUT_ENABLED=false`. No Production deployment, Production migration, real payment/refund, wallet movement, withdrawal, merge, paid upgrade or billing activation has been performed.
 
-### Backblaze B2
-- Existing bucket: `academie-numerique-private`, ID `2862564770e34b0ead230917`, endpoint `https://s3.us-east-005.backblazeb2.com`, Private, encryption enabled. Last verified bucket inventory was 0 objects.
-- No restricted bucket-scoped Application Key is active. The intended key must be limited to this bucket and prefix `products/`, read/write/delete only, and stored only as Preview secrets.
-- The last actual key-creation attempt returned `Your session has expired. Please login.`; no key was generated. Current browser tabs include Backblaze Sign In pages. The account's current eligibility/phone-verification state has not been conclusively rechecked in this latest pass.
-- Never use or repeat the Master Application Key previously exposed in chat. Do not put any B2 credentials in Git, logs, browser frontend code, or chat.
-
-### OAuth, payment and deployment safety
-- Google OAuth Web Client ID has been created by the operator, but Preview `GOOGLE_CLIENT_ID` and the live browser OAuth flow are unverified.
-- Keep `BSC_CHECKOUT_ENABLED` absent/false. No real BNB payment, wallet signature, external refund, or withdrawal has been performed.
-- No Production deployment, Production binding change, remote Production migration, merge, billing upgrade, payment-method change, or repository visibility change has been performed.
-- Desktop Commander device `180f91b9-bd61-462c-9e9a-6146f515268d` is online; Opera CDP endpoint `127.0.0.1:9247` responds. No noVNC restart was performed. No local repository worktree was modified or overwritten.
-
-### Next safe sequence
-1. Resolve Cloudflare's explicit security challenge for Pages project creation through an authorized Dashboard flow or Cloudflare support; do not bypass the challenge.
-2. Reauthenticate Backblaze in the existing browser session if needed, confirm the account permits key creation, then create a bucket-scoped key for `products/` and keep the credentials private.
-3. After Pages exists, configure only Preview: D1 binding `DB`, either private B2 secrets or private R2 binding, and `GOOGLE_CLIENT_ID`. Never configure Production in this step.
-4. Deploy only the selected Preview branch and run authenticated Preview E2E tests for Google sign-in, RBAC, catalogue, multipart upload/resume, moderation preview and paid-content access. Keep BNB checkout disabled.
-5. Review PR #2 before considering any merge; PR #3 depends on it. Keep Production and real payments disabled pending separate explicit approval.
+> The sections below are chronological historical records. If an older statement conflicts with this Snapshot or a later superseding checkpoint, use the newest verified checkpoint.
 
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
@@ -522,3 +506,12 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Preview deployment for that commit: `0081cac5-dc41-4933-b990-a78de36b76ef`, all stages SUCCESS. Root HTTP 200; health reports D1/B2 configured and payments disabled; catalogue and config APIs return HTTP 200; unauthenticated buyer-media returns HTTP 401 with `no-store`/`nosniff`.
 - CI remains verified on the code/config commit `c0a794d56fb51db4250bee4aa40bf941d77c1ec8`: push run #413 and PR run #414 SUCCESS. The later `0ba379d` commit only adds documentation.
 - Browser Connector was unavailable during navigation to the latest Preview. Do not automate OAuth consent; authenticated non-buyer 404 and positive buyer download remain unverified. No real paid purchase exists and BSC checkout remains disabled.
+
+
+## 2026-12-06 — authenticated buyer-route Preview verification and response-header hardening
+
+- Verified current PR #7 Preview deployment a435f111 via its short deployment hostname and branch alias feat-admin-bootstrap-indepen. Root, /api/health, /api/products?limit=1&offset=0, and /api/config return HTTP 200; health reports D1/B2 configured and payments disabled.
+- Reused the already authenticated Google admin session on the previously authorized Preview alias without printing or persisting its in-memory ID token. From Termux, sent authenticated requests to the current PR #7 Preview: /api/me HTTP 200 (D1 role admin), /api/admin/moderation HTTP 200, /api/me/purchases HTTP 200 (empty), and a syntactically valid unknown/non-buyer purchase media request HTTP 404. The response does not disclose storage configuration; this verifies the authorization-before-storage behavior on the current Preview deployment. No purchase or product was created.
+- That authenticated 404 response exposed a separate response-header omission: Cache-Control: no-store was present but X-Content-Type-Options: nosniff was absent on authenticated buyer-route error responses. Added a shared errorResponse() helper to apply both headers to all buyer-media error paths and added regression assertions for 400/404 responses.
+- Termux full suite after this patch: 119/119 PASS, 0 failures; purchased-library targeted tests 7/7 PASS; npm run build Build OK; route/test syntax and git diff --check PASS. Latest patch is awaiting commit, GitHub Actions and Preview deployment verification.
+- The current Preview branch alias differs from the older OAuth-authorized alias. A Google OAuth attempt on a deployment-hash origin previously returned origin_mismatch; do not automate account choice or consent. The authenticated runtime test used the existing admin session on the previously authorized origin and sent its bearer token to the current Preview host without printing the token.

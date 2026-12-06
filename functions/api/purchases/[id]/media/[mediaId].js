@@ -4,6 +4,16 @@ import { getMediaBucket } from "../../../../_shared/b2-storage.js";
 const SAFE_TYPES = new Set(["application/pdf", "video/mp4", "video/webm"]);
 const UUID = /^[0-9a-f-]{36}$/i;
 
+function errorResponse(payload, status) {
+  return Response.json(payload, {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
+}
+
 export async function onRequestGet({ request, env, params }) {
   let user;
   try { user = await authenticateRequest(request, env); }
@@ -11,7 +21,7 @@ export async function onRequestGet({ request, env, params }) {
   const purchaseId = typeof params?.id === "string" ? params.id : "";
   const mediaId = typeof params?.mediaId === "string" ? params.mediaId : "";
   if (!UUID.test(purchaseId) || !UUID.test(mediaId)) {
-    return Response.json({ error: "Identifiant invalide." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+    return errorResponse({ error: "Identifiant invalide." }, 400);
   }
   try {
     const media = await env.DB.prepare(`
@@ -22,16 +32,16 @@ export async function onRequestGet({ request, env, params }) {
       WHERE p.id = ? AND p.buyer_user_id = ? AND p.status = 'paid'
       LIMIT 1
     `).bind(mediaId, purchaseId, user.id).first();
-    if (!media) return Response.json({ error: "Achat ou fichier introuvable, non payé ou non autorisé." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+    if (!media) return errorResponse({ error: "Achat ou fichier introuvable, non payé ou non autorisé." }, 404);
     const mediaBucket = getMediaBucket(env);
     if (!mediaBucket) {
-      return Response.json({ error: "Stockage privé non configuré." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+      return errorResponse({ error: "Stockage privé non configuré." }, 503);
     }
     if (!SAFE_TYPES.has(media.mimeType) || typeof media.objectKey !== "string" || !media.objectKey.startsWith("products/")) {
-      return Response.json({ error: "Type de fichier non autorisé." }, { status: 415, headers: { "Cache-Control": "no-store" } });
+      return errorResponse({ error: "Type de fichier non autorisé." }, 415);
     }
     const object = await mediaBucket.get(media.objectKey);
-    if (!object) return Response.json({ error: "Fichier indisponible." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+    if (!object) return errorResponse({ error: "Fichier indisponible." }, 404);
     const fallback = media.mimeType === "application/pdf" ? "document.pdf" : media.mimeType === "video/mp4" ? "video.mp4" : "video.webm";
     const filename = String(media.filename || fallback).replace(/[\\"\r\n]/g, "_").slice(0, 160) || fallback;
     const disposition = new URL(request.url).searchParams.get("download") === "1" ? "attachment" : "inline";
@@ -48,6 +58,6 @@ export async function onRequestGet({ request, env, params }) {
     if (object.size !== undefined) headers.set("Content-Length", String(object.size));
     return new Response(object.body, { status: 200, headers });
   } catch {
-    return Response.json({ error: "Lecture sécurisée du contenu indisponible." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    return errorResponse({ error: "Lecture sécurisée du contenu indisponible." }, 503);
   }
 }
