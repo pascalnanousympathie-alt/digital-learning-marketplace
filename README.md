@@ -14,7 +14,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Dernière validation CI (2026-12-06)** — `main` HEAD `35ae91e5148dc4f3b7837d3598ceb9f04fd3b7c4`, GitHub Actions run #500: SUCCESS, 157/157 tests; migrations/financial invariants, browser JavaScript syntax et build PASS. PR #2, #3, #4, #7, #8, #9, #10, #11, #12, #13 et #14 sont fusionnées. PR #5 et #6 restent OPEN/Draft car elles contiennent la politique de frais de stockage et le débit automatique MGA vendeur non approuvés. La CI ne prouve ni le cycle B2 réel, ni le scan antivirus, ni la readiness Production.
+**Dernière validation CI (2026-12-06)** — `main` HEAD `f9b0d0e504d839eb373e4204aa0830374e4111c3`, GitHub Actions run #506: SUCCESS, 157/157 tests; migrations/financial invariants, browser JavaScript syntax et build PASS. PR #2, #3, #4, #7, #8, #9, #10, #11, #12, #13, #14 et #15 sont fusionnées. PR #5 et #6 restent OPEN/Draft car elles contiennent la politique de frais de stockage et le débit automatique MGA vendeur non approuvés. La CI ne prouve ni le cycle B2 réel, ni le scan antivirus, ni la readiness Production.
 
 ## Lancer localement
 
@@ -98,7 +98,7 @@ La consultation privée est implémentée côté API et interface. Le Preview di
 ### Google Sign-In — état actuel (2026-12-06)
 - Le Client ID précédemment configuré a été retiré de Wrangler et des variables Cloudflare Preview, car son appartenance à un projet Académie Numérique n'était pas vérifiée. Les identifiants historiques disponibles appartenaient à d'autres projets; ne pas les réutiliser.
 - `GET /api/config` renvoie désormais `googleClientId` vide et l'interface affiche `OAuth à configurer`; aucun bouton Google Sign-In n'est initialisé.
-- Le vérificateur Google OIDC côté serveur reste présent, mais le login ne peut pas fonctionner avant la création d'un OAuth 2.0 Client ID de type **Web application** dédié à Académie Numérique et l'autorisation de l'origine Preview exacte. Le flux Google Identity Services actuel n'utilise ni Google API Key ni Client Secret; les redirect URIs ne sont pas nécessaires au callback JavaScript utilisé.
+- Le vérificateur Google OIDC côté serveur reste présent, mais le login ne peut pas fonctionner avant la création d'un OAuth 2.0 Client ID de type **Web application** dédié à Académie Numérique. L'origine JavaScript Preview stable vérifiée est `https://preview.academie-numerique-preview.pages.dev` (sans slash final); ajouter cette origine dans le client dédié. Le flux Google Identity Services actuel n'utilise ni Google API Key ni Client Secret; les redirect URIs ne sont pas nécessaires au callback JavaScript utilisé.
 
 ### CI verification — Google config endpoint
 - PR run #166 and push run #165 on HEAD `717f1e03de161fea3289e28f1736bb16c29429b7`: 103/103 tests PASS, browser JavaScript syntax PASS, production build PASS.
