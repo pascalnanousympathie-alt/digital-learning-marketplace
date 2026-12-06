@@ -2,19 +2,31 @@
 
 Prototype autonome, sans Replit Agent ni dependance de build externe.
 
-## Etat
+## État actuel vérifié — 6 décembre 2026
+
+- Repository privé : pascalnanousympathie-alt/digital-learning-marketplace. Les branches GitHub main et preview sont au commit documentaire f47c97d; la dernière révision applicative reste 7c8db6d (PR #25). PR #26 ne modifie que la documentation.
+- CI GitHub Actions #562 sur la révision applicative : **158/158 tests, 0 échec**, contrôles SQLite/ledger, syntaxe JavaScript et build réussis.
+- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Le dernier déploiement vérifié est celui du commit applicatif 7c8db6d; les déploiements Production restent désactivés.
+- Smoke HTTP exécuté le 6 décembre : accueil 200, /api/health 200, /api/config 200, /api/products?limit=1&offset=0 200, /api/me 503.
+- Le Preview indique D1 configuré, stockage privé B2 configuré par variables/bindings, scanner antivirus non configuré et paiements désactivés. GOOGLE_CLIENT_ID est vide; le login n'est donc pas disponible. La réponse 503 de /api/me est le refus attendu tant que l'identité dédiée au marketplace n'est pas configurée.
+- Le catalogue public est vide : aucun produit approuvé ni achat payé n'existe dans l'audit D1. Le cycle B2 multipart→lecture→modération→téléchargement n'est pas encore démontré de bout en bout.
+- PR #5 est l'unique PR ouverte et reste Draft : frais de stockage vendeur, débit automatique MGA et diversion de commission non approuvés. Ne pas fusionner ni activer cette politique. BNB, retraits, transferts wallet et paiements réels restent désactivés.
+
+Les tests CI valident le code isolé; ils ne remplacent pas les tests end-to-end sur un vrai compte authentifié, un scanner privé et une transaction sandbox.
+
+## Fonctionnalités implémentées
 
 - Catalogue connecté à GET /api/products pour afficher les produits approuvés et leurs statistiques agrégées côté serveur (pagination par pages de 50, avec recherche et filtres côté serveur); mode de démonstration local explicitement signalé si Pages Functions/D1 ne répond pas.
 - Fiches produit avec statistiques calculees depuis les objets media.
 - Soumission vendeur via API D1, après au moins un achat payé vérifié côté serveur (nécessite Pages Functions + D1 configurés).
-- Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs); nécessite D1 Preview et la migration `0003`, déjà appliquée au D1 Preview actuel. Le stockage peut utiliser le binding R2 privé `MEDIA_BUCKET` ou l’adaptateur S3 privé Backblaze B2 via les secrets Preview documentés dans [BACKBLAZE_B2_SETUP.md](BACKBLAZE_B2_SETUP.md).
+- Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs); nécessite D1 Preview et la migration 0003. Le Preview courant utilise l’adaptateur S3 privé Backblaze B2; le binding R2 reste une compatibilité de code, mais R2 n'est pas activé sur le compte Cloudflare. Voir BACKBLAZE_B2_SETUP.md.
 - Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
-- Wallet MGA consultable en lecture seule via le ledger D1. Le catalogue, le stockage privé B2, le posting atomique des commissions et les inversions comptables refund/chargeback sont intégrés à `main` via les PR #2–#4; les PR #7–#17 ajoutent le bootstrap admin, le cycle média fail-closed et les checkpoints de sécurité/Preview. La CI `main` #512 sur la révision applicative `ebd3a1b36ade3225e970159fc4c95c5ff33aeeee` est SUCCESS avec 157/157 tests. Les tests CI ne prouvent pas l'authentification B2 réelle, le scan antivirus, Google Sign-In ni un achat payé de bout en bout.
+- Wallet MGA consultable en lecture seule via le ledger D1. Le catalogue, le stockage privé B2, le posting atomique des commissions et les inversions comptables refund/chargeback sont intégrés à main via les PR #2–#4; les PR #7–#25 apportent notamment le bootstrap admin, le cycle média fail-closed et les renforcements d'authentification. La CI main #562 sur la révision applicative 7c8db6d7dadd521c254944e25c1c919389535338 est SUCCESS avec 158/158 tests. Les tests CI ne prouvent pas l'authentification B2 réelle, le scan antivirus, Google Sign-In ni un achat payé de bout en bout.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Validation CI du code applicatif et des checkpoints documentaires (2026-12-06)** — révision applicative `ebd3a1b36ade3225e970159fc4c95c5ff33aeeee`, GitHub Actions run #512: SUCCESS, 157/157 tests; migrations/financial invariants, browser JavaScript syntax et build PASS. Les checkpoints ultérieurs PR #17–#20, les runs main #537 et Preview #536 sont également SUCCESS (157/157); tous les contrôles SQLite, syntaxe et build passent. Tous les PRs sauf #5 sont résolus : le PR #6 est CLOSED, remplacé par le PR #7 fusionné; les autres sont fusionnés. Le PR #5 reste OPEN/Draft car sa politique de frais de stockage, débit automatique MGA et diversion de commission n'est pas approuvée. La CI ne prouve ni le cycle B2 réel, ni le scan antivirus, ni Google Sign-In, ni la readiness Production.
+**Validation CI actuelle (2026-12-06)** — GitHub Actions main run #562: SUCCESS, 158/158 tests; contrôles SQLite/ledger, syntaxe JavaScript et build PASS. PR #25 est le dernier changement applicatif; PR #26 est documentaire. PR #5 reste OPEN/Draft et non approuvée. La CI ne prouve ni le cycle B2 réel, ni le scan antivirus, ni Google Sign-In, ni la readiness Production.
 
 ## Lancer localement
 
@@ -24,9 +36,9 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 Ouvrir ensuite `http://127.0.0.1:4173`.
 
-## Hebergement cible gratuit
+## Hébergement actuel et limites de coût
 
-Cloudflare Pages + Pages Functions + D1 + R2. Les services gratuits ont des limites; R2 Free est limite a 10 GB-month. Aucun plan payant ni auto-recharge n'est configure.
+Le déploiement de Preview utilise Cloudflare Pages + Pages Functions + D1 + un bucket privé Backblaze B2. L'adaptateur Cloudflare R2 existe, mais R2 n'est pas activé sur le compte; ne pas l'activer uniquement pour suivre une ancienne cible documentaire. Les offres gratuites ont des quotas/limites susceptibles d'évoluer. Aucun plan payant ni auto-recharge n'est configuré; vérifier les limites officielles avant d'ajouter un service.
 
 ## Sécurité
 
@@ -109,7 +121,7 @@ La consultation privée est implémentée côté API et interface. Le Preview di
 Les observations d'infrastructure de cette date sont conservées dans `PROJECT_STATUS.md` pour la traçabilité, mais elles ont été remplacées par le checkpoint opérationnel du 2026-12-06 ci-dessous. Ne pas utiliser ces anciennes valeurs comme état actuel.
 
 
-## Infrastructure checkpoint — 2026-12-06 (verified after PR #9 merge)
+## Note historique — Infrastructure checkpoint du 2026-12-06 après PR #9 (superseded)
 
 - Repository: PRIVATE. `main` HEAD `35ae91e5148dc4f3b7837d3598ceb9f04fd3b7c4`; PR #2, #3, #4, #7, #8, #9, #10, #11, #12, #13 et #14 sont MERGED. PR #5 et #6 restent OPEN/Draft et non fusionnées car la politique de frais de stockage et le débit automatique MGA vendeur ne sont pas approuvés.
 - GitHub Actions `main` run #480: SUCCESS, 157/157 tests; vérifications SQLite/ledger, syntaxe JavaScript navigateur et build PASS.
