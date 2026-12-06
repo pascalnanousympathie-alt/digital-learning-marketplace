@@ -154,6 +154,31 @@ test("multipart part is authenticated, signature checked and resumable", async (
   assert.deepEqual((await status.json()).uploadedParts,[1]);
 }));
 
+test("multipart first-part signatures accept valid MP4/WebM and reject mismatched bytes", async () => withKeys(async () => {
+  const samples = [
+    { filename:"lesson.mp4", mimeType:"video/mp4", bytes:Uint8Array.from([0,0,0,24,0x66,0x74,0x79,0x70,0,0,0,0]) },
+    { filename:"lesson.webm", mimeType:"video/webm", bytes:Uint8Array.from([0x1a,0x45,0xdf,0xa3]) }
+  ];
+  for (const sample of samples) {
+    const env = makeEnv();
+    const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:sample.filename,mimeType:sample.mimeType,totalSize:sample.bytes.length}),{"Content-Type":"application/json"}), env, params });
+    assert.equal(create.status,200);
+    const { uploadId } = await create.json();
+    const valid = await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",sample.bytes), env, params });
+    assert.equal(valid.status,200, sample.mimeType + " should accept its file signature");
+  }
+
+  for (const sample of samples) {
+    const env = makeEnv();
+    const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:sample.filename,mimeType:sample.mimeType,totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
+    assert.equal(create.status,200);
+    const { uploadId } = await create.json();
+    const invalid = await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
+    assert.equal(invalid.status,415, sample.mimeType + " must reject PDF bytes");
+    assert.equal(JSON.parse(env.state.upload.uploaded_parts_json).length,0);
+  }
+}));
+
 test("multipart completion writes pending media and audit without exposing object key", async () => withKeys(async () => {
   const env = makeEnv();
   const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
