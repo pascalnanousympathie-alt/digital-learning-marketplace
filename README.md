@@ -14,7 +14,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Dernière validation CI (2026-12-06)** — révision applicative `ebd3a1b36ade3225e970159fc4c95c5ff33aeeee`, GitHub Actions run #512: SUCCESS, 157/157 tests; migrations/financial invariants, browser JavaScript syntax et build PASS. Le run Preview #513, le CI PR #17 #516 et le CI main post-merge #518 sont également SUCCESS (157/157). Tous les PRs sauf #5 sont résolus : le PR #6 est CLOSED, remplacé par le PR #7 fusionné; les autres sont fusionnés. Le PR #5 reste OPEN/Draft car sa politique de frais de stockage, débit automatique MGA et diversion de commission n'est pas approuvée. La CI ne prouve ni le cycle B2 réel, ni le scan antivirus, ni Google Sign-In, ni la readiness Production.
+**Validation CI du code applicatif et des checkpoints documentaires (2026-12-06)** — révision applicative `ebd3a1b36ade3225e970159fc4c95c5ff33aeeee`, GitHub Actions run #512: SUCCESS, 157/157 tests; migrations/financial invariants, browser JavaScript syntax et build PASS. Les checkpoints ultérieurs PR #17–#20, les runs main #537 et Preview #536 sont également SUCCESS (157/157); tous les contrôles SQLite, syntaxe et build passent. Tous les PRs sauf #5 sont résolus : le PR #6 est CLOSED, remplacé par le PR #7 fusionné; les autres sont fusionnés. Le PR #5 reste OPEN/Draft car sa politique de frais de stockage, débit automatique MGA et diversion de commission n'est pas approuvée. La CI ne prouve ni le cycle B2 réel, ni le scan antivirus, ni Google Sign-In, ni la readiness Production.
 
 ## Lancer localement
 
