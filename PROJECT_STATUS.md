@@ -680,3 +680,39 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - The reversal endpoint uses the PR #2 `purchase_commission` ledger convention and frozen clearing account. No live payment, refund transfer, wallet movement or remote migration was performed.
 - Original PR #4 verification on its pre-merge head `e1306d5`: 106/106 tests PASS, migration/ledger verification script PASS, build PASS, GitHub Actions run `47488690703` SUCCESS. Full suite and build must be rerun after this merge reconciliation before pushing.
 - Seller storage billing PR #5 remains unapproved and must not be merged. Production deployments remain disabled.
+
+## 2026-12-06 — Post-merge operational checkpoint (main)
+
+### GitHub integration
+- `main` HEAD: `9d5dfe064afe18aa348be720331d8c36e446eff2`.
+- PR #2 (catalogue/checkout/commission ledger), PR #3 (private B2 adapter), PR #4 (BSC refund/chargeback reversal audit), and PR #7 (admin bootstrap decoupled from seller billing + private media lifecycle) are MERGED.
+- Main push CI run #474 (`47677067943`) SUCCESS: **156/156 tests**, SQLite reversal/migration invariants PASS, browser JavaScript syntax PASS, asset build PASS.
+- PR #4 reconciliation head `ba4c6fc2ebaf699a2a18909372db964b7c6b7841` also passed push #472 and PR #473 with 156/156 tests and the same schema checks.
+- PR #5 (seller storage fees / automatic MGA wallet debit) and PR #6 (admin bootstrap stacked on #5) remain OPEN/Draft and UNMERGED. The seller fee policy and automatic wallet debit are not approved; do not merge or activate them. PR #7 provides the independent bootstrap path.
+
+### Cloudflare duplicate Worker Builds — fully disconnected
+- Root cause: the parent Worker Build config for script tag `57f67ca341dd4f0ebd09d604a165bb3a` still had `auto_build_enabled=true` and a `main` trigger, even after the Preview-only auto-build had been disabled. This caused duplicate Worker builds for main merges.
+- With the user's explicit authorization, deleted only the parent Worker Build configuration via the documented DELETE operation. Cloudflare returned `success: true`; GET of the config now returns 404 (`No build configuration associated with that script tag`); GET of triggers returns `[]`.
+- The unfinished duplicate Worker build `6cb810ed-0d2d-42d9-ad56-a7719d46d83c` for main commit `9d5dfe0` is now `cancelled`.
+- The Worker script itself still exists in the account (`digital-learning-marketplace`, tag `57f67ca341dd4f0ebd09d604a165bb3a`); it was not deleted. Cloudflare Pages remains Git-connected to this repository, Preview deployments remain enabled, and Production deployments remain disabled.
+- Cloudflare Pages lists four recent `production`-environment records for main merge commits; every record is `is_skipped=true` with `skip_reason=production_deployments_disabled`. No Production deployment ran.
+
+### Latest Preview verification
+- PR #4 integrated Preview deployment `f404534f-a564-4c3b-980b-b12587cbdfc5` completed queued/initialize/clone/build/deploy successfully for code commit `ba4c6fc` (the PR4 branch includes current main plus reversal integration).
+- Stable Preview alias: `https://work-commission-ledger-integ.academie-numerique-preview.pages.dev/`.
+- HTTP smoke: `/`, `/api/health`, `/api/products?limit=1&offset=0`, `/api/config` = 200; unauthenticated `/api/me` and `/api/admin/moderation` = 401. Health reports D1 configured, private B2 storage configured, `mediaScanner=not-configured`, payments disabled.
+- Opera loaded the Preview homepage/catalogue. Catalogue has zero public products because the single QA product is rejected.
+
+### Preview D1 and financial safety
+- Read-only audit of D1 Preview `8ff2703d-da67-41ff-8b3d-a933c74fe809`: 1 rejected product, 1 rejected media asset, 0 inspection records, 0 purchases, 2 users, 0 wallet transactions, 0 seller storage accounts and 0 seller storage invoices. All audit queries reported `changed_db=false` and `rows_written=0`.
+- Preview D1 has migrations 0001–0011 applied, including 0009 from the unmerged seller-fee PR #5. Main now contains migrations 0001–0008 and 0010–0011; 0009 is intentionally not in main because its policy is unapproved. Do not copy the Preview migration history blindly to Production and do not apply 0009.
+- `BSC_CHECKOUT_ENABLED=false`. No paid purchase, real refund transfer, wallet movement, withdrawal, seller billing activation, or Production migration was performed.
+
+### Remaining blockers
+- `MEDIA_SCANNER` is still not configured. Media-bearing submissions remain private/pending and cannot be approved. No private media has been transmitted to VirusTotal, GitHub Actions, Threatless or another external scanning service.
+- Scanner alternatives rechecked: Threatless Free = 5 scans/hour and 10 MB/file; VirusTotal Public API is prohibited for commercial product/service use; Cloudflare Containers require Workers Paid (minimum $5/month); Hugging Face Gradio/Docker compute on CPU Basic requires a paid plan; ClamAV cannot scan a single file above 2 GiB. No free, private, continuously available scanner covering the accepted file envelope has been established.
+- Buyer-positive download remains unverified with a genuine paid purchase because checkout is disabled and Preview D1 has zero purchases. Unit tests cover paid/approved buyer access and reject unpaid/refunded/wrong-owner/unapproved access.
+- Google OAuth sign-in on the latest Preview alias has not been re-verified; do not automate account selection or consent.
+- Multipart cleanup and rejected-media purge are manual endpoints only; no scheduler is configured and no real B2 object was purged.
+
+Production remains intentionally disabled. No secrets or payment credentials were added to Git.
