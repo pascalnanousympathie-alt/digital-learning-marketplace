@@ -13,10 +13,6 @@ export async function onRequestGet({ request, env, params }) {
   if (!UUID.test(purchaseId) || !UUID.test(mediaId)) {
     return Response.json({ error: "Identifiant invalide." }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
-  const mediaBucket = getMediaBucket(env);
-  if (!mediaBucket) {
-    return Response.json({ error: "Stockage privé non configuré." }, { status: 503, headers: { "Cache-Control": "no-store" } });
-  }
   try {
     const media = await env.DB.prepare(`
       SELECT m.private_object_key AS objectKey, m.original_filename AS filename, m.mime_type AS mimeType
@@ -27,6 +23,10 @@ export async function onRequestGet({ request, env, params }) {
       LIMIT 1
     `).bind(mediaId, purchaseId, user.id).first();
     if (!media) return Response.json({ error: "Achat ou fichier introuvable, non payé ou non autorisé." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+    const mediaBucket = getMediaBucket(env);
+    if (!mediaBucket) {
+      return Response.json({ error: "Stockage privé non configuré." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
     if (!SAFE_TYPES.has(media.mimeType) || typeof media.objectKey !== "string" || !media.objectKey.startsWith("products/")) {
       return Response.json({ error: "Type de fichier non autorisé." }, { status: 415, headers: { "Cache-Control": "no-store" } });
     }

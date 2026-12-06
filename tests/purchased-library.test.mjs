@@ -85,6 +85,18 @@ test("unpaid, refunded, wrong-owner or unapproved media is not streamed", () => 
   assert.match(accessQuery, /m\.review_status = 'approved'/);
 }));
 
+test("unauthorized purchase lookup does not disclose private storage configuration", () => withKeys(async () => {
+  const DB = makeDb({ media: null });
+  const response = await readPurchasedMedia({
+    request: request(`/api/purchases/${purchaseId}/media/${mediaId}`),
+    env: { DB, GOOGLE_CLIENT_ID: clientId },
+    params: { id: purchaseId, mediaId }
+  });
+  assert.equal(response.status, 404);
+  assert.match((await response.json()).error, /introuvable|non payé|non autorisé/i);
+  assert.ok(DB.sqls.some(sql => sql.includes("FROM purchases p")));
+}));
+
 test("invalid IDs and unsafe file metadata are rejected", () => withKeys(async () => {
   const badId = await readPurchasedMedia({ request: request("/api/purchases/no/media/no"), env: { DB: makeDb(), MEDIA_BUCKET: {}, GOOGLE_CLIENT_ID: clientId }, params: { id: "no", mediaId: "no" } });
   assert.equal(badId.status, 400);
