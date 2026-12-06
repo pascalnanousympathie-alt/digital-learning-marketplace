@@ -6,7 +6,8 @@
 
 - `media_multipart_uploads` contient `created_at`, mais aucun `last_activity_at`.
 - Un PUT de bloc met à jour `uploaded_parts_json` sans enregistrer l'heure de la dernière activité. Un upload ancien peut donc être encore actif.
-- Le handler de finalisation, en cas d'erreur, tente `abort()`, tente ensuite `delete(object_key)`, puis supprime la ligne D1 même si la suppression distante a échoué. Si B2 refuse le DELETE ou est indisponible, l'objet peut devenir orphelin et perdre son identifiant de reprise D1.
+- Le handler de finalisation avait auparavant supprimé la ligne D1 même si la suppression distante échouait. Correction maintenant ajoutée dans PR #7 : la ligne D1 n'est supprimée que si l'abandon multipart et la suppression de l'objet ont tous deux réussi; sinon la référence D1 est conservée pour réconciliation/retry.
+- L'adaptateur B2 considère désormais un 404 `NoSuchUpload` comme un abandon déjà effectué, mais continue d'échouer fermé pour les autres codes 404 (par exemple `NoSuchBucket`).
 - L'adaptateur B2 traite actuellement un DELETE 404 comme une erreur; les opérations de purge devront être idempotentes.
 - Il n'existe pas de workflow admin pour purger un média rejeté. Le PDF QA rejeté du 2026-12-06 demeure donc privé dans B2.
 
@@ -69,3 +70,11 @@ Ne jamais déduire l'abandon de `created_at` seul.
 - tests de concurrence, audit, ownership, RBAC et non-divulgation des clés d'objet.
 
 **Garde de lancement :** pas d'ouverture des uploads vendeurs réels tant que l'inspection fail-closed, la réconciliation multipart et la purge contrôlée ne sont pas implémentées et testées. Aucun objet B2 existant n'a été supprimé dans le cadre de cette analyse.
+
+
+## 2026-12-06 — completion cleanup preserves retry references
+
+- In PR #7, multipart completion failure cleanup now preserves the D1 upload row unless both remote multipart abort and private-object deletion succeed. This prevents losing the only D1 reference when B2 cleanup fails.
+- B2 abort now treats only the S3 `NoSuchUpload` 404 code as an already-aborted upload; other 404 codes remain errors. Tests cover both cases.
+- Added a regression test where completion fails and object deletion fails; the upload row remains available for later reconciliation. Existing success path still aborts/deletes and removes the D1 row.
+- Targeted tests: media-upload + B2 storage **19/19 PASS**. Full Termux suite: **121/121 PASS**, 0 failures. Build `Build OK`; changed JS/test syntax checks and `git diff --check` PASS. No migration, purge, scheduled cleanup, or malware scanner was activated.

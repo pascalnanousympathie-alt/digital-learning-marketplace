@@ -18,7 +18,7 @@ function token() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount = 0, failBatch = false } = {}) {
-  const state = { upload: null, objects: new Map(), audits: [], media: [], nextUpload: 1, failComplete: false };
+  const state = { upload: null, objects: new Map(), audits: [], media: [], nextUpload: 1, failComplete: false, failDelete: false };
   const DB = {
     prepare(sql) {
       let args = [];
@@ -92,7 +92,10 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
         async abort() { state.objects.delete(uploadId); }
       };
     },
-    async delete(key) { state.objects.delete(key); }
+    async delete(key) {
+      if (state.failDelete) throw new Error("Simulated private object deletion failure");
+      state.objects.delete(key);
+    }
   };
   return { DB, MEDIA_BUCKET, GOOGLE_CLIENT_ID:clientId, state };
 }
@@ -205,6 +208,20 @@ test("multipart completion failure aborts the incomplete storage upload and remo
   assert.equal(complete.status,503);
   assert.equal(env.state.objects.size,0);
   assert.equal(env.state.upload,null);
+}));
+
+test("multipart completion preserves its D1 retry reference when remote cleanup fails", async () => withKeys(async () => {
+  const env = makeEnv();
+  const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
+  const { uploadId } = await create.json();
+  await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
+  env.state.failComplete = true;
+  env.state.failDelete = true;
+  const complete = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"complete",uploadId}),{"Content-Type":"application/json"}), env, params });
+  assert.equal(complete.status,503);
+  assert.equal(env.state.upload.upload_id,uploadId);
+  assert.equal(env.state.upload.status,"uploading");
+  assert.equal(env.state.objects.size,0);
 }));
 
 test("multipart completion refuses missing parts and abort removes upload state", async () => withKeys(async () => {

@@ -90,6 +90,31 @@ test("B2 multipart abort targets an active upload before completion", async () =
   }
 });
 
+test("B2 multipart abort treats NoSuchUpload as an already-aborted upload only", async () => {
+  const calls = [];
+  let abortCount = 0;
+  const storage = createBackblazeB2Storage(config, async (url, init) => {
+    calls.push({ url:String(url), method:init.method });
+    if (init.method === "POST") return response("<InitiateMultipartUploadResult><UploadId>upload-id-123</UploadId></InitiateMultipartUploadResult>");
+    if (init.method === "DELETE" && String(url).includes("uploadId=")) {
+      abortCount++;
+      return abortCount === 1 ? response("",204) : response("<Error><Code>NoSuchUpload</Code></Error>",404);
+    }
+    throw new Error("Unexpected S3 request");
+  });
+  const upload = await storage.createMultipartUpload(objectKey);
+  await upload.abort();
+  await upload.abort();
+  assert.deepEqual(calls.map(call=>call.method),["POST","DELETE","DELETE"]);
+
+  const invalid = createBackblazeB2Storage(config, async (_url, init) =>
+    init.method === "POST"
+      ? response("<InitiateMultipartUploadResult><UploadId>upload-id-456</UploadId></InitiateMultipartUploadResult>")
+      : response("<Error><Code>NoSuchBucket</Code></Error>",404));
+  const missing = await invalid.createMultipartUpload(objectKey);
+  await assert.rejects(missing.abort(),/could not confirm multipart upload cleanup/i);
+});
+
 test("B2 object lookup maps S3 404 to a missing private object", async () => {
   const storage = createBackblazeB2Storage(config, async () => response("Not found", 404));
   assert.equal(await storage.get(objectKey), null);

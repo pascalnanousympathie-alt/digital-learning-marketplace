@@ -112,9 +112,21 @@ export async function onRequestPost({ request, env, params }) {
         env.DB.prepare("DELETE FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ?").bind(uploadId, ctx.user.id)
       ]);
     } catch {
-      try { await ctx.mediaBucket.resumeMultipartUpload(record.object_key, uploadId).abort(); } catch { /* upload may already be completed or expired */ }
-      try { await ctx.mediaBucket.delete(record.object_key); } catch { /* best-effort cleanup if completion created an object */ }
-      try { await env.DB.prepare("DELETE FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ?").bind(uploadId, ctx.user.id).run(); } catch { /* stale row will expire with cleanup */ }
+      let cleanupComplete = false;
+      try {
+        await ctx.mediaBucket.resumeMultipartUpload(record.object_key, uploadId).abort();
+        await ctx.mediaBucket.delete(record.object_key);
+        cleanupComplete = true;
+      } catch {
+        // Preserve the D1 reference when remote cleanup is incomplete so it can be reconciled.
+      }
+      if (cleanupComplete) {
+        try {
+          await env.DB.prepare("DELETE FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ?").bind(uploadId, ctx.user.id).run();
+        } catch {
+          // Keep the row for a later reconciliation attempt if D1 cleanup fails.
+        }
+      }
       return json({ error: "Finalisation du média indisponible; le fichier n'a pas été publié." }, 503);
     }
     return json({ media: { id: record.media_id, productId, mediaType: supportedTypes[record.mime_type].mediaType, filename: record.original_filename, byteSize: Number(record.total_size), reviewStatus: "pending" } }, 201);
