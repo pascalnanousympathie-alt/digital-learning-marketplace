@@ -59,9 +59,31 @@ test("B2 multipart lifecycle signs requests and preserves private object metadat
   assert.equal(await new Response(object.body).text(), "%PDF-1.7");
 
   await storage.delete(objectKey);
-  await storage.resumeMultipartUpload(objectKey, upload.uploadId).abort();
-  assert.equal(calls.at(-2).method, "DELETE");
-  assert.match(calls.at(-1).url, /uploadId=upload-id-123/);
+  assert.equal(calls.at(-1).method, "DELETE");
+  assert.match(calls.at(-1).url, /academy-private-media\/products\//);
+  assert.doesNotMatch(calls.at(-1).url, /uploadId=/);
+  for (const call of calls) {
+    assert.match(call.headers.get("authorization") || "", /^AWS4-HMAC-SHA256 /);
+    assert.match(call.headers.get("x-amz-content-sha256") || "", /^[a-f0-9]{64}$/);
+  }
+});
+
+test("B2 multipart abort targets an active upload before completion", async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url: String(url), ...init, headers: new Headers(init.headers) });
+    if (init.method === "POST") return response("<InitiateMultipartUploadResult><UploadId>upload-id-123</UploadId></InitiateMultipartUploadResult>");
+    if (init.method === "PUT") return response("", 200, { etag: '\"part-etag-1\"' });
+    if (init.method === "DELETE") return response("", 204);
+    throw new Error("Unexpected S3 request");
+  };
+  const storage = createBackblazeB2Storage(config, fetchImpl);
+  const upload = await storage.createMultipartUpload(objectKey);
+  const part = await storage.resumeMultipartUpload(objectKey, upload.uploadId).uploadPart(1, new TextEncoder().encode("partial"));
+  assert.equal(part.etag, '\"part-etag-1\"');
+  await upload.abort();
+  assert.deepEqual(calls.map(call => call.method), ["POST", "PUT", "DELETE"]);
+  assert.match(calls[2].url, /uploadId=upload-id-123/);
   for (const call of calls) {
     assert.match(call.headers.get("authorization") || "", /^AWS4-HMAC-SHA256 /);
     assert.match(call.headers.get("x-amz-content-sha256") || "", /^[a-f0-9]{64}$/);
