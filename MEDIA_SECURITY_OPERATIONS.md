@@ -97,3 +97,24 @@ Une recherche complémentaire des offres Free confirme qu'aucune ne remplace act
 | ClamAV self-hosted | Moteur open source local, mais limite technique dure de 2 GiB par fichier; `MaxScanSize` concerne le total des données extraites et ne lève pas `MaxFileSize`. | Reste un candidat pour un hôte privé suffisamment dimensionné et pour les fichiers compatibles, mais ne satisfait pas seul le périmètre de tailles sans limite. Sources : https://github.com/Cisco-Talos/clamav/blob/main/docs/man/clamd.conf.5.in et https://blog.clamav.net/2023/08/clamav-120-feature-version-and-111-102.html |
 
 Décision : ne pas connecter Threatless, VirusTotal ou un service tiers public; ne pas activer Cloudflare Containers car il implique un plan payant; ne pas installer ClamAV sur le téléphone. Garder `MEDIA_SCANNER` absent, l'approbation des fichiers bloquée et les objets privés. Pour débloquer réellement ce point, il faut soit un hôte privé gratuit et fiable dont les ressources/limites ont été vérifiées, soit une décision explicite de modifier la contrainte de coût ou le périmètre maximal des fichiers. Aucun résultat antivirus n'est simulé.
+
+## Contrat d'attestation de scan complet — 2026-12-06
+
+Le serveur exige maintenant, en plus de `bytesScanned === byte_size`, deux champs booléens obligatoires dans la réponse du scanner :
+
+- `scanComplete: true` — le moteur a terminé l'analyse de l'objet complet.
+- `limitsExceeded: false` — aucune limite de taille, d'extraction, de récursion ou de temps n'a interrompu l'analyse.
+
+Tout champ absent, faux, mal typé ou toute limite dépassée entraîne un résultat `error` et aucune approbation. Les deux attestations sont incluses dans la réponse et dans le journal d'audit. La taille reçue seule ne prouve pas qu'un moteur a réellement analysé tous les octets.
+
+Pour un futur adaptateur ClamAV :
+
+- La documentation Cisco-Talos indique que `MaxFileSize` est limité en interne à 2 GiB; tout fichier ou fichier embarqué supérieur est ignoré. `MaxScanSize` est un budget distinct pour les archives et données extraites.
+- Configurer explicitement `AlertExceedsMax yes`; l'adaptateur doit convertir `Heuristics.Limits.Exceeded`, les erreurs, timeouts et résultats incomplets en `scanComplete: false` ou `limitsExceeded: true`, jamais en `clean`.
+- Garder les limites de protection contre les archive bombs; ne pas désactiver `MaxScanTime`, `MaxScanSize`, `MaxRecursion` ou `MaxFiles` pour simuler une couverture illimitée.
+- Ne retourner `scanComplete: true` et `limitsExceeded: false` qu'après un résultat ClamAV positif de fin de scan, sans indicateur de limite dépassée, avec le nombre exact d'octets de l'objet complet.
+
+Sources officielles :
+- https://blog.clamav.net/2023/08/clamav-120-feature-version-and-111-102.html
+- https://github.com/Cisco-Talos/clamav/blob/main/docs/man/clamd.conf.5.in
+- https://docs.clamav.net/manual/Usage/ClamdProtocol.html
