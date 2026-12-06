@@ -15,9 +15,12 @@ function token() {
 }
 function makeDb({ existing = null, ownerId = "seller-1", referrerId = "affiliate-1" } = {}) {
   const statements = [];
+  const firstQueries = [];
   return {
     statements,
+    firstQueries,
     prepare(sql) { return { sql, args: [], bind(...args) { this.args = args; return this; }, async run() { return { meta: { changes: 1 } }; }, async first() {
+      firstQueries.push(sql);
       if (sql.includes("FROM users")) return { id: "buyer-1", displayName: "Buyer", role: "member", kycStatus: "not_started" };
       if (sql.includes("FROM crypto_payment_attempts")) return existing;
       if (sql.includes("FROM referral_codes")) return referrerId ? { userId: referrerId } : null;
@@ -92,6 +95,17 @@ test("crypto checkout remains disabled unless the explicit feature flag is true"
   assert.equal(DB.statements.length, 0);
   const defaultResponse = await run({ db: makeDb(), checkoutEnabled: null });
   assert.equal(defaultResponse.status, 503);
+});
+
+test("disabled BSC checkout does not look up or reveal an existing pending attempt", async () => {
+  const DB = makeDb({ existing: { purchaseId: "purchase-existing", productId: "11111111-1111-4111-8111-111111111111", chainId:56, tokenContract:"0x55d398326f99059fF775485246999027B3197955", amountUSDT:"2.4", recipient:"0x1111111111111111111111111111111111111111", status:"pending", expiresAt:new Date(Date.now()+60000).toISOString() } });
+  const response = await run({ db: DB, checkoutEnabled: "false" });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "Le checkout BNB est désactivé sur cet environnement." });
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(DB.firstQueries.some(sql => sql.includes("FROM crypto_payment_attempts")), false);
+  assert.equal(DB.statements.length, 0);
 });
 
 test("checkout stores a validated referral attribution with the pending purchase", async () => {

@@ -49,24 +49,24 @@ export function authErrorResponse(error) {
   if (error instanceof AuthTokenError) {
     return Response.json({ error: "Authentification requise ou jeton invalide." }, {
       status: 401,
-      headers: { "Cache-Control": "no-store" }
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
     });
   }
   if (error instanceof AuthConfigurationError || error instanceof AuthProviderUnavailableError) {
     return Response.json({ error: "Service d'authentification momentanément indisponible ou non configuré." }, {
       status: 503,
-      headers: { "Cache-Control": "no-store" }
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
     });
   }
   return Response.json({ error: "Erreur interne du serveur." }, {
     status: 500,
-    headers: { "Cache-Control": "no-store" }
+    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
   });
 }
 
 export function forbiddenResponse() {
   return Response.json({ error: "Permission insuffisante." }, {
     status: 403,
-    headers: { "Cache-Control": "no-store" }
+    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
   });
 }

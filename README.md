@@ -7,14 +7,14 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Catalogue connecté à GET /api/products pour afficher les produits approuvés et leurs statistiques agrégées côté serveur (pagination par pages de 50, avec recherche et filtres côté serveur); mode de démonstration local explicitement signalé si Pages Functions/D1 ne répond pas.
 - Fiches produit avec statistiques calculees depuis les objets media.
 - Soumission vendeur via API D1, après au moins un achat payé vérifié côté serveur (nécessite Pages Functions + D1 configurés).
-- Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (pas de plafond fixe de 25 MiB; blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs; limites Cloudflare/R2 applicables); nécessite les bindings Cloudflare `DB` et `MEDIA_BUCKET` ainsi que la migration `0003`.
+- Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs); nécessite D1 Preview et la migration `0003`. Le stockage peut utiliser le binding R2 privé `MEDIA_BUCKET` ou l’adaptateur S3 privé Backblaze B2 via les secrets Preview documentés dans [BACKBLAZE_B2_SETUP.md](BACKBLAZE_B2_SETUP.md).
 - Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
-- Wallet MGA consultable en lecture seule via le ledger D1. La comptabilisation atomique des commissions et l'inversion comptable refund/chargeback sont présentes dans PR #2 et CI-verified (96/96 tests); elles restent toutefois inactives tant que les migrations D1 distantes et le feature flag ne sont pas configurés.
+- Wallet MGA consultable en lecture seule via le ledger D1. La comptabilisation atomique des commissions et l'inversion comptable refund/chargeback sont présentes dans les branches PR #2/#4. PR #2 HEAD `cc353154ac4d8ddb8c08fb0f1f969c3aa7d0aae3`: 104/104 tests PASS (CI run `47642861999`). PR #3 ajoute le stockage privé B2; HEAD `65e466d2b397a14fa47336d7be9f585108437dca`: 112/112 tests PASS, syntaxe navigateur et build PASS (CI run `47643543083`). Ces résultats CI ne valident pas le cycle Cloudflare/B2 réel complet.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Dernière validation CI (2026-12-03)** — PR #2, HEAD `ab4604520ec1301ef3460dd7e5576a973d6eaf2d`: 96/96 tests PASS, `node --check public/assets/app.js` PASS, `npm run build` PASS. Run [#115](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47019465066). PR #2 reste ouverte et non mergée. Cela ne valide pas encore l'intégration Cloudflare/D1/R2 en Preview.
+**Dernière validation CI (2026-12-06)** — PR #2 HEAD `cc353154ac4d8ddb8c08fb0f1f969c3aa7d0aae3`: 104/104 tests PASS, browser JavaScript syntax and build PASS (run `47642861999`). PR #3 HEAD `65e466d2b397a14fa47336d7be9f585108437dca`: 112/112 tests PASS, browser syntax and build PASS (run `47643543083`); Termux full suite 111/111 PASS. PR #4 CI `47488690703`: 106/106 tests and SQLite reversal invariants PASS. PR #2–#6 remain open and unmerged; #3–#6 are Draft. CI does not prove the full live B2 lifecycle or Production readiness.
 
 ## Lancer localement
 
@@ -28,20 +28,24 @@ Ouvrir ensuite `http://127.0.0.1:4173`.
 
 Cloudflare Pages + Pages Functions + D1 + R2. Les services gratuits ont des limites; R2 Free est limite a 10 GB-month. Aucun plan payant ni auto-recharge n'est configure.
 
-## Securite
+## Sécurité
 
-Ce projet n’est pas encore prêt pour la production: OAuth, D1 et R2 doivent être configurés dans Cloudflare; le mode catalogue de démonstration reste un fallback si Pages Functions/D1 est indisponible. Le catalogue est relié au devis BNB, à l'envoi BEP-20 après clic explicite dans le wallet et à la vérification on-chain. Le checkout et la confirmation restent refusés par défaut tant que BSC_CHECKOUT_ENABLED n'est pas exactement true. Aucune transaction réelle, migration distante ni publication Pages n'a été exécutée. Avant mise en production, configurer et tester les bindings, ajouter l’inspection antivirus/contenu, la protection anti-fraude, les adaptateurs prestataires et les tests de bout en bout. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
+Ce projet n’est pas prêt pour la production. Le checkout BNB reste désactivé par défaut; aucun paiement réel, retrait, wallet movement, migration Production, billing activation ou publication Production n'est autorisé.
+
+Le cycle média est renforcé dans la branche PR #7 par la migration 0010 appliquée à D1 Preview uniquement, un nettoyage multipart admin borné avec leases/retry/orphan review, une file d'inspection durable et une purge admin explicitement confirmée des médias rejetés avec contrôle des achats et audit/retry. L'approbation des produits contenant des médias exige un état antivirus `clean` enregistré par un service interne de confiance. Les migrations 0010 et 0011 sont appliquées uniquement au D1 Preview. Le binding Cloudflare `MEDIA_SCANNER` n'est pas configuré : l'inspection retourne donc 503 et les médias restent privés/pending. `GET /api/health` expose désormais `mediaScanner: configured|not-configured` selon la présence du binding `fetch` uniquement; cela ne prouve ni la disponibilité du scanner ni l'analyse d'un média. Le contrat scanner exige aussi bytesScanned égal à la taille exacte de l'objet D1; toute attestation absente ou partielle échoue fermée. Le corps de réponse scanner est lu en streaming avec une limite stricte de 4 KiB et annulation sur dépassement. Aucun scanner réel n'est revendiqué et aucun objet B2 n'a été supprimé. Le nettoyage n'a pas été exécuté sur les objets réels.
+
+Voir [MEDIA_SECURITY_OPERATIONS.md](MEDIA_SECURITY_OPERATIONS.md) et [PRIVATE_MEDIA_LIFECYCLE_PLAN.md](PRIVATE_MEDIA_LIFECYCLE_PLAN.md) avant toute ouverture des uploads vendeurs. Ne jamais stocker les mots de passe en clair, les seed phrases, les clés privées, les OTP ou les secrets.
 
 ## Authentification et RBAC côté serveur — socle technique
 
 Un premier socle Google OpenID Connect est présent dans les Pages Functions. Il ne transforme pas encore l'interface statique en application prête pour la production.
 
 - `GET /api/me` accepte un jeton Google ID signé dans `Authorization: Bearer ...`. Après validation cryptographique, un compte D1 est créé au premier accès avec le rôle `member`. Un rôle déjà stocké dans D1 n'est jamais remplacé par une valeur venant du navigateur.
-- `POST /api/products` exige une identité Google vérifiée et au moins un achat `paid` dans D1. La proposition et son entrée d'audit sont enregistrées ensemble avec le statut `pending`; le navigateur ne peut pas déclarer lui-même un achat payé.
+- `POST /api/products` exige une identité Google vérifiée. Un membre doit avoir au moins un achat `paid` dans D1; seul le rôle `admin` attribué dans D1 peut soumettre un contenu sans achat. Toute proposition, y compris le bootstrap admin, reste `pending` et reçoit une entrée d'audit distincte (`admin_bootstrap_product_created`); le navigateur ne peut pas déclarer lui-même un achat payé.
 - `GET /api/admin/moderation` est réservé aux rôles `moderator` et `admin` définis dans `users.role`. Il renvoie les métadonnées des propositions en attente, jamais les clés des objets privés.
 - `POST /api/admin/moderation` enregistre une approbation ou un refus dans un lot D1, synchronise le statut des médias et ajoute un événement de modération. Un motif est obligatoire pour un refus.
 
-Les nouveaux comptes commencent avec le rôle `member`. Les promotions `moderator`/`admin` doivent être faites uniquement par un opérateur autorisé directement dans D1, jamais depuis une requête web. Configuration nécessaire : variable Pages `GOOGLE_CLIENT_ID` et binding D1 nommé `DB`, avec les migrations appliquées. Le Client ID OAuth est un identifiant public, pas une clé secrète. Le bouton Google Identity Services est intégré dans le navigateur; son utilisation réelle attend le Client ID et les bindings Cloudflare. `npm run dev` sert uniquement les fichiers statiques et ne démarre pas les Pages Functions.
+Les nouveaux comptes commencent avec le rôle `member`. Les promotions `moderator`/`admin` doivent être faites uniquement par un opérateur autorisé directement dans D1, jamais depuis une requête web. Le rôle admin provient de D1 après validation du jeton Google; les claims du navigateur ne peuvent pas accorder ce rôle. Le Client ID OAuth est public, tandis que l'ID token reste en mémoire et doit être renouvelé après un rechargement. `npm run dev` sert uniquement les fichiers statiques et ne démarre pas les Pages Functions.
 
 La consultation privée est implémentée côté API et interface, mais elle n’est pas encore opérationnelle en ligne tant que les bindings Cloudflare `DB` et `MEDIA_BUCKET`, OAuth et le déploiement Pages ne sont pas configurés. Voir `CLOUDFLARE_SETUP.md` pour les étapes de configuration. Ne pas présenter ce socle comme une authentification de production, et ne jamais stocker de jeton, mot de passe, seed phrase ou clé privée dans `localStorage`.
 - `GET /api/admin/media/:id` permet uniquement aux rôles `moderator` et `admin` de lire en flux un média encore `pending` depuis R2 privé. Le serveur vérifie le type autorisé (PDF/MP4/WebM), ne renvoie jamais la clé R2 et applique `private, no-store`, `nosniff` et une politique CSP restrictive.
@@ -99,3 +103,21 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 ### CI verification — Google config endpoint
 - PR run #166 and push run #165 on HEAD `717f1e03de161fea3289e28f1736bb16c29429b7`: 103/103 tests PASS, browser JavaScript syntax PASS, production build PASS.
 - The public `GET /api/config` response exposes only the Google OAuth Web Client ID; tests verify no Client Secret or wallet environment data is returned.
+
+
+### Infrastructure checkpoint — 2026-12-04
+- Le dépôt est actuellement public; aucun changement de visibilité n'a été effectué.
+- La base D1 Preview digital-learning-marketplace-preview est visible dans le Dashboard, mais son schéma n'est pas encore vérifié et aucune migration distante n'a été appliquée.
+- Le bucket B2 privé academie-numerique-private existe déjà, mais l'accès API est bloqué par l'état du compte et la vérification du téléphone. Aucune Application Key restreinte n'est active.
+- Pages Preview, bindings, Google OAuth runtime et tests E2E restent à terminer. Garder BSC_CHECKOUT_ENABLED absent/faux.
+
+
+## Infrastructure checkpoint — 2026-12-06 (supersedes the operational state above)
+
+- GitHub repository visibility: **private**. Verified `main` HEAD: `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
+- Cloudflare Pages stable Preview alias: `https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev/`. Root and public products API return HTTP 200. Health returns HTTP 200 and reports D1 configured, B2 configured (`storageProvider=b2`), payments disabled. Unauthenticated admin-media access returns HTTP 401 with `no-store` and `nosniff` headers.
+- This is configuration/liveness and access-control evidence only. A controlled earlier Preview check exercised multipart create/part/abort. Multipart completion, private object GET, moderator streaming, and buyer-only download have **not** yet been completed against live B2. No test product or object is retained.
+- PR #3 latest code commit `b9df58fb69b08f1a3a755a4e0c0786d26f068487`; documentation checkpoint HEAD `3bea6231798de5f4c07336381fc9f15c7817633f`. CI runs `47641706490` and `47642022020`: 110/110 tests PASS, browser syntax PASS, build PASS. Its B2 multipart test now separates successful completion/object deletion from aborting an active multipart upload.
+- PR #2 remains OPEN/Ready for review; PR #3–#6 remain OPEN/Draft. PR #4 CI `47488690703` and PR #6 CI `47640254248` succeeded. PR #5's automatic seller storage-fee/MGA wallet-debit policy remains unapproved; keep PR #5 and dependent PR #6 Draft.
+- Review item on PR #2: existing pending checkout retrieval currently precedes the BSC feature-flag guard. The intended disabled-mode recovery semantics and regression test still need resolution. Keep `BSC_CHECKOUT_ENABLED=false`.
+- No Production deployment, Production migration, live payment/refund, wallet movement, withdrawal, or merge was performed. Content inspection and abandoned-upload cleanup remain before real seller uploads.

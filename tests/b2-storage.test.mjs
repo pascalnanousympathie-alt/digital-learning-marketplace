@@ -1,0 +1,152 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createBackblazeB2Storage, getMediaBucket } from "../functions/_shared/b2-storage.js";
+
+const config = {
+  B2_S3_ENDPOINT: "https://s3.us-west-004.backblazeb2.com",
+  B2_BUCKET: "academy-private-media",
+  B2_KEY_ID: "test-key-id",
+  B2_APPLICATION_KEY: "test-application-secret"
+};
+const objectKey = "products/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.pdf";
+
+function response(body = "", status = 200, headers = {}) {
+  return new Response(status === 204 || status === 304 ? null : body, { status, headers });
+}
+
+test("B2 multipart lifecycle signs requests and preserves private object metadata", async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url: String(url), ...init, headers: new Headers(init.headers) });
+    if (init.method === "POST" && String(url).includes("?uploads=")) {
+      return response("<InitiateMultipartUploadResult><UploadId>upload-id-123</UploadId></InitiateMultipartUploadResult>");
+    }
+    if (init.method === "PUT") return response("", 200, { etag: '"part-etag-1"' });
+    if (init.method === "POST") return response("<CompleteMultipartUploadResult><ETag>&quot;done-etag&quot;</ETag></CompleteMultipartUploadResult>");
+    if (init.method === "GET") return response("%PDF-1.7", 200, { "content-length": "8", "content-type": "application/pdf", "cache-control": "private, no-store", etag: '"object-etag"' });
+    if (init.method === "DELETE") return response("", 204);
+    throw new Error("Unexpected S3 request");
+  };
+
+  const storage = createBackblazeB2Storage(config, fetchImpl);
+  const upload = await storage.createMultipartUpload(objectKey, {
+    httpMetadata: { contentType: "application/pdf", cacheControl: "private, no-store" },
+    customMetadata: { productId: "product-1", mediaId: "media-1" }
+  });
+  assert.equal(upload.uploadId, "upload-id-123");
+  assert.equal(calls[0].method, "POST");
+  assert.match(calls[0].url, /\\?uploads=null$/);
+  assert.match(calls[0].url, /academy-private-media\/products\//);
+  assert.equal(calls[0].headers.get("x-amz-meta-productid"), "product-1");
+  assert.equal(calls[0].headers.get("x-amz-meta-mediaid"), "media-1");
+  assert.equal(calls[0].headers.get("cache-control"), "private, no-store");
+  assert.match(calls[0].headers.get("authorization"), /^AWS4-HMAC-SHA256 Credential=test-key-id\//);
+  assert.match(calls[0].headers.get("authorization"), /SignedHeaders=.*host/);
+  assert.match(calls[0].headers.get("authorization"), /SignedHeaders=cache-control;content-type;host;x-amz-content-sha256;x-amz-date;x-amz-meta-mediaid;x-amz-meta-productid,/);
+
+  const part = await storage.resumeMultipartUpload(objectKey, upload.uploadId).uploadPart(1, new TextEncoder().encode("%PDF-1.7"));
+  assert.deepEqual(part, { partNumber: 1, etag: '"part-etag-1"' });
+  const completed = await storage.resumeMultipartUpload(objectKey, upload.uploadId).complete([part]);
+  assert.equal(completed.httpEtag, '"done-etag"');
+  assert.match(calls[2].body, /<ETag>"part-etag-1"<\/ETag>/);
+  assert.match(calls[2].body, /^<CompleteMultipartUpload xmlns="http:\/\/s3\.amazonaws\.com\/doc\/2006-03-01\/">/);
+  assert.match(calls[2].body, /<ETag>"part-etag-1"<\/ETag><PartNumber>1<\/PartNumber>/);
+
+  const object = await storage.get(objectKey);
+  assert.equal(object.size, 8);
+  assert.equal(object.httpMetadata.contentType, "application/pdf");
+  assert.equal(object.httpMetadata.cacheControl, "private, no-store");
+  assert.equal(await new Response(object.body).text(), "%PDF-1.7");
+
+  await storage.delete(objectKey);
+  assert.equal(calls.at(-1).method, "DELETE");
+  assert.match(calls.at(-1).url, /academy-private-media\/products\//);
+  assert.doesNotMatch(calls.at(-1).url, /uploadId=/);
+  for (const call of calls) {
+    assert.match(call.headers.get("authorization") || "", /^AWS4-HMAC-SHA256 /);
+    assert.match(call.headers.get("x-amz-content-sha256") || "", /^[a-f0-9]{64}$/);
+  }
+});
+
+test("B2 multipart abort targets an active upload before completion", async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url: String(url), ...init, headers: new Headers(init.headers) });
+    if (init.method === "POST") return response("<InitiateMultipartUploadResult><UploadId>upload-id-123</UploadId></InitiateMultipartUploadResult>");
+    if (init.method === "PUT") return response("", 200, { etag: '\"part-etag-1\"' });
+    if (init.method === "DELETE") return response("", 204);
+    throw new Error("Unexpected S3 request");
+  };
+  const storage = createBackblazeB2Storage(config, fetchImpl);
+  const upload = await storage.createMultipartUpload(objectKey);
+  const part = await storage.resumeMultipartUpload(objectKey, upload.uploadId).uploadPart(1, new TextEncoder().encode("partial"));
+  assert.equal(part.etag, '\"part-etag-1\"');
+  await upload.abort();
+  assert.deepEqual(calls.map(call => call.method), ["POST", "PUT", "DELETE"]);
+  assert.match(calls[2].url, /uploadId=upload-id-123/);
+  for (const call of calls) {
+    assert.match(call.headers.get("authorization") || "", /^AWS4-HMAC-SHA256 /);
+    assert.match(call.headers.get("x-amz-content-sha256") || "", /^[a-f0-9]{64}$/);
+  }
+});
+
+test("B2 multipart abort treats NoSuchUpload as an already-aborted upload only", async () => {
+  const calls = [];
+  let abortCount = 0;
+  const storage = createBackblazeB2Storage(config, async (url, init) => {
+    calls.push({ url:String(url), method:init.method });
+    if (init.method === "POST") return response("<InitiateMultipartUploadResult><UploadId>upload-id-123</UploadId></InitiateMultipartUploadResult>");
+    if (init.method === "DELETE" && String(url).includes("uploadId=")) {
+      abortCount++;
+      return abortCount === 1 ? response("",204) : response("<Error><Code>NoSuchUpload</Code></Error>",404);
+    }
+    throw new Error("Unexpected S3 request");
+  });
+  const upload = await storage.createMultipartUpload(objectKey);
+  await upload.abort();
+  await upload.abort();
+  assert.deepEqual(calls.map(call=>call.method),["POST","DELETE","DELETE"]);
+
+  const invalid = createBackblazeB2Storage(config, async (_url, init) =>
+    init.method === "POST"
+      ? response("<InitiateMultipartUploadResult><UploadId>upload-id-456</UploadId></InitiateMultipartUploadResult>")
+      : response("<Error><Code>NoSuchBucket</Code></Error>",404));
+  const missing = await invalid.createMultipartUpload(objectKey);
+  await assert.rejects(missing.abort(),/could not confirm multipart upload cleanup/i);
+});
+
+test("B2 object lookup maps S3 404 to a missing private object", async () => {
+  const storage = createBackblazeB2Storage(config, async () => response("Not found", 404));
+  assert.equal(await storage.get(objectKey), null);
+});
+
+test("B2 object deletion is idempotent only for a missing object, not a missing bucket", async () => {
+  const missingObject = createBackblazeB2Storage(config, async (_url, init) => {
+    assert.equal(init.method, "DELETE");
+    return response("<Error><Code>NoSuchKey</Code></Error>", 404);
+  });
+  await missingObject.delete(objectKey);
+
+  const missingBucket = createBackblazeB2Storage(config, async () =>
+    response("<Error><Code>NoSuchBucket</Code></Error>", 404));
+  await assert.rejects(missingBucket.delete(objectKey), /could not confirm private object deletion/i);
+});
+
+test("B2 adapter rejects unsafe endpoints and incomplete configuration", () => {
+  assert.throws(() => createBackblazeB2Storage({ ...config, B2_S3_ENDPOINT: "http://s3.us-west-004.backblazeb2.com" }));
+  assert.throws(() => createBackblazeB2Storage({ ...config, B2_S3_ENDPOINT: "https://example.com" }));
+  assert.equal(getMediaBucket({ ...config, B2_APPLICATION_KEY: "" }), null);
+});
+
+test("existing Cloudflare R2 binding remains the preferred compatible storage binding", () => {
+  const r2 = { get: async () => null };
+  assert.equal(getMediaBucket({ MEDIA_BUCKET: r2, ...config }), r2);
+});
+
+test("B2 adapter refuses non-product object keys and invalid multipart manifests", async () => {
+  const storage = createBackblazeB2Storage(config, async () => response("<InitiateMultipartUploadResult><UploadId>x</UploadId></InitiateMultipartUploadResult>"));
+  await assert.rejects(storage.createMultipartUpload("../public/file.pdf"), /Invalid private object key/);
+  const multipart = storage.resumeMultipartUpload(objectKey, "upload-x");
+  await assert.rejects(multipart.complete([{ partNumber: 2, etag: '"x"' }]), /Invalid multipart completion manifest/);
+  await assert.rejects(multipart.uploadPart(0, new Uint8Array([1])), /Invalid multipart part number/);
+});
