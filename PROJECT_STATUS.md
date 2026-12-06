@@ -470,3 +470,13 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - `BSC_CHECKOUT_ENABLED=false`. No Production deployment, Production migration, live payment/refund transfer, wallet movement, withdrawal, merge, paid upgrade or billing change was performed.
 - B2 authenticated end-to-end Preview remains blocked pending user-controlled admin/member Google sign-in. Do not automate the user's OAuth consent.
 - Next: finish B2 object lifecycle E2E after authenticated Preview sessions; then implement a safe stale-upload cleanup mechanism with an activity timestamp and bounded cleanup; then add a malware/content inspection gate that fails closed before moderation/publication.
+
+
+## 2026-12-06 — Admin bootstrap isolé du stockage facturé
+
+- Nouveau worktree `/data/data/com.termux/files/home/learning-marketplace-admin-bootstrap`, branche `feat/admin-bootstrap-independent`, basé sur PR #3 `feature/backblaze-b2-private-storage` au commit parent `6badbba14acffd052e1bab2a1450f63d47f35ece`. Le HEAD code avant la présente note était `5cbd55dec9cfb5af076ff3091d2d57ff0dd3843a`.
+- Porte le bootstrap de formation admin hors de PR #5: seul le rôle `admin` chargé depuis D1 peut soumettre sans achat; les produits restent `pending` et l'audit utilise `admin_bootstrap_product_created`. Les membres standards conservent l'exigence d'un achat `paid`. `GET /api/me` expose le nombre d'achats payés et l'éligibilité dérivée du rôle D1.
+- Le navigateur masque le bouton Google après connexion réussie et les assets d'auth/éligibilité ont des versions cache-bustées. Les erreurs d'auth ajoutent `X-Content-Type-Options: nosniff`. Le health check décrit l'état de configuration D1 et du stockage sans révéler les détails de bindings ou credentials.
+- Vérification Termux: **118/118 tests PASS**, 0 échec; `npm run build` PASS; `node --check` des modules navigateur/tests PASS; `git diff --check` PASS. Aucun changement de migration; aucun code de frais de stockage ou de débit automatique wallet n'est inclus.
+- Preview recheck: `/api/config` retourne un Google Web Client ID; `/api/health` retourne D1/B2 configurés et paiements désactivés. Après rechargement de l'onglet Opera, l'UI affiche `NON CONNECTÉ`; `/api/me`, `/api/me/purchases` et `/api/admin/moderation` renvoient 401 sans jeton. L'ID token étant conservé uniquement en mémoire, la session Google du navigateur ne suffit pas après rechargement: le propriétaire doit relancer le bouton Google dans le Preview et terminer lui-même tout choix de compte/consentement.
+- Pas de merge, déploiement, migration distante, paiement, mouvement de wallet ou retrait. PR #5 reste non approuvée et non activée; PR #3 reste Draft, donc cette branche reste dépendante de PR #3.
