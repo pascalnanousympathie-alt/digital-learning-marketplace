@@ -81,5 +81,74 @@ export function setMediaReviewStatus(media = [], status) {
 
 export function buildReferralUrl(origin, memberCode) {
   if (!memberCode || !/^[A-Z0-9-]{4,32}$/i.test(memberCode)) throw new TypeError("Code de parrainage invalide.");
-  return new URL("/catalogue?ref=" + encodeURIComponent(memberCode), origin).toString();
+  return new URL("/?ref=" + encodeURIComponent(memberCode), origin).toString();
+}
+
+
+const CATALOGUE_CATEGORIES = new Set(["Business", "Numérique", "Design", "Développement"]);
+function catalogueCount(value) {
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number >= 0 ? number : 0;
+}
+
+export function normalizeCatalogueItem(item) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    throw new TypeError("Produit catalogue invalide.");
+  }
+  const id = typeof item.id === "string" ? item.id.trim() : "";
+  const title = typeof item.title === "string" ? item.title.trim() : "";
+  const seller = typeof item.seller === "string" ? item.seller.trim() : "";
+  const category = typeof item.category === "string" ? item.category : "";
+  const price = Number(item.price_mga);
+  if (!id || !title || !seller || !CATALOGUE_CATEGORIES.has(category) ||
+      !Number.isSafeInteger(price) || price < 0) {
+    throw new TypeError("Produit catalogue incomplet ou invalide.");
+  }
+  return {
+    id,
+    title,
+    description: typeof item.description === "string" ? item.description : "",
+    seller,
+    category,
+    price,
+    rating: "",
+    media: [],
+    stats: {
+      videos: catalogueCount(item.video_count),
+      documents: catalogueCount(item.document_count),
+      durationSeconds: catalogueCount(item.duration_seconds),
+      bytes: catalogueCount(item.byte_size)
+    },
+    status: "approved",
+    icon: "✦",
+    cover: ({ Business: "cover-1", Numérique: "cover-2", Design: "cover-3", Développement: "cover-4" })[category],
+    source: "api"
+  };
+}
+
+export function tokenUnitsFromDisplay(amount, decimals = 18) {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) {
+    throw new TypeError("Nombre de décimales de token invalide.");
+  }
+  const match = /^(0|[1-9][0-9]*)(?:\.([0-9]+))?$/.exec(String(amount));
+  if (!match || (match[2] || "").length > decimals) {
+    throw new TypeError("Montant de token invalide.");
+  }
+  const scale = 10n ** BigInt(decimals);
+  const whole = BigInt(match[1]);
+  const fraction = BigInt((match[2] || "").padEnd(decimals, "0") || "0");
+  const units = whole * scale + fraction;
+  if (units <= 0n || units >= 2n ** 256n) throw new TypeError("Montant de token hors limites.");
+  return units.toString();
+}
+
+export function encodeErc20TransferData(recipient, amountUnits) {
+  if (typeof recipient !== "string" || !/^0x[0-9a-f]{40}$/i.test(recipient)) {
+    throw new TypeError("Adresse de réception ERC-20 invalide.");
+  }
+  let units;
+  try { units = BigInt(amountUnits); }
+  catch { throw new TypeError("Montant ERC-20 invalide."); }
+  if (units <= 0n || units >= 2n ** 256n) throw new TypeError("Montant ERC-20 hors limites.");
+  return "0xa9059cbb" + recipient.slice(2).toLowerCase().padStart(64, "0") + units.toString(16).padStart(64, "0");
 }

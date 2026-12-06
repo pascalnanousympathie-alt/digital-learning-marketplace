@@ -4,15 +4,17 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## Etat
 
-- Catalogue interactif et recherche locale.
+- Catalogue connecté à GET /api/products pour afficher les produits approuvés et leurs statistiques agrégées côté serveur (pagination par pages de 50, avec recherche et filtres côté serveur); mode de démonstration local explicitement signalé si Pages Functions/D1 ne répond pas.
 - Fiches produit avec statistiques calculees depuis les objets media.
 - Soumission vendeur via API D1, après au moins un achat payé vérifié côté serveur (nécessite Pages Functions + D1 configurés).
 - Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (pas de plafond fixe de 25 MiB; blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs; limites Cloudflare/R2 applicables); nécessite les bindings Cloudflare `DB` et `MEDIA_BUCKET` ainsi que la migration `0003`.
-- Un lien de parrainage global par membre.
+- Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
-- Wallet affiche en mode demonstration uniquement.
+- Wallet MGA consultable en lecture seule via le ledger D1. La comptabilisation atomique des commissions et l'inversion comptable refund/chargeback sont présentes dans PR #2 et CI-verified (96/96 tests); elles restent toutefois inactives tant que les migrations D1 distantes et le feature flag ne sont pas configurés.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
+
+**Dernière validation CI (2026-12-03)** — PR #2, HEAD `ab4604520ec1301ef3460dd7e5576a973d6eaf2d`: 96/96 tests PASS, `node --check public/assets/app.js` PASS, `npm run build` PASS. Run [#115](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47019465066). PR #2 reste ouverte et non mergée. Cela ne valide pas encore l'intégration Cloudflare/D1/R2 en Preview.
 
 ## Lancer localement
 
@@ -28,7 +30,7 @@ Cloudflare Pages + Pages Functions + D1 + R2. Les services gratuits ont des limi
 
 ## Securite
 
-Ce projet n’est pas encore prêt pour la production: OAuth, D1 et R2 doivent être configurés dans Cloudflare; le catalogue de démonstration subsiste; et les adaptateurs réels des prestataires de paiement ne sont pas encore intégrés. La création de commande et le récepteur webhook normalisé sont présents, mais aucune initiation de paiement réelle n’est active. Avant mise en production, configurer et tester les bindings, ajouter l’inspection antivirus/contenu, la protection anti-fraude, les adaptateurs prestataires et les tests de bout en bout. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
+Ce projet n’est pas encore prêt pour la production: OAuth, D1 et R2 doivent être configurés dans Cloudflare; le mode catalogue de démonstration reste un fallback si Pages Functions/D1 est indisponible. Le catalogue est relié au devis BNB, à l'envoi BEP-20 après clic explicite dans le wallet et à la vérification on-chain. Le checkout et la confirmation restent refusés par défaut tant que BSC_CHECKOUT_ENABLED n'est pas exactement true. Aucune transaction réelle, migration distante ni publication Pages n'a été exécutée. Avant mise en production, configurer et tester les bindings, ajouter l’inspection antivirus/contenu, la protection anti-fraude, les adaptateurs prestataires et les tests de bout en bout. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
 
 ## Authentification et RBAC côté serveur — socle technique
 
@@ -52,11 +54,48 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - `GET /api/me/purchases` renvoie uniquement les achats `paid` du membre connecté, pour les produits approuvés et leurs médias approuvés.
 - `GET /api/purchases/:purchaseId/media/:mediaId` vérifie côté serveur le propriétaire, l'état payé de l'achat, l'approbation du produit et du média avant de lire le fichier dans le bucket R2 privé. `?download=1` demande une réponse en pièce jointe.
 - L'espace membre affiche les contenus débloqués avec consultation PDF/vidéo et téléchargement des fichiers autorisés. Les fichiers restent privés; aucune clé R2 ou URL publique n'est exposée.
-- Le déblocage dépend de `purchases.status = 'paid'`. La confirmation fiable de paiement par webhook/prestataire et l'écriture de cet état ne sont pas encore intégrées; un client ne peut pas marquer son achat payé depuis le navigateur.
+- Le déblocage dépend de `purchases.status = 'paid'`. Le endpoint BNB `POST /api/crypto/confirm` vérifie le reçu on-chain et, avec les migrations facultatives `0005`/`0006`, prépare la comptabilisation atomique des commissions dans le ledger MGA. Ces routes restent bloquées tant que `BSC_CHECKOUT_ENABLED` n'est pas exactement `true`; aucun paiement live ni migration distante n'a été effectué. Un client ne peut pas marquer son achat payé depuis le navigateur.
 
 
 ### Checkout crypto BNB Chain — préparation, non activée
 - `POST /api/checkout` crée une commande en attente et une cotation MGA vers Binance-Peg BSC-USD sur BNB Smart Chain (chain ID 56, contrat `0x55d398326f99059fF775485246999027B3197955`, 18 décimales). Taux `MGA_PER_USDT`, adresse de réception `BSC_PAYMENT_WALLET`; cotation valide 15 minutes.
 - Migration `0005_bsc_crypto_payments.sql` à appliquer après revue D1. Les routes webhook mobile money sont désactivées.
 - `POST /api/crypto/confirm` vérifie le reçu BSC, le contrat, l’expéditeur, le destinataire, le montant BEP-20 exact et 12 confirmations avant de marquer l’achat payé. Le frontend inclut Connect Wallet EIP-1193 et le changement vers BNB Chain.
-- Le flux d’achat du catalogue et l’envoi BEP-20 ne sont pas encore reliés; aucune transaction réelle ni déploiement.
+- Le catalogue est relié au devis BNB, à l'envoi BEP-20 après clic explicite et approbation dans le wallet, puis à la confirmation on-chain manuelle. Les tests backend, la syntaxe du navigateur et le build sont CI-verified; le feature flag reste désactivé et aucune transaction réelle ni déploiement n'a eu lieu.
+
+
+### Public product detail
+- `GET /api/products/:id` returns only approved products and approved media metadata; private R2 object keys are never exposed.
+- The catalogue's **Découvrir** action opens a product detail dialog. The dialog can request a BNB quote, prepare an explicit wallet transfer and submit the transaction hash for server confirmation. The API still rejects checkout unless `BSC_CHECKOUT_ENABLED` is exactly `true`; no transfer is initiated automatically.
+
+### Commissions et wallet — code validé CI, activation bloquée
+- La répartition serveur reprend les règles testées du domaine: vendeur/affilié/admin 50/25/25, 50/50 sans affilié, 50/50 si le vendeur est son propre affilié, et 50/50 affilié/admin pour un contenu appartenant à un admin.
+- La confirmation BNB ajoute les écritures de commission et les écritures wallet débit/crédit équilibrées dans le même batch D1 que le passage de l'achat à `paid`. Chaque écriture est idempotente et conditionnée à la transition effective de l'achat.
+- La migration `0006_commission_wallet_posting.sql` crée le compte de compensation système gelé; elle n'a pas été appliquée à une base distante. Le code est CI-verified (run #104, 96/96 tests); les remboursements/chargebacks sont implémentés comme inversions comptables uniquement, sans remboursement crypto externe.
+
+- `GET /api/me` provisionne et renvoie le code de parrainage personnel; `POST /api/checkout` peut enregistrer une attribution validée sur la commande en attente. La commission correspondante n'est comptabilisée qu'après confirmation BNB vérifiée et reste bloquée par défaut.
+
+### Remboursement et chargeback — inversion comptable uniquement
+- `POST /api/admin/purchases/:id/reverse` est réservé à l'admin, exige une décision `refund` ou `chargeback` et un motif documenté. Il révoque l'accès au contenu et inverse les commissions disponibles par écritures MGA équilibrées; l'index `reversal_of` et les clés d'idempotence empêchent les doublons.
+- Les débits sont refusés si le solde disponible (après réservations) est insuffisant; un trigger D1 empêche aussi les soldes membres négatifs en cas de concurrence. Cette opération ne rembourse pas les tokens sur la blockchain et n'exécute aucun transfert externe.
+
+
+### Reprise des paiements BNB
+- `GET /api/me/checkouts` renvoie uniquement les commandes en attente du membre authentifié; les données sensibles de commande et les clés internes ne sont pas exposées.
+- Après confirmation explicite de l'envoi dans le wallet, le navigateur soumet immédiatement le hash et l'adresse publique à `POST /api/crypto/confirm`; le serveur les enregistre dans D1 avant le polling RPC. Une reconnexion Google permet ensuite de récupérer les suivis dans **Mon espace**.
+- Appliquer la migration facultative `0007_checkout_resume.sql` après revue de D1 Preview. Aucun token Google, seed phrase ou clé privée n'est conservé dans le navigateur ou dans cette migration.
+
+
+### Validation de la reprise checkout — 2026-12-03
+- Le commit de reprise `2ab50db7855e83e76d7f403084e5d26d22d0efd8` a passé le CI GitHub Actions PR run #145: 101/101 tests, syntaxe navigateur et build PASS.
+- Les tests couvrent la persistance du hash/adresse wallet expéditeur, la protection contre le remplacement de transaction/wallet et la récupération des commandes pending après ré-authentification.
+- La migration 0007 reste facultative et non appliquée à D1 distant; aucune activation BNB, transaction réelle ou publication n'a eu lieu.
+
+### Google Sign-In — configuration actuelle
+- Le navigateur récupère le Client ID via `GET /api/config`; le serveur valide le jeton Google avec la même variable Pages `GOOGLE_CLIENT_ID`.
+- Seul un OAuth 2.0 Client ID de type **Web application** est nécessaire. Aucun Google API Key ni Client Secret n'est utilisé par le flux Google Identity Services actuel.
+- Ajouter les origines JavaScript autorisées exactes pour le domaine Preview et, séparément, le domaine de Production. Le Client ID est public; les ID tokens restent en mémoire seulement.
+
+### CI verification — Google config endpoint
+- PR run #166 and push run #165 on HEAD `717f1e03de161fea3289e28f1736bb16c29429b7`: 103/103 tests PASS, browser JavaScript syntax PASS, production build PASS.
+- The public `GET /api/config` response exposes only the Google OAuth Web Client ID; tests verify no Client Secret or wallet environment data is returned.

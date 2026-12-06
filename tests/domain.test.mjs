@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getContentStats, formatBytes, formatDuration, netPaidAmount, computeCommissionSplit, canSubmitProduct, isPublicProduct, buildReferralUrl, setMediaReviewStatus } from "../public/assets/domain.js";
+import { getContentStats, formatBytes, formatDuration, netPaidAmount, computeCommissionSplit, canSubmitProduct, isPublicProduct, buildReferralUrl, setMediaReviewStatus, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "../public/assets/domain.js";
 import { escapeLikePattern } from "../functions/api/products.js";
 
 test("les statistiques media sont derivees des metadonnees", () => {
@@ -65,9 +65,57 @@ test("formats de durée et taille", () => {
 });
 
 test("un seul code global de parrainage produit une URL", () => {
-  assert.equal(buildReferralUrl("https://example.test", "MADA2026"), "https://example.test/catalogue?ref=MADA2026");
+  assert.equal(buildReferralUrl("https://example.test", "MADA2026"), "https://example.test/?ref=MADA2026");
 });
 
 test("refuse les montants invalides", () => {
   assert.throws(() => netPaidAmount(100, 120), TypeError);
+});
+
+
+test("normalise les produits approuvés de l'API catalogue et leurs statistiques", () => {
+  const product = normalizeCatalogueItem({
+    id: "product-42",
+    title: "Formation test",
+    description: "Description vérifiée",
+    category: "Numérique",
+    price_mga: 25000,
+    seller: "Vendeur test",
+    video_count: 3,
+    document_count: 2,
+    duration_seconds: 5400,
+    byte_size: 1234567
+  });
+  assert.deepEqual(
+    { id: product.id, title: product.title, price: product.price, seller: product.seller, stats: product.stats, status: product.status, source: product.source },
+    { id: "product-42", title: "Formation test", price: 25000, seller: "Vendeur test",
+      stats: { videos: 3, documents: 2, durationSeconds: 5400, bytes: 1234567 }, status: "approved", source: "api" }
+  );
+});
+
+test("normalise les compteurs invalides en zéro sans accepter un prix invalide", () => {
+  const product = normalizeCatalogueItem({
+    id: "product-43", title: "Produit", category: "Business", seller: "Vendeur", price_mga: 1000,
+    video_count: -1, document_count: "x", duration_seconds: 2.5, byte_size: null
+  });
+  assert.deepEqual(product.stats, { videos: 0, documents: 0, durationSeconds: 0, bytes: 0 });
+  assert.throws(() => normalizeCatalogueItem({ id: "x", title: "Produit", category: "Business", seller: "Vendeur", price_mga: -1 }), TypeError);
+  assert.throws(() => normalizeCatalogueItem({ id: "x", title: "Produit", category: "Unknown", seller: "Vendeur", price_mga: 1000 }), TypeError);
+});
+
+test("converts a BSC-USD display quote to exact 18-decimal token units", () => {
+  assert.equal(tokenUnitsFromDisplay("2.4", 18), "2400000000000000000");
+  assert.equal(tokenUnitsFromDisplay("0.000001", 18), "1000000000000");
+  assert.equal(tokenUnitsFromDisplay("1.250000", 18), "1250000000000000000");
+});
+
+test("encodes ERC-20 transfer calldata and rejects unsafe values", () => {
+  const data = encodeErc20TransferData("0x1111111111111111111111111111111111111111", "2400000000000000000");
+  assert.equal(data.slice(0, 10), "0xa9059cbb");
+  assert.equal(data.slice(10, 74), "1111111111111111111111111111111111111111".padStart(64, "0"));
+  assert.equal(data.slice(74), (2400000000000000000n).toString(16).padStart(64, "0"));
+  assert.throws(() => tokenUnitsFromDisplay("1.0000001", 6), TypeError);
+  assert.throws(() => tokenUnitsFromDisplay("-1", 18), TypeError);
+  assert.throws(() => encodeErc20TransferData("0xinvalid", "1"), TypeError);
+  assert.throws(() => encodeErc20TransferData("0x1111111111111111111111111111111111111111", "0"), TypeError);
 });

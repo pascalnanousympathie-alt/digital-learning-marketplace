@@ -1,13 +1,14 @@
 # PROJECT_STATUS — Académie Numérique
 
-## Snapshot (2026-12-02)
-- GitHub: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (private).
-- Branch: main.
-- Verified HEAD before documentation commit: d25a75f852d995879d75acd02c416bc21a8b91a1 — Enforce balanced wallet ledger postings.
-- Local path on Android/Termux: ~/learning-marketplace.
-- At the pre-documentation check: working tree clean; dist/ is gitignored build output.
-- Replit workspace MammothInexperiencedCode returned 404 in Opera; Replit Agent quota issues are the reason this project is maintained independently.
-
+## Snapshot (2026-12-03)
+- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public).
+- Default branch: `main`; latest verified base commit: `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
+- Working branch: `feature/live-catalogue-api`; PR #2 remains OPEN and NOT MERGED.
+- Latest CI-tested commit: `bf59d1f9b39b48655301dda589666b217c53e18e`; PR run #171 / ID `47022732189` and push run #170 / ID `47022729288` both SUCCESS. Evidence: 103/103 Node tests PASS, browser JavaScript syntax check PASS, production build PASS.
+- Google OAuth Web Client ID has been supplied by the operator. It is deliberately not stored in Git. Cloudflare Preview still needs the text variable `GOOGLE_CLIENT_ID`; do not add a Client Secret or API key.
+- Cloudflare Preview is NOT configured. The authenticated Opera session can read same-origin Cloudflare API JSON endpoints, but the Dashboard SPA hangs on `Workers & Pages`. Verified by read-only API calls: Pages projects `total_count=0`; D1 databases `total_count=0`; R2 bucket listing returns error 10042 (`Please enable R2 through the Cloudflare Dashboard`). A D1 Preview create request returned HTTP 403 and a subsequent GET still returned zero databases. No resource was created.
+- Keep `BSC_CHECKOUT_ENABLED` absent/false. No real payment, wallet signature, migration, merge, or Production change has been performed.
+- Current repository edits are through GitHub. No local Termux worktree/status has been verified in this session.
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
 - Catalogue/search and product cards.
@@ -21,8 +22,7 @@
 
 ## Verified on 2026-12-02 in Termux
 - Git: branch main, HEAD d25a75f before project documentation; working tree was clean before documentation additions.
-- JavaScript syntax checks: PASS (public/assets/domain.js, public/assets/app.js, functions/api/health.js, functions/api/products.js).
-- npm test: 10 tests, 10 pass, 0 fail, exit 0.
+- Historical Termux checks below are an early prototype baseline, not the current test count. Latest GitHub Actions evidence is recorded in the final checkpoint below.
 - npm run build: PASS; public/ copied to dist/.
 - SQLite in-memory migrations: PASS for 0001_initial_schema.sql and 0002_payments_referrals_audit.sql; 14 tables created; no production database was modified.
 - Local preview: http://127.0.0.1:4173/ returned HTTP 200 during verification.
@@ -36,20 +36,21 @@
 - ChatGPT account was signed in within Opera, but the Projects/Recents sidebar remained in a skeleton/loading state; a fresh ChatGPT tab remained at Loading. Browser clicks did not respond and Opera Browser Connector reported the tab not ready within 10 seconds. This runtime snapshot predates the dedicated ChatGPT Project setup; see the verified setup section below.
 
 ## Important production gaps (must not be hidden)
-- A Google OIDC verifier, D1-backed member provisioning and role checks now exist in API Functions; browser sign-in and Cloudflare bindings are not yet configured, so production authentication is not active.
-- Seller submissions and moderation now have D1 API endpoints with purchase eligibility, reviewer roles, media-status propagation and moderation events; the existing browser UI and uploaded media remain demo/local, and private R2 review is not configured.
-- Private media storage and signed admin review access are not configured.
-- D1 migrations exist and pass in-memory SQLite, but D1 is not yet provisioned/connected as production storage.
-- Orders, entitlements, refund/chargeback reversal, and live payment provider integrations need implementation and security tests.
-- No real payouts, KYC provider, crypto custody or production payment flows are enabled.
-- Build/test pass is not equivalent to production readiness.
+- Google OAuth remains unconfigured because no real Web OAuth Client ID has been created/entered into Cloudflare Pages. The code now gets the public Client ID from `GET /api/config`, supplied by the Preview variable `GOOGLE_CLIENT_ID`; no API Key or Client Secret is needed for the current GIS ID-token flow.
+- Cloudflare Pages Preview is not configured or deployed. `wrangler.toml` intentionally has no D1/R2 IDs; create a Preview D1 database and private R2 bucket, then attach bindings `DB` and `MEDIA_BUCKET` to Preview.
+- Migrations 0001–0007 have not been applied to remote D1. Apply them only to a newly created Preview database after verifying it is empty and the database name is correct. Keep Production database separate. The BNB schema migrations do not activate payment while `BSC_CHECKOUT_ENABLED` is absent/false.
+- `BSC_CHECKOUT_ENABLED` remains absent/false; the checkout and confirmation endpoints return 503 by design. No real wallet transfer or payment has been performed.
+- The accounting refund/chargeback endpoint reverses internal commission entries only. It does not send tokens back to a payer or perform an external blockchain refund.
+- No end-to-end browser test against configured Cloudflare Pages + D1 + private R2 + Google OAuth + BNB RPC has been completed. CI tests use isolated mocks and do not prove deployed runtime readiness.
+- Antivirus/content inspection for uploads and cleanup of abandoned R2 multipart uploads remain outstanding.
+- No payout/withdrawal execution or KYC provider is enabled. Do not turn on billing, live settlement, wallet custody or production deployment as part of routine code work.
 
 ## Next engineering steps
-1. Configure the public Google OAuth Client ID in public/assets/config.js and the GOOGLE_CLIENT_ID variable plus D1 binding in Cloudflare Pages; deploy the Pages Functions before testing the browser login.
-2. Configure private R2 uploads, server-side file validation and short-lived signed admin review access.
-3. Add transaction/order/access workflows and double-entry wallet posting plus refund reversal tests.
-4. Add payment adapters in sandbox/test mode only; keep live settlement disabled.
-5. Re-run targeted tests/build, review security and document actual evidence before any production proposal.
+1. Create a Google OAuth 2.0 Client ID of type **Web application** and add the exact Preview branch origin `https://feature-live-catalogue-api.<project>.pages.dev` to Authorized JavaScript origins. No Google API Key, Client Secret or redirect URI is needed by the current GIS callback flow.
+2. Connect the GitHub repository to Cloudflare Pages with `main` as Production branch and `feature/live-catalogue-api` as a Preview branch. Set the Preview variable `GOOGLE_CLIENT_ID`; configure Preview-only D1 `DB` and private R2 `MEDIA_BUCKET` bindings.
+3. Create a new, separate D1 database named `digital-learning-marketplace-preview`; inspect that it is empty, then apply migrations 0001–0007 in order once. Do not touch Production D1.
+4. Deploy only the Preview branch and run authenticated E2E tests for sign-in/RBAC, catalogue, seller multipart upload, moderation, purchase library and API fail-closed behavior; keep `BSC_CHECKOUT_ENABLED` false and do not send a test payment.
+5. Add upload content inspection and abandoned multipart cleanup, then repeat the targeted security and regression suite.
 
 ## ChatGPT Project setup — 2026-12-02
 - Created the dedicated ChatGPT Project named Académie Numérique; it appears in the Projects sidebar.
@@ -79,7 +80,7 @@
 
 ## Browser authentication and API wiring — 2026-12-02
 
-- Replaced the demo profile header with Google Identity Services sign-in UI. The public client ID is read from `public/assets/config.js`; the initial value is intentionally empty and must be set to the authorized OAuth web client ID.
+- Replaced the demo profile header with Google Identity Services sign-in UI. Historical implementation initially read a blank Client ID from `public/assets/config.js`; this has been superseded by the 2026-12-03 runtime config endpoint `GET /api/config`.
 - Google ID token is held only in page memory and sent as a Bearer token to `GET /api/me`; it is not persisted in localStorage/sessionStorage.
 - Seller form now submits title/description/category/price to `POST /api/products`; the server performs the paid-purchase eligibility check. Local fake purchase eligibility and localStorage seller submissions were removed.
 - Moderation queue and approve/reject actions now call the protected moderation API. Rejection requires a reason in the UI; server-side role checks remain authoritative.
@@ -160,3 +161,97 @@
 ## 2026-12-02 — Affichage du wallet interne MGA
 
 - `GET /api/me/wallet` fournit au membre connecté le solde MGA calculé depuis le ledger double-écriture `posted`, les commissions encore `pending`, les retraits réservés et les 20 derniers mouvements comptabilisés. Les chiffres simulés du tableau de bord ont été supprimés. Cette API est en lecture seule hors création d’identité par le middleware d’authentification; elle ne crédite aucun fonds et n’active ni dépôt, ni transfert, ni retrait.
+
+
+## 2026-12-02 — GitHub Actions Linux CI
+- Added .github/workflows/linux-ci.yml to main through PR #1 (squash commit 6b49e1f20dba1070f97421cb8a8d8d655b1680c7).
+- Ubuntu 26.04 / Node.js 24.22.3; actions/checkout@v6 with persisted credentials disabled; actions/setup-node@v5; read-only contents: read; no deployment, secrets, remote migrations or payment activation.
+- Verified run: 65/65 tests PASS, 0 failures; npm run build PASS.
+- Evidence: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/46933212437
+
+## 2026-12-02 — API-backed catalogue and BNB checkout safety gate (PR #2)
+- Branch: feature/live-catalogue-api; PR #2 remains open and is not merged.
+- Catalogue UI now requests approved records from GET /api/products in 50-item pages, with server-side search, category filtering and load-more pagination, maps server-provided video/document counts, duration and byte size, and labels online catalogue versus local demo fallback. The fallback remains for environments without configured Pages Functions/D1.
+- Added pure normalization and regression tests for valid API rows, aggregate statistics, malformed counters, invalid price and unsupported category.
+- Added a strict default-off gate to POST /api/checkout: BNB checkout returns 503 unless BSC_CHECKOUT_ENABLED is exactly true, even if rate and receiving address exist. Existing positive checkout tests explicitly opt into the flag; a regression test checks false/missing flag behavior.
+- Updated README and Cloudflare setup guide; migration 0005 is optional and must not be applied blindly.
+- Latest successful CI checkpoint before pagination changes, PR #2 head 8be48682d919734538b5a1fb1a7d7b2bc5f94670: 68/68 tests PASS, 0 failures; npm run build PASS; check conclusion success, 0 annotations. Evidence: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/46933862026
+- Server-side pagination/search and the browser-script syntax-check step were added afterward. GitHub currently returns no check-run for latest head 512ae501737c01f8387d2ad884b3173925489312; these newest changes are therefore not yet verified by CI. A clean clone/test attempt was blocked because this execution environment cannot resolve github.com.
+- No production settings, remote D1/R2 resources, wallet signatures, payments, or deployments were changed.
+- Remaining: catalogue pagination/detail and checkout UI; order-to-commission posting and refund reversal; Cloudflare OAuth/D1/R2 configuration and Preview E2E. BNB checkout remains disabled by default.
+
+- Latest hardening on PR #2: `POST /api/crypto/confirm` now also requires `BSC_CHECKOUT_ENABLED === "true"`; when the flag is absent/false, confirmation returns 503 before querying payment attempts or calling the BNB RPC. Regression coverage added; not yet CI-verified because GitHub reports no workflow run for the latest commits.
+
+- PR #2 adds `GET /api/products/:id` for approved product details and approved media metadata only. The route never returns private R2 object keys. Catalogue `Découvrir` now opens a responsive product detail dialog. The payment CTA remains disabled in the UI; BNB checkout and confirmation are server-side fail-closed unless explicitly enabled. New product-detail tests are present but await a fresh CI run.
+
+## Product detail and commission posting increment — PR #2
+- Added public `GET /api/products/:id`; only approved products and approved media metadata are returned. Private R2 object keys are excluded. The catalogue **Découvrir** action opens a responsive detail dialog; the purchase CTA remains disabled in the UI.
+- Added `functions/_shared/commission-posting.js`: server-side split calculation (50/25/25 seller/affiliate/admin, 50/50 without affiliate, seller-as-affiliate 50/50, admin-owned content 50/50 affiliate/admin), balanced MGA wallet postings and idempotency keys.
+- BNB confirmation now prepares commission rows and wallet ledger entries in the same D1 batch as the paid transition. Every commission, wallet-account, transaction and ledger-entry insert is gated on the purchase actually being `paid` at the exact confirmation timestamp. Frozen/closed beneficiary accounts and missing clearing-account migration fail closed.
+- Added optional migration `0006_commission_wallet_posting.sql` for a non-login system clearing identity, frozen MGA clearing wallet, and unique commission idempotency index. It is not applied remotely. A real admin user is still required for admin commission allocation.
+- Added product detail and commission posting regression tests. GitHub Actions currently exposes no run/status for the latest branch head, so all changes after the earlier 68/68 checkpoint remain unverified. No payment flag, migration, wallet signature, merge or deployment was activated.
+- Remaining: CI validation; Cloudflare OAuth/D1/R2 Preview integration and end-to-end sandbox verification. The checkout UI/transaction/confirmation path is implemented but not CI-verified. Product detail, referral attribution and accounting-only refund/chargeback reversal are present in PR #2. BNB checkout stays disabled by default. Product detail, referral attribution and accounting-only refund/chargeback reversal code are now present in PR #2 but not CI-verified. BNB checkout stays disabled by default.
+- Referral increment: `GET /api/me` now provisions a unique code in `referral_codes`; `POST /api/checkout` validates an optional referral code, rejects unknown/self-referrals, and records `referral_attributions` in the same D1 batch as the pending purchase. This makes the affiliate recipient available to the commission posting calculation. New member-referral and checkout regression tests were added; CI has not yet run on this branch head.
+
+## Accounting reversal increment — PR #2
+- Added admin-only `POST /api/admin/purchases/:id/reverse` for `refund`/`chargeback` decisions with a required reason. It updates purchase entitlement state, reverses original commission rows and posts balanced wallet debit/credit reversals atomically.
+- It refuses reserved commissions and insufficient unreserved MGA; migration `0006` adds a database-level active-wallet no-overdraft trigger and a unique `reversal_of` index for concurrency/idempotence. The route explicitly reports `externalRefund: false`: no on-chain refund or external transfer is sent.
+- Added six route regression tests for admin RBAC, insufficient funds, reserved commissions, idempotence and reason validation. Not CI-verified; no remote migration applied.
+- Payment expiry safety: confirmation now reads the mined block timestamp. An exact matching transfer is not discarded solely because confirmations arrive after quote expiry; late confirmations are marked in the audit and surfaced to the member. The UI prevents starting a new transfer from an expired quote. Regression cases were added; CI still pending.
+
+## Validation evidence — 2026-12-03
+- Latest PR head: `f7745a3b8845e5804b57df51a52e9acc31ef1fa6`; branch `feature/live-catalogue-api`; PR #2 open, not merged.
+- GitHub Actions PR run #110 / ID `47019318060`: **96/96 Node tests PASS**, 0 failures; `node --check public/assets/app.js` PASS; `npm run build` PASS. Run #104 / ID `47018937931` also passed on the immediately preceding application-code commit.
+- Root causes fixed during this validation:
+  - Checkout returned 503 because its audit metadata referenced an undefined exchange-rate identifier; it now explicitly records the validated `rate` value.
+  - Refund-route test mock omitted the SQL text from prepared-statement objects; the mock now records it so the assertions inspect the real prepared SQL.
+  - Crypto-confirmation tests matched the generic `FROM users` substring inside a commission query before matching the purchase query; the purchase matcher now runs first. Production confirmation logic was not weakened.
+- Ledger/schema review: migration 0005 has a unique transaction-hash constraint; migration 0006 has unique original commission-per-beneficiary-role and unique reversal references, plus a wallet no-overdraft trigger that subtracts pending/compliance-hold/approved withdrawal reservations.
+- These checks are CI/unit/build evidence only. There has been no Cloudflare deployment, D1 remote migration, R2 live upload, live wallet signature, BNB payment, or external refund.
+- Operational blocker: OAuth Client ID and Cloudflare D1/R2 bindings/Preview remain unconfigured; BNB checkout stays disabled by default.
+
+
+## 2026-12-03 — Reprise durable du checkout BNB (PR #2)
+- Ajout de la migration facultative `0007_checkout_resume.sql` pour conserver l'adresse publique du wallet expéditeur avec le hash de transaction.
+- `POST /api/crypto/confirm` enregistre maintenant le hash et l'adresse wallet sur la tentative D1 avant toute interrogation RPC. Une reprise ultérieure accepte uniquement le même hash et la même adresse; une seconde transaction ne peut pas remplacer la première.
+- Ajout de `GET /api/me/checkouts`, authentifié par Google, limité aux commandes pending du membre courant. Il renvoie uniquement les données nécessaires à la reprise, sans unités internes exactes ni clé d'idempotence.
+- Après réception du hash EIP-1193, l'interface appelle immédiatement l'API de confirmation pour enregistrer le suivi. L'espace membre recharge les paiements en attente depuis D1 après une nouvelle authentification et propose **Reprendre** / **Vérifier à nouveau**.
+- Le Google ID token reste uniquement en mémoire de page; aucune clé privée, seed phrase ou token n'est écrit dans localStorage/sessionStorage. Seuls le hash de transaction et l'adresse publique expéditeur sont persistés côté serveur, liés à l'acheteur authentifié.
+- Pré-requis avant Preview: appliquer les migrations 0001 à 0007 dans D1 Preview, configurer Google OAuth Client ID et les bindings; conserver `BSC_CHECKOUT_ENABLED` absent/faux. Aucune migration distante, aucun paiement et aucun déploiement n'a été effectué.
+- CI spécifique à ce changement: en attente du run associé au nouveau HEAD; le run #123 (96/96, syntaxe et build PASS) porte sur le commit précédent et ne certifie pas cette reprise.
+
+
+## Validation finale — reprise checkout — 2026-12-03
+- HEAD vérifié: `2ab50db7855e83e76d7f403084e5d26d22d0efd8`, PR #2 toujours ouverte et non mergée.
+- GitHub Actions push run #144 (`47021059202`) et PR run #145 (`47021064667`): **101/101 tests PASS**, 0 échec; `node --check public/assets/app.js` PASS; `npm run build` PASS.
+- Échec intermédiaire run #143: 3 assertions de tests vérifiant l'enregistrement du hash/sender comptaient également l'`INSERT` d'authentification Google dans le mock DB. La fixture a été corrigée pour ne comptabiliser que l'`UPDATE crypto_payment_attempts`; les 3 tests passent ensuite. Aucun assouplissement du code de sécurité production.
+- Les tests couvrent la conservation du hash/sender avant le polling RPC, le refus du changement de hash, le refus du changement de wallet, l'authentification/scoping de la récupération checkout et l'absence de métadonnées internes dans la réponse.
+- La migration `0007_checkout_resume.sql` est ajoutée mais non appliquée à Cloudflare D1. La fonction de reprise requiert les migrations 0005 et 0007 sur la même base Preview que les autres tables d'achat.
+- Aucun déploiement, migration distante, paiement réel, signature wallet, ni activation de `BSC_CHECKOUT_ENABLED` n'a été effectué. OAuth Client ID, bindings D1/R2 et Preview restent des prérequis externes.
+
+## 2026-12-03 — Configuration OAuth Google centralisée
+- Suppression du Client ID vide codé dans `public/assets/config.js`; le navigateur lit désormais `GET /api/config`.
+- La même variable Cloudflare Pages `GOOGLE_CLIENT_ID` est utilisée côté navigateur et Pages Functions pour vérifier l'audience. L'endpoint public ne retourne que ce Client ID, jamais un Client Secret, un token ou d'autres variables.
+- Le flux GIS actuel nécessite un OAuth Client ID de type Web application, sans Google API Key, sans Client Secret et sans redirect URI pour le callback JavaScript.
+- Tests ajoutés pour vérifier que l'endpoint ne retourne que le Client ID et reste sûr lorsque la variable n'est pas configurée.
+- Origines Google à autoriser: domaine Preview stable/alias de branche et domaine Production, en HTTPS, sans chemin; configurer Preview en premier. Les variables et bindings Cloudflare doivent être configurés séparément pour Preview et Production.
+- Aucun identifiant réel, secret, credential ou domaine supposé n'a été ajouté au dépôt.
+
+
+## CI validation — Google OAuth runtime config + Preview guide — 2026-12-03
+- Latest HEAD: `717f1e03de161fea3289e28f1736bb16c29429b7`; GitHub PR #2 remains open and unmerged.
+- PR run #166 (`47022610151`) and push run #165 (`47022605411`): **103/103 tests PASS**, 0 failures; `node --check public/assets/app.js` PASS; `npm run build` PASS.
+- Added public `GET /api/config` that returns only `GOOGLE_CLIENT_ID`; regression tests verify that client secrets, wallet address and unrelated environment values are never returned and that an unset variable produces an empty safe configuration.
+- Browser sign-in now fetches this endpoint. The duplicate blank static config file was removed, so the same Cloudflare variable feeds the Google GIS button and backend token-audience verification.
+- Updated Google/Cloudflare instructions with exact Preview OAuth origin, D1 Preview database name, D1/R2 binding locations and migration order 0001–0007. No real credential or infrastructure identifier was added.
+- Cloudflare account authorization, Google Client ID creation, Preview bindings/deployment and D1 remote migrations remain BLOCKED pending operator setup. No production change or billing action occurred.
+
+
+## Diagnostic Cloudflare/Opera — 2026-12-03
+- Browser Connector itself responds: `list_tabs`, `screenshot` and `tab_content` work on a simple same-origin API JSON page. The failure is specific to the Cloudflare Dashboard SPA route: it stays at `Loading dashboard` or shows `Timeout — Request timed out`; `tab_content` on the SPA times out.
+- Resource pressure was observed during the diagnosis: 15 renderer processes against the launcher's soft limit of 4; `MemAvailable` fell to about 142 MB and `SwapFree` to about 0. A renderer used about 32% CPU and about 551 MB RSS. Closing only the test/debug tabs removed that renderer and raised `MemAvailable` to about 921 MB. The Dashboard SPA still timed out after cleanup, so memory pressure contributed but is not the only cause.
+- Authenticated read-only same-origin API checks succeeded: `GET /api/v4/accounts/{account_id}/pages/projects` returned `success: true`, `total_count: 0`; `GET /api/v4/accounts/{account_id}/d1/database` returned `success: true`, `total_count: 0`.
+- `GET /api/v4/accounts/{account_id}/r2/buckets` returned `success: false`, error 10042: `Please enable R2 through the Cloudflare Dashboard`.
+- One attempted D1 Preview create (`digital-learning-marketplace-preview`) returned HTTP 403. A fresh GET confirmed the database list remained empty. No repeated POST was sent.
+- No Cloudflare Pages project, D1 database, R2 bucket, binding, migration, deployment, production change, or payment was created/performed. Do not infer a Pages project from the repository name or an assumed Pages URL.
+- Current practical workaround: use read-only same-origin API JSON routes through the authenticated Opera session when possible; avoid the Dashboard SPA while it is timing out. Write operations need a valid Cloudflare authorization with the specific D1/R2 write permissions; no API token is present in Termux and no secret was requested or copied.
