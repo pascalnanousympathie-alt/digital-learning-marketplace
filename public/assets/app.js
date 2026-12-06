@@ -45,9 +45,11 @@ async function api(path, options = {}) {
 function updateAuthUI() {
   const status = document.querySelector("#auth-status");
   const profile = document.querySelector("#profile-button");
+  const googleSignIn = document.querySelector("#google-signin");
   status.textContent = currentUser ? "CONNECTÉ" : "NON CONNECTÉ";
   profile.textContent = currentUser ? (currentUser.displayName || "M").trim().slice(0,1).toUpperCase() : "?";
   profile.title = currentUser ? currentUser.displayName : "Profil non connecté";
+  if (googleSignIn) googleSignIn.hidden = Boolean(currentUser);
 }
 async function initializeGoogleSignIn() {
   const target = document.querySelector("#google-signin");
