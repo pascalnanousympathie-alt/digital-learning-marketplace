@@ -567,3 +567,32 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - bytesScanned est inclus dans les métadonnées d'audit et dans la réponse admin; aucun détail interne ni credential n'est ajouté.
 - Régression ajoutée pour 7, 9, 0, chaîne 8 et null contre un objet de 8 octets; tous doivent échouer fermés. Le résultat complet de 8 octets reste accepté.
 - Il s'agit d'un renforcement du contrat avec le futur service de confiance, pas d'un scanner réel. MEDIA_SCANNER reste absent et aucun fichier privé n'a été transmis à un service externe.
+
+## 2026-12-06 — full verification of complete-object scanner attestation
+
+### Code and Git
+- Current branch: feat/admin-bootstrap-independent; current HEAD 3b708ef0bb93403350a045524b29eee2f943177e (fix(security): require complete scanner byte-count attestation). Local worktree is clean and synchronized with origin.
+- functions/api/admin/media/[id]/inspect.js now requires bytesScanned to be a safe integer exactly equal to the persisted media_assets.byte_size before it accepts either clean or infected. Missing, partial, excess, zero, or non-integer counts are rejected; the inspection becomes error and no success audit is written. The byte count is preserved in the audit metadata and admin response.
+- Targeted inspection tests: 8/8 PASS. The full Termux suite run with node --test --test-concurrency=1 tests/*.test.mjs: 151/151 PASS, 0 failures, 0 cancellations. This sequential run avoids overlapping Node test workers on the Android device.
+- Termux npm run build: Build OK. node --check for the inspection route, inspection tests and browser app: PASS. git diff --check: PASS.
+- GitHub Actions push run #451 (47667036309) and PR run #452 (47667040919) on HEAD 3b708ef: both SUCCESS. Re-read push job log confirms 151 tests, 151 passed, 0 failed, 0 cancelled, browser JavaScript syntax PASS and production asset build PASS.
+- PR #7 remains OPEN/Draft and based on PR #3. No merge or Production operation was performed.
+
+### Cloudflare Preview and Production boundary
+- Latest Pages Preview deployment: 75f71a25-f0d1-468e-8d56-54d5a2a8cc35, URL https://75f71a25.academie-numerique-preview.pages.dev/, branch feat/admin-bootstrap-independent, commit 3b708ef. Queued, initialize, clone, build and deploy stages all report SUCCESS.
+- Live Preview smoke checks: / HTTP 200; /api/health HTTP 200; /api/products?limit=1&offset=0 HTTP 200; /api/config HTTP 200; unauthenticated /api/me HTTP 401; unauthenticated POST /api/admin/media/cleanup and POST /api/admin/media/purge/process HTTP 401. All checked API responses include no-store and nosniff where expected.
+- Preview health: D1 configured, private storage configured (b2), mediaScanner=not-configured, payments disabled. The public catalogue is empty because the sole QA product remains rejected.
+- Cloudflare's Pages deployment list for environment production returned zero deployments. No Production deployment was made.
+- Read-only D1 Preview audit confirms migrations 0001–0011. Counts: 1 product (rejected), 1 media asset (rejected, not purged), 0 inspections, 0 multipart uploads, 0 purge jobs, 0 purchases, 2 users, 0 wallet transactions, 0 seller storage accounts and 0 seller storage invoices. seller_storage_policy_settings contains one row introduced by unapproved PR #5 migration 0009; this is not approval or activation of the seller-fee policy. All D1 query metadata reports changed_db=false and rows_written=0.
+- No private object was read, scanned, or deleted during this audit. The rejected QA PDF remains private in B2.
+
+### Separate Workers Builds diagnostic
+- The separate Cloudflare Workers Builds job 369d5b31-7c3f-4b57-bffb-bace515125e2 on the prior docs commit 2e012bc ran npm run build successfully and then failed at npx wrangler preview because the separate Worker config lacks a [previews] block. This is not the Pages Preview deployment: Pages deployment for current HEAD 3b708ef succeeded. The separate Worker has no custom domains, routes or bindings and was not deployed or modified.
+
+### Remaining BLOCKED items
+- No trusted scanner service is configured behind MEDIA_SCANNER; the inspection route still returns 503 before reading the private object. bytesScanned hardening validates a future trusted scanner's full-object attestation; it is not an antivirus scanner and no media is marked clean by it. No private media has been sent to GitHub, VirusTotal or another third party.
+- ClamAV's 2 GiB per-file ceiling does not cover the current larger upload envelope; splitting large media into chunks is not an acceptable substitute for whole-file inspection. A free, private scanner supporting all accepted file sizes and types has not been established.
+- Multipart cleanup and rejected-media purge remain manual endpoints; no scheduler is configured. No real B2 cleanup or purge was executed.
+- Buyer-positive download remains unverified against a genuine paid Preview purchase. Unit tests cover paid approved media and reject unpaid/refunded/wrong-owner/unapproved access, but checkout remains disabled and D1 has zero purchases.
+- Google OAuth sign-in on the latest short deployment origin is not re-verified; do not automate account selection or consent.
+- Keep BSC_CHECKOUT_ENABLED=false. No payment, wallet movement, withdrawal, seller billing activation, Production migration/deployment, merge, paid upgrade or external media processing was performed.
