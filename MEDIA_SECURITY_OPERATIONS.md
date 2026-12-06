@@ -84,3 +84,16 @@ Références techniques :
 État Android observé lors de l'audit : environ 1,3 GiB de RAM disponible et 6,8 GiB libres sur un volume utilisateur déjà occupé à 94 %. Aucun paquet ClamAV n'a été installé. Avec les exigences recommandées et les applications/services déjà actifs, le téléphone n'est pas une cible fiable pour héberger le scanner.
 
 Conclusion : MEDIA_SCANNER reste non configuré. Les médias restent privés/pending et la modération doit rester fail-closed. Ne pas remplacer un scan complet par hash seul, YARA seul, scan partiel ou segmentation arbitraire d'une vidéo.
+
+## Réévaluation des options gratuites — 2026-12-06 (sources officielles)
+
+Une recherche complémentaire des offres Free confirme qu'aucune ne remplace actuellement un scanner interne privé pour les médias du marketplace :
+
+| Option | Conditions vérifiées | Conclusion |
+|---|---|---|
+| Threatless Free | 5 scans par heure, upload maximum 10 MB; même plafond sur les plans publics payants. Les fichiers seraient transmis à un service externe. | Inadapté aux vidéos et fichiers volumineux; aucune donnée privée n'a été envoyée. Sources : https://trythreatless.com/pricing et https://trythreatless.com/docs/getting-started/quickstart |
+| VirusTotal Public API | 500 requêtes/jour, 4/minute; interdiction explicite d'utilisation dans un produit ou service commercial. | Non utilisable comme scanner de marketplace, indépendamment de la limite de taille. Sources : https://docs.virustotal.com/reference/getting-started et https://docs.virustotal.com/reference/public-vs-premium-api |
+| Cloudflare Containers | Non disponible sur Workers Free; exige le plan Workers Paid (minimum 5 USD/mois) avant consommation des ressources Containers. | Exclu par la contrainte zéro abonnement. Sources : https://developers.cloudflare.com/containers/ et https://developers.cloudflare.com/containers/platform/pricing/ |
+| ClamAV self-hosted | Moteur open source local, mais limite technique dure de 2 GiB par fichier; `MaxScanSize` concerne le total des données extraites et ne lève pas `MaxFileSize`. | Reste un candidat pour un hôte privé suffisamment dimensionné et pour les fichiers compatibles, mais ne satisfait pas seul le périmètre de tailles sans limite. Sources : https://github.com/Cisco-Talos/clamav/blob/main/docs/man/clamd.conf.5.in et https://blog.clamav.net/2023/08/clamav-120-feature-version-and-111-102.html |
+
+Décision : ne pas connecter Threatless, VirusTotal ou un service tiers public; ne pas activer Cloudflare Containers car il implique un plan payant; ne pas installer ClamAV sur le téléphone. Garder `MEDIA_SCANNER` absent, l'approbation des fichiers bloquée et les objets privés. Pour débloquer réellement ce point, il faut soit un hôte privé gratuit et fiable dont les ressources/limites ont été vérifiées, soit une décision explicite de modifier la contrainte de coût ou le périmètre maximal des fichiers. Aucun résultat antivirus n'est simulé.
