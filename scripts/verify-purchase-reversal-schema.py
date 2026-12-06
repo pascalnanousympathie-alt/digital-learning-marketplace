@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Exercise the PR #2 migration chain and atomic purchase-reversal ledger invariants."""
+
+from __future__ import annotations
+
+import pathlib
+import sqlite3
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+MIGRATIONS = ROOT / "migrations"
+CLEARING_USER_ID = "00000000-0000-4000-8000-000000000006"
+CLEARING_ACCOUNT_ID = "00000000-0000-4000-8000-000000000007"
+
+db = sqlite3.connect(":memory:")
+db.row_factory = sqlite3.Row
+db.execute("PRAGMA foreign_keys = ON")
+
+for migration in sorted(MIGRATIONS.glob("*.sql")):
+    db.executescript(migration.read_text(encoding="utf-8"))
+    print(f"PASS applied {migration.name}")
+
+assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+print("PASS migration foreign keys")
+
+db.execute(
+    """INSERT INTO users (id, auth_subject, display_name, role, kyc_status)
+       VALUES ('admin-1', 'admin-subject', 'Admin', 'admin', 'verified')"""
+)
+db.execute(
+    """INSERT INTO users (id, auth_subject, display_name, role, kyc_status)
+       VALUES ('buyer-1', 'buyer-subject', 'Buyer', 'member', 'verified')"""
+)
+db.execute(
+    """INSERT INTO users (id, auth_subject, display_name, role, kyc_status)
+       VALUES ('seller-1', 'seller-subject', 'Seller', 'member', 'verified')"""
+)
+db.execute(
+    """INSERT INTO products
+       (id, owner_user_id, title, description, category, price_mga, currency, status)
+       VALUES ('product-1', 'seller-1', 'Product test', 'Description for the product test',
+               'Numérique', 5000, 'MGA', 'approved')"""
+)
+db.execute(
+    """INSERT INTO purchases
+       (id, buyer_user_id, product_id, gross_amount_mga, discount_amount_mga,
+        provider_fee_mga, net_paid_mga, status, paid_at)
+       VALUES ('purchase-1', 'buyer-1', 'product-1', 5000, 0, 0, 5000,
+               'paid', '2026-12-05T00:00:00.000Z')"""
+)
+db.execute(
+    """INSERT INTO crypto_payment_attempts
+       (id, purchase_id, buyer_user_id, chain_id, token_contract, token_symbol,
+        token_decimals, expected_amount_units, expected_amount_display,
+        exchange_rate_mga_per_usdt, recipient_address, idempotency_key, status,
+        transaction_hash, sender_wallet_address, expires_at)
+       VALUES ('attempt-1', 'purchase-1', 'buyer-1', 56,
+        '0x55d398326f99059fF775485246999027B3197955', 'BSC-USD', 18,
+        '1000000000000000000', '1', 5000,
+        '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'checkout-1',
+        'paid', '0x' || printf('%064d', 1),
+        '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '2026-12-05T01:00:00.000Z')"""
+)
+db.execute(
+    """INSERT INTO wallet_accounts (id, user_id, currency, status)
+       VALUES ('seller-wallet', 'seller-1', 'MGA', 'active')"""
+)
+db.execute(
+    """INSERT INTO commission_ledger
+       (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status)
+       VALUES ('commission-1', 'purchase-1', 'seller-1', 'seller', 5000, 'available')"""
+)
+
+# Original commission settlement: debit the existing frozen clearing wallet,
+# credit the member wallet, then post the transaction.
+db.execute(
+    """INSERT INTO wallet_transactions
+       (id, idempotency_key, currency, transaction_type, status, reference_type, reference_id)
+       VALUES ('wallet-tx-1', 'purchase-commission:purchase-1:seller:seller-1',
+               'MGA', 'purchase_commission', 'pending', 'purchase', 'purchase-1')"""
+)
+db.execute(
+    """INSERT INTO wallet_ledger_entries
+       (id, transaction_id, account_id, direction, amount_minor, currency)
+       VALUES ('entry-1', 'wallet-tx-1', ?, 'debit', 5000, 'MGA')""",
+    (CLEARING_ACCOUNT_ID,),
+)
+db.execute(
+    """INSERT INTO wallet_ledger_entries
+       (id, transaction_id, account_id, direction, amount_minor, currency)
+       VALUES ('entry-2', 'wallet-tx-1', 'seller-wallet', 'credit', 5000, 'MGA')"""
+)
+db.execute(
+    "UPDATE wallet_transactions SET status='posted', posted_at=CURRENT_TIMESTAMP WHERE id='wallet-tx-1'"
+)
+print("PASS original commission double-entry settlement")
+
+# A refund must have a unique immutable audit record before the purchase or
+# commission status can transition to reversed.
+db.execute(
+    """INSERT INTO purchase_reversals
+       (id, purchase_id, kind, external_reference, transaction_hash, reason, actor_user_id)
+       VALUES ('reversal-1', 'purchase-1', 'refund', 'REFUND-TEST-0001',
+               '0x' || printf('%064d', 2), 'Validated full refund', 'admin-1')"""
+)
+db.execute("UPDATE purchases SET status='refunded' WHERE id='purchase-1'")
+db.execute("UPDATE commission_ledger SET status='reversed' WHERE id='commission-1'")
+db.execute(
+    """INSERT INTO commission_ledger
+       (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status, reversal_of)
+       VALUES ('commission-reversal-1', 'purchase-1', 'seller-1', 'seller',
+               5000, 'reversed', 'commission-1')"""
+)
+
+# Refund posting debits the beneficiary and credits the same frozen clearing
+# wallet. The PR #2 no-overdraft trigger must still apply to the active wallet.
+db.execute(
+    """INSERT INTO wallet_transactions
+       (id, idempotency_key, currency, transaction_type, status, reference_type, reference_id)
+       VALUES ('wallet-tx-2', 'commission-reversal:commission-1',
+               'MGA', 'commission_reversal', 'pending',
+               'commission_reversal', 'commission-reversal-1')"""
+)
+db.execute(
+    """INSERT INTO wallet_ledger_entries
+       (id, transaction_id, account_id, direction, amount_minor, currency)
+       VALUES ('entry-3', 'wallet-tx-2', 'seller-wallet', 'debit', 5000, 'MGA')"""
+)
+db.execute(
+    """INSERT INTO wallet_ledger_entries
+       (id, transaction_id, account_id, direction, amount_minor, currency)
+       VALUES ('entry-4', 'wallet-tx-2', ?, 'credit', 5000, 'MGA')""",
+    (CLEARING_ACCOUNT_ID,),
+)
+db.execute(
+    "UPDATE wallet_transactions SET status='posted', posted_at=CURRENT_TIMESTAMP WHERE id='wallet-tx-2'"
+)
+print("PASS refund reversal double-entry settlement")
+
+balances = {
+    row["user_id"]: int(row["balance"])
+    for row in db.execute(
+        """SELECT a.user_id,
+                  COALESCE(SUM(CASE WHEN e.direction='credit'
+                                    THEN e.amount_minor ELSE -e.amount_minor END), 0) AS balance
+           FROM wallet_accounts a
+           LEFT JOIN wallet_ledger_entries e ON e.account_id=a.id
+           LEFT JOIN wallet_transactions t ON t.id=e.transaction_id AND t.status='posted'
+           GROUP BY a.user_id"""
+    )
+}
+assert balances["seller-1"] == 0, balances
+assert balances[CLEARING_USER_ID] == 0, balances
+assert sum(balances.values()) == 0, balances
+print("PASS member and clearing wallet balances return to zero")
+
+# A financial reversal row cannot be altered or removed after posting.
+for statement in (
+    "UPDATE purchase_reversals SET reason='changed' WHERE id='reversal-1'",
+    "DELETE FROM purchase_reversals WHERE id='reversal-1'",
+):
+    try:
+        db.execute(statement)
+    except sqlite3.IntegrityError:
+        pass
+    else:
+        raise AssertionError("purchase reversal audit record was mutable")
+print("PASS purchase reversal audit record is immutable")
+
+# A paid purchase cannot be refunded without a matching purchase_reversals row.
+db.execute(
+    """INSERT INTO purchases
+       (id, buyer_user_id, product_id, gross_amount_mga, discount_amount_mga,
+        provider_fee_mga, net_paid_mga, status, paid_at)
+       VALUES ('purchase-2', 'buyer-1', 'product-1', 5000, 0, 0, 5000,
+               'paid', '2026-12-05T00:00:00.000Z')"""
+)
+try:
+    db.execute("UPDATE purchases SET status='refunded' WHERE id='purchase-2'")
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("purchase status changed without an immutable reversal record")
+print("PASS purchase status cannot change without reversal audit record")
+
+assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+print("PASS final foreign-key check")
+print("PASS purchase-reversal schema and financial invariants")

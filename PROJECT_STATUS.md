@@ -671,3 +671,12 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - PR #3 current head `6badbba14acffd052e1bab2a1450f63d47f35ece`: B2 lifecycle tests now separate complete→GET→delete from abort-before-completion. Sequential local suite 111/111 PASS; `npm run build` PASS; `git diff --check` PASS. GitHub PR CI run #406 SUCCESS. Submitted a review follow-up (review 6211945558). This is test coverage, not proof of full live B2 lifecycle.
 - Rechecked free scanner alternatives against current vendor documentation: Threatless Free allows 5 scans/hour and 10 MB per file; VirusTotal Public API explicitly forbids commercial product/service use; Cloudflare Containers are unavailable on Free and require Workers Paid (minimum $5/month); ClamAV still cannot scan a single file above 2 GiB. No private media was transmitted and no paid service was enabled.
 - `MEDIA_SCANNER` remains not configured. No scanner is deployed. The existing fail-closed server gate remains in force; seller media cannot be approved or published until a trusted private scanner is available and fully validated.
+
+## 2026-12-06 — PR #4 reconciled with merged main
+
+- PR #2 (live catalogue, disabled-by-default BNB checkout, commission posting and wallet ledger) and PR #3 (private B2 storage adapter) are merged to `main`.
+- PR #4 is being reconciled with the current main history using a normal merge, not a rebase. The only merge conflict was the historical `PROJECT_STATUS.md`; this file now preserves the latest main checkpoint and this concise PR #4 record.
+- PR #4 adds migration `0008_purchase_reversals.sql`, immutable reversal records and SQL invariants. Refunds require verification of a full return transfer already sent on BSC mainnet (exact token contract, sender, recipient, amount and 12 confirmations); chargebacks record an external case reference. The server never sends funds or holds private keys.
+- The reversal endpoint uses the PR #2 `purchase_commission` ledger convention and frozen clearing account. No live payment, refund transfer, wallet movement or remote migration was performed.
+- Original PR #4 verification on its pre-merge head `e1306d5`: 106/106 tests PASS, migration/ledger verification script PASS, build PASS, GitHub Actions run `47488690703` SUCCESS. Full suite and build must be rerun after this merge reconciliation before pushing.
+- Seller storage billing PR #5 remains unapproved and must not be merged. Production deployments remain disabled.
