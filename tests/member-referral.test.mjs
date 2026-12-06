@@ -17,7 +17,7 @@ function token() {
   });
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
-function makeDb(existingCode = null) {
+function makeDb(existingCode = null, role = "member", paidPurchaseCount = 0) {
   let savedCode = existingCode;
   const writes = [];
   return {
@@ -36,7 +36,8 @@ function makeDb(existingCode = null) {
           return { meta: { changes: 1 } };
         },
         async first() {
-          if (sql.includes("FROM users")) return { id: "member-1", displayName: "Member", role: "member", kycStatus: "not_started" };
+          if (sql.includes("FROM users")) return { id: "member-1", displayName: "Member", role, kycStatus: "not_started" };
+          if (sql.includes("paid_count")) return { paid_count: paidPurchaseCount };
           if (sql.includes("FROM referral_codes")) return savedCode ? { code: savedCode } : null;
           return null;
         }
@@ -63,6 +64,8 @@ test("member endpoint provisions and returns a unique referral code", async () =
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.match(body.user.referralCode, /^[A-F0-9]{12}$/);
+  assert.equal(body.user.paidPurchaseCount, 0);
+  assert.equal(body.user.canSubmitFormation, false);
   assert.equal(DB.writes.length, 1);
 });
 
@@ -72,4 +75,22 @@ test("member endpoint reuses an existing referral code without creating another"
   assert.equal(response.status, 200);
   assert.equal((await response.json()).user.referralCode, "MADA2026");
   assert.equal(DB.writes.length, 0);
+});
+
+
+test("member becomes eligible to submit after one paid purchase recorded in D1", async () => {
+  const response = await call(makeDb(null, "member", 1));
+  assert.equal(response.status, 200);
+  const { user } = await response.json();
+  assert.equal(user.paidPurchaseCount, 1);
+  assert.equal(user.canSubmitFormation, true);
+});
+
+test("D1 admin may submit the first formation without a paid purchase", async () => {
+  const response = await call(makeDb(null, "admin", 0));
+  assert.equal(response.status, 200);
+  const { user } = await response.json();
+  assert.equal(user.role, "admin");
+  assert.equal(user.paidPurchaseCount, 0);
+  assert.equal(user.canSubmitFormation, true);
 });

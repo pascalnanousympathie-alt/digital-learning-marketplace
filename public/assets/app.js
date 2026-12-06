@@ -534,9 +534,27 @@ async function renderSpace() {
 }
 
 function renderEligibility() {
-  const eligible = Boolean(currentUser);
-  document.querySelector("#seller-eligibility").textContent = eligible ? "Connecté — éligibilité vérifiée au serveur" : "Connectez-vous avec Google";
-  document.querySelector("#seller-form").querySelector("button[type=submit]").disabled = !eligible;
+  const eligible = Boolean(currentUser?.canSubmitFormation);
+  const status = document.querySelector("#seller-eligibility");
+  const detail = document.querySelector("#seller-eligibility-detail");
+  const button = document.querySelector("#seller-form").querySelector("button[type=submit]");
+
+  if (!currentUser) {
+    status.textContent = "Connectez-vous avec Google";
+    if (detail) detail.textContent = "Connexion nécessaire pour vérifier les droits de soumission.";
+  } else if (currentUser.role === "admin" && eligible) {
+    status.textContent = "Administrateur — première formation autorisée";
+    if (detail) detail.textContent = "Votre proposition restera en attente jusqu'à sa validation par modération.";
+  } else if (eligible) {
+    status.textContent = "Membre actif — achat payé confirmé";
+    if (detail) detail.textContent = `${currentUser.paidPurchaseCount} achat(s) payé(s) confirmé(s) par le serveur.`;
+  } else {
+    status.textContent = "Achat payé requis avant soumission";
+    if (detail) detail.textContent = "Aucun achat payé n'est associé à ce compte. Le serveur refusera toute proposition.";
+  }
+
+  button.disabled = !eligible;
+  button.title = eligible ? "Envoyer la proposition pour modération" : "Soumission indisponible tant que les conditions ne sont pas remplies";
 }
 function renderModeration() {
   const list = document.querySelector("#moderation-list");
