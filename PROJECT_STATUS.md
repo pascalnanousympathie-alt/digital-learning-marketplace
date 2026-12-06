@@ -423,7 +423,7 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 
 ### Git and pull requests
 - Private repository: `pascalnanousympathie-alt/digital-learning-marketplace`. Verified GitHub `main` HEAD: `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
-- Local Termux worktrees are clean: `work/commission-ledger-bsc` at `1863d565` (2 commits ahead and 1 behind `main`); `work/commission-ledger-integration` at `e1306d5`; PR #6 sync detached at `6cfb3fe`; B2 test-fix worktree at `b9df58f`. No reset, clean, stash, rebase, or pull was used.
+- Local Termux worktrees are clean: `work/commission-ledger-bsc` at `1863d565` (2 commits ahead and 1 behind `main`); `work/commission-ledger-integration` at `e1306d5`; PR #6 sync detached at `6cfb3fe`; B2 test-fix worktree at `3bea623` (code correction commit `b9df58f`). No reset, clean, stash, rebase, or pull was used.
 - PR #2 OPEN/Ready for review; PR #3 OPEN/Draft; PR #4 OPEN/Draft; PR #5 OPEN/Draft; PR #6 OPEN/Draft. No PR has been merged. PR #5 storage-fee and automatic MGA wallet-debit policy is not approved; PR #6 depends on it and stays Draft.
 
 ### Preview evidence
@@ -433,7 +433,7 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 
 ### Latest B2 test correction
 - Fixed the B2 multipart unit test: completion path now ends with object deletion and does not abort an already-completed upload; a separate test covers create → part → abort on an active upload.
-- Commit `b9df58fb69b08f1a3a755a4e0c0786d26f068487` on PR #3. CI run `47641706490`: 110/110 tests PASS, browser JavaScript syntax PASS, production build PASS. Targeted Termux B2 tests 6/6 PASS; Termux build and diff checks PASS.
+- Commit `b9df58fb69b08f1a3a755a4e0c0786d26f068487` on PR #3. CI runs `47641706490` (code correction) and `47642022020` (documentation checkpoint): 110/110 tests PASS, browser JavaScript syntax PASS, production build PASS. Targeted Termux B2 tests 6/6 PASS; Termux build and diff checks PASS.
 
 ### Review findings
 - PR #2 review comment `6210199293`: an existing pending idempotency-key checkout can be returned before the `BSC_CHECKOUT_ENABLED` guard. Decide whether disabled mode must hide existing checkout details or whether read-only recovery is intended; add a regression test and align confirmation behavior.

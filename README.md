@@ -14,7 +14,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Dernière validation CI (2026-12-06)** — PR #2, HEAD `2760e875d88604f5d1f30e21012bf7171b6d583a`: 103/103 tests PASS, syntaxe navigateur et build PASS (run `47036102594`). PR #3, HEAD `b9df58fb69b08f1a3a755a4e0c0786d26f068487`: 110/110 tests PASS, syntaxe navigateur et build PASS (run `47641706490`). Les PR #2–#6 restent ouvertes et non fusionnées; #3–#6 sont Draft. Ces tests CI ne prouvent pas le cycle B2 réel complet ni l'état prêt pour Production.
+**Dernière validation CI (2026-12-06)** — PR #2, HEAD `2760e875d88604f5d1f30e21012bf7171b6d583a`: 103/103 tests PASS, syntaxe navigateur et build PASS (run `47036102594`). PR #3 code commit `b9df58fb69b08f1a3a755a4e0c0786d26f068487`: 110/110 tests PASS (run `47641706490`); documentation HEAD `3bea6231798de5f4c07336381fc9f15c7817633f` also passed 110/110 tests, syntaxe navigateur et build (run `47642022020`). Les PR #2–#6 restent ouvertes et non fusionnées; #3–#6 sont Draft. Ces tests CI ne prouvent pas le cycle B2 réel complet ni l'état prêt pour Production.
 
 ## Lancer localement
 
@@ -113,7 +113,7 @@ La consultation privée est implémentée côté API et interface, mais elle n�
 - GitHub repository visibility: **private**. Verified `main` HEAD: `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
 - Cloudflare Pages stable Preview alias: `https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev/`. Root and public products API return HTTP 200. Health returns HTTP 200 and reports D1 configured, B2 configured (`storageProvider=b2`), payments disabled. Unauthenticated admin-media access returns HTTP 401 with `no-store` and `nosniff` headers.
 - This is configuration/liveness and access-control evidence only. A controlled earlier Preview check exercised multipart create/part/abort. Multipart completion, private object GET, moderator streaming, and buyer-only download have **not** yet been completed against live B2. No test product or object is retained.
-- PR #3 latest commit `b9df58fb69b08f1a3a755a4e0c0786d26f068487`; CI run `47641706490`: 110/110 tests PASS, browser syntax PASS, build PASS. Its B2 multipart test now separates successful completion/object deletion from aborting an active multipart upload.
+- PR #3 latest code commit `b9df58fb69b08f1a3a755a4e0c0786d26f068487`; documentation checkpoint HEAD `3bea6231798de5f4c07336381fc9f15c7817633f`. CI runs `47641706490` and `47642022020`: 110/110 tests PASS, browser syntax PASS, build PASS. Its B2 multipart test now separates successful completion/object deletion from aborting an active multipart upload.
 - PR #2 remains OPEN/Ready for review; PR #3–#6 remain OPEN/Draft. PR #4 CI `47488690703` and PR #6 CI `47640254248` succeeded. PR #5's automatic seller storage-fee/MGA wallet-debit policy remains unapproved; keep PR #5 and dependent PR #6 Draft.
 - Review item on PR #2: existing pending checkout retrieval currently precedes the BSC feature-flag guard. The intended disabled-mode recovery semantics and regression test still need resolution. Keep `BSC_CHECKOUT_ENABLED=false`.
 - No Production deployment, Production migration, live payment/refund, wallet movement, withdrawal, or merge was performed. Content inspection and abandoned-upload cleanup remain before real seller uploads.
