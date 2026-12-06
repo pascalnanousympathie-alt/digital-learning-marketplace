@@ -463,13 +463,14 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 ### Preview recheck — 2026-12-06
 - Stable alias `https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev/`: root HTTP 200, `GET /api/health` HTTP 200, `GET /api/products?limit=1&offset=0` HTTP 200.
 - Prior health response indicated D1 configured, B2 configured (`storageProvider=b2`), and payments disabled. These public GET checks do not prove object-level B2 access.
-- Controlled earlier Preview test verified multipart create/part/abort only. Completion, private object GET, moderator streaming and buyer-only download against an authenticated live B2 object remain unverified. No test product/object is retained.
+- Authenticated Preview smoke test later verified multipart create/part/complete and moderator private-object streaming with a synthetic 695-byte PDF. The synthetic product was rejected and removed from the pending/public catalogue; its B2 object remains private because no safe media purge workflow exists. Buyer-only download remains unverified; its route returned HTTP 503 before purchase authorization while the admin media route returned HTTP 200.
 
 ### Remaining blockers and safety
 - No malware/content scanner or automated abandoned multipart cleanup is implemented. First-part magic-byte validation is only basic file-type validation, not antivirus or deep content inspection. Do not accept real seller uploads until these controls are designed and verified.
 - `BSC_CHECKOUT_ENABLED=false`. No Production deployment, Production migration, live payment/refund transfer, wallet movement, withdrawal, merge, paid upgrade or billing change was performed.
-- B2 authenticated end-to-end Preview remains blocked pending user-controlled admin/member Google sign-in. Do not automate the user's OAuth consent.
-- Next: finish B2 object lifecycle E2E after authenticated Preview sessions; then implement a safe stale-upload cleanup mechanism with an activity timestamp and bounded cleanup; then add a malware/content inspection gate that fails closed before moderation/publication.
+- Google Sign-In is now verified in Opera for the requested admin account. Multipart completion and moderator streaming are verified; buyer-only media access still needs a valid paid buyer and route-specific storage configuration diagnosis. Do not automate future OAuth consent.
+- PR #7 follow-up commit `27533f424a04d3f19ab3054e258cd11a28862a85` moves purchase authorization ahead of storage readiness and adds a regression test against configuration disclosure. GitHub Actions run `47648299296` (Linux CI #410) SUCCESS; Termux full suite 119/119 PASS, targeted purchased-library tests 7/7 PASS, build/syntax/diff checks PASS.
+- Next: verify the buyer route after the authorization-order patch is deployed to Preview; design safe cleanup for rejected media objects and stale multipart uploads with activity timestamps and bounded aborts; then add a malware/content inspection gate that fails closed before moderation/publication.
 
 
 ## 2026-12-06 — Admin bootstrap isolé du stockage facturé
@@ -490,3 +491,5 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Hardened `functions/api/purchases/[id]/media/[mediaId].js` to query and authorize the paid purchase / approved product / approved media before checking storage configuration. Added regression test that an unknown/non-buyer purchase gets HTTP 404 without disclosing storage configuration.
 - Termux: purchased-library tests **7/7 PASS**; full suite **119/119 PASS**, 0 failures; build `Build OK`; browser/test syntax and diff checks PASS.
 - Buyer-positive download remains unverified because no real paid purchase exists and payments remain disabled. Preview QA product/media remains pending until a safe rejection/cleanup path is completed; it has not been approved or made public.
+
+- Preview QA disposition: synthetic product `7da82c3e-b828-40ce-984c-f1ca3e551142` was rejected via the admin moderation UI; pending count is 0 and catalogue count is 0. Its private B2 object was not deleted because no safe purge operation exists.
