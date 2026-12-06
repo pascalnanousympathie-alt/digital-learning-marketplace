@@ -14,7 +14,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Dernière validation CI (2026-12-06)** — révision applicative `ebd3a1b36ade3225e970159fc4c95c5ff33aeeee`, GitHub Actions run #512: SUCCESS, 157/157 tests; migrations/financial invariants, browser JavaScript syntax et build PASS. Le run Preview #513, le CI PR #17 #516 et le CI main post-merge #518 sont également SUCCESS (157/157). PR #1–#4 et #7–#17 sont fusionnées. PR #5 et #6 restent OPEN/Draft car la politique de frais de stockage et le débit automatique MGA vendeur ne sont pas approuvés. La CI ne prouve ni le cycle B2 réel, ni le scan antivirus, ni Google Sign-In, ni la readiness Production.
+**Dernière validation CI (2026-12-06)** — révision applicative `ebd3a1b36ade3225e970159fc4c95c5ff33aeeee`, GitHub Actions run #512: SUCCESS, 157/157 tests; migrations/financial invariants, browser JavaScript syntax et build PASS. Le run Preview #513, le CI PR #17 #516 et le CI main post-merge #518 sont également SUCCESS (157/157). Tous les PRs sauf #5 et #6 sont fusionnés. PR #5 et #6 restent OPEN/Draft car la politique de frais de stockage et le débit automatique MGA vendeur ne sont pas approuvés. La CI ne prouve ni le cycle B2 réel, ni le scan antivirus, ni Google Sign-In, ni la readiness Production.
 
 ## Lancer localement
 
