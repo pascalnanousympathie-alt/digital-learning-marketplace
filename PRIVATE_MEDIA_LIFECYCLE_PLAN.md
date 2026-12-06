@@ -85,3 +85,21 @@ Ne jamais déduire l'abandon de `created_at` seul.
 - PR #7 moderation approval now checks every product media item for a server-side audit event `media_content_inspected_clean` before the D1 approval batch. If any media lacks that event, the API returns HTTP 409 and does not write the moderation batch. If the audit query fails, it returns HTTP 503 and fails closed.
 - No public endpoint can create the clean-inspection event, and no malware scanner is integrated yet. Therefore products with media intentionally remain pending/private until a trusted internal scanner is implemented; products without media can still follow the normal admin approval flow.
 - Added regression tests for uninspected media and inspection-audit database failure. The scanner itself, durable scan-state schema and provider integration remain outstanding; this gate does not claim to scan files.
+
+## 2026-12-06 — durable cleanup and inspection queue implementation (not deployed)
+
+- Added migration `0010_private_media_lifecycle.sql`: multipart `last_activity_at`, cleanup state/attempt/lease/error fields, and durable `media_inspections` state with `pending/clean/infected/error`. A database CHECK/trigger prevents `clean` without scanner identity/version, signature database version, SHA-256 and scan timestamp.
+- Successful multipart part uploads refresh `last_activity_at`; failed part transfers do not. New completed media rows create a `pending` inspection row in the same D1 batch.
+- Added admin-only `POST /api/admin/media/cleanup`, bounded to 20 rows per call and a 1–720 hour inactivity window. D1 leases prevent concurrent claims. It never deletes final objects: referenced objects are retained, unreferenced completed objects and missing referenced objects move to `orphan_review`, and storage failures remain retryable.
+- Added admin-only `POST /api/admin/media/:id/inspect`, which streams the private object only to the trusted `MEDIA_SCANNER` service binding. It accepts only complete clean/infected results with scanner identity, signature database version and SHA-256; failures remain `error` and private. Moderation now requires the durable `media_inspections.status='clean'` record rather than a manually forgeable audit event.
+- Targeted Node tests: cleanup 8/8, inspection 5/5, upload 12/12, moderation 5/5; migration 0010 was tested in SQLite after migrations 0001–0009.
+- Not deployed: migration 0010 is not applied to D1 Preview; no scanner service binding exists; cleanup was not run against real B2; no rejected object was purged. Do not open seller uploads until Preview migration, a real scanner and full private-media E2E are verified.
+
+
+## 2026-12-06 — migration 0010 appliquée à D1 Preview
+
+- Préconditions relues : D1 Preview `digital-learning-marketplace-preview`, migrations 0001–0009 présentes, migration 0010 absente, colonnes lifecycle et table `media_inspections` absentes.
+- Appliqué uniquement au D1 Preview : colonnes multipart `last_activity_at`/cleanup leases, index, table `media_inspections`, contraintes et trigger clean-result. Entrée `0010_private_media_lifecycle.sql` ajoutée à `d1_migrations`.
+- Relecture après application : migration 0010 présente comme id 10; toutes les colonnes/index/table/trigger attendus existent; aucune ligne `media_inspections` n'a été créée; aucune ligne média/upload n'a été supprimée ou modifiée par un nettoyage.
+- Tests SQLite frais 0001–0010 PASS; la transition vers `clean` sans identité/version/signature DB/SHA-256/timestamp est rejetée, et un résultat complet est accepté.
+- Production n'a pas été touchée. Le service MEDIA_SCANNER reste absent; aucune analyse antivirus réelle n'a été exécutée.

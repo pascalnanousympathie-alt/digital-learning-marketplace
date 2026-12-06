@@ -115,13 +115,16 @@ export async function onRequestPost({ request, env }) {
       uninspectedMedia = await env.DB.prepare(`
         SELECT m.id
         FROM media_assets m
+        LEFT JOIN media_inspections i ON i.media_id = m.id
         WHERE m.product_id = ?
-          AND NOT EXISTS (
-            SELECT 1
-            FROM audit_log a
-            WHERE a.resource_type = 'media_asset'
-              AND a.resource_id = m.id
-              AND a.action = 'media_content_inspected_clean'
+          AND (
+            i.id IS NULL
+            OR i.status != 'clean'
+            OR i.scanner_name IS NULL
+            OR i.scanner_version IS NULL
+            OR i.sha256 IS NULL
+            OR length(i.sha256) != 64
+            OR i.scanned_at IS NULL
           )
         LIMIT 1
       `).bind(productId).first();

@@ -36,7 +36,7 @@ function makeDb(role = "moderator", eventChanges = 1, hasUninspectedMedia = true
             sql,
             run: async () => ({ meta: { changes: 1 } }),
             first: async () => {
-              if (sql.includes("media_content_inspected_clean")) {
+              if (sql.includes("FROM media_assets m") && sql.includes("media_inspections")) {
                 if (failInspectionQuery) throw new Error("Simulated inspection audit query failure");
                 return hasUninspectedMedia ? { id: "media-123" } : null;
               }
@@ -97,7 +97,7 @@ test("moderator decision updates product and media in an atomic D1 batch", async
   });
 });
 
-test("moderator cannot approve media until every file has a clean inspection audit", async () => {
+test("moderator cannot approve media until every file has a durable clean inspection record", async () => {
   await withGoogleKeys(async () => {
     const DB = makeDb("moderator", 1, true);
     const response = await onRequestPost({
@@ -112,7 +112,7 @@ test("moderator cannot approve media until every file has a clean inspection aud
   });
 });
 
-test("approval fails closed when the inspection audit cannot be checked", async () => {
+test("approval fails closed when the inspection state cannot be checked", async () => {
   await withGoogleKeys(async () => {
     const DB = makeDb("admin", 1, false, true);
     const response = await onRequestPost({

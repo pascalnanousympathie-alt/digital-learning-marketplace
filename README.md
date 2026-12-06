@@ -28,9 +28,13 @@ Ouvrir ensuite `http://127.0.0.1:4173`.
 
 Cloudflare Pages + Pages Functions + D1 + R2. Les services gratuits ont des limites; R2 Free est limite a 10 GB-month. Aucun plan payant ni auto-recharge n'est configure.
 
-## Securite
+## Sécurité
 
-Ce projet n’est pas encore prêt pour la production. Le Preview Cloudflare Pages est maintenant accessible via l'alias stable `https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev/`. Les vérifications du 2026-12-06 donnent HTTP 200 pour la page, `GET /api/products` et `GET /api/health`; ce dernier indique D1 configuré, stockage B2 configuré et paiements désactivés. Une lecture admin de média sans authentification retourne HTTP 401 avec `Cache-Control: no-store` et `X-Content-Type-Options: nosniff`. Ces contrôles ne prouvent pas encore le cycle réel B2 completion/GET/stream/download, ni la préparation Production. Le checkout BNB reste bloqué par défaut; aucune transaction réelle, migration distante de Production, payout ou publication Production n'a été effectuée. Avant toute ouverture des uploads vendeurs, ajouter et tester l'inspection antivirus/contenu, le nettoyage des multipart abandonnés et les contrôles anti-fraude. Ne jamais stocker les mots de passe en clair, les seed phrases ou les clés privées.
+Ce projet n’est pas prêt pour la production. Le checkout BNB reste désactivé par défaut; aucun paiement réel, retrait, wallet movement, migration Production, billing activation ou publication Production n'est autorisé.
+
+Le cycle média est renforcé dans la branche PR #7 par la migration 0010 appliquée à D1 Preview uniquement, un nettoyage multipart admin borné avec leases/retry/orphan review, et une file d'inspection durable. L'approbation des produits contenant des médias exige un état antivirus `clean` enregistré par un service interne de confiance. Le binding Cloudflare `MEDIA_SCANNER` n'est pas configuré : l'inspection retourne donc 503 et les médias restent privés/pending. Aucun scanner réel n'est revendiqué et aucun objet B2 n'a été supprimé. Le nettoyage n'a pas été exécuté sur les objets réels.
+
+Voir [MEDIA_SECURITY_OPERATIONS.md](MEDIA_SECURITY_OPERATIONS.md) et [PRIVATE_MEDIA_LIFECYCLE_PLAN.md](PRIVATE_MEDIA_LIFECYCLE_PLAN.md) avant toute ouverture des uploads vendeurs. Ne jamais stocker les mots de passe en clair, les seed phrases, les clés privées, les OTP ou les secrets.
 
 ## Authentification et RBAC côté serveur — socle technique
 
