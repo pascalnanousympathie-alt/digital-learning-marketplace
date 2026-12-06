@@ -628,3 +628,11 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Le trigger historique 6190... reste limité à __pages_only_disabled__, mais le nouveau trigger prouve que l'auto-build du config b6... continue. Le précédent intitulé « trigger neutralisé » décrit uniquement l'ancien trigger et ne signifie pas que le système entier est désactivé.
 - BLOCKED : empêcher durablement les builds Worker requiert une modification ou suppression du build config/raccordement GitHub du Worker dupliqué. Cette opération est une modification/destruction d'intégration Cloudflare hors Pages; ne pas supprimer ni déconnecter sans autorisation explicite. Pages reste fonctionnel et indépendant.
 - Les runs GitHub #455/#456 sur c46242e sont SUCCESS; le Pages Preview d9a8c146 est SUCCESS; les endpoints restent HTTP 200/401 selon authentification; Production deployments = 0.
+
+## 2026-12-06 — moderation UI exposes scanner gate
+
+- La vue Modération lit maintenant le diagnostic public /api/health en parallèle de la file admin. Elle affiche explicitement l'état de configuration du binding MEDIA_SCANNER; cette indication ne prétend pas vérifier la santé réelle du moteur.
+- Tant que le binding est absent ou que son état ne peut pas être lu, le bouton « Approuver » est désactivé pour toute proposition contenant des fichiers, ou lorsque la liste des médias est absente/invalide. Le bouton « Refuser » reste disponible. Les propositions sans fichier ne sont pas bloquées par ce contrôle UI.
+- L'interface rappelle qu'un binding présent ne suffit pas : le serveur exige toujours une inspection durable clean pour chaque fichier. L'API admin reste l'autorité; aucun contrôle côté navigateur ne remplace le contrôle serveur.
+- Nouveau helper canAttemptMediaApproval testé : node --test tests/domain.test.mjs 17/17 PASS. Après le premier patch UI, le full suite séquentiel a donné 152/152 PASS; après le dernier durcissement du cas média absent/invalide, les tests ciblés, node --check, npm run build et git diff --check ont tous PASS.
+- Modifiés : public/assets/app.js, public/assets/domain.js, public/assets/styles.css, public/index.html, tests/domain.test.mjs. Aucun changement backend, migration, binding, secret, paiement ou Production.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getContentStats, formatBytes, formatDuration, netPaidAmount, computeCommissionSplit, canSubmitProduct, isPublicProduct, buildReferralUrl, setMediaReviewStatus, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "../public/assets/domain.js";
+import { getContentStats, formatBytes, formatDuration, netPaidAmount, computeCommissionSplit, canSubmitProduct, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, setMediaReviewStatus, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "../public/assets/domain.js";
 import { escapeLikePattern } from "../functions/api/products.js";
 
 test("les statistiques media sont derivees des metadonnees", () => {
@@ -42,6 +42,15 @@ test("vendeur autorisé seulement après un achat terminé", () => {
 test("seuls les produits approuvés sont publics", () => {
   assert.equal(isPublicProduct({ status: "pending" }), false);
   assert.equal(isPublicProduct({ status: "approved" }), true);
+});
+
+test("l'interface bloque l'approbation des fichiers quand le binding antivirus est absent", () => {
+  assert.equal(canAttemptMediaApproval([], "not-configured"), true);
+  assert.equal(canAttemptMediaApproval([{ id: "media-1" }], "not-configured"), false);
+  assert.equal(canAttemptMediaApproval([{ id: "media-1" }], null), false);
+  assert.equal(canAttemptMediaApproval([{ id: "media-1" }], "configured"), true);
+  assert.equal(canAttemptMediaApproval(null, "configured"), false);
+  assert.equal(canAttemptMediaApproval(undefined, "configured"), false);
 });
 
 test("l'approbation et le refus sont propagés aux médias sans mutation", () => {
