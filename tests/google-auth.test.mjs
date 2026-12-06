@@ -67,6 +67,20 @@ test("rejects an audience not registered for this marketplace", async () => {
   );
 });
 
+test("rejects an ID token that includes an untrusted additional audience", async () => {
+  await assert.rejects(
+    verifyGoogleIdToken(makeToken({
+      aud: [CLIENT_ID, "untrusted-client.apps.googleusercontent.com"],
+      azp: CLIENT_ID
+    }), {
+      clientId: CLIENT_ID,
+      fetchImpl: fetchKeys,
+      now: NOW
+    }),
+    AuthTokenError
+  );
+});
+
 test("rejects expired identity tokens before accepting them", async () => {
   await assert.rejects(
     verifyGoogleIdToken(makeToken({ exp: Math.floor(NOW / 1000) - 120 }), {

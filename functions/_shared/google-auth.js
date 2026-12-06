@@ -94,8 +94,12 @@ export async function verifyGoogleIdToken(token, {
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   const validIssuer = claims.iss === "https://accounts.google.com" || claims.iss === "accounts.google.com";
 
+  // This marketplace trusts only its own Web client ID. Reject extra audiences
+  // rather than accepting an ID token also issued to an untrusted client.
+  const audienceMatchesClient = audiences.length === 1 && audiences[0] === clientId;
+
   if (!validIssuer
-    || !audiences.includes(clientId)
+    || !audienceMatchesClient
     || (claims.azp !== undefined && claims.azp !== clientId)
     || typeof claims.sub !== "string"
     || claims.sub.length < 1
