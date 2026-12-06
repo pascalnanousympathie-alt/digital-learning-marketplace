@@ -17,7 +17,12 @@ export async function onRequestGet({ request, env }) {
   try {
     const user = await authenticateRequest(request, env);
     const referralCode = await referralCodeFor(env.DB, user.id);
-    return Response.json({ user: { ...user, referralCode } }, {
+    const purchaseResult = await env.DB.prepare(
+      "SELECT COUNT(*) AS paid_count FROM purchases WHERE buyer_user_id = ? AND status = 'paid'"
+    ).bind(user.id).first();
+    const paidPurchaseCount = Math.max(0, Math.trunc(Number(purchaseResult?.paid_count) || 0));
+    const canSubmitFormation = user.role === "admin" || paidPurchaseCount >= 1;
+    return Response.json({ user: { ...user, referralCode, paidPurchaseCount, canSubmitFormation } }, {
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
     });
   } catch (error) {

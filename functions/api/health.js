@@ -8,7 +8,8 @@ export async function onRequestGet({ env }) {
   return Response.json({
     ok: true,
     service: "digital-learning-marketplace",
-    mode: "prototype",
+    mode: "preview-capable",
+    database: typeof env?.DB?.prepare === "function" ? "configured" : "not-configured",
     payments: "disabled",
     storage: mediaBucket ? "configured" : "not-configured",
     storageProvider: storage,

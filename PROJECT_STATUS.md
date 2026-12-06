@@ -1,14 +1,19 @@
 # PROJECT_STATUS — Académie Numérique
 
-## Snapshot (2026-12-03)
-- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public).
-- Default branch: `main`; latest verified base commit: `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
-- Working branch: `feature/live-catalogue-api`; PR #2 remains OPEN and NOT MERGED.
-- Latest CI-tested commit: `bf59d1f9b39b48655301dda589666b217c53e18e`; PR run #171 / ID `47022732189` and push run #170 / ID `47022729288` both SUCCESS. Evidence: 103/103 Node tests PASS, browser JavaScript syntax check PASS, production build PASS.
-- Google OAuth Web Client ID has been supplied by the operator. It is deliberately not stored in Git. Cloudflare Preview still needs the text variable `GOOGLE_CLIENT_ID`; do not add a Client Secret or API key.
-- Cloudflare Preview is NOT configured. The authenticated Opera session can read same-origin Cloudflare API JSON endpoints, but the Dashboard SPA hangs on `Workers & Pages`. Verified by read-only API calls: Pages projects `total_count=0`; D1 databases `total_count=0`; R2 bucket listing returns error 10042 (`Please enable R2 through the Cloudflare Dashboard`). A D1 Preview create request returned HTTP 403 and a subsequent GET still returned zero databases. No resource was created.
-- Keep `BSC_CHECKOUT_ENABLED` absent/false. No real payment, wallet signature, migration, merge, or Production change has been performed.
-- Current repository edits are through GitHub. No local Termux worktree/status has been verified in this session.
+## Snapshot (2026-12-06 — current)
+
+- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public); default branch `main`, last verified main HEAD `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`.
+- Active implementation branch: `feat/admin-first-formation-bootstrap`; PR #6 is OPEN and Draft, stacked on `feat/seller-storage-fees-mga-wallet`. PRs #2–#6 remain open; do not merge the stack out of dependency order.
+- PR #6 contains the D1-admin bootstrap path: only the role loaded from D1 can bypass the paid-purchase rule, and every new product is written as `pending` with an audit event.
+- Cloudflare Pages project `academie-numerique-preview` exists and is connected to this GitHub repository. The `main` branch is configured as Production, but automatic Production deployments are disabled; branch previews are enabled.
+- Preview-only Pages configuration includes D1 binding `DB`, Google Web Client ID, and private Backblaze B2 environment settings. B2 key values are secrets and are never read back or stored in Git. Health status reports configuration shape, not proof of a live object upload.
+- D1 Preview database `digital-learning-marketplace-preview` (UUID `8ff2703d-da67-41ff-8b3d-a933c74fe809`) has migrations `0001` through `0009` applied in order. A fresh `PRAGMA foreign_key_check` returned no violations.
+- Current D1 counts at the last read-only inspection: 1 admin and 1 member, both with linked Google subjects; 0 products, 0 media assets, 0 seller storage accounts, and 0 seller storage invoices.
+- Public Preview routes `/api/health`, `/api/config`, and `/api/products` returned HTTP 200. Protected `/api/me` and `/api/admin/moderation` returned HTTP 401 without a bearer token, as expected.
+- Last verified CI before the current eligibility/UI increment: run #375 / ID `47632884740`, 129/129 Node tests PASS, SQLite financial and storage invariants PASS, browser JS syntax PASS, build PASS.
+- BNB checkout remains fail-closed: `BSC_CHECKOUT_ENABLED=false`. No live payment, wallet transfer, external refund, Production deployment, or merge has been performed.
+- Repository mutations in this work session are through GitHub API commits. No local repository worktree was found during the Termux inspection; do not claim local `git status` or branch cleanliness.
+
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
 - Catalogue/search and product cards.
@@ -35,22 +40,24 @@
 - Opera DevTools endpoint observed on localhost:9247. noVNC uses Xvnc display :1 (1280x800). Do not restart noVNC or unrelated service processes as a shortcut.
 - ChatGPT account was signed in within Opera, but the Projects/Recents sidebar remained in a skeleton/loading state; a fresh ChatGPT tab remained at Loading. Browser clicks did not respond and Opera Browser Connector reported the tab not ready within 10 seconds. This runtime snapshot predates the dedicated ChatGPT Project setup; see the verified setup section below.
 
-## Important production gaps (must not be hidden)
-- Google OAuth remains unconfigured because no real Web OAuth Client ID has been created/entered into Cloudflare Pages. The code now gets the public Client ID from `GET /api/config`, supplied by the Preview variable `GOOGLE_CLIENT_ID`; no API Key or Client Secret is needed for the current GIS ID-token flow.
-- Cloudflare Pages Preview is not configured or deployed. `wrangler.toml` intentionally has no D1/R2 IDs; create a Preview D1 database and private R2 bucket, then attach bindings `DB` and `MEDIA_BUCKET` to Preview.
-- Migrations 0001–0007 have not been applied to remote D1. Apply them only to a newly created Preview database after verifying it is empty and the database name is correct. Keep Production database separate. The BNB schema migrations do not activate payment while `BSC_CHECKOUT_ENABLED` is absent/false.
-- `BSC_CHECKOUT_ENABLED` remains absent/false; the checkout and confirmation endpoints return 503 by design. No real wallet transfer or payment has been performed.
-- The accounting refund/chargeback endpoint reverses internal commission entries only. It does not send tokens back to a payer or perform an external blockchain refund.
-- No end-to-end browser test against configured Cloudflare Pages + D1 + private R2 + Google OAuth + BNB RPC has been completed. CI tests use isolated mocks and do not prove deployed runtime readiness.
-- Antivirus/content inspection for uploads and cleanup of abandoned R2 multipart uploads remain outstanding.
-- No payout/withdrawal execution or KYC provider is enabled. Do not turn on billing, live settlement, wallet custody or production deployment as part of routine code work.
+## Current remaining production gaps
+
+- The first real formation has not yet been submitted. The D1 admin account must sign in through the Preview UI; after submission the record remains `pending` until an authorized moderator/admin reviews and approves it.
+- Non-admin sellers still need at least one paid purchase. Since BNB checkout is intentionally disabled, this eligibility path cannot be completed by a real member purchase yet.
+- The Preview B2 configuration is present, and the adapter has isolated regression tests. A real Preview multipart upload, object read, moderation preview and download have not yet been completed end-to-end.
+- Malware/content inspection and automated cleanup of abandoned multipart uploads remain outstanding before accepting untrusted customer files at scale.
+- Google sign-in has not been fully exercised end-to-end in the current Preview browser session. Never copy bearer tokens out of the browser or use a token supplied by logs.
+- There is a separate Workers Builds configuration for the same repository whose deploy command targets a Worker even though the primary application is Pages. Its previous build failed with a missing Worker entry point. This does not block the verified Pages Preview deployment; do not confuse the two pipelines or deploy a Worker as a workaround.
+- Keep Production deployments disabled, `BSC_CHECKOUT_ENABLED=false`, and all payment/withdrawal/wallet-transfer operations off until separately reviewed and authorized.
 
 ## Next engineering steps
-1. Create a Google OAuth 2.0 Client ID of type **Web application** and add the exact Preview branch origin `https://feature-live-catalogue-api.<project>.pages.dev` to Authorized JavaScript origins. No Google API Key, Client Secret or redirect URI is needed by the current GIS callback flow.
-2. Connect the GitHub repository to Cloudflare Pages with `main` as Production branch and `feature/live-catalogue-api` as a Preview branch. Set the Preview variable `GOOGLE_CLIENT_ID`; configure Preview-only D1 `DB` and private R2 `MEDIA_BUCKET` bindings.
-3. Create a new, separate D1 database named `digital-learning-marketplace-preview`; inspect that it is empty, then apply migrations 0001–0007 in order once. Do not touch Production D1.
-4. Deploy only the Preview branch and run authenticated E2E tests for sign-in/RBAC, catalogue, seller multipart upload, moderation, purchase library and API fail-closed behavior; keep `BSC_CHECKOUT_ENABLED` false and do not send a test payment.
-5. Add upload content inspection and abandoned multipart cleanup, then repeat the targeted security and regression suite.
+
+1. Use the Preview Google sign-in with the existing D1 admin account. Confirm `/api/me` returns the D1-backed admin role and the UI enables the first-formation form.
+2. Submit the first formation from the admin account. Verify D1 creates a `pending` product and an `admin_bootstrap_product_created` audit event; do not bypass moderation.
+3. Review the submission and its private files in the moderation UI. Approve only after checking title, category, content type and file integrity.
+4. Run a controlled Preview-only B2 multipart upload/read/abort test with a harmless test file, verifying that no public object URL or private object key is exposed.
+5. Implement file-content inspection and safe cleanup for abandoned multipart sessions, with regression tests.
+6. Revisit the separate Workers Builds configuration as a distinct task; keep Pages as the intended deployment path and Production untouched.
 
 ## ChatGPT Project setup — 2026-12-02
 - Created the dedicated ChatGPT Project named Académie Numérique; it appears in the Projects sidebar.

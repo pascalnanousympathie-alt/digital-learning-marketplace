@@ -42,3 +42,12 @@ test("health reports incomplete B2 settings as not configured", async () => {
   assert.equal(payload.storage, "not-configured");
   assert.equal(payload.storageProvider, null);
 });
+
+
+test("health reports the D1 binding state without returning database details", async () => {
+  const absent = await readHealth({});
+  assert.equal(absent.database, "not-configured");
+  const present = await readHealth({ DB: { prepare() {} } });
+  assert.equal(present.database, "configured");
+  assert.equal(JSON.stringify(present).includes("prepare"), false);
+});

@@ -1,20 +1,20 @@
 # Plateforme de formation numerique
 
-Prototype autonome, sans Replit Agent ni dependance de build externe.
+Marketplace de formations numériques avec un environnement Cloudflare Pages Preview connecté à GitHub. Les déploiements Production restent désactivés.
 
 ## Etat
 
 - Catalogue connecté à GET /api/products pour afficher les produits approuvés et leurs statistiques agrégées côté serveur (pagination par pages de 50, avec recherche et filtres côté serveur); mode de démonstration local explicitement signalé si Pages Functions/D1 ne répond pas.
 - Fiches produit avec statistiques calculees depuis les objets media.
-- Soumission vendeur via API D1, après au moins un achat payé vérifié côté serveur (nécessite Pages Functions + D1 configurés).
-- Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (pas de plafond fixe de 25 MiB; blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs; limites Cloudflare/R2 applicables); nécessite les bindings Cloudflare `DB` et `MEDIA_BUCKET` ainsi que la migration `0003`.
+- Soumission via API D1 : les membres doivent avoir au moins un achat payé; le rôle admin enregistré dans D1 peut créer la première formation sans achat. Toute proposition reste `pending` jusqu'à modération.
+- Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (pas de plafond fixe de 25 MiB; blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs; limites Cloudflare/R2 applicables); nécessite le binding Preview `DB`, un stockage privé `MEDIA_BUCKET` ou une configuration B2 sécurisée, ainsi que les migrations D1.
 - Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
 - Wallet MGA consultable en lecture seule via le ledger D1. La comptabilisation atomique des commissions et l'inversion comptable refund/chargeback sont présentes dans PR #2 et CI-verified (96/96 tests); elles restent toutefois inactives tant que les migrations D1 distantes et le feature flag ne sont pas configurés.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Dernière validation CI (2026-12-03)** — PR #2, HEAD `ab4604520ec1301ef3460dd7e5576a973d6eaf2d`: 96/96 tests PASS, `node --check public/assets/app.js` PASS, `npm run build` PASS. Run [#115](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/47019465066). PR #2 reste ouverte et non mergée. Cela ne valide pas encore l'intégration Cloudflare/D1/R2 en Preview.
+**Dernière validation CI confirmée (2026-12-06, avant le nouvel incrément d'éligibilité)** — PR #6, HEAD `7e76b95bc32db24e0f2a14dff3f196acaa935714`: 129/129 tests PASS, migrations/contraintes financières PASS, syntaxe JavaScript PASS, build PASS. Run [#375](https://github.com/pascalnanousympathie-alt/actions/runs/47632884740). Pages Preview et D1 sont configurés; les tests de connexion et de stockage réels en navigateur restent à compléter.
 
 ## Lancer localement
 
@@ -30,7 +30,7 @@ Cloudflare Pages + Pages Functions + D1 + R2. Les services gratuits ont des limi
 
 ## Securite
 
-Ce projet n’est pas encore prêt pour la production: OAuth, D1 et R2 doivent être configurés dans Cloudflare; le mode catalogue de démonstration reste un fallback si Pages Functions/D1 est indisponible. Le catalogue est relié au devis BNB, à l'envoi BEP-20 après clic explicite dans le wallet et à la vérification on-chain. Le checkout et la confirmation restent refusés par défaut tant que BSC_CHECKOUT_ENABLED n'est pas exactement true. Aucune transaction réelle, migration distante ni publication Pages n'a été exécutée. Avant mise en production, configurer et tester les bindings, ajouter l’inspection antivirus/contenu, la protection anti-fraude, les adaptateurs prestataires et les tests de bout en bout. Ne jamais stocker les mots de passe en clair, les seed phrases ou les cles privees.
+La Preview est déployée et reliée à D1 ainsi qu'au stockage privé B2; cela ne constitue pas une validation Production. L'authentification, les routes publiques et les refus d'accès sans jeton ont été testés par HTTP, mais le parcours Google complet, le premier upload B2 multipart et la modération de fichiers doivent encore être exercés dans le navigateur. Le contrôle antivirus/contenu et le nettoyage des uploads abandonnés restent à ajouter. Le checkout BNB est désactivé (`BSC_CHECKOUT_ENABLED=false`); aucun paiement réel, remboursement externe, retrait ou transfert wallet n'a été exécuté. Ne jamais stocker les mots de passe en clair, les seed phrases, les jetons OAuth ou les clés privées.
 
 ## Authentification et RBAC côté serveur — socle technique
 
