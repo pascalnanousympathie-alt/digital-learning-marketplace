@@ -61,3 +61,26 @@ Blocage actuel : aucun service ClamAV/antivirus interne n'est déployé ou lié 
 4. Ajouter une purge séparée, explicitement approuvée, pour les objets rejected après contrôle des achats/entitlements et avec audit/retry durable.
 5. Ajouter un ordonnanceur seulement après validation des quotas gratuits, des leases et de l'observabilité.
 6. Refaire les tests Preview et la revue de sécurité; garder Production, paiements et retraits désactivés.
+
+## Évaluation des moteurs et chemins de scan — 2026-12-06
+
+Les options suivantes ont été écartées pour ce périmètre; aucune n'a reçu de média privé.
+
+| Option | Limite constatée | Décision |
+|---|---|---|
+| Cloudflare Gateway AV | Le plan Free ne scanne pas les fichiers de plus de 15 MB; Gateway n'analyse pas les contenus reconnus comme vidéo, audio ou image. Ce service est un proxy de trafic, pas un binding de scan R2/Pages. | Inadapté aux vidéos de formation et aux fichiers volumineux. |
+| ClamAV | Limite technique dure de 2 GiB par fichier; les fichiers au-delà peuvent être ignorés. Exigences recommandées : 3 GiB+ RAM et 5 GiB d'espace disque libre. | Candidat interne possible seulement pour les formats/tailles compatibles, sur un hôte isolé suffisamment dimensionné; pas sur le téléphone Android actuel. |
+| PRX-SD (OpenPRX) | Le code actuel utilise une limite par défaut de 100 MiB, charge le fichier entier avec fs::read, et retourne un résultat clean lorsqu'un fichier dépasse la limite configurée. | Rejeté comme passerelle antivirus en l'état : le comportement oversized est incompatible avec le fail-closed. |
+| ESET Server Security for Linux | Produit commercial; la configuration de taille peut être réglée, mais la documentation système consultée décrit une plateforme Intel/AMD x64. | Pas une solution gratuite/ARM64 vérifiée pour l'environnement présent. |
+| GitHub-hosted runner | Machine éphémère, mais le média privé serait transféré à un sous-traitant externe; les minutes et quotas sont limités. | Aucune transmission sans consentement explicite et revue de confidentialité. |
+
+Références techniques :
+- Cloudflare Gateway AV : https://developers.cloudflare.com/cloudflare-one/traffic-controls/http-policies/antivirus-scanning/
+- Limites ClamAV : https://github.com/Cisco-Talos/clamav/blob/main/docs/man/clamd.conf.5.in
+- Ressources recommandées ClamAV : https://docs.clamav.net/
+- Code PRX-SD : https://github.com/openprx/prx-sd/blob/main/crates/core/src/scanner.rs et https://github.com/openprx/prx-sd/blob/main/crates/core/src/config.rs
+- ESET Linux requirements : https://help.eset.com/essl/12.1/en-US/system_requirements.html
+
+État Android observé lors de l'audit : environ 1,3 GiB de RAM disponible et 6,8 GiB libres sur un volume utilisateur déjà occupé à 94 %. Aucun paquet ClamAV n'a été installé. Avec les exigences recommandées et les applications/services déjà actifs, le téléphone n'est pas une cible fiable pour héberger le scanner.
+
+Conclusion : MEDIA_SCANNER reste non configuré. Les médias restent privés/pending et la modération doit rester fail-closed. Ne pas remplacer un scan complet par hash seul, YARA seul, scan partiel ou segmentation arbitraire d'une vidéo.

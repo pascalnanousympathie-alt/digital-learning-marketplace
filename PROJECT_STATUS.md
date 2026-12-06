@@ -596,3 +596,25 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Buyer-positive download remains unverified against a genuine paid Preview purchase. Unit tests cover paid approved media and reject unpaid/refunded/wrong-owner/unapproved access, but checkout remains disabled and D1 has zero purchases.
 - Google OAuth sign-in on the latest short deployment origin is not re-verified; do not automate account selection or consent.
 - Keep BSC_CHECKOUT_ENABLED=false. No payment, wallet movement, withdrawal, seller billing activation, Production migration/deployment, merge, paid upgrade or external media processing was performed.
+
+## 2026-12-06 — Workers Builds trigger neutralisé et options antivirus réévaluées
+
+### Workers Builds / Pages
+- Le trigger Cloudflare Workers Builds 6190df92-c730-4a49-a80e-65476e7e1abe était attaché à un Worker séparé alors que ce dépôt est un projet Pages (pages_build_output_dir = ./dist) sans entrée Worker. Son deploy command npx wrangler preview échouait à cause de l'absence de bloc [previews] dans wrangler.toml; ce n'était pas une défaillance Pages.
+- Mise à jour réversible via Cloudflare Workers Builds API : nom DISABLED - Pages is the canonical deployment pipeline, branch_includes=["__pages_only_disabled__"]. Le trigger n'a pas été supprimé; aucune branche normale du dépôt ne correspond à ce filtre. build_command et deploy_command sont conservés mais ne sont plus déclenchés par les branches normales. L'API GET a confirmé les valeurs après PATCH.
+- Pages reste la seule voie de déploiement utilisée. Aucun Worker n'a été publié, aucune route/domaine/binding n'a été ajouté.
+
+### Antivirus — options évaluées
+- Cloudflare Gateway AV Free est inadapté : plafond de 15 MB et le moteur ne scanne pas les fichiers identifiés comme vidéo, audio ou image.
+- ClamAV garde une limite technique de 2 GiB par fichier et recommande au moins 3 GiB de RAM ainsi que 5 GiB d'espace libre. Le téléphone avait environ 1,3 GiB de RAM disponible et 6,8 GiB de stockage libre (94 % utilisé); aucune installation n'a été tentée.
+- PRX-SD a été examiné dans son code public : limite par défaut 100 MiB, lecture intégrale en mémoire via fs::read, et un fichier au-dessus de la limite configurée est rendu clean. Ce comportement n'est pas compatible avec notre gate fail-closed, sans modifications et validation approfondie.
+- ESET Server Security for Linux est commercial et la documentation système consultée indique Intel/AMD x64; Sophos Linux annonce ARM64 sous conditions de noyau, mais aucun plan gratuit exploitable n'a été établi.
+- Aucun média privé n'a été transmis à GitHub, VirusTotal ou un autre service externe. Aucun antivirus n'a été installé sur Termux.
+
+### Revue globale des PR
+- PR #2–#7 sont toujours OPEN et mergeable; aucun thread de revue inline non résolu n'a été retourné. Les CI PR les plus récents sur leurs têtes respectives sont SUCCESS (#402, #406, #298, #390, #394, #454).
+- PR #2 est Ready for review sur main. PR #3 dépend de #2; PR #4 dépend de #2; PR #5 dépend de #4 et contient une politique de frais/débit non approuvée; PR #6 hérite de #5; PR #7 dépend de #3 et reste Draft. Aucun merge n'a été effectué.
+- Ne pas activer la facturation vendeur de PR #5/#6; ne pas fusionner les branches sans approbation explicite et résolution de la politique.
+
+### État bloquant
+- Aucun moteur antivirus privé gratuit, vérifié, compatible avec tous les types et tailles acceptés n'a été démontré. Le binding MEDIA_SCANNER reste absent; le scan réel et l'achat payé réel restent BLOCKED.
