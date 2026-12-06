@@ -25,7 +25,7 @@ function makeToken() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 
-function makeDb(completedPurchases = 1) {
+function makeDb(completedPurchases = 1, role = "member") {
   const writes = [];
   const queries = [];
   return {
@@ -40,7 +40,7 @@ function makeDb(completedPurchases = 1) {
         async run() { return { meta: { changes: 1 } }; },
         async first() {
           if (sql.includes("FROM users")) {
-            return { id: "seller-1", displayName: "Seller Test", role: "member", kycStatus: "not_started" };
+            return { id: "seller-1", displayName: "Seller Test", role, kycStatus: "not_started" };
           }
           if (sql.includes("completed_count")) return { completed_count: completedPurchases };
           return null;
