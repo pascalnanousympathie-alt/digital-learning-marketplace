@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { onRequestGet } from "../functions/api/health.js";
+
+async function readHealth(env) {
+  const response = await onRequestGet({ env });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  return response.json();
+}
+
+test("health reports an R2 binding as configured without exposing binding details", async () => {
+  const payload = await readHealth({ MEDIA_BUCKET: { get() {}, put() {} } });
+  assert.equal(payload.storage, "configured");
+  assert.equal(payload.storageProvider, "r2");
+  assert.equal(payload.payments, "disabled");
+  assert.equal(JSON.stringify(payload).includes("MEDIA_BUCKET"), false);
+});
+
+test("health reports valid private B2 settings as configured without exposing credentials", async () => {
+  const env = {
+    B2_S3_ENDPOINT: "https://s3.us-east-005.backblazeb2.com",
+    B2_BUCKET: "academie-numerique-private",
+    B2_KEY_ID: "test-key-id",
+    B2_APPLICATION_KEY: "test-application-key"
+  };
+  const payload = await readHealth(env);
+  assert.equal(payload.storage, "configured");
+  assert.equal(payload.storageProvider, "b2");
+  const serialized = JSON.stringify(payload);
+  assert.equal(serialized.includes(env.B2_KEY_ID), false);
+  assert.equal(serialized.includes(env.B2_APPLICATION_KEY), false);
+  assert.equal(serialized.includes(env.B2_BUCKET), false);
+});
+
+test("health reports incomplete B2 settings as not configured", async () => {
+  const payload = await readHealth({
+    B2_S3_ENDPOINT: "https://s3.us-east-005.backblazeb2.com",
+    B2_BUCKET: "academie-numerique-private"
+  });
+  assert.equal(payload.storage, "not-configured");
+  assert.equal(payload.storageProvider, null);
+});
+
+
+test("health reports the D1 binding state without returning database details", async () => {
+  const absent = await readHealth({});
+  assert.equal(absent.database, "not-configured");
+  const present = await readHealth({ DB: { prepare() {} } });
+  assert.equal(present.database, "configured");
+  assert.equal(JSON.stringify(present).includes("prepare"), false);
+});
+
+test("health reports media scanner binding presence without exposing service details", async () => {
+  const absent = await readHealth({});
+  assert.equal(absent.mediaScanner, "not-configured");
+
+  const scanner = { fetch() {} };
+  const present = await readHealth({ MEDIA_SCANNER: scanner });
+  assert.equal(present.mediaScanner, "configured");
+  const serialized = JSON.stringify(present);
+  assert.equal(serialized.includes("MEDIA_SCANNER"), false);
+  assert.equal(serialized.includes("fetch"), false);
+});

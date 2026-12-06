@@ -1,4 +1,4 @@
-import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, isPublicProduct, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "./domain.js";
+import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "./domain.js";
 
 const seedProducts = [
   { id:"p1", ownerType:"seller", seller:"Miora Andria", category:"Business", title:"Lancer son activité en ligne", description:"Les fondamentaux pour structurer une offre, trouver ses premiers clients et vendre avec méthode.", price:29000, rating:"4,9", media:[{type:"video",durationSeconds:2100,bytes:184000000},{type:"video",durationSeconds:1560,bytes:142000000},{type:"pdf",bytes:4200000},{type:"document",bytes:1800000}], status:"approved", icon:"↗", cover:"cover-1" },
@@ -45,9 +45,11 @@ async function api(path, options = {}) {
 function updateAuthUI() {
   const status = document.querySelector("#auth-status");
   const profile = document.querySelector("#profile-button");
+  const googleSignIn = document.querySelector("#google-signin");
   status.textContent = currentUser ? "CONNECTÉ" : "NON CONNECTÉ";
   profile.textContent = currentUser ? (currentUser.displayName || "M").trim().slice(0,1).toUpperCase() : "?";
   profile.title = currentUser ? currentUser.displayName : "Profil non connecté";
+  if (googleSignIn) googleSignIn.hidden = Boolean(currentUser);
 }
 async function initializeGoogleSignIn() {
   const target = document.querySelector("#google-signin");
@@ -532,25 +534,83 @@ async function renderSpace() {
 }
 
 function renderEligibility() {
-  const eligible = Boolean(currentUser);
-  document.querySelector("#seller-eligibility").textContent = eligible ? "Connecté — éligibilité vérifiée au serveur" : "Connectez-vous avec Google";
-  document.querySelector("#seller-form").querySelector("button[type=submit]").disabled = !eligible;
+  const eligible = Boolean(currentUser?.canSubmitFormation);
+  const status = document.querySelector("#seller-eligibility");
+  const detail = document.querySelector("#seller-eligibility-detail");
+  const button = document.querySelector("#seller-form").querySelector("button[type=submit]");
+
+  if (!currentUser) {
+    status.textContent = "Connectez-vous avec Google";
+    if (detail) detail.textContent = "Connexion nécessaire pour vérifier les droits de soumission.";
+  } else if (currentUser.role === "admin" && eligible) {
+    status.textContent = "Administrateur — première formation autorisée";
+    if (detail) detail.textContent = "Votre proposition restera en attente jusqu'à sa validation par modération.";
+  } else if (eligible) {
+    status.textContent = "Membre actif — achat payé confirmé";
+    if (detail) detail.textContent = `${currentUser.paidPurchaseCount} achat(s) payé(s) confirmé(s) par le serveur.`;
+  } else {
+    status.textContent = "Achat payé requis avant soumission";
+    if (detail) detail.textContent = "Aucun achat payé n'est associé à ce compte. Le serveur refusera toute proposition.";
+  }
+
+  button.disabled = !eligible;
+  button.title = eligible ? "Envoyer la proposition pour modération" : "Soumission indisponible tant que les conditions ne sont pas remplies";
 }
 function renderModeration() {
   const list = document.querySelector("#moderation-list");
-  if (!idToken) { list.innerHTML = '<div class="empty-state">Connectez-vous avec un compte autorisé pour consulter la modération.</div>'; document.querySelector("#pending-count").textContent = "0"; return; }
+  const scannerWarning = document.querySelector("#moderation-scanner-warning");
+  const scannerWarningText = document.querySelector("#moderation-scanner-warning-text");
+  if (!idToken) {
+    list.innerHTML = '<div class="empty-state">Connectez-vous avec un compte autorisé pour consulter la modération.</div>';
+    document.querySelector("#pending-count").textContent = "0";
+    if (scannerWarning) scannerWarning.hidden = true;
+    return;
+  }
+  if (scannerWarning) scannerWarning.hidden = true;
   list.innerHTML = '<div class="empty-state">Chargement de la file sécurisée…</div>';
-  api("/api/admin/moderation").then(({ items = [] }) => {
+  Promise.all([
+    api("/api/admin/moderation"),
+    api("/api/health").catch(() => null)
+  ]).then(([{ items = [] }, health]) => {
+    const scannerState = health?.mediaScanner === "configured" ? "configured" : "not-configured";
+    if (scannerWarning && scannerWarningText) {
+      scannerWarning.hidden = false;
+      if (!health) {
+        scannerWarningText.textContent = "Le statut du scanner antivirus est indisponible. Par prudence, l’approbation des propositions avec fichiers est désactivée dans cette interface.";
+      } else if (scannerState !== "configured") {
+        scannerWarningText.textContent = "Scanner antivirus non configuré : les fichiers restent privés et les propositions qui en contiennent ne peuvent pas être approuvées. Le serveur applique également ce blocage.";
+      } else {
+        scannerWarningText.textContent = "Le binding du scanner est détecté. Chaque fichier doit néanmoins disposer d’une inspection clean durable avant toute approbation; le serveur vérifie cette condition.";
+      }
+    }
     document.querySelector("#pending-count").textContent = items.length;
     list.innerHTML = items.length ? items.map(product => {
-      const media = (product.media || []).map(file => {
+      const productMedia = Array.isArray(product.media) ? product.media : [];
+      const canApprove = canAttemptMediaApproval(product.media, scannerState);
+      const media = productMedia.map(file => {
         const safe = ["application/pdf", "video/mp4", "video/webm"].includes(file.mimeType) && file.reviewStatus === "pending";
         const label = file.mimeType === "application/pdf" ? "PDF" : file.mimeType === "video/mp4" ? "Vidéo MP4" : file.mimeType === "video/webm" ? "Vidéo WebM" : "Fichier non prévisualisable";
-        return `<div class="review-media"><span><strong>${escapeHtml(label)}</strong> · ${escapeHtml(file.filename || "Fichier sans nom")} · ${formatBytes(Number(file.byteSize) || 0)}</span>${safe ? `<button class="btn-small media-preview" data-media-id="${escapeHtml(file.id)}" data-media-type="${escapeHtml(file.mimeType)}">Voir le fichier</button>` : `<span class="moderation-meta">${escapeHtml(file.reviewStatus || "inconnu")}</span>`}</div>`;
+        const filename = escapeHtml(file.filename || "Fichier sans nom");
+        const size = formatBytes(Number(file.byteSize) || 0);
+        const action = safe
+          ? '<button class="btn-small media-preview" data-media-id="' + escapeHtml(file.id) + '" data-media-type="' + escapeHtml(file.mimeType) + '">Voir le fichier</button>'
+          : '<span class="moderation-meta">' + escapeHtml(file.reviewStatus || "inconnu") + '</span>';
+        return '<div class="review-media"><span><strong>' + escapeHtml(label) + '</strong> · ' + filename + ' · ' + size + '</span>' + action + '</div>';
       }).join("");
-      return `<article class="moderation-card"><div><h3>${escapeHtml(product.title)}</h3><p>${escapeHtml(product.description)}</p><div class="moderation-meta">Vendeur : ${escapeHtml(product.seller)} · ${escapeHtml(product.category)} · ${money(product.priceMGA)} · ${(product.media || []).length} fichier(s)</div><div class="review-media-list">${media || '<span class="moderation-meta">Aucun fichier joint.</span>'}</div></div><div class="moderation-actions"><button class="btn-small approve" data-approve="${escapeHtml(product.id)}">Approuver</button><button class="btn-small reject" data-reject="${escapeHtml(product.id)}">Refuser</button></div></article>`;
+      const approvalTitle = canApprove
+        ? "L’approbation reste soumise à une inspection clean durable vérifiée par le serveur."
+        : "Approbation désactivée : binding du scanner absent ou statut indisponible.";
+      const approveButton = '<button class="btn-small approve" data-approve="' + escapeHtml(product.id) + '" title="' + escapeHtml(approvalTitle) + '"' + (canApprove ? "" : " disabled") + '>Approuver</button>';
+      const rejectButton = '<button class="btn-small reject" data-reject="' + escapeHtml(product.id) + '">Refuser</button>';
+      const seller = escapeHtml(product.seller);
+      const category = escapeHtml(product.category);
+      const price = money(product.priceMGA);
+      return '<article class="moderation-card"><div><h3>' + escapeHtml(product.title) + '</h3><p>' + escapeHtml(product.description) + '</p><div class="moderation-meta">Vendeur : ' + seller + ' · ' + category + ' · ' + price + ' · ' + productMedia.length + ' fichier(s)</div><div class="review-media-list">' + (media || '<span class="moderation-meta">Aucun fichier joint.</span>') + '</div></div><div class="moderation-actions">' + approveButton + rejectButton + '</div></article>';
     }).join("") : '<div class="empty-state">Aucune proposition en attente.</div>';
-  }).catch(error => { document.querySelector("#pending-count").textContent = "—"; list.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`; });
+  }).catch(error => {
+    document.querySelector("#pending-count").textContent = "—";
+    list.innerHTML = '<div class="empty-state">' + escapeHtml(error.message) + '</div>';
+  });
 }
 function getVideoDuration(file) {
   return new Promise(resolve => {

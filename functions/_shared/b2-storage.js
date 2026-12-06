@@ -141,7 +141,15 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
         return { httpEtag: xmlValue(text, "ETag") };
       },
       async abort() {
-        await request("DELETE", key, { query: [["uploadId", uploadId]] });
+        const response = await request("DELETE", key, {
+          query: [["uploadId", uploadId]],
+          allowNotFound: true
+        });
+        if (response.status === 404) {
+          const code = xmlValue(await response.text(), "Code");
+          if (code === "NoSuchUpload") return;
+          throw new Error("Backblaze B2 could not confirm multipart upload cleanup.");
+        }
       }
     };
   }
@@ -177,7 +185,12 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
       };
     },
     async delete(key) {
-      await request("DELETE", key);
+      const response = await request("DELETE", key, { allowNotFound: true });
+      if (response.status === 404) {
+        const code = xmlValue(await response.text(), "Code");
+        if (code === "NoSuchKey" || code === "NotFound") return;
+        throw new Error("Backblaze B2 could not confirm private object deletion.");
+      }
     }
   };
 }

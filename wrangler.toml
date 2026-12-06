@@ -2,5 +2,20 @@ name = "digital-learning-marketplace"
 compatibility_date = "2026-12-02"
 pages_build_output_dir = "./dist"
 
-# D1 et R2 seront ajoutes apres creation des ressources dans Cloudflare.
-# Aucun secret ni identifiant de compte ne doit etre stocke dans ce fichier.
+# Preview-only runtime bindings. Production remains intentionally unconfigured.
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "digital-learning-marketplace-preview"
+database_id = "8ff2703d-da67-41ff-8b3d-a933c74fe809"
+
+[env.preview.vars]
+B2_BUCKET = "academie-numerique-private"
+B2_S3_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
+# Add B2_KEY_ID and B2_APPLICATION_KEY as encrypted Pages Preview secrets only.
+# Never place either credential in this file or in Git.
+BSC_CHECKOUT_ENABLED = "false"
+GOOGLE_CLIENT_ID = "630013260230-ltp99rltk31f8qe9ou2k7m7ql2ark7di.apps.googleusercontent.com"
+NODE_VERSION = "24"
+
+# Add the MEDIA_BUCKET R2 binding here only after the private bucket exists.
+# No secrets or account credentials belong in this file.

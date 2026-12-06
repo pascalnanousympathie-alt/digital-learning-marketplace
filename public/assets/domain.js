@@ -72,6 +72,13 @@ export function isPublicProduct(product) {
   return product?.status === "approved";
 }
 
+// UI hint only. The server still requires a durable clean inspection record
+// for every media item before it can approve the product.
+export function canAttemptMediaApproval(media, scannerBindingState) {
+  if (!Array.isArray(media)) return false;
+  return media.length === 0 || scannerBindingState === "configured";
+}
+
 export function setMediaReviewStatus(media = [], status) {
   if (!Array.isArray(media) || !["pending", "approved", "rejected"].includes(status)) {
     throw new TypeError("Statut de moderation invalide.");

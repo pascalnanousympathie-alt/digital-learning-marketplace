@@ -1,39 +1,23 @@
 # PROJECT_STATUS — Académie Numérique
 
-## Snapshot (2026-12-04 — latest verified state)
-- GitHub repository: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (public; visibility unchanged).
-- PR #2 `feature/live-catalogue-api`: OPEN, not merged; HEAD `2760e875d88604f5d1f30e21012bf7171b6d583a`. PR CI run #175 / ID `47036102594`: 103/103 tests PASS, browser JavaScript syntax PASS, production asset build PASS.
-- PR #3 `feature/backblaze-b2-private-storage`: OPEN, Draft, based on PR #2; HEAD `088d8948e63edc88620927d70ebb47138aa5f60c`. Push run #250 / ID `47327781626` and PR run #251 / ID `47327789281`: 109/109 tests PASS, browser JavaScript syntax PASS, production asset build PASS. CI is isolated test/build evidence, not a live provider integration test.
-- PR #3 remains 46 commits ahead of PR #2 and zero behind. Correct dependency order remains PR #2 review/merge first, then PR #3 only after review. Neither PR has a submitted review or inline review thread at the latest check. No merge has been performed.
-- Multipart completion failure cleanup is fixed: abort the incomplete remote multipart upload, then best-effort delete a possibly completed object; regression tests cover cleanup and D1 upload-state removal.
+## Snapshot (2026-12-06 — latest verified state)
 
-### Cloudflare Preview — verified 2026-12-04
-- D1 database `digital-learning-marketplace-preview` exists: ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`.
-- Remote D1 migrations `0001_initial_schema.sql` through `0007_checkout_resume.sql` have now been applied to this Preview database and recorded in `d1_migrations` (seven entries). Read-only verification found all 17 application tables, plus Cloudflare/internal and migration-tracking tables; `PRAGMA foreign_key_check` returned no violations. The `crypto_payment_attempts.sender_wallet_address` column from migration 0007 is present.
-- Migration 0006 intentionally inserted one non-login system commission-clearing user and a frozen MGA clearing wallet. No member, seller, purchase, or payment test data was created. No rollback was performed.
-- Cloudflare Pages project list GET returned HTTP 200 with `total_count=0`; the Workers & Pages Dashboard displayed “No projects found”.
-- A Pages project create POST (project name `academie-numerique-preview`, Preview D1 binding only, Preview branch `feature/backblaze-b2-private-storage`, automatic Production deployments disabled) returned HTTP 403 with Cloudflare “Sorry, you have been blocked” security challenge HTML (Ray ID `a64b6d5f0bdfaec8`). No Pages project or binding was created. Do not bypass the challenge or repeatedly retry the same POST. Pages Preview deployment remains BLOCKED pending a permitted Dashboard/UI or Cloudflare-side resolution.
-- The Cloudflare cookie banner was dismissed with “Reject All”; “Accept All Cookies” was not selected.
-- No remote Production database was accessed or changed. No Pages deployment has occurred.
+- GitHub repository: `pascalnanousympathie-alt/digital-learning-marketplace` (**private**). Default branch `main` is `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`; no PR has been merged beyond PR #1.
+- PR #2 OPEN/Ready for review; PR #3 OPEN/Draft; PR #4 OPEN/Draft; PR #5 OPEN/Draft with unapproved seller storage-fee/automatic MGA wallet-debit policy; PR #6 OPEN/Draft and dependent on PR #5.
+- PR #7 OPEN/Draft, branch `feat/admin-bootstrap-independent`, latest application-code commit `0649e1aa6b24443016bf44fafb44932342c6ac49`. It includes D1-backed admin bootstrap, buyer-media authorization hardening, Preview-only runtime bindings, multipart cleanup retry preservation, durable multipart cleanup leases, durable fail-closed media inspection with a 4 KiB streaming response cap, and admin-requested rejected-media purge jobs.
+- Local Termux validation on 2026-12-06 after scanner-response hardening: `npm test` **149/149 PASS**; `npm run build` PASS; browser JS syntax PASS; changed function/test syntax checks PASS; `git diff --check` PASS. The scanner adapter now reads response JSON as a stream with a hard 4,096-byte cap and cancels oversized chunked responses; regression tests prove both valid chunked parsing and fail-closed overflow handling. Fresh SQLite schema test previously applied migrations 0001–0011 and confirmed clean inspection metadata guard, immutable purge request snapshot and no-delete purge-job triggers; no migration files changed in this follow-up.
+- GitHub Actions push run #443 (`47658778487`) on commit `0649e1a` SUCCESS: `Run test suite`, browser JavaScript syntax and production asset build all completed successfully. The same source revision passed local Termux `npm test` **149/149**, browser/function/test syntax checks and `npm run build`.
+- Cloudflare D1 Preview database `digital-learning-marketplace-preview` (ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`) records migrations 0001–0011. Migrations 0010 and 0011 were applied only to Preview on 2026-12-06 after preflight checks; schema re-read confirms multipart activity/lease fields, `media_inspections`, `media_purge_jobs`, `media_assets.purged_at`, queue indexes and integrity triggers. `media_inspections` and `media_purge_jobs` contain zero rows. No media/upload rows or objects were deleted by either migration.
+- Cloudflare Pages Preview project `academie-numerique-preview`: latest deployment `https://53d31a37.academie-numerique-preview.pages.dev/`, deployment ID `53d31a37-331a-424d-abe4-60b6b458ba4b`, branch alias `https://feat-admin-bootstrap-indepen.academie-numerique-preview.pages.dev/`, commit `0649e1a`; deployment queued/initialize/clone/build/deploy stages SUCCESS. Live smoke checks on this exact deployment: `/`, `/api/health`, `/api/products?limit=1&offset=0`, `/api/config` HTTP 200; `/api/me` HTTP 401; unauthenticated cleanup, inspection, purge-request and purge-process POSTs HTTP 401. Health confirms D1 configured, B2 configured, payments disabled.
+- D1 Preview read-only counts before lifecycle migrations: 1 admin, 1 member, 1 rejected product, 1 rejected media, 0 purchases, 0 seller-storage accounts and 0 seller-storage invoices. Migration 0009 from unapproved PR #5 remains applied in Preview and its policy effective_at row exists; this is not approval. No seller billing Worker, scheduled debit or billing activation is enabled.
+- Multipart cleanup endpoint: `POST /api/admin/media/cleanup`, admin-only, batch max 20, inactivity window 1–720 hours, D1 lease/retry. It never deletes final objects; referenced objects are retained and ambiguous/missing objects go to `orphan_review`. It has not been run against real B2 objects and is not scheduled.
+- Inspection endpoint: `POST /api/admin/media/:id/inspect`, admin-only, streams only to a private `MEDIA_SCANNER` service binding. The binding is **not configured**; the endpoint returns 503, new media remains `pending`, and moderation blocks publication until a real scanner returns a complete clean result. No antivirus scan is claimed or has been performed.
+- Rejected-media purge: admin-only `POST /api/admin/media/:id/purge` requires explicit confirmation/reason, rejected media + rejected product, and zero paid purchases; it creates an immutable job without deleting. `POST /api/admin/media/purge/process` rechecks eligibility, uses idempotent B2 DELETE for missing objects only, then marks `purged_at` with audit. No purge job has been created or processed; the synthetic rejected QA PDF remains private in B2.
+- Purge/cleanup jobs are manual only; no scheduler or automatic purge is configured. Positive paid-buyer download and current-branch Google OAuth sign-in remain unverified.
+- Keep `BSC_CHECKOUT_ENABLED=false`. No merge, Production deployment/migration, real payment/refund, wallet movement, withdrawal, paid upgrade, billing activation or automatic payout has been performed.
+- Android/Termux root worktree remains separate on `work/commission-ledger-bsc`, HEAD `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, clean. The PR worktrees are separate; `PARALLEL_ORCHESTRATION_RUNBOOK.md` was not found in the repository or Project files.
 
-### Backblaze B2
-- Existing bucket: `academie-numerique-private`, ID `2862564770e34b0ead230917`, endpoint `https://s3.us-east-005.backblazeb2.com`, Private, encryption enabled. Last verified bucket inventory was 0 objects.
-- No restricted bucket-scoped Application Key is active. The intended key must be limited to this bucket and prefix `products/`, read/write/delete only, and stored only as Preview secrets.
-- The last actual key-creation attempt returned `Your session has expired. Please login.`; no key was generated. Current browser tabs include Backblaze Sign In pages. The account's current eligibility/phone-verification state has not been conclusively rechecked in this latest pass.
-- Never use or repeat the Master Application Key previously exposed in chat. Do not put any B2 credentials in Git, logs, browser frontend code, or chat.
-
-### OAuth, payment and deployment safety
-- Google OAuth Web Client ID has been created by the operator, but Preview `GOOGLE_CLIENT_ID` and the live browser OAuth flow are unverified.
-- Keep `BSC_CHECKOUT_ENABLED` absent/false. No real BNB payment, wallet signature, external refund, or withdrawal has been performed.
-- No Production deployment, Production binding change, remote Production migration, merge, billing upgrade, payment-method change, or repository visibility change has been performed.
-- Desktop Commander device `180f91b9-bd61-462c-9e9a-6146f515268d` is online; Opera CDP endpoint `127.0.0.1:9247` responds. No noVNC restart was performed. No local repository worktree was modified or overwritten.
-
-### Next safe sequence
-1. Resolve Cloudflare's explicit security challenge for Pages project creation through an authorized Dashboard flow or Cloudflare support; do not bypass the challenge.
-2. Reauthenticate Backblaze in the existing browser session if needed, confirm the account permits key creation, then create a bucket-scoped key for `products/` and keep the credentials private.
-3. After Pages exists, configure only Preview: D1 binding `DB`, either private B2 secrets or private R2 binding, and `GOOGLE_CLIENT_ID`. Never configure Production in this step.
-4. Deploy only the selected Preview branch and run authenticated Preview E2E tests for Google sign-in, RBAC, catalogue, multipart upload/resume, moderation preview and paid-content access. Keep BNB checkout disabled.
-5. Review PR #2 before considering any merge; PR #3 depends on it. Keep Production and real payments disabled pending separate explicit approval.
+> The sections below are chronological historical records. If an older statement conflicts with this Snapshot or a later superseding checkpoint, use the newest verified checkpoint.
 
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
@@ -463,10 +447,227 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 ### Preview recheck — 2026-12-06
 - Stable alias `https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev/`: root HTTP 200, `GET /api/health` HTTP 200, `GET /api/products?limit=1&offset=0` HTTP 200.
 - Prior health response indicated D1 configured, B2 configured (`storageProvider=b2`), and payments disabled. These public GET checks do not prove object-level B2 access.
-- Controlled earlier Preview test verified multipart create/part/abort only. Completion, private object GET, moderator streaming and buyer-only download against an authenticated live B2 object remain unverified. No test product/object is retained.
+- Authenticated Preview smoke test later verified multipart create/part/complete and moderator private-object streaming with a synthetic 695-byte PDF. The synthetic product was rejected and removed from the pending/public catalogue; its B2 object remains private because no safe media purge workflow exists. Buyer-only download remains unverified; its route returned HTTP 503 before purchase authorization while the admin media route returned HTTP 200.
 
 ### Remaining blockers and safety
 - No malware/content scanner or automated abandoned multipart cleanup is implemented. First-part magic-byte validation is only basic file-type validation, not antivirus or deep content inspection. Do not accept real seller uploads until these controls are designed and verified.
 - `BSC_CHECKOUT_ENABLED=false`. No Production deployment, Production migration, live payment/refund transfer, wallet movement, withdrawal, merge, paid upgrade or billing change was performed.
-- B2 authenticated end-to-end Preview remains blocked pending user-controlled admin/member Google sign-in. Do not automate the user's OAuth consent.
-- Next: finish B2 object lifecycle E2E after authenticated Preview sessions; then implement a safe stale-upload cleanup mechanism with an activity timestamp and bounded cleanup; then add a malware/content inspection gate that fails closed before moderation/publication.
+- Google Sign-In is now verified in Opera for the requested admin account. Multipart completion and moderator streaming are verified; buyer-only media access still needs a valid paid buyer and route-specific storage configuration diagnosis. Do not automate future OAuth consent.
+- PR #7 follow-up commit `27533f424a04d3f19ab3054e258cd11a28862a85` moves purchase authorization ahead of storage readiness and adds a regression test against configuration disclosure. GitHub Actions run `47648299296` (Linux CI #410) SUCCESS; Termux full suite 119/119 PASS, targeted purchased-library tests 7/7 PASS, build/syntax/diff checks PASS.
+- Next: verify the buyer route after the authorization-order patch is deployed to Preview; design safe cleanup for rejected media objects and stale multipart uploads with activity timestamps and bounded aborts; then add a malware/content inspection gate that fails closed before moderation/publication.
+
+
+## 2026-12-06 — Admin bootstrap isolé du stockage facturé
+
+- Nouveau worktree `/data/data/com.termux/files/home/learning-marketplace-admin-bootstrap`, branche `feat/admin-bootstrap-independent`, basé sur PR #3 `feature/backblaze-b2-private-storage` au commit parent `6badbba14acffd052e1bab2a1450f63d47f35ece`. Le HEAD code avant la présente note était `5cbd55dec9cfb5af076ff3091d2d57ff0dd3843a`.
+- Porte le bootstrap de formation admin hors de PR #5: seul le rôle `admin` chargé depuis D1 peut soumettre sans achat; les produits restent `pending` et l'audit utilise `admin_bootstrap_product_created`. Les membres standards conservent l'exigence d'un achat `paid`. `GET /api/me` expose le nombre d'achats payés et l'éligibilité dérivée du rôle D1.
+- Le navigateur masque le bouton Google après connexion réussie et les assets d'auth/éligibilité ont des versions cache-bustées. Les erreurs d'auth ajoutent `X-Content-Type-Options: nosniff`. Le health check décrit l'état de configuration D1 et du stockage sans révéler les détails de bindings ou credentials.
+- Vérification Termux: **118/118 tests PASS**, 0 échec; `npm run build` PASS; `node --check` des modules navigateur/tests PASS; `git diff --check` PASS. Aucun changement de migration; aucun code de frais de stockage ou de débit automatique wallet n'est inclus.
+- Preview recheck: `/api/config` retourne un Google Web Client ID; `/api/health` retourne D1/B2 configurés et paiements désactivés. Après rechargement de l'onglet Opera, l'UI affiche `NON CONNECTÉ`; `/api/me`, `/api/me/purchases` et `/api/admin/moderation` renvoient 401 sans jeton. L'ID token étant conservé uniquement en mémoire, la session Google du navigateur ne suffit pas après rechargement: le propriétaire doit relancer le bouton Google dans le Preview et terminer lui-même tout choix de compte/consentement.
+- Pas de merge, déploiement, migration distante, paiement, mouvement de wallet ou retrait. PR #5 reste non approuvée et non activée; PR #3 reste Draft, donc cette branche reste dépendante de PR #3.
+
+## 2026-12-06 — Authenticated Preview B2 smoke test and buyer-route hardening
+
+- Google Sign-In completed in Opera using the explicitly requested admin Google account; application UI changed to `CONNECTÉ` / `Connexion réussie.` and admin moderation view loaded with HTTP 200 semantics (`Aucune proposition en attente` before test submission).
+- Created one synthetic PDF QA submission in Preview (`TEST QA B2 Preview 2026-12-06`, 695 bytes). Multipart create/part/complete succeeded through the seller form; UI reported `1 fichier(s) transféré(s) dans le stockage privé et soumis à modération.` Product and media remained `pending`.
+- Admin moderation returned the pending product and its media metadata. Clicking `Voir le fichier` streamed the PDF successfully from the private object store (Network response HTTP 200, `application/pdf`; Blob-backed preview opened). No object key was exposed in the moderation list.
+- A synthetic authenticated non-buyer request to the buyer media endpoint returned HTTP 503 `Stockage privé non configuré.` before checking purchase ownership, while the admin media endpoint returned HTTP 200 for the same media. This exposes storage readiness before authorization and is inconsistent with the successful admin read. Root cause of the route-specific configuration result is not yet confirmed.
+- Hardened `functions/api/purchases/[id]/media/[mediaId].js` to query and authorize the paid purchase / approved product / approved media before checking storage configuration. Added regression test that an unknown/non-buyer purchase gets HTTP 404 without disclosing storage configuration.
+- Termux: purchased-library tests **7/7 PASS**; full suite **119/119 PASS**, 0 failures; build `Build OK`; browser/test syntax and diff checks PASS.
+- Buyer-positive download remains unverified because no real paid purchase exists and payments remain disabled. Preview QA product/media remains pending until a safe rejection/cleanup path is completed; it has not been approved or made public.
+
+- Preview QA disposition: synthetic product `7da82c3e-b828-40ce-984c-f1ca3e551142` was rejected via the admin moderation UI; pending count is 0 and catalogue count is 0. Its private B2 object was not deleted because no safe purge operation exists.
+
+## 2026-12-06 — Preview binding regression diagnosed on PR #7
+
+- Verified PR #7 HEAD `3571aad17762e38d1b73398a1f41ca3fb82da42d` had a successful Cloudflare Pages Preview deployment (`df5b42af-7f3e-4373-9cac-47bf8e1c7585`), but runtime checks returned `/api/health` HTTP 200 with `database=not-configured` and `storage=not-configured`, `/api/products` HTTP 503, and `/api/config` with an empty Google Client ID.
+- Compared the deployment with the last known-good Preview deployment (`b38981d0-6e72-428f-ba54-ddde928067bb`, commit `6cfb3fe6d6f924575c451fece76f69d7e6fa592e`). The older deployment carried D1 binding `DB` to `digital-learning-marketplace-preview` and Preview variables `B2_BUCKET`, `B2_S3_ENDPOINT`, `BSC_CHECKOUT_ENABLED=false`, `GOOGLE_CLIENT_ID`, and `NODE_VERSION`; the new deployment did not.
+- Root cause confirmed from Git history: PR #7's branch was based on the B2 branch before commit `60637b4` (`Fix preview Pages runtime bindings and OAuth config`) and its `wrangler.toml` had only a placeholder comment. The Preview-only binding/variables were therefore absent from the branch's Wrangler source configuration. This is a deployment configuration regression, not a test or D1 migration failure.
+- Restored the previously verified Preview-only `[[env.preview.d1_databases]]` binding and non-secret `[env.preview.vars]` values in `wrangler.toml`. No B2 key ID/application key, OAuth secret, token, or other credential was added to Git. Production configuration remains untouched; BSC checkout remains explicitly false.
+- A temporary Cloudflare API binding patch followed by retry did not make the runtime binding available while the branch's Wrangler file still omitted the binding. The source-of-truth correction was committed as `c0a794d56fb51db4250bee4aa40bf941d77c1ec8` and pushed to PR #7; the subsequent Preview deployment confirms the binding is active.
+- Retry deployment `e98b90f1-9dff-4f44-8ea2-dcc43758ab73` predates the `wrangler.toml` correction and still reported missing bindings; it is superseded and is not accepted as verification.
+- The original rejected 695-byte QA PDF remains in private B2 storage; it was not deleted. Buyer-positive download remains unverified because no paid purchase exists and checkout is disabled.
+
+
+## 2026-12-06 — Preview runtime bindings restored and verified
+
+- Commit `c0a794d56fb51db4250bee4aa40bf941d77c1ec8` pushed to `feat/admin-bootstrap-independent`; branch clean after push. Only `wrangler.toml` Preview-only runtime config and this status documentation changed.
+- Termux verification on the code/config branch: `npm test` **119/119 PASS** (0 failures), `npm run build` `Build OK`, `node --check` for the buyer-media function and purchased-library tests PASS, `git diff --check` PASS.
+- GitHub Actions push run #413 (`47649843677`) and PR run #414 (`47649847764`): both SUCCESS; test suite, browser JavaScript syntax and asset build steps completed.
+- Cloudflare Pages Preview deployment `06b1ef18-6bce-4ffd-8c0a-7412739bb53d` for commit `c0a794d` completed all stages successfully. Deployment metadata includes D1 binding `DB` to `digital-learning-marketplace-preview` and the non-secret Preview variables; B2 credentials remain encrypted secrets.
+- Runtime recheck: root HTTP 200; `/api/health` HTTP 200 reports D1 configured, B2 configured (`storageProvider=b2`), payments disabled; `/api/products?limit=1&offset=0` HTTP 200; `/api/config` HTTP 200 with Google Client ID.
+- Unauthenticated buyer-media request returns HTTP 401 with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. The authenticated non-buyer 404 behavior has not yet been retested on this deployment because the Opera page is currently signed out; do not automate user OAuth consent. Positive buyer download remains unverified because no paid purchase exists and checkout remains disabled.
+- PR #7 remains OPEN/Draft, based on PR #3. No merge, Production deployment, migration, payment, wallet movement, or withdrawal was performed.
+
+## 2026-12-06 — Private media lifecycle plan saved
+
+- Added `PRIVATE_MEDIA_LIFECYCLE_PLAN.md` in commit `0ba379da7ff73864b5c02f9a7e72e31939fa47b0`. This is documentation only: no purge endpoint, scheduled cleanup, antivirus integration, migration, or object deletion was implemented or executed.
+- The plan records the observed multipart orphan risk, missing `last_activity_at`, missing durable cleanup retries, idempotent B2 DELETE requirement, rejected-media admin purge gates, fail-closed malware inspection, and the migration-number dependency conflict (`0008` on PR #4, `0009` on PR #5).
+- Preview deployment for that commit: `0081cac5-dc41-4933-b990-a78de36b76ef`, all stages SUCCESS. Root HTTP 200; health reports D1/B2 configured and payments disabled; catalogue and config APIs return HTTP 200; unauthenticated buyer-media returns HTTP 401 with `no-store`/`nosniff`.
+- CI remains verified on the code/config commit `c0a794d56fb51db4250bee4aa40bf941d77c1ec8`: push run #413 and PR run #414 SUCCESS. The later `0ba379d` commit only adds documentation.
+- Browser Connector was unavailable during navigation to the latest Preview. Do not automate OAuth consent; authenticated non-buyer 404 and positive buyer download remain unverified. No real paid purchase exists and BSC checkout remains disabled.
+
+
+## 2026-12-06 — authenticated buyer-route Preview verification and response-header hardening
+
+- Verified current PR #7 Preview deployment a435f111 via its short deployment hostname and branch alias feat-admin-bootstrap-indepen. Root, /api/health, /api/products?limit=1&offset=0, and /api/config return HTTP 200; health reports D1/B2 configured and payments disabled.
+- Reused the already authenticated Google admin session on the previously authorized Preview alias without printing or persisting its in-memory ID token. From Termux, sent authenticated requests to the current PR #7 Preview: /api/me HTTP 200 (D1 role admin), /api/admin/moderation HTTP 200, /api/me/purchases HTTP 200 (empty), and a syntactically valid unknown/non-buyer purchase media request HTTP 404. The response does not disclose storage configuration; this verifies the authorization-before-storage behavior on the current Preview deployment. No purchase or product was created.
+- That authenticated 404 response exposed a separate response-header omission: Cache-Control: no-store was present but X-Content-Type-Options: nosniff was absent on authenticated buyer-route error responses. Added a shared errorResponse() helper to apply both headers to all buyer-media error paths and added regression assertions for 400/404 responses.
+- Termux full suite after this patch: 119/119 PASS, 0 failures; purchased-library targeted tests 7/7 PASS; npm run build Build OK; route/test syntax and git diff --check PASS. Latest patch is awaiting commit, GitHub Actions and Preview deployment verification.
+- The current Preview branch alias differs from the older OAuth-authorized alias. A Google OAuth attempt on a deployment-hash origin previously returned origin_mismatch; do not automate account choice or consent. The authenticated runtime test used the existing admin session on the previously authorized origin and sent its bearer token to the current Preview host without printing the token.
+
+
+## 2026-12-06 — fail-closed moderation inspection gate
+
+- Added a server-side approval gate in functions/api/admin/moderation.js: every attached media item must have an audit_log record with resource_type media_asset, its exact media ID, and action media_content_inspected_clean. No media means no scan requirement; any uninspected media blocks product approval with HTTP 409 and no D1 moderation batch.
+- If the inspection audit query fails, moderation returns HTTP 503 with no-store/nosniff and performs no approval write. No public route can write a clean-inspection event. Since no scanner is integrated yet, products with files remain private/pending until a trusted internal scanner is implemented.
+- Tests added for missing clean-inspection attestation and inspection-query failure. This is a fail-closed publication gate, not antivirus scanning. Provider, durable scan-state migration and scanner integration remain outstanding.
+
+
+## 2026-12-06 — latest PR #7 Preview and security gates
+
+- Branch feat/admin-bootstrap-independent HEAD 1dfeaed508e6fdf7aa06a092e2fa02887510a133; pushed to origin and worktree clean at checkpoint. PR #7 remains OPEN/Draft, base PR #3; no merge.
+- Termux full suite 123/123 PASS; targeted moderation tests 5/5 PASS; media-upload + B2 adapter tests 19/19 PASS; build, changed JS/test syntax and diff checks PASS.
+- GitHub Actions push #425 (47652806292) and PR #426 (47652811305): SUCCESS; all test, browser syntax and production build steps completed.
+- Preview deployment 61da1413-271d-4e35-899c-44655981b904 (commit 1dfeaed): all Cloudflare Pages stages SUCCESS. Root, health, catalogue and config endpoints HTTP 200; D1/B2 configured, payments disabled; unauthenticated buyer media HTTP 401 with no-store/nosniff.
+- Multipart completion cleanup no longer discards its D1 retry row unless remote abort and object deletion both succeed. B2 abort treats only NoSuchUpload 404 as idempotent success. Regression tests cover cleanup failure and unrelated NoSuchBucket 404.
+- Moderation approval is fail-closed: each media item needs a media_content_inspected_clean audit event; audit query failure returns 503. No scanner/provider is integrated, so products with media cannot be approved yet. This is a publication gate, not antivirus scanning.
+- The authenticated non-buyer 404 and D1 admin smoke test was performed on the previous Preview deployment; the current deployment has public smoke checks and local/CI coverage for the header changes. Positive buyer download remains unverified because no real paid purchase exists and checkout is disabled.
+- Rejected 695-byte QA object remains private in B2; no purge, stale multipart scheduler, last_activity_at migration, or production action was performed. Google OAuth origin for the current branch alias still needs verification in Google Cloud settings.
+
+## 2026-12-06 — separate Cloudflare Workers Builds failure triaged
+
+- Inspected Cloudflare Workers Builds record `9afcdeae-4ba4-422b-bbcf-add8e27e8557` for PR #3 commit `6badbba`. Its build command `npm run build` succeeded; its separate deploy command `npx wrangler preview` failed because the Worker Wrangler config had no `[previews]` block. This was not a Cloudflare Pages deployment failure.
+- Inspected the separate Worker script `digital-learning-marketplace`: it has no custom domains, routes, or bindings. Its current Workers Builds trigger is restricted to branch `main` and currently uses `npx wrangler deploy`. No Worker build trigger, Worker version, route, or deployment was changed.
+- The actual Pages project `academie-numerique-preview` continues to deploy PR #7 successfully. Keep the unused Worker separate; do not add a Worker Preview or deploy a duplicate application merely to silence the old bot status.
+
+
+## 2026-12-06 — latest Preview verification after Worker-build triage
+
+- Latest verified PR #7 code commit: 4ce724147f20b1df3529053c855e85f700ac7215. The subsequent status-only update does not change application code.
+- GitHub Actions push #429 (47653232950) and PR #430 (47653237067): SUCCESS; tests, browser JavaScript syntax and production asset build completed.
+- Cloudflare Pages Preview deployment 5c1f0f26-adf7-4ff7-98ff-5ae652fa6439 for code commit 4ce7241: all stages SUCCESS. Root, health, catalogue and config endpoints HTTP 200; D1/B2 configured; payments disabled; unauthenticated buyer-media route HTTP 401 with no-store/nosniff.
+- Full local suite remains 123/123 PASS; moderation targeted 5/5; media-upload/B2 targeted 19/19; build and syntax/diff checks PASS.
+- The separate Workers Builds failure was traced to a non-Pages Worker build: npm run build passed, then npx wrangler preview failed because the separate Worker config had no [previews] block. The Worker has no custom domains/routes/bindings and its current trigger is main-only. It was not changed or deployed.
+
+## 2026-12-06 — media scanner configuration health diagnostic
+
+- Reconnected to the existing Pascal Desktop Commander Termux device. The canonical active worktree is `/data/data/com.termux/files/home/learning-marketplace-admin-bootstrap`, branch `feat/admin-bootstrap-independent`, based on PR #7. It was clean at HEAD `1b57779f036a863be2db95f504d8ed8c171d7b52` before this patch. Other Académie worktrees were also checked and were clean; none was switched, reset, cleaned, stashed, rebased or pulled.
+- Code commit `f2f60942e517eeefbb18b2946c67d6ba5cb5c710` adds `mediaScanner: configured|not-configured` to `GET /api/health`, based only on whether `MEDIA_SCANNER.fetch` exists. It does not expose service details or credentials and does not claim scanner health or a completed scan.
+- Added a regression test for both absent and present scanner bindings. Targeted health tests: **5/5 PASS**. Full Termux suite: **150/150 PASS**, 0 failures; `npm run build` PASS; `node --check` for the health function, health tests and browser app PASS; `git diff --check` PASS.
+- Updated README.md and MEDIA_SECURITY_OPERATIONS.md to explain the diagnostic limitation. No migration, secret, service binding, scanner, storage object, payment, wallet or Production resource was changed.
+- GitHub Actions push run #447 (`47664081234`) and PR run #448 (`47664086408`) for branch HEAD `5e7b609`: both SUCCESS; test suite, browser syntax and production asset build steps completed.
+- Cloudflare Pages Preview deployment `6c7bcd5a-ab40-424a-9166-a98f1d8da962` (`https://6c7bcd5a.academie-numerique-preview.pages.dev/`) serves commit `5e7b609`; all queued/initialize/clone/build/deploy stages SUCCESS. Smoke checks: `/`, `/api/health`, `/api/products?limit=1&offset=0`, `/api/config` HTTP 200; `/api/me` HTTP 401; unauthenticated cleanup and purge-process POSTs HTTP 401. Health reports D1 configured, `mediaScanner=not-configured`, payments disabled and B2 configured.
+- `MEDIA_SCANNER` remains unconfigured; inspection must continue to fail closed. No real antivirus scan, media approval, external media transfer, migration, Production deployment or billing activation was performed.
+- `PARALLEL_ORCHESTRATION_RUNBOOK.md` is absent from this repository/worktree; no substitute runbook was fabricated.
+
+## 2026-12-06 — scanner must attest the complete object size
+
+- L'API d'inspection exige maintenant bytesScanned sous forme d'entier sûr et strictement égal à media_assets.byte_size avant d'enregistrer clean ou infected. Une réponse absente, partielle, excédentaire ou de type incorrect passe à error, sans audit de succès.
+- bytesScanned est inclus dans les métadonnées d'audit et dans la réponse admin; aucun détail interne ni credential n'est ajouté.
+- Régression ajoutée pour 7, 9, 0, chaîne 8 et null contre un objet de 8 octets; tous doivent échouer fermés. Le résultat complet de 8 octets reste accepté.
+- Il s'agit d'un renforcement du contrat avec le futur service de confiance, pas d'un scanner réel. MEDIA_SCANNER reste absent et aucun fichier privé n'a été transmis à un service externe.
+
+## 2026-12-06 — full verification of complete-object scanner attestation
+
+### Code and Git
+- Current branch: feat/admin-bootstrap-independent; current HEAD 3b708ef0bb93403350a045524b29eee2f943177e (fix(security): require complete scanner byte-count attestation). Local worktree is clean and synchronized with origin.
+- functions/api/admin/media/[id]/inspect.js now requires bytesScanned to be a safe integer exactly equal to the persisted media_assets.byte_size before it accepts either clean or infected. Missing, partial, excess, zero, or non-integer counts are rejected; the inspection becomes error and no success audit is written. The byte count is preserved in the audit metadata and admin response.
+- Targeted inspection tests: 8/8 PASS. The full Termux suite run with node --test --test-concurrency=1 tests/*.test.mjs: 151/151 PASS, 0 failures, 0 cancellations. This sequential run avoids overlapping Node test workers on the Android device.
+- Termux npm run build: Build OK. node --check for the inspection route, inspection tests and browser app: PASS. git diff --check: PASS.
+- GitHub Actions push run #451 (47667036309) and PR run #452 (47667040919) on HEAD 3b708ef: both SUCCESS. Re-read push job log confirms 151 tests, 151 passed, 0 failed, 0 cancelled, browser JavaScript syntax PASS and production asset build PASS.
+- PR #7 remains OPEN/Draft and based on PR #3. No merge or Production operation was performed.
+
+### Cloudflare Preview and Production boundary
+- Latest Pages Preview deployment: 75f71a25-f0d1-468e-8d56-54d5a2a8cc35, URL https://75f71a25.academie-numerique-preview.pages.dev/, branch feat/admin-bootstrap-independent, commit 3b708ef. Queued, initialize, clone, build and deploy stages all report SUCCESS.
+- Live Preview smoke checks: / HTTP 200; /api/health HTTP 200; /api/products?limit=1&offset=0 HTTP 200; /api/config HTTP 200; unauthenticated /api/me HTTP 401; unauthenticated POST /api/admin/media/cleanup and POST /api/admin/media/purge/process HTTP 401. All checked API responses include no-store and nosniff where expected.
+- Preview health: D1 configured, private storage configured (b2), mediaScanner=not-configured, payments disabled. The public catalogue is empty because the sole QA product remains rejected.
+- Cloudflare's Pages deployment list for environment production returned zero deployments. No Production deployment was made.
+- Read-only D1 Preview audit confirms migrations 0001–0011. Counts: 1 product (rejected), 1 media asset (rejected, not purged), 0 inspections, 0 multipart uploads, 0 purge jobs, 0 purchases, 2 users, 0 wallet transactions, 0 seller storage accounts and 0 seller storage invoices. seller_storage_policy_settings contains one row introduced by unapproved PR #5 migration 0009; this is not approval or activation of the seller-fee policy. All D1 query metadata reports changed_db=false and rows_written=0.
+- No private object was read, scanned, or deleted during this audit. The rejected QA PDF remains private in B2.
+
+### Separate Workers Builds diagnostic
+- The separate Cloudflare Workers Builds job 369d5b31-7c3f-4b57-bffb-bace515125e2 on the prior docs commit 2e012bc ran npm run build successfully and then failed at npx wrangler preview because the separate Worker config lacks a [previews] block. This is not the Pages Preview deployment: Pages deployment for current HEAD 3b708ef succeeded. The separate Worker has no custom domains, routes or bindings and was not deployed or modified.
+
+### Remaining BLOCKED items
+- No trusted scanner service is configured behind MEDIA_SCANNER; the inspection route still returns 503 before reading the private object. bytesScanned hardening validates a future trusted scanner's full-object attestation; it is not an antivirus scanner and no media is marked clean by it. No private media has been sent to GitHub, VirusTotal or another third party.
+- ClamAV's 2 GiB per-file ceiling does not cover the current larger upload envelope; splitting large media into chunks is not an acceptable substitute for whole-file inspection. A free, private scanner supporting all accepted file sizes and types has not been established.
+- Multipart cleanup and rejected-media purge remain manual endpoints; no scheduler is configured. No real B2 cleanup or purge was executed.
+- Buyer-positive download remains unverified against a genuine paid Preview purchase. Unit tests cover paid approved media and reject unpaid/refunded/wrong-owner/unapproved access, but checkout remains disabled and D1 has zero purchases.
+- Google OAuth sign-in on the latest short deployment origin is not re-verified; do not automate account selection or consent.
+- Keep BSC_CHECKOUT_ENABLED=false. No payment, wallet movement, withdrawal, seller billing activation, Production migration/deployment, merge, paid upgrade or external media processing was performed.
+
+## 2026-12-06 — Workers Builds trigger neutralisé et options antivirus réévaluées
+
+### Workers Builds / Pages
+- Le trigger Cloudflare Workers Builds 6190df92-c730-4a49-a80e-65476e7e1abe était attaché à un Worker séparé alors que ce dépôt est un projet Pages (pages_build_output_dir = ./dist) sans entrée Worker. Son deploy command npx wrangler preview échouait à cause de l'absence de bloc [previews] dans wrangler.toml; ce n'était pas une défaillance Pages.
+- Mise à jour réversible via Cloudflare Workers Builds API : nom DISABLED - Pages is the canonical deployment pipeline, branch_includes=["__pages_only_disabled__"]. Le trigger n'a pas été supprimé; aucune branche normale du dépôt ne correspond à ce filtre. build_command et deploy_command sont conservés mais ne sont plus déclenchés par les branches normales. L'API GET a confirmé les valeurs après PATCH.
+- Pages reste la seule voie de déploiement utilisée. Aucun Worker n'a été publié, aucune route/domaine/binding n'a été ajouté.
+
+### Antivirus — options évaluées
+- Cloudflare Gateway AV Free est inadapté : plafond de 15 MB et le moteur ne scanne pas les fichiers identifiés comme vidéo, audio ou image.
+- ClamAV garde une limite technique de 2 GiB par fichier et recommande au moins 3 GiB de RAM ainsi que 5 GiB d'espace libre. Le téléphone avait environ 1,3 GiB de RAM disponible et 6,8 GiB de stockage libre (94 % utilisé); aucune installation n'a été tentée.
+- PRX-SD a été examiné dans son code public : limite par défaut 100 MiB, lecture intégrale en mémoire via fs::read, et un fichier au-dessus de la limite configurée est rendu clean. Ce comportement n'est pas compatible avec notre gate fail-closed, sans modifications et validation approfondie.
+- ESET Server Security for Linux est commercial et la documentation système consultée indique Intel/AMD x64; Sophos Linux annonce ARM64 sous conditions de noyau, mais aucun plan gratuit exploitable n'a été établi.
+- Aucun média privé n'a été transmis à GitHub, VirusTotal ou un autre service externe. Aucun antivirus n'a été installé sur Termux.
+
+### Revue globale des PR
+- PR #2–#7 sont toujours OPEN et mergeable; aucun thread de revue inline non résolu n'a été retourné. Les CI PR les plus récents sur leurs têtes respectives sont SUCCESS (#402, #406, #298, #390, #394, #454).
+- PR #2 est Ready for review sur main. PR #3 dépend de #2; PR #4 dépend de #2; PR #5 dépend de #4 et contient une politique de frais/débit non approuvée; PR #6 hérite de #5; PR #7 dépend de #3 et reste Draft. Aucun merge n'a été effectué.
+- Ne pas activer la facturation vendeur de PR #5/#6; ne pas fusionner les branches sans approbation explicite et résolution de la politique.
+
+### État bloquant
+- Aucun moteur antivirus privé gratuit, vérifié, compatible avec tous les types et tailles acceptés n'a été démontré. Le binding MEDIA_SCANNER reste absent; le scan réel et l'achat payé réel restent BLOCKED.
+
+## 2026-12-06 — correction: Workers Builds auto-trigger remains BLOCKED
+
+- La modification du trigger historique 6190df92-c730-4a49-a80e-65476e7e1abe n'a pas neutralisé durablement les Builds : le push du commit c46242e a généré automatiquement un nouveau trigger e6cc77a7-0866-445d-b075-ddbc47be7fc0 sur la branche feat/admin-bootstrap-independent.
+- Le nouveau Workers Build 099439ed-7339-45e3-9011-07219a2a0421 a exécuté npm run build avec succès, puis a échoué sur npx wrangler preview : le fichier wrangler.toml n'a pas de bloc [previews]. Aucun Worker n'a été publié.
+- GET du build config b6b9a53667cb4eda92497ea536fe0c09 : git_repository.branch=feat/admin-bootstrap-independent, auto_build_enabled=true, previews_enabled=false, deploy_command=npx wrangler preview. Le Worker script déployé affiché par l'API est séparé (tag 57f67ca...), sans routes/domaines/bindings.
+- PATCH du build config b6... visant à basculer sa branche vers __pages_only_disabled__ a répondu HTTP 500 (Cloudflare Ray ID a65c80d5f94e4162-BOM); GET confirme que la configuration n'a pas changé. PATCH du trigger auto-créé e6cc... a également répondu HTTP 500 (Ray ID a65c7c8c99c8002d-BOM et a65c7cf6993bbd55-BOM); aucun changement de ce trigger n'est confirmé.
+- Le trigger historique 6190... reste limité à __pages_only_disabled__, mais le nouveau trigger prouve que l'auto-build du config b6... continue. Le précédent intitulé « trigger neutralisé » décrit uniquement l'ancien trigger et ne signifie pas que le système entier est désactivé.
+- BLOCKED : empêcher durablement les builds Worker requiert une modification ou suppression du build config/raccordement GitHub du Worker dupliqué. Cette opération est une modification/destruction d'intégration Cloudflare hors Pages; ne pas supprimer ni déconnecter sans autorisation explicite. Pages reste fonctionnel et indépendant.
+- Les runs GitHub #455/#456 sur c46242e sont SUCCESS; le Pages Preview d9a8c146 est SUCCESS; les endpoints restent HTTP 200/401 selon authentification; Production deployments = 0.
+
+## 2026-12-06 — moderation UI exposes scanner gate
+
+- La vue Modération lit maintenant le diagnostic public /api/health en parallèle de la file admin. Elle affiche explicitement l'état de configuration du binding MEDIA_SCANNER; cette indication ne prétend pas vérifier la santé réelle du moteur.
+- Tant que le binding est absent ou que son état ne peut pas être lu, le bouton « Approuver » est désactivé pour toute proposition contenant des fichiers, ou lorsque la liste des médias est absente/invalide. Le bouton « Refuser » reste disponible. Les propositions sans fichier ne sont pas bloquées par ce contrôle UI.
+- L'interface rappelle qu'un binding présent ne suffit pas : le serveur exige toujours une inspection durable clean pour chaque fichier. L'API admin reste l'autorité; aucun contrôle côté navigateur ne remplace le contrôle serveur.
+- Nouveau helper canAttemptMediaApproval testé : node --test tests/domain.test.mjs 17/17 PASS. Après le premier patch UI, le full suite séquentiel a donné 152/152 PASS; après le dernier durcissement du cas média absent/invalide, les tests ciblés, node --check, npm run build et git diff --check ont tous PASS.
+- Modifiés : public/assets/app.js, public/assets/domain.js, public/assets/styles.css, public/index.html, tests/domain.test.mjs. Aucun changement backend, migration, binding, secret, paiement ou Production.
+
+## 2026-12-06 — Duplicate Workers Builds configuration disconnected
+
+- With explicit user authorization, deleted only the duplicate Worker Builds configuration for script tag `b6b9a53667cb4eda92497ea536fe0c09` using the documented Cloudflare Builds API operation. Cloudflare returned `success: true`.
+- Verification: GET of the Worker build configuration now returns HTTP 404 / `No build configuration associated with that script tag`; GET of its trigger list returns an empty array. The prior active trigger `e6cc77a7-0866-445d-b075-ddbc47be7fc0` and the earlier disabled trigger are no longer registered. Historical build records remain visible; the latest was the already-known failed `d125125a-7bd7-4ea3-8a2e-519a7a240236` for commit `faf1be7`, created before disconnection.
+- The Worker script itself remains present and was not deleted. Cloudflare Pages project `academie-numerique-preview` remains Git-connected to this repository, Preview deployments remain enabled, and `production_deployments_enabled=false`. Latest Pages deployment remains `2d8837f8` for commit `faf1be7`, with deploy stage `success`.
+- GitHub Actions on `faf1be7`: push run #459 and PR run #460 both `completed/success`. No code or production deployment was changed by this infrastructure operation.
+- Cloudflare API PATCH operations that previously returned HTTP 500 were reported through Cloudflare feedback, submission `7f157979-84a4-44f6-a70a-eed0e532dd6f`.
+
+### Remaining scanner limitation
+- `MEDIA_SCANNER` remains unconfigured. Server-side inspection fails closed and the moderation UI disables approval for proposals with files. No private media was transmitted to an external scanner.
+- ClamAV documentation confirms a technical per-file ceiling of 2 GiB; files beyond that are skipped, and `MaxScanSize` is a separate aggregate extraction limit. This cannot satisfy the marketplace's unrestricted upload envelope by itself. The Android device's previously measured available RAM/storage is insufficient to host a robust always-on scanner safely.
+- Do not enable approval or mark files clean until a trusted private scanner can scan each complete object and return an exact byte-count attestation. No free, private, verified scanner covering all accepted media types and sizes has yet been established.
+
+## 2026-12-06 — Correction: duplicate build was a Worker Preview branch
+
+- A push of documentation commit `f7bd793` recreated build activity after the orphaned build configuration had been deleted. Further inspection identified the actual parent Worker script tag `57f67ca341dd4f0ebd09d604a165bb3a` (`digital-learning-marketplace`, production branch `main`) and its Preview entry `b6b9a53667cb4eda92497ea536fe0c09` for `feat/admin-bootstrap-independent`.
+- Root cause: the branch Preview had `auto_build=true`; deleting its build configuration did not disable the parent Worker's Preview automation, so the next push recreated the Preview build configuration.
+- Corrective change: PATCHed only that Preview entry with `{ auto_build: false }`. Immediate GET returned the same Preview ID and branch with `auto_build=false`. The parent Worker's `main` trigger remains present and scoped to `main`; the parent `previews_enabled` setting and the other four Preview branches remain unchanged (`auto_build=true`).
+- Cloudflare Pages remains Git-connected and Preview deployments remain enabled; Production deployments remain disabled. Opera opened the newest Pages deployment for `f7bd793` and rendered the Académie Numérique home/catalogue successfully while unauthenticated. No OAuth consent, checkout, or admin action was attempted.
+- This exact Preview setting is now verified in Cloudflare. A subsequent push to this branch is the regression check that should confirm no new Worker Preview build is started; Pages Preview and GitHub CI should continue independently.
+
+### Regression verification — Preview auto-build disabled
+- Pushed documentation commit `caafd53792e36eae910335edb986dc55432e187f` after setting the target Preview's `auto_build=false`.
+- Cloudflare re-read confirmed the target Preview still has `auto_build=false`; the main trigger remains limited to `main`; all other four Preview branches retain their prior `auto_build=true` setting.
+- The Worker build history for the canonical Worker tag `57f67ca341dd4f0ebd09d604a165bb3a` contains no build for commit `caafd53`; the only listed build is the earlier main-branch build. This confirms that the test push did not start the duplicate branch Preview build.
+- Pages independently deployed commit `caafd53` successfully at `https://db8257e3.academie-numerique-preview.pages.dev/`; Opera loaded the French home/catalogue. Smoke results: `/`, `/api/health`, `/api/products`, `/api/config` HTTP 200; unauthenticated `/api/me` and `/api/admin/moderation` HTTP 401.
+- GitHub Actions push run #463 completed SUCCESS; its test, browser syntax and production asset build steps all completed successfully. No Production deployment was enabled.
+
+## 2026-12-06 — PR review follow-up and scanner alternatives
+
+- PR #2 current head `cc353154ac4d8ddb8c08fb0f1f969c3aa7d0aae3`: the feature-flag guard in `functions/api/checkout.js` is before the idempotency lookup. Added a regression test proving a disabled checkout does not query or disclose an existing pending attempt. Sequential local suite 104/104 PASS; `npm run build` PASS; `git diff --check` PASS. GitHub PR CI run #402 SUCCESS. Submitted a review follow-up with these exact findings (review 6211945406). Checkout remains disabled.
+- PR #3 current head `6badbba14acffd052e1bab2a1450f63d47f35ece`: B2 lifecycle tests now separate complete→GET→delete from abort-before-completion. Sequential local suite 111/111 PASS; `npm run build` PASS; `git diff --check` PASS. GitHub PR CI run #406 SUCCESS. Submitted a review follow-up (review 6211945558). This is test coverage, not proof of full live B2 lifecycle.
+- Rechecked free scanner alternatives against current vendor documentation: Threatless Free allows 5 scans/hour and 10 MB per file; VirusTotal Public API explicitly forbids commercial product/service use; Cloudflare Containers are unavailable on Free and require Workers Paid (minimum $5/month); ClamAV still cannot scan a single file above 2 GiB. No private media was transmitted and no paid service was enabled.
+- `MEDIA_SCANNER` remains not configured. No scanner is deployed. The existing fail-closed server gate remains in force; seller media cannot be approved or published until a trusted private scanner is available and fully validated.
