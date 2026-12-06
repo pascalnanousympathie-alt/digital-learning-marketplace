@@ -51,3 +51,15 @@ test("health reports the D1 binding state without returning database details", a
   assert.equal(present.database, "configured");
   assert.equal(JSON.stringify(present).includes("prepare"), false);
 });
+
+test("health reports media scanner binding presence without exposing service details", async () => {
+  const absent = await readHealth({});
+  assert.equal(absent.mediaScanner, "not-configured");
+
+  const scanner = { fetch() {} };
+  const present = await readHealth({ MEDIA_SCANNER: scanner });
+  assert.equal(present.mediaScanner, "configured");
+  const serialized = JSON.stringify(present);
+  assert.equal(serialized.includes("MEDIA_SCANNER"), false);
+  assert.equal(serialized.includes("fetch"), false);
+});
