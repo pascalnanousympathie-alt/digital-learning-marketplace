@@ -534,3 +534,9 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Moderation approval is fail-closed: each media item needs a media_content_inspected_clean audit event; audit query failure returns 503. No scanner/provider is integrated, so products with media cannot be approved yet. This is a publication gate, not antivirus scanning.
 - The authenticated non-buyer 404 and D1 admin smoke test was performed on the previous Preview deployment; the current deployment has public smoke checks and local/CI coverage for the header changes. Positive buyer download remains unverified because no real paid purchase exists and checkout is disabled.
 - Rejected 695-byte QA object remains private in B2; no purge, stale multipart scheduler, last_activity_at migration, or production action was performed. Google OAuth origin for the current branch alias still needs verification in Google Cloud settings.
+
+## 2026-12-06 — separate Cloudflare Workers Builds failure triaged
+
+- Inspected Cloudflare Workers Builds record `9afcdeae-4ba4-422b-bbcf-add8e27e8557` for PR #3 commit `6badbba`. Its build command `npm run build` succeeded; its separate deploy command `npx wrangler preview` failed because the Worker Wrangler config had no `[previews]` block. This was not a Cloudflare Pages deployment failure.
+- Inspected the separate Worker script `digital-learning-marketplace`: it has no custom domains, routes, or bindings. Its current Workers Builds trigger is restricted to branch `main` and currently uses `npx wrangler deploy`. No Worker build trigger, Worker version, route, or deployment was changed.
+- The actual Pages project `academie-numerique-preview` continues to deploy PR #7 successfully. Keep the unused Worker separate; do not add a Worker Preview or deploy a duplicate application merely to silence the old bot status.
