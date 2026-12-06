@@ -443,3 +443,30 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - `BSC_CHECKOUT_ENABLED=false`. No Production deployment, remote Production migration, live payment, external refund, wallet transfer, withdrawal, or merge.
 - Malware/content inspection and abandoned multipart cleanup are still required before real seller uploads.
 - Full live B2 completion/GET/moderator/buyer-download integration remains BLOCKED until authenticated admin/member Preview sessions are available; user-controlled sign-in/consent is not automated.
+
+
+## Superseding engineering checkpoint — 2026-12-06 (latest session)
+
+### Git / PR state
+- Repository is private. Verified GitHub `main` remains `6b49e1f20dba1070f97421cb8a8d8d655b1680c7`; no merge was made.
+- PR #2 `feature/live-catalogue-api` HEAD `cc353154ac4d8ddb8c08fb0f1f969c3aa7d0aae3`, OPEN/Ready for review. Added a regression test proving that when `BSC_CHECKOUT_ENABLED=false`, an existing pending idempotency attempt is not queried or disclosed; response is 503 with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+- PR #3 `feature/backblaze-b2-private-storage` HEAD `65e466d2b397a14fa47336d7be9f585108437dca`, OPEN/Draft. Added first-part signature tests for valid MP4/WebM and rejection of PDF bytes mislabeled as video.
+- PR #4 `work/commission-ledger-integration` HEAD `e1306d5f459fe38e20ad308ac8d243c2cd992bf1`, OPEN/Draft. PR #5 and #6 remain OPEN/Draft; seller storage automatic MGA debit policy remains unapproved, so #6 stays dependent and Draft.
+- Worktrees are isolated; latest PR #2 and PR #3 fix worktrees were clean after push. No reset, clean, stash, rebase, force-push or dirty-file overwrite was performed.
+
+### Verification
+- PR #2 commit `cc353154...`: Termux checkout tests 10/10; full suite 104/104; build, syntax and diff checks PASS. GitHub Actions run `47642861999`: 104/104, browser syntax and build PASS.
+- PR #3 commit `65e466d...`: Termux media-upload tests 11/11; full suite 111/111; `npm run build`, `node --check tests/media-upload.test.mjs`, and `git diff --check` PASS. GitHub Actions run `47643543083`: 112/112, browser syntax and build PASS.
+- PR #4 run `47488690703`: 106/106 tests PASS; migrations 0001–0008 and SQLite financial reversal invariants PASS, foreign-key check clean, syntax and build PASS. Termux `verify-purchase-reversal-schema.py` PASS; full 106-test run and build PASS; `git diff --check` PASS.
+- The earlier PR #2 review comment `6210199293` described a code-ordering defect no longer present at current HEAD. The current guard is already before the idempotency lookup; regression coverage is now added and the PR conversation has a follow-up note.
+
+### Preview recheck — 2026-12-06
+- Stable alias `https://feat-admin-first-formation-b.academie-numerique-preview.pages.dev/`: root HTTP 200, `GET /api/health` HTTP 200, `GET /api/products?limit=1&offset=0` HTTP 200.
+- Prior health response indicated D1 configured, B2 configured (`storageProvider=b2`), and payments disabled. These public GET checks do not prove object-level B2 access.
+- Controlled earlier Preview test verified multipart create/part/abort only. Completion, private object GET, moderator streaming and buyer-only download against an authenticated live B2 object remain unverified. No test product/object is retained.
+
+### Remaining blockers and safety
+- No malware/content scanner or automated abandoned multipart cleanup is implemented. First-part magic-byte validation is only basic file-type validation, not antivirus or deep content inspection. Do not accept real seller uploads until these controls are designed and verified.
+- `BSC_CHECKOUT_ENABLED=false`. No Production deployment, Production migration, live payment/refund transfer, wallet movement, withdrawal, merge, paid upgrade or billing change was performed.
+- B2 authenticated end-to-end Preview remains blocked pending user-controlled admin/member Google sign-in. Do not automate the user's OAuth consent.
+- Next: finish B2 object lifecycle E2E after authenticated Preview sessions; then implement a safe stale-upload cleanup mechanism with an activity timestamp and bounded cleanup; then add a malware/content inspection gate that fails closed before moderation/publication.
