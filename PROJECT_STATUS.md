@@ -290,3 +290,45 @@ This section supersedes older Cloudflare/Pages and validation statements above w
 ### Documentation and orchestration
 - `PARALLEL_ORCHESTRATION_RUNBOOK.md` was searched for under the project parent directory and was not found. No replacement runbook was fabricated. Use this status checkpoint and the PR/CI evidence above as the current operational record until the canonical runbook is restored.
 - Earlier entries in this file contain historical snapshots and are not current when contradicted by this superseding checkpoint.
+
+
+## Superseding checkpoint — Preview B2 adapter integration (2026-12-05 18:00 UTC)
+
+- Active working branch: `feat/seller-storage-fees-mga-wallet`. The seller-storage free-month correction and B2 integration are on this branch only; PRs remain unmerged and Production remains untouched.
+- Integrated the previously isolated `feature/backblaze-b2-private-storage` adapter into the active branch without merging that branch wholesale.
+- Media storage selection: use Cloudflare R2 `MEDIA_BUCKET` when present; otherwise use the private Backblaze B2 S3-compatible adapter when `B2_BUCKET`, `B2_S3_ENDPOINT`, `B2_KEY_ID` and `B2_APPLICATION_KEY` are available.
+- B2 adapter uses AWS SigV4 and supports private multipart create/upload/complete/abort, object read and delete. Object keys are restricted to `products/<uuid>/<uuid>.(pdf|mp4|webm)`; media API continues to enforce authenticated seller ownership and reviewer roles.
+- Preview currently has plaintext settings `B2_BUCKET=academie-numerique-private` and `B2_S3_ENDPOINT=https://s3.us-east-005.backblazeb2.com`. Cloudflare Pages Preview config inspection showed only those settings plus existing non-secret variables; it did not show `B2_KEY_ID` or `B2_APPLICATION_KEY`. The adapter therefore cannot authenticate to B2 yet. Do not request or commit the key material; add both values only as encrypted Preview secrets using the operator's secure Dashboard flow.
+- Added mocked SigV4/multipart lifecycle tests. Linux CI run #347 / ID `47551023279` on code commit `6e806c0ef9a0fcd695b0673a2cc9c38f4bc45b18`: full test suite, SQLite reversal invariants, seller-storage/MGA-wallet invariants, browser JS syntax and build all SUCCESS.
+- Preview deployment of the final documentation commit `c7c52e86adcb6a34741daf1f85b816ca0d732e4c` was created as `db70e8c2-2a89-4b9f-a261-45f0c0bbd7a2`; last observed stage was `queued`. Recheck before claiming deployment success.
+- No real B2 upload/read/delete was run in this checkpoint because Preview credentials are not configured. Mock tests do not prove live storage access. Do not enable public bucket access.
+- Production remains intentionally unconfigured for both B2 and R2. Future Production target is private Cloudflare R2 after account activation, object migration, count/SHA-256 verification and rollback testing. Keep B2 as backup until recovery is proven.
+
+
+## Superseding operational checkpoint — 2026-12-06 03:23 UTC (Preview B2 readiness)
+
+This checkpoint supersedes the older Cloudflare/Preview/B2 statements above where they conflict.
+
+### Verified Preview infrastructure (read-only Cloudflare API)
+- Pages project: `academie-numerique-preview`; latest checked deployment `1a620e0c-30bf-46b1-9f02-317c992f3c13` (`1a620e0c`), URL https://1a620e0c.academie-numerique-preview.pages.dev.
+- Deployment source: branch `feat/seller-storage-fees-mga-wallet`, commit `1bbd11093af5deef0a2b019e3381dd2948edd4fa`; all Pages stages queued/initialize/clone/build/deploy succeeded.
+- Preview Pages Functions are enabled. D1 binding `DB` points to `digital-learning-marketplace-preview`, database ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`.
+- Preview config has `B2_BUCKET=academie-numerique-private`, `B2_S3_ENDPOINT=https://s3.us-east-005.backblazeb2.com`, `GOOGLE_CLIENT_ID`, and both `B2_KEY_ID` and `B2_APPLICATION_KEY` represented as Cloudflare `secret_text` (encrypted). Secret values are write-only/redacted by the API; the redaction is not evidence they are unset. The Dashboard also showed both B2 secrets as Encrypted. This proves the config entries exist, but does not prove the credentials authenticate successfully against B2.
+- Production deployments are disabled in this Pages project's source settings. No Production configuration or deployment was changed.
+
+### D1 Preview and seller upload prerequisites
+- D1 Preview metadata reports 22 tables. Read-only inspection of `d1_migrations` reports 9 migration records.
+- Read-only row counts: `users=1`, `products=0`, `media_assets=0`, `media_multipart_uploads=0`; the only existing user is role `member`. No seller test product or upload session exists.
+- All diagnostic D1 queries were SELECT-only; Cloudflare query metadata reports `rows_written=0` and `changed_db=false`.
+- `functions/api/products.js` requires at least one completed `paid` purchase for the authenticated user before creating a seller product (HTTP 403 otherwise). `functions/api/products/[id]/media.js` also requires a Google Bearer ID token, product ownership, and a `draft` or `pending` product.
+- The current Preview browser has no authenticated app Bearer token: the protected `/api/me/storage-invoices` request returned HTTP 401. The front end holds its Google ID token in page memory after the Google Sign-In callback; it is not a persistent cookie or local-storage value.
+- Therefore a live seller upload/download/delete test is still BLOCKED by app authentication and the lack of a paid purchase/product, not by evidence of missing B2 secret entries. Do not fabricate a user role, purchase, or seller product to bypass the business rule.
+
+### Test evidence and remaining gaps
+- GitHub Actions Linux CI push run #352 (`47551140739`) and PR run #353 (`47551147801`) both completed successfully on commit `1bbd11093af5deef0a2b019e3381dd2948edd4fa`. Their job steps passed: Node test suite, SQLite migrations and financial reversal invariants, seller storage billing/MGA wallet invariants, browser JavaScript syntax, and asset build.
+- Mocked `tests/b2-storage.test.mjs` covers SigV4 request signing and multipart create/upload/complete/get/delete/abort, but a mocked fetch is not a live B2 credential or bucket test.
+- `functions/api/health.js` currently returns a hardcoded `storage: "not-configured"`; this endpoint does not inspect B2 credentials and is not a valid B2 health check.
+- A separate Cloudflare Workers Builds check for the standalone Worker script `digital-learning-marketplace` failed; this is not the Pages deployment. The Worker build config targets branch `main` and uses `npx wrangler deploy`, while the Pages Preview deployment above independently succeeded. The failed check's build UUID was not found in the current Worker build history (GET returned 404), and no root-cause log was available. Do not retry or alter this separate Worker build without a specific need and authorization.
+- No live B2 upload, download, checksum comparison, or delete was performed in this checkpoint. No secret values were read or changed, no D1 rows were inserted/updated/deleted, no B2 objects were written/deleted, and no Production change, merge, payment, or wallet action occurred.
+- Next safe step: the operator signs in with Google on the Preview site; the normal seller eligibility condition must be met through the intended product flow before an owned draft/pending product exists. Then perform a temporary private PDF lifecycle test and verify its checksum before deleting the test object and metadata.
+

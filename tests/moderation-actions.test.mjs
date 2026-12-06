@@ -84,10 +84,11 @@ test("moderator decision updates product and media in an atomic D1 batch", async
     assert.equal(response.status, 200);
     assert.equal((await response.json()).status, "approved");
     assert.equal(DB.batches.length, 1);
-    assert.equal(DB.batches[0].length, 3);
+    assert.equal(DB.batches[0].length, 4);
     assert.match(DB.batches[0][0].sql, /UPDATE products/);
     assert.match(DB.batches[0][1].sql, /UPDATE media_assets/);
     assert.match(DB.batches[0][2].sql, /INSERT INTO moderation_events/);
+    assert.match(DB.batches[0][3].sql, /INSERT OR IGNORE INTO seller_storage_accounts/);
   });
 });
 
