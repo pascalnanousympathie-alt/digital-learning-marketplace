@@ -9,9 +9,9 @@
 - PR #4: OPEN/Draft, HEAD `e1306d5f459fe38e20ad308ac8d243c2cd992bf1`; migration 0008 remains stacked on PR #2.
 - PR #5: OPEN/Draft; seller storage fee policy and automatic MGA wallet debits remain unapproved. PR #6 depends on it and stays Draft.
 - PR #6: OPEN/Draft, HEAD `6cfb3fe6d6f924575c451fece76f69d7e6fa592e`.
-- PR #7: OPEN/Draft, latest HEAD `1dfeaed508e6fdf7aa06a092e2fa02887510a133`, based on PR #3. It includes the D1-backed admin bootstrap, buyer-media authorization-order hardening, Preview-only runtime bindings, and the private-media lifecycle design plan. No merge.
-- Current PR #7 Preview branch alias: `https://feat-admin-bootstrap-indepen.academie-numerique-preview.pages.dev/`; deployment `61da1413-271d-4e35-899c-44655981b904` (short host `61da1413`) completed successfully. Root, `/api/health`, `/api/products?limit=1&offset=0`, and `/api/config` return HTTP 200; health reports D1/B2 configured and payments disabled. Unauthenticated buyer-media request returns HTTP 401 with `no-store` and `nosniff`.
-- Latest CI for PR #7: push run #425 (`47652806292`) and PR run #426 (`47652811305`) SUCCESS; test, browser syntax and build steps all completed.
+- PR #7: OPEN/Draft, latest code HEAD `4ce724147f20b1df3529053c855e85f700ac7215`, based on PR #3. It includes the D1-backed admin bootstrap, buyer-media authorization-order hardening, Preview-only runtime bindings, and the private-media lifecycle design plan. No merge.
+- Current PR #7 Preview branch alias: `https://feat-admin-bootstrap-indepen.academie-numerique-preview.pages.dev/`; deployment `5c1f0f26-adf7-4ff7-98ff-5ae652fa6439` (short host `5c1f0f26`) completed successfully. Root, `/api/health`, `/api/products?limit=1&offset=0`, and `/api/config` return HTTP 200; health reports D1/B2 configured and payments disabled. Unauthenticated buyer-media request returns HTTP 401 with `no-store` and `nosniff`.
+- Latest CI for PR #7: push run #429 (`47653232950`) and PR run #430 (`47653237067`) SUCCESS; test, browser syntax and build steps all completed.
 - Google OAuth was previously completed on the older stable Preview alias. A later attempt on deployment hash origin `https://06b1ef18.academie-numerique-preview.pages.dev` returned Google `origin_mismatch`; the new PR #7 alias has not yet been authorized/verified in Google Cloud OAuth settings. Do not automate account selection or consent.
 - Synthetic 695-byte PDF QA submission was rejected and never public; its B2 object remains private and has not been purged.
 - Buyer-positive download is unverified because no real paid purchase exists and checkout is disabled. Authenticated non-buyer 404 was verified on the immediately preceding PR #7 deployment; the latest header-only patch has local regression coverage, but its authenticated 404 response headers have not been rechecked live.
@@ -540,3 +540,12 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Inspected Cloudflare Workers Builds record `9afcdeae-4ba4-422b-bbcf-add8e27e8557` for PR #3 commit `6badbba`. Its build command `npm run build` succeeded; its separate deploy command `npx wrangler preview` failed because the Worker Wrangler config had no `[previews]` block. This was not a Cloudflare Pages deployment failure.
 - Inspected the separate Worker script `digital-learning-marketplace`: it has no custom domains, routes, or bindings. Its current Workers Builds trigger is restricted to branch `main` and currently uses `npx wrangler deploy`. No Worker build trigger, Worker version, route, or deployment was changed.
 - The actual Pages project `academie-numerique-preview` continues to deploy PR #7 successfully. Keep the unused Worker separate; do not add a Worker Preview or deploy a duplicate application merely to silence the old bot status.
+
+
+## 2026-12-06 — latest Preview verification after Worker-build triage
+
+- Latest verified PR #7 code commit: 4ce724147f20b1df3529053c855e85f700ac7215. The subsequent status-only update does not change application code.
+- GitHub Actions push #429 (47653232950) and PR #430 (47653237067): SUCCESS; tests, browser JavaScript syntax and production asset build completed.
+- Cloudflare Pages Preview deployment 5c1f0f26-adf7-4ff7-98ff-5ae652fa6439 for code commit 4ce7241: all stages SUCCESS. Root, health, catalogue and config endpoints HTTP 200; D1/B2 configured; payments disabled; unauthenticated buyer-media route HTTP 401 with no-store/nosniff.
+- Full local suite remains 123/123 PASS; moderation targeted 5/5; media-upload/B2 targeted 19/19; build and syntax/diff checks PASS.
+- The separate Workers Builds failure was traced to a non-Pages Worker build: npm run build passed, then npx wrangler preview failed because the separate Worker config had no [previews] block. The Worker has no custom domains/routes/bindings and its current trigger is main-only. It was not changed or deployed.
