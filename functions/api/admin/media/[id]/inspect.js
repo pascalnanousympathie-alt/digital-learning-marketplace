@@ -165,6 +165,7 @@ export async function onRequestPost({ request, env, params }) {
   const status = result?.status;
   const expectedByteSize = Number(media.byte_size);
   if (!["clean", "infected"].includes(status) ||
+      result?.scanComplete !== true || result?.limitsExceeded !== false ||
       !Number.isSafeInteger(expectedByteSize) || expectedByteSize <= 0 ||
       !Number.isSafeInteger(result?.bytesScanned) || result.bytesScanned !== expectedByteSize ||
       !validScannerText(result?.scannerName, 80) ||
@@ -202,7 +203,9 @@ export async function onRequestPost({ request, env, params }) {
           scannerVersion: result.scannerVersion.trim(),
           signatureDatabaseVersion: result.signatureDatabaseVersion.trim(),
           sha256: result.sha256.toLowerCase(),
-          bytesScanned: result.bytesScanned
+          bytesScanned: result.bytesScanned,
+          scanComplete: result.scanComplete,
+          limitsExceeded: result.limitsExceeded
         }),
         media.inspection_id, status, scannedAt
       )
@@ -223,6 +226,8 @@ export async function onRequestPost({ request, env, params }) {
     scannerVersion: result.scannerVersion.trim(),
     signatureDatabaseVersion: result.signatureDatabaseVersion.trim(),
     bytesScanned: result.bytesScanned,
+    scanComplete: result.scanComplete,
+    limitsExceeded: result.limitsExceeded,
     scannedAt
   });
 }

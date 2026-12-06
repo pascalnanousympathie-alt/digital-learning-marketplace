@@ -31,13 +31,18 @@ function makeEnv({
   scannerThrows = false,
   scannerResponsePayload = null,
   scannerChunked = false,
-  scannerBytesScanned = 8
+  scannerBytesScanned = 8,
+  scannerScanComplete = true,
+  scannerLimitsExceeded = false,
+  omitScanComplete = false,
+  omitLimitsExceeded = false
 } = {}) {
   const state = {
     inspectionStatus: "pending",
     leaseToken: null,
     attempts: 0,
     audit: [],
+    auditMetadata: null,
     scannerCalls: 0,
     scannerResponseCanceled: false
   };
@@ -85,6 +90,7 @@ function makeEnv({
       state.inspectionStatus = statements[0].args?.[0] || scannerStatus;
       state.leaseToken = null;
       state.audit.push(statements[1].args?.[2]);
+      state.auditMetadata = JSON.parse(statements[1].args?.[4] || "{}");
       return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
     }
   };
@@ -109,8 +115,12 @@ function makeEnv({
             scannerVersion: "1.4.0",
             signatureDatabaseVersion: "2026-12-06",
             sha256,
-            bytesScanned: scannerBytesScanned
+            bytesScanned: scannerBytesScanned,
+            scanComplete: scannerScanComplete,
+            limitsExceeded: scannerLimitsExceeded
           };
+      if (omitScanComplete) delete result.scanComplete;
+      if (omitLimitsExceeded) delete result.limitsExceeded;
       const payload = scannerResponsePayload ?? JSON.stringify(result);
       if (scannerChunked) {
         const bytes = new TextEncoder().encode(payload);
@@ -171,8 +181,12 @@ test("clean scanner result is durably recorded with scanner identity and audit",
   assert.equal(body.status, "clean");
   assert.equal(body.scanner, "ClamAV");
   assert.equal(body.bytesScanned, 8);
+  assert.equal(body.scanComplete, true);
+  assert.equal(body.limitsExceeded, false);
   assert.equal(env.state.inspectionStatus, "clean");
   assert.deepEqual(env.state.audit, ["media_content_inspected_clean"]);
+  assert.equal(env.state.auditMetadata.scanComplete, true);
+  assert.equal(env.state.auditMetadata.limitsExceeded, false);
   assert.equal(env.state.attempts, 1);
 }));
 
@@ -188,6 +202,21 @@ test("infected scanner result is recorded but never treated as clean", async () 
 test("scanner cannot attest a full scan unless its byte count exactly matches the private object", async () => withKeys(async () => {
   for (const scannerBytesScanned of [7, 9, 0, "8", null]) {
     const env = makeEnv({ scannerBytesScanned });
+    const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+    assert.equal(response.status, 503);
+    assert.equal(env.state.inspectionStatus, "error");
+    assert.deepEqual(env.state.audit, []);
+  }
+}));
+
+test("scanner cannot attest clean when the scan is incomplete or any scan limit was exceeded", async () => withKeys(async () => {
+  for (const options of [
+    { scannerScanComplete: false },
+    { omitScanComplete: true },
+    { scannerLimitsExceeded: true },
+    { omitLimitsExceeded: true }
+  ]) {
+    const env = makeEnv(options);
     const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
     assert.equal(response.status, 503);
     assert.equal(env.state.inspectionStatus, "error");

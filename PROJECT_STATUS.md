@@ -716,3 +716,11 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Multipart cleanup and rejected-media purge are manual endpoints only; no scheduler is configured and no real B2 object was purged.
 
 Production remains intentionally disabled. No secrets or payment credentials were added to Git.
+
+## 2026-12-06 — Scanner completeness attestation hardening
+
+- Added a fail-closed scanner contract requiring `scanComplete === true` and `limitsExceeded === false` in addition to exact `bytesScanned === media.byte_size`, scanner identity/version, signature database version and SHA-256.
+- The two attestations are returned to the caller and persisted in the moderation audit metadata. Missing, false, malformed or limit-exceeded attestations mark the inspection `error`; no `clean` record or approval can result.
+- Added regression cases for missing/false `scanComplete` and missing/true `limitsExceeded`.
+- ClamAV adapter note: Cisco-Talos documents an internal 2 GiB `MaxFileSize` ceiling and a separate archive `MaxScanSize`. A future adapter must set `AlertExceedsMax yes` and map all exceeded limits, timeouts and incomplete scans to a non-clean error. Source: https://blog.clamav.net/2023/08/clamav-120-feature-version-and-111-102.html and https://github.com/Cisco-Talos/clamav/blob/main/docs/man/clamd.conf.5.in.
+- This is protocol hardening only. `MEDIA_SCANNER` is still not configured; no scanner is deployed and no private media has been transmitted externally.
