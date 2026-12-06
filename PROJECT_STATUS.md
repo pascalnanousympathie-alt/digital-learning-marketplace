@@ -657,3 +657,10 @@ References: Cloudflare Status (https://www.cloudflarestatus.com/services); incid
 - Corrective change: PATCHed only that Preview entry with `{ auto_build: false }`. Immediate GET returned the same Preview ID and branch with `auto_build=false`. The parent Worker's `main` trigger remains present and scoped to `main`; the parent `previews_enabled` setting and the other four Preview branches remain unchanged (`auto_build=true`).
 - Cloudflare Pages remains Git-connected and Preview deployments remain enabled; Production deployments remain disabled. Opera opened the newest Pages deployment for `f7bd793` and rendered the Académie Numérique home/catalogue successfully while unauthenticated. No OAuth consent, checkout, or admin action was attempted.
 - This exact Preview setting is now verified in Cloudflare. A subsequent push to this branch is the regression check that should confirm no new Worker Preview build is started; Pages Preview and GitHub CI should continue independently.
+
+### Regression verification — Preview auto-build disabled
+- Pushed documentation commit `caafd53792e36eae910335edb986dc55432e187f` after setting the target Preview's `auto_build=false`.
+- Cloudflare re-read confirmed the target Preview still has `auto_build=false`; the main trigger remains limited to `main`; all other four Preview branches retain their prior `auto_build=true` setting.
+- The Worker build history for the canonical Worker tag `57f67ca341dd4f0ebd09d604a165bb3a` contains no build for commit `caafd53`; the only listed build is the earlier main-branch build. This confirms that the test push did not start the duplicate branch Preview build.
+- Pages independently deployed commit `caafd53` successfully at `https://db8257e3.academie-numerique-preview.pages.dev/`; Opera loaded the French home/catalogue. Smoke results: `/`, `/api/health`, `/api/products`, `/api/config` HTTP 200; unauthenticated `/api/me` and `/api/admin/moderation` HTTP 401.
+- GitHub Actions push run #463 completed SUCCESS; its test, browser syntax and production asset build steps all completed successfully. No Production deployment was enabled.
