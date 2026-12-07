@@ -22,7 +22,7 @@ Provider requests use fixed model allowlists. A failed provider is skipped and t
 ## Quota and request limits
 
 - D1 `audit_log` records one provider-attempt event with only the task and model; prompt text, response text and credentials are not written.
-- Per administrator, UTC-day app-level caps are: Groq 25 attempts, Gemini 20 attempts, Workers AI 25 attempts. These are conservative local caps, not provider guarantees.
+- Per administrator, UTC-day app-level caps are: Groq 25 attempts, Gemini 20 attempts, Workers AI 10 attempts. These are conservative local caps, not provider guarantees.
 - A quota reservation is written before calling a provider. Failed attempts still count, preventing retry loops and quota races.
 - Request body maximum: 24 KiB; up to 12 messages; each message at most 12,000 characters; total message text at most 20,000 characters; output is capped at 2,048 tokens.
 - Only `user` and `assistant` message roles are accepted. The server adds a fixed system instruction. The last message must be from the user.
