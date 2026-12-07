@@ -135,3 +135,8 @@ Les observations d'infrastructure de cette date sont conservées dans `PROJECT_S
 - La PR #9 exige une attestation complète du scanner (`scanComplete=true`, `limitsExceeded=false`, `bytesScanned` exact, SHA-256 et versions). Le binding `MEDIA_SCANNER` est absent; l'inspection échoue fermée et les médias restent privés/pending. Aucun média privé n'a été envoyé à un scanner tiers.
 - `BSC_CHECKOUT_ENABLED=false`; aucun achat réel, transfert wallet, retrait, remboursement externe, activation de facturation vendeur, migration Production ou paiement live n'a été effectué. Le login Google est désactivé en attente d'un Client ID dédié; le téléchargement après un achat réellement payé reste à valider.
 - La politique de frais vendeur de PR #5 (débit automatique MGA et diversion de commission) n'est pas approuvée; ne pas fusionner #5/#6 ni activer la facturation. Voir `PROJECT_STATUS.md` et `MEDIA_SECURITY_OPERATIONS.md` pour l'historique et les preuves détaillées.
+
+
+## Antivirus — GitHub runner self-test (2026-12-07)
+
+Le self-test ClamAV GitHub Actions est validé (run #5 SUCCESS; Linux CI #642 SUCCESS). Il teste uniquement ClamAV avec EICAR généré sur le runner : aucun média utilisateur ni objet B2 n'est transféré. Le runner n'est pas un service `MEDIA_SCANNER` permanent. L'intégration asynchrone envisagée, ses contrôles de confidentialité et ses étapes encore bloquées sont documentés dans [CLAMAV_GITHUB_RUNNER_INTEGRATION.md](docs/CLAMAV_GITHUB_RUNNER_INTEGRATION.md). Le binding `MEDIA_SCANNER` reste non configuré et la modération reste fail-closed.
