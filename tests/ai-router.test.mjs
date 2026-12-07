@@ -25,7 +25,7 @@ function token() {
 }
 
 function makeEnv({ role = "admin", groq = true, gemini = false, geminiApproved = false,
-  workersAI = false, quotaAvailable = true } = {}) {
+  workersAI = false, quotaExhausted = [] } = {}) {
   const state = { audit: [], providerCalls: [] };
   const DB = {
     prepare(sql) {
@@ -42,7 +42,7 @@ function makeEnv({ role = "admin", groq = true, gemini = false, geminiApproved =
           if (sql.includes("INSERT INTO users")) return { meta: { changes: 1 } };
           if (sql.includes("INSERT INTO audit_log")) {
             state.audit.push({ sql, args });
-            return { meta: { changes: quotaAvailable ? 1 : 0 } };
+            return { meta: { changes: quotaExhausted.includes(args[2]) ? 0 : 1 } };
           }
           return { meta: { changes: 1 } };
         }
@@ -172,7 +172,7 @@ test("router fails over from unavailable Groq to approved Gemini Flash-Lite", as
 test("router falls back to Workers AI when Groq has exhausted its app-level daily quota", async () => withFetch(async () => {
   throw new Error("Groq should be skipped by quota reservation");
 }, async () => {
-  const env = makeEnv({ groq: true, workersAI: true, quotaAvailable: false });
+  const env = makeEnv({ groq: true, workersAI: true, quotaExhausted: ["groq"] });
   const response = await onRequestPost({ request: makeRequest(validBody), env });
   const payload = await response.json();
   assert.equal(response.status, 200);
