@@ -1,0 +1,69 @@
+# AI Router — free-tier development integration
+
+## Scope
+
+This is an **admin-only development-assistance endpoint**, not a customer-facing chatbot and not an autonomous coding agent. It does not read the repository, edit files, invoke GitHub, execute shell commands, or deploy anything. An administrator submits bounded text manually to:
+
+`POST /api/admin/ai-router`
+
+The route requires the existing Google ID-token authentication and the D1 `admin` role. It returns a provider/model label and generated text. It never returns provider credentials.
+
+## Routing
+
+| Task | Primary | Fallback order |
+|---|---|---|
+| `reasoning` | Groq `openai/gpt-oss-120b` | Gemini Flash-Lite → Workers AI Qwen |
+| `coding` | Groq `qwen/qwen3.8-27b` | Gemini Flash-Lite → Workers AI Qwen |
+| `quick` | Groq `openai/gpt-oss-20b` | Gemini Flash-Lite → Workers AI Qwen |
+| `review` | Gemini Flash-Lite (only after explicit Free-tier data-use opt-in) | Groq GPT-OSS-120B → Workers AI Qwen |
+
+Provider requests use fixed model allowlists. A failed provider is skipped and the next configured provider is tried. There is no paid fallback.
+
+## Quota and request limits
+
+- D1 `audit_log` records one provider-attempt event with only the task and model; prompt text, response text and credentials are not written.
+- Per administrator, UTC-day app-level caps are: Groq 25 attempts, Gemini 20 attempts, Workers AI 25 attempts. These are conservative local caps, not provider guarantees.
+- A quota reservation is written before calling a provider. Failed attempts still count, preventing retry loops and quota races.
+- Request body maximum: 24 KiB; up to 12 messages; each message at most 12,000 characters; total message text at most 20,000 characters; output is capped at 2,048 tokens.
+- Only `user` and `assistant` message roles are accepted. The server adds a fixed system instruction. The last message must be from the user.
+- The endpoint is admin-only and requires D1 quota logging to work; if D1 is unavailable, it fails closed.
+
+## Provider setup — Preview only
+
+No provider secret or AI binding is configured by this code change. After reviewing and approving the PR, configure these items manually in the Cloudflare Pages **Preview** environment only:
+
+1. Add `GROQ_API_KEY` as an encrypted secret if using Groq.
+2. Add `GEMINI_API_KEY` as an encrypted secret only if you accept Google's Gemini Free-tier data-use terms.
+3. Only after that privacy decision, set the non-secret Preview variable `GEMINI_FREE_DATA_APPROVED=true`. Without this exact value, Gemini is disabled even if its key exists.
+4. Add the Workers AI binding named `AI` in the Pages project's Preview Functions settings. Pages Functions AI bindings are configured in the dashboard. The route uses `@cf/qwen/qwen3.8-27b`.
+5. Do not set any of these on Production. Do not add keys to `wrangler.toml`, source files, GitHub, browser code or chat messages.
+
+Google states that content submitted through its unpaid Gemini API tier may be used to improve its products. Do not send confidential source code, private user data, customer uploads, secrets, or unreleased business information to Gemini Free. Keep the opt-in flag unset if this data handling is not acceptable. Groq and Cloudflare provider terms and current account-specific quotas must also be reviewed by the account owner before enabling them.
+
+## Free-tier caveats
+
+- Groq rate limits vary by model, account and plan; this app-level cap does not guarantee provider availability.
+- Workers AI includes 10,000 Neurons/day on the Cloudflare Free Workers plan. Some models require paid billing; check the current model pricing/eligibility before enabling a model. This integration has no paid fallback.
+- Gemini Free tier limits and model access vary by project and may change. The configured model is `gemini-3.5-flash-lite`; verify that the user's AI Studio project currently offers it on the Free tier.
+- A provider returning 429, 5xx, invalid output or a timeout is treated as unavailable. If every configured provider fails or is out of quota, the route returns HTTP 503.
+
+## API example
+
+```json
+{
+  "task": "coding",
+  "messages": [
+    { "role": "user", "content": "Review this small, non-confidential code excerpt..." }
+  ]
+}
+```
+
+Send a valid Google ID token in the `Authorization: Bearer ...` header. Never place the token or provider keys in logs or issue descriptions.
+
+## Validation still required
+
+- Run the full GitHub Actions Linux CI suite for the PR.
+- After Preview-only secrets/binding are manually configured, run one synthetic request per provider and verify D1 audit rows contain metadata only.
+- Benchmark the same 5–10 non-confidential development tasks across providers; compare latency, code quality and test outcomes.
+- Do not treat model output as proof. Review diffs and run the repository's tests/build before accepting code changes.
+- No Preview binding, provider credential, Production setting, payment, wallet or deployment was changed by the code PR.
