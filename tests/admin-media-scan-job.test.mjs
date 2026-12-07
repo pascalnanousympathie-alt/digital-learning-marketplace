@@ -102,10 +102,12 @@ async function withKeys(fn) {
   try { return await fn(); } finally { globalThis.fetch = originalFetch; }
 }
 
-function request() {
+function request(contentLength = null) {
+  const headers = { authorization: "Bearer " + token() };
+  if (contentLength !== null) headers["content-length"] = String(contentLength);
   return new Request("https://marketplace.test/api/admin/media/" + mediaId + "/scan-job", {
     method: "POST",
-    headers: { authorization: "Bearer " + token() }
+    headers
   });
 }
 
@@ -159,6 +161,23 @@ test("failed dispatch marks the durable job failed and the inspection retryable"
   assert.equal(env.state.dispatchCalls, 1);
   assert.equal(env.state.batchCalls, 2);
   assert.equal(env.state.failed, true);
+}));
+
+test("scan-job accepts an explicit empty body and rejects a declared non-empty body", async () => withKeys(async () => {
+  const emptyEnv = makeEnv();
+  const accepted = await onRequestPost({
+    request: request(0), env: emptyEnv, params: { id: mediaId }
+  });
+  assert.equal(accepted.status, 202, await accepted.clone().text());
+  assert.equal(emptyEnv.state.dispatchCalls, 1);
+
+  const nonEmptyEnv = makeEnv();
+  const rejected = await onRequestPost({
+    request: request(1), env: nonEmptyEnv, params: { id: mediaId }
+  });
+  assert.equal(rejected.status, 400);
+  assert.equal(nonEmptyEnv.state.batchCalls, 0);
+  assert.equal(nonEmptyEnv.state.dispatchCalls, 0);
 }));
 
 test("non-admin media scan requests never dispatch", async () => withKeys(async () => {
