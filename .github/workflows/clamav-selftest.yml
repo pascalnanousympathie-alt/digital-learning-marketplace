@@ -56,7 +56,7 @@ jobs:
           set -e
           printf '%s\n' "$scan_output"
           test "$scan_status" -eq 1
-          printf '%s\n' "$scan_output" | grep -F 'Eicar-Signature FOUND'
+          printf '%s\n' "$scan_output" | grep -F 'Eicar-Test-Signature FOUND'
           test "$expected_bytes" -gt 0
           test "${#actual_sha256}" -eq 64
           echo "EICAR detection verified; bytes=$expected_bytes; sha256=$actual_sha256"
