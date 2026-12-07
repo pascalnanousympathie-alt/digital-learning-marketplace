@@ -90,3 +90,32 @@ BEFORE DELETE ON media_scan_jobs
 BEGIN
   SELECT RAISE(ABORT, 'media scan jobs are immutable');
 END;
+
+CREATE TRIGGER media_scan_job_completion_updates_inspection
+AFTER UPDATE OF status ON media_scan_jobs
+WHEN NEW.status = 'completed'
+BEGIN
+  UPDATE media_inspections
+  SET status = NEW.result_status,
+      scanner_name = NEW.scanner_name,
+      scanner_version = NEW.scanner_version,
+      signature_database_version = NEW.signature_database_version,
+      sha256 = NEW.sha256,
+      scanned_at = NEW.callback_received_at,
+      bytes_scanned = NEW.bytes_scanned,
+      scan_complete = NEW.scan_complete,
+      limits_exceeded = NEW.limits_exceeded,
+      updated_at = NEW.callback_received_at
+  WHERE id = NEW.inspection_id
+    AND media_id = NEW.media_id
+    AND status IN ('pending','error')
+    AND EXISTS (
+      SELECT 1 FROM media_assets
+      WHERE id = NEW.media_id
+        AND review_status = 'pending'
+        AND private_object_key = NEW.object_key
+        AND byte_size = NEW.object_size
+    );
+  SELECT CASE WHEN changes() != 1
+    THEN RAISE(ABORT, 'completed scan job could not update its pending inspection') END;
+END;
