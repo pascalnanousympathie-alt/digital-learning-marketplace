@@ -184,11 +184,13 @@ export async function onRequestPost({ request, env, params }) {
         UPDATE media_inspections
         SET status = ?, scanner_name = ?, scanner_version = ?,
             signature_database_version = ?, sha256 = ?, scanned_at = ?,
+            bytes_scanned = ?, scan_complete = ?, limits_exceeded = ?,
             updated_at = ?, last_error_code = NULL, lease_token = NULL, lease_until = NULL
         WHERE id = ? AND lease_token = ?
       `).bind(status, result.scannerName.trim(), result.scannerVersion.trim(),
         result.signatureDatabaseVersion.trim(), result.sha256.toLowerCase(),
-        scannedAt, scannedAt, media.inspection_id, leaseToken),
+        scannedAt, result.bytesScanned, result.scanComplete ? 1 : 0,
+        result.limitsExceeded ? 1 : 0, scannedAt, media.inspection_id, leaseToken),
       env.DB.prepare(`
         INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json)
         SELECT ?, ?, ?, 'media_asset', ?, ?
