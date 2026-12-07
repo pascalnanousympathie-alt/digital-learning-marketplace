@@ -27,9 +27,12 @@ function makeToken() {
 
 function makeDb(role = "moderator", eventChanges = 1, hasUninspectedMedia = true, failInspectionQuery = false) {
   const batches = [];
+  const queries = [];
   return {
     batches,
+    queries,
     prepare(sql) {
+      queries.push(sql);
       return {
         bind() {
           return {
@@ -109,6 +112,11 @@ test("moderator cannot approve media until every file has a durable clean inspec
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
     assert.match((await response.json()).error, /inspection de sécurité/i);
     assert.equal(DB.batches.length, 0);
+    const inspectionQuery = DB.queries.find(sql => sql.includes("FROM media_assets m") && sql.includes("media_inspections"));
+    assert.ok(inspectionQuery);
+    assert.match(inspectionQuery, /bytes_scanned/);
+    assert.match(inspectionQuery, /scan_complete/);
+    assert.match(inspectionQuery, /limits_exceeded/);
   });
 });
 
