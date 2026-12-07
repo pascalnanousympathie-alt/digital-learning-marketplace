@@ -106,6 +106,9 @@ BEGIN
       bytes_scanned = NEW.bytes_scanned,
       scan_complete = NEW.scan_complete,
       limits_exceeded = NEW.limits_exceeded,
+      lease_token = NULL,
+      lease_until = NULL,
+      last_error_code = NULL,
       updated_at = NEW.callback_received_at
   WHERE id = NEW.inspection_id
     AND media_id = NEW.media_id
