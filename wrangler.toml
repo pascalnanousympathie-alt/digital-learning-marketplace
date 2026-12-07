@@ -14,7 +14,8 @@ B2_S3_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
 # Add B2_KEY_ID and B2_APPLICATION_KEY as encrypted Pages Preview secrets only.
 # Never place either credential in this file or in Git.
 BSC_CHECKOUT_ENABLED = "false"
-# Set GOOGLE_CLIENT_ID only after creating a dedicated Académie Numérique Web OAuth client.
+# Google OAuth Client ID is public; keep this binding Preview-only.
+GOOGLE_CLIENT_ID = "630013260230-ltp99rltk31f8qe9ou2k7m7ql2ark7di.apps.googleusercontent.com"
 NODE_VERSION = "24"
 
 # Add the MEDIA_BUCKET R2 binding here only after the private bucket exists.
