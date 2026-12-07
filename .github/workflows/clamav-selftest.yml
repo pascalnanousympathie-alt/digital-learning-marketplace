@@ -1,0 +1,59 @@
+name: ClamAV runner self-test
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/clamav-selftest.yml"
+      - "MEDIA_SECURITY_OPERATIONS.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clamav-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clamav-eicar-selftest:
+    name: Verify ClamAV on GitHub-hosted runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install ClamAV
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes clamav clamav-freshclam
+          clamscan --version
+          freshclam --version
+
+      - name: Update official signature database
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo systemctl stop clamav-freshclam.service 2>/dev/null || true
+          sudo freshclam --stdout --verbose
+          test -s /var/lib/clamav/daily.cvd -o -s /var/lib/clamav/daily.cld
+          test -s /var/lib/clamav/main.cvd -o -s /var/lib/clamav/main.cld
+
+      - name: Detect EICAR test string (no user files)
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "$tmpdir"' EXIT
+          printf '%s' 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > "$tmpdir/eicar.com"
+          expected_bytes="$(wc -c < "$tmpdir/eicar.com" | tr -d ' ')"
+          actual_sha256="$(sha256sum "$tmpdir/eicar.com" | awk '{print $1}')"
+          set +e
+          scan_output="$(clamscan --infected --no-summary "$tmpdir/eicar.com" 2>&1)"
+          scan_status=$?
+          set -e
+          printf '%s\n' "$scan_output"
+          test "$scan_status" -eq 1
+          printf '%s\n' "$scan_output" | grep -F 'Eicar-Signature FOUND'
+          test "$expected_bytes" -gt 0
+          test "${#actual_sha256}" -eq 64
+          echo "EICAR detection verified; bytes=$expected_bytes; sha256=$actual_sha256"
