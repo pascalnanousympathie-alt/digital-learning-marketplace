@@ -1,3 +1,5 @@
+# PROJECT_STATUS — Académie Numérique
+
 ## Snapshot (2026-12-07 — current verified checkpoint)
 
 - Repository: `pascalnanousympathie-alt/digital-learning-marketplace` (private); default branch `main`. Verified remote `main` HEAD: `4317a19887dc14fa60814454a3dbc94a5a9f4c4d` (documentation-only PR #26 reconciliation). Latest application-code revision remains `7c8db6d7dadd521c254944e25c1c919389535338` (PR #25, strict Google OIDC audience validation). Remote branches also include `preview` at `f47c97d7e795f16ef74a9a8da7c2468060b42428` and `work/current-main-audit-20261206` at `833e0a995e1a43bbee404f4130bce05497f0e4eb` (documentation-only commit). No local worktree state is asserted in this checkpoint.
