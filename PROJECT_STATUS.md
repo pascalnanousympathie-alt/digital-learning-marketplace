@@ -853,7 +853,7 @@ No private media was transmitted to an external scanner. No database rows, objec
 
 ## Free AI Router implementation checkpoint — 2026-12-07
 
-- Separate branch: `feat/free-ai-router-20261207`; based on `main` commit `3dba2b9d137fa176200b96386d9702408f7da067`. PR #37 (ClamAV) and PR #36 (Google OAuth) remain separate and untouched.
+- Draft PR #39: `https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/pull/39`, branch `feat/free-ai-router-20261207`, based on `main` commit `3dba2b9d137fa176200b96386d9702408f7da067`. PR #37 (ClamAV) and PR #36 (Google OAuth) remain separate and untouched.
 - Added admin-only `POST /api/admin/ai-router`, reusing the existing Google ID-token authentication and D1 admin RBAC. The route accepts bounded text only; it does not read repository files, invoke tools, edit code, or deploy.
 - Added fixed provider/model allowlists and failover: Groq GPT-OSS-120B / GPT-OSS-20B / Qwen3.8-27B; Gemini 3.5 Flash-Lite only when `GEMINI_FREE_DATA_APPROVED=true`; Cloudflare Workers AI Qwen3.8-27B when the Pages Preview `AI` binding exists.
 - Daily per-admin attempt caps are enforced by atomic D1 `audit_log` reservations: Groq 25, Gemini 20, Workers AI 10. Only provider, model and task are stored; prompts, outputs and keys are not logged. Quota reservation failure fails closed.
