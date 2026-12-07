@@ -173,7 +173,7 @@ export async function onRequestPost({ request, env, params }) {
     return json({ error: "Création du job impossible; le média reste privé." }, 503);
   }
 
-  const callbackUrl = new URL("/api/internal/media-scan-callback", request.url).toString();
+  const callbackPath = "/api/internal/media-scan-callback";
   let dispatchResponse;
   try {
     dispatchResponse = await env.MEDIA_SCAN_DISPATCH.fetch(
@@ -183,7 +183,7 @@ export async function onRequestPost({ request, env, params }) {
         body: JSON.stringify({
           jobId, nonce, leaseToken, mediaId: media.id,
           productId: media.product_id, objectKey: media.private_object_key,
-          objectSize, mimeType: media.mime_type, expiresAt, callbackUrl
+          objectSize, mimeType: media.mime_type, expiresAt, callbackPath
         })
       })
     );
