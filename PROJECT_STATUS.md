@@ -850,3 +850,16 @@ No private media was transmitted to an external scanner. No database rows, objec
 - This `preview` branch is a snapshot of `main` at the commit above; after future application changes, fast-forward it from `main` and verify the Preview deployment before relying on the stable alias.
 - Main at checkpoint: `f9b0d0e504d839eb373e4204aa0830374e4111c3`; CI #506 SUCCESS, 157/157. Production remains disabled.
 - Remaining blockers are unchanged: no trusted private antivirus service, no dedicated OAuth Web client yet, no genuine paid Preview purchase, and unapproved seller storage billing. Keep payments, payouts and Production disabled.
+
+## Free AI Router implementation checkpoint — 2026-12-07
+
+- Separate branch: `feat/free-ai-router-20261207`; based on `main` commit `3dba2b9d137fa176200b96386d9702408f7da067`. PR #37 (ClamAV) and PR #36 (Google OAuth) remain separate and untouched.
+- Added admin-only `POST /api/admin/ai-router`, reusing the existing Google ID-token authentication and D1 admin RBAC. The route accepts bounded text only; it does not read repository files, invoke tools, edit code, or deploy.
+- Added fixed provider/model allowlists and failover: Groq GPT-OSS-120B / GPT-OSS-20B / Qwen3.8-27B; Gemini 3.5 Flash-Lite only when `GEMINI_FREE_DATA_APPROVED=true`; Cloudflare Workers AI Qwen3.8-27B when the Pages Preview `AI` binding exists.
+- Daily per-admin attempt caps are enforced by atomic D1 `audit_log` reservations: Groq 25, Gemini 20, Workers AI 10. Only provider, model and task are stored; prompts, outputs and keys are not logged. Quota reservation failure fails closed.
+- Added `tests/ai-router.test.mjs` covering admin-only access, validation, model allowlisting, Gemini privacy opt-in, Groq→Gemini fallback, provider-specific quota fallback and D1 fail-closed behavior. Full CI result is pending.
+- Added `docs/FREE_AI_ROUTER.md` with provider setup, privacy, limits and verification requirements.
+- **Not configured or activated:** no Groq/Gemini API keys, no Workers AI binding, no Preview secrets, no Production settings, and no live provider request. The endpoint will return 503 until authentication and at least one provider are configured. Gemini remains disabled unless its explicit privacy flag is set.
+- **Important:** Gemini Free may use submitted content to improve Google products. Do not send confidential source, customer data, private uploads or secrets to Gemini Free. Review current provider terms and account-specific quotas before enabling any provider.
+- No deployment, merge, payment, wallet movement, payout, seller billing or Production action was performed.
+- Next: review PR CI and code; if approved, manually configure Preview-only provider secrets/binding, then run synthetic smoke tests and benchmark identical non-confidential tasks. Do not configure Production.
