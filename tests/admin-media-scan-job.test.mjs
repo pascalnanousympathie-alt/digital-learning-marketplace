@@ -88,7 +88,7 @@ function makeEnv({
   };
   const env = { DB, GOOGLE_CLIENT_ID: clientId, MEDIA_SCAN_DISPATCH, state };
   if (missingDispatch) delete env.MEDIA_SCAN_DISPATCH;
-  if (dispatchThrows) env.MEDIA_SCAN_DISPATCH.fetch = async () => { throw new Error("unavailable"); };
+  if (dispatchThrows) env.MEDIA_SCAN_DISPATCH.fetch = async () => { state.dispatchCalls++; throw new Error("unavailable"); };
   return env;
 }
 
