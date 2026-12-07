@@ -9,7 +9,7 @@ function json(data, status = 200) {
 
 function validText(value, max = 160) {
   return typeof value === "string" && value.length > 0 && value.length <= max &&
-    value.trim() === value && !/[\\x00-\\x1f\\x7f]/.test(value);
+    value.trim() === value && !Array.from(value).some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127);
 }
 
 function validSha256(value) {
