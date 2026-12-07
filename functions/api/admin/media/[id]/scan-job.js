@@ -6,7 +6,7 @@ import {
 } from "../../../../_shared/rbac.js";
 
 const MAX_SCAN_BYTES = 2 * 1024 * 1024 * 1024;
-const JOB_TTL_MS = 15 * 60 * 1000;
+const JOB_TTL_MS = 30 * 60 * 1000;
 const MAX_ADMIN_JOBS_PER_WINDOW = 10;
 const RATE_WINDOW_MINUTES = 15;
 const ALLOWED_MIME_TYPES = new Set(["application/pdf", "video/mp4", "video/webm"]);
