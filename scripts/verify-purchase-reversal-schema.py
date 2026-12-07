@@ -155,6 +155,26 @@ expect_media_integrity_error(
         '""" + "1" * 64 + """', '2026-12-07T01:00:00.000Z')""",
     "scan job accepted a declared size that differs from the stored object size",
 )
+db.execute(
+    """INSERT INTO media_assets
+       (id, product_id, media_type, private_object_key, original_filename,
+        mime_type, byte_size, review_status)
+       VALUES ('media-3', 'product-1', 'pdf', 'products/product-1/media-3.pdf',
+               'test-3.pdf', 'application/pdf', 8, 'rejected')"""
+)
+db.execute(
+    """INSERT INTO media_inspections (id, media_id, status)
+       VALUES ('inspection-3', 'media-3', 'pending')"""
+)
+expect_media_integrity_error(
+    """INSERT INTO media_scan_jobs
+       (id, inspection_id, media_id, object_key, object_size, attempt,
+        nonce_sha256, lease_token_sha256, expires_at)
+       VALUES ('scan-job-rejected-media', 'inspection-3', 'media-3',
+        'products/product-1/media-3.pdf', 8, 1, '""" + "2" * 64 + """',
+        '""" + "3" * 64 + """', '2026-12-07T01:00:00.000Z')""",
+    "scan job accepted rejected media",
+)
 db.execute("UPDATE media_scan_jobs SET status='running' WHERE id='scan-job-1'")
 db.execute(
     """UPDATE media_scan_jobs SET status='completed', result_status='clean',
