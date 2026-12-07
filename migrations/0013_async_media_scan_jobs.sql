@@ -118,4 +118,25 @@ BEGIN
     );
   SELECT CASE WHEN changes() != 1
     THEN RAISE(ABORT, 'completed scan job could not update its pending inspection') END;
+  INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json)
+  VALUES (
+    lower(hex(randomblob(16))),
+    NULL,
+    CASE NEW.result_status
+      WHEN 'clean' THEN 'media_content_inspected_clean'
+      ELSE 'media_content_inspected_infected'
+    END,
+    'media_asset',
+    NEW.media_id,
+    json_object(
+      'scannerName', NEW.scanner_name,
+      'scannerVersion', NEW.scanner_version,
+      'signatureDatabaseVersion', NEW.signature_database_version,
+      'sha256', NEW.sha256,
+      'bytesScanned', NEW.bytes_scanned,
+      'scanComplete', NEW.scan_complete,
+      'limitsExceeded', NEW.limits_exceeded,
+      'scanJobId', NEW.id
+    )
+  );
 END;
