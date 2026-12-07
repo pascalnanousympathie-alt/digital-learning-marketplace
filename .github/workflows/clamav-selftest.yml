@@ -47,7 +47,7 @@ jobs:
           set -euo pipefail
           tmpdir="$(mktemp -d)"
           trap 'rm -rf "$tmpdir"' EXIT
-          printf '%s' 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > "$tmpdir/eicar.com"
+          printf '%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > "$tmpdir/eicar.com"
           expected_bytes="$(wc -c < "$tmpdir/eicar.com" | tr -d ' ')"
           actual_sha256="$(sha256sum "$tmpdir/eicar.com" | awk '{print $1}')"
           set +e
