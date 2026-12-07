@@ -58,3 +58,18 @@ Ne pas faire passer GitHub Actions pour un scanner interne permanent. Si cette o
 - Aucun scan média réel ni approbation n'a eu lieu.
 
 **Conclusion :** le runner GitHub est validé comme environnement ClamAV de test, mais il n'est pas encore un service antivirus intégré. Conserver `MEDIA_SCANNER` absent et le comportement fail-closed jusqu'à l'implémentation, aux tests Preview, à la revue de confidentialité et à l'autorisation du transfert.
+
+## Implementation checkpoint — 2026-12-07 (PR #37)
+
+The following previously planned server-side pieces now exist on the PR branch:
+
+- `POST /api/admin/media/:id/scan-job`: admin-only, rate-limited, validates pending media, exact private object-key shape, MIME type and supported size, then creates a nonce/lease-bound D1 job and dispatches only through the internal `MEDIA_SCAN_DISPATCH` service binding.
+- `POST /api/internal/media-scan-callback`: verifies HMAC-SHA256 over exact raw request bytes, bounded body, expiry, nonce/lease digests, object/media binding, exact byte count and one-time callback state.
+- Migration `0013_async_media_scan_jobs.sql`: persists immutable job/attestation state and applies the inspection/audit transition atomically.
+- Content-Length numeric parsing was hardened in both routes; regression coverage was added. PR CI #722 passed 171/171 tests, SQLite migration/invariants, syntax and build.
+
+These routes are not an active antivirus integration. The Preview service binding, callback secret, trusted scanner, dedicated B2 read-only credential and scanner-side object-fetch protocol are still absent. The migration is not applied to remote D1. No private media has been transferred or scanned. Keep media private/pending and keep the PR Draft.
+
+### Next integration boundary
+
+The internal scanner adapter must accept a job only over the private service binding, fetch exactly the bound object from the private B2 bucket with read-only access, enforce the scanner's complete-file size ceiling, compute SHA-256 and byte count from the same stream ClamAV scans, and sign the exact callback bytes. Never put nonce/lease values in a browser response, public workflow input, artifact or log. A GitHub-hosted runner is an external processing environment; use it only under the user's previously limited antivirus-transfer authorization and with no artifact retention.
