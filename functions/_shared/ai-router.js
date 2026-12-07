@@ -9,7 +9,7 @@ const SYSTEM_INSTRUCTION = [
 export const AI_PROVIDER_LIMITS = Object.freeze({
   groq: 25,
   gemini: 20,
-  workers_ai: 25
+  workers_ai: 10
 });
 
 const MODELS = Object.freeze({
