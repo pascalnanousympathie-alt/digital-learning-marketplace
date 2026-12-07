@@ -158,13 +158,16 @@ export async function onRequestPost({ request, env }) {
   } catch {
     return json({ error: "État du scan indisponible." }, 503);
   }
-  if (!job || job.status !== "pending" && job.status !== "running" ||
+  if (!job || (job.status !== "pending" && job.status !== "running") ||
       job.callback_received_at || job.expires_at !== expiresAt ||
       job.media_id !== mediaId || job.object_key !== objectKey ||
       job.private_object_key !== objectKey || Number(job.object_size) !== Number(job.byte_size) ||
-      Number(job.object_size) !== bytesScanned || job.review_status !== "pending" ||
+      job.review_status !== "pending" ||
       !["pending", "error"].includes(job.inspection_status)) {
     return json({ error: "Job inconnu, expiré, déjà consommé ou média non éligible." }, 409);
+  }
+  if (Number(job.object_size) !== bytesScanned) {
+    return json({ error: "Le nombre d'octets scannés ne correspond pas à l'objet privé." }, 422);
   }
 
   let nonceDigest, leaseDigest;
