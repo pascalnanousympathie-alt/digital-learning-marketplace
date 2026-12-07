@@ -24,6 +24,7 @@ Provider requests use fixed model allowlists. A failed provider is skipped and t
 - D1 `audit_log` records one provider-attempt event with only the task and model; prompt text, response text and credentials are not written.
 - Per administrator, UTC-day app-level caps are: Groq 25 attempts, Gemini 20 attempts, Workers AI 10 attempts. These are conservative local caps, not provider guarantees.
 - A quota reservation is written before calling a provider. Failed attempts still count, preventing retry loops and quota races.
+- The server rejects recognizable private-key PEM blocks and common API-token formats before provider dispatch. This pattern check is defense-in-depth, not a guarantee that arbitrary passwords or secrets can be detected; never paste secrets.
 - Request body maximum: 24 KiB; up to 12 messages; each message at most 12,000 characters; total message text at most 20,000 characters; output is capped at 2,048 tokens.
 - Only `user` and `assistant` message roles are accepted. The server adds a fixed system instruction. The last message must be from the user.
 - The endpoint is admin-only and requires D1 quota logging to work; if D1 is unavailable, it fails closed.
@@ -43,7 +44,7 @@ Google states that content submitted through its unpaid Gemini API tier may be u
 ## Free-tier caveats
 
 - Groq rate limits vary by model, account and plan; this app-level cap does not guarantee provider availability.
-- Workers AI includes 10,000 Neurons/day on the Cloudflare Free Workers plan. Some models require paid billing; check the current model pricing/eligibility before enabling a model. This integration has no paid fallback.
+- Workers AI includes 10,000 Neurons/day on the Cloudflare Free Workers plan. The 10-attempt application cap is not a promise that 10 model calls fit inside that allocation: Qwen 3.8 27B is token-priced and actual neuron usage depends on input/output. Check the current model pricing and account usage before enabling it. No paid fallback is implemented.
 - Gemini Free tier limits and model access vary by project and may change. The configured model is `gemini-3.5-flash-lite`; verify that the user's AI Studio project currently offers it on the Free tier.
 - A provider returning 429, 5xx, invalid output or a timeout is treated as unavailable. If every configured provider fails or is out of quota, the route returns HTTP 503.
 
