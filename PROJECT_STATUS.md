@@ -952,3 +952,10 @@ No application code, schema, Preview binding, secret value, private B2 object or
 - Preview deployment for commit `3f998ee7d3209a64384a0231effa6c7c538f7192` was still in the build stage at the time of this checkpoint; latest completed Preview deployment is for the immediately preceding commit `24305ef5...`. No D1 migration was applied.
 - `MEDIA_SCAN_DISPATCH` and `MEDIA_SCAN_CALLBACK_SECRET` are not configured in Pages Preview; there is no trusted scanner service or B2 read-only scanner credential. The endpoint therefore returns 503 before any D1 write in the current Preview. No private B2 object was fetched or scanned. Existing media remains private/pending/rejected.
 - Next: provision and test a dedicated trusted scanner service with private B2 read-only access and callback signing, add it as a Preview-only service binding, configure the same callback HMAC secret on both ends through encrypted secret settings, then run an authenticated end-to-end scan against a designated harmless test fixture. Keep all media private and do not apply migration 0013 remotely until the integration and rollback path are verified.
+
+
+### Follow-up verification — 2026-12-07
+
+- Tightened the dispatch endpoint to accept only the exact private object-key shape `products/{uuid}/{uuid}.{pdf|mp4|webm}`, with the extension required to match the MIME type. Added regression cases for traversal-like keys and MIME/extension mismatch.
+- Corrected a regex-literal escaping issue found by CI; the final code commit `32e974d0dcdc07d87585a92378af22b751b73989` passed Linux CI run #714 (ID `47912611108`): **169/169 tests**, migration 0013 invariants, browser syntax and build all passed.
+- Cloudflare Preview deployment for that code commit was building at the time of this note. No runtime smoke test was available through the connected browser/web path.
