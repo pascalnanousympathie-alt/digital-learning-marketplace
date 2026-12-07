@@ -123,6 +123,57 @@ expect_media_integrity_error(
        VALUES ('inspection-2', 'media-2', 'clean')""",
     "clean inspection could be inserted without a complete attestation",
 )
+
+# Async scan jobs bind a one-time nonce and lease digest to the exact private object.
+db.execute(
+    """INSERT INTO media_inspections (id, media_id, status)
+       VALUES ('inspection-2', 'media-2', 'pending')"""
+)
+db.execute(
+    """INSERT INTO media_scan_jobs
+       (id, inspection_id, media_id, object_key, object_size, attempt,
+        nonce_sha256, lease_token_sha256, expires_at)
+       VALUES ('scan-job-1', 'inspection-2', 'media-2',
+        'products/product-1/media-2.pdf', 8, 1, '""" + "b" * 64 + """',
+        '""" + "c" * 64 + """', '2026-12-07T01:00:00.000Z')"""
+)
+expect_media_integrity_error(
+    """INSERT INTO media_scan_jobs
+       (id, inspection_id, media_id, object_key, object_size, attempt,
+        nonce_sha256, lease_token_sha256, expires_at)
+       VALUES ('scan-job-wrong-object', 'inspection-2', 'media-2',
+        'products/product-1/other.pdf', 8, 2, '""" + "d" * 64 + """',
+        '""" + "e" * 64 + """', '2026-12-07T01:00:00.000Z')""",
+    "scan job accepted an object key that differs from the private media row",
+)
+expect_media_integrity_error(
+    """INSERT INTO media_scan_jobs
+       (id, inspection_id, media_id, object_key, object_size, attempt,
+        nonce_sha256, lease_token_sha256, expires_at)
+       VALUES ('scan-job-wrong-size', 'inspection-2', 'media-2',
+        'products/product-1/media-2.pdf', 7, 2, '""" + "f" * 64 + """',
+        '""" + "1" * 64 + """', '2026-12-07T01:00:00.000Z')""",
+    "scan job accepted a declared size that differs from the stored object size",
+)
+db.execute("UPDATE media_scan_jobs SET status='running' WHERE id='scan-job-1'")
+db.execute(
+    """UPDATE media_scan_jobs SET status='completed', result_status='clean',
+       scanner_name='ClamAV', scanner_version='1.4.0',
+       signature_database_version='test-db', sha256='""" + "a" * 64 + """',
+       bytes_scanned=8, scan_complete=1, limits_exceeded=0,
+       callback_received_at='2026-12-07T00:30:00.000Z'
+       WHERE id='scan-job-1'"""
+)
+expect_media_integrity_error(
+    "UPDATE media_scan_jobs SET callback_received_at='2026-12-07T00:31:00.000Z' WHERE id='scan-job-1'",
+    "a second callback was accepted for an already consumed scan job",
+)
+expect_media_integrity_error(
+    "UPDATE media_scan_jobs SET sha256='""" + "f" * 64 + """' WHERE id='scan-job-1'",
+    "a completed scan job's attestation was mutable",
+)
+print("PASS nonce-bound async media scan job constraints")
+
 print("PASS complete media-scan attestation constraints")
 db.execute(
     """INSERT INTO purchases
