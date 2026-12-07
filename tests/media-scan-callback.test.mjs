@@ -1,0 +1,173 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash, createHmac } from "node:crypto";
+import { onRequestPost } from "../functions/api/internal/media-scan-callback.js";
+
+const secret = "test-only-callback-secret-with-32-bytes-minimum";
+const nonce = "one-time-scan-nonce-value";
+const leaseToken = "one-time-scan-lease-value";
+const mediaId = "22222222-2222-4222-8222-222222222222";
+const objectKey = "products/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.pdf";
+const sha256 = "a".repeat(64);
+const digest = value => createHash("sha256").update(value).digest("hex");
+
+function makeEnv({ expired = false, consumed = false, updateChanges = 1 } = {}) {
+  const expiresAt = new Date(Date.now() + (expired ? -60_000 : 5 * 60_000)).toISOString();
+  const state = {
+    updateCalls: 0,
+    updateArgs: null,
+    job: {
+      id: "scan-job-1",
+      inspection_id: "inspection-1",
+      media_id: mediaId,
+      object_key: objectKey,
+      object_size: 8,
+      nonce_sha256: digest(nonce),
+      lease_token_sha256: digest(leaseToken),
+      expires_at: expiresAt,
+      status: consumed ? "completed" : "running",
+      callback_received_at: consumed ? new Date().toISOString() : null,
+      review_status: "pending",
+      private_object_key: objectKey,
+      byte_size: 8,
+      inspection_status: "pending"
+    }
+  };
+  const DB = {
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...values) { args = values; return this; },
+        async first() {
+          assert.match(sql, /FROM media_scan_jobs/);
+          return state.job;
+        },
+        async run() {
+          assert.match(sql, /UPDATE media_scan_jobs/);
+          state.updateCalls++;
+          state.updateArgs = args;
+          return { meta: { changes: updateChanges } };
+        }
+      };
+    }
+  };
+  return { DB, MEDIA_SCAN_CALLBACK_SECRET: secret, state };
+}
+
+function payload(overrides = {}, env = makeEnv()) {
+  return {
+    jobId: "scan-job-1",
+    nonce,
+    leaseToken,
+    mediaId,
+    objectKey,
+    expiresAt: env.state.job.expires_at,
+    status: "clean",
+    scannerName: "ClamAV",
+    scannerVersion: "1.4.0",
+    signatureDatabaseVersion: "test-signatures",
+    sha256,
+    bytesScanned: 8,
+    scanComplete: true,
+    limitsExceeded: false,
+    ...overrides
+  };
+}
+
+function signedRequest(body, signingSecret = secret, signatureOverride = null) {
+  const raw = typeof body === "string" ? body : JSON.stringify(body);
+  const signature = signatureOverride ??
+    "sha256=" + createHmac("sha256", signingSecret).update(raw).digest("hex");
+  return new Request("https://marketplace.test/api/internal/media-scan-callback", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-media-scan-signature": signature
+    },
+    body: raw
+  });
+}
+
+test("callback requires a configured HMAC secret and a valid signature", async () => {
+  const env = makeEnv();
+  const missingSecret = { ...env };
+  delete missingSecret.MEDIA_SCAN_CALLBACK_SECRET;
+  assert.equal((await onRequestPost({ request: signedRequest(payload({}, env)), env: missingSecret })).status, 503);
+  const invalid = await onRequestPost({
+    request: signedRequest(payload({}, env), secret, "sha256=" + "0".repeat(64)),
+    env
+  });
+  assert.equal(invalid.status, 401);
+  assert.equal(env.state.updateCalls, 0);
+});
+
+test("valid complete callback consumes one job and records only bound values", async () => {
+  const env = makeEnv();
+  const response = await onRequestPost({ request: signedRequest(payload({}, env)), env });
+  assert.equal(response.status, 200, await response.clone().text());
+  const result = await response.json();
+  assert.equal(result.status, "clean");
+  assert.equal(result.mediaId, mediaId);
+  assert.equal(env.state.updateCalls, 1);
+  assert.deepEqual(env.state.updateArgs.slice(0, 6), [
+    "clean", "ClamAV", "1.4.0", "test-signatures", sha256, 8
+  ]);
+  assert.equal(env.state.updateArgs[8], "scan-job-1");
+  assert.equal(env.state.updateArgs[9], digest(nonce));
+  assert.equal(env.state.updateArgs[10], digest(leaseToken));
+});
+
+test("callback rejects expired, consumed, mismatched nonce and mismatched lease jobs", async () => {
+  const expired = makeEnv({ expired: true });
+  assert.equal((await onRequestPost({
+    request: signedRequest(payload({}, expired)), env: expired
+  })).status, 409);
+
+  const consumed = makeEnv({ consumed: true });
+  assert.equal((await onRequestPost({
+    request: signedRequest(payload({}, consumed)), env: consumed
+  })).status, 409);
+
+  const wrongNonce = makeEnv();
+  const nonceBody = payload({ nonce: "not-the-job-nonce" }, wrongNonce);
+  assert.equal((await onRequestPost({
+    request: signedRequest(nonceBody), env: wrongNonce
+  })).status, 409);
+
+  const wrongLease = makeEnv();
+  const leaseBody = payload({ leaseToken: "not-the-job-lease" }, wrongLease);
+  assert.equal((await onRequestPost({
+    request: signedRequest(leaseBody), env: wrongLease
+  })).status, 409);
+});
+
+test("callback rejects incomplete, oversized or mismatched scan attestations", async () => {
+  for (const overrides of [
+    { bytesScanned: 7 },
+    { scanComplete: false },
+    { limitsExceeded: true },
+    { sha256: "invalid" },
+    { status: "unknown" }
+  ]) {
+    const env = makeEnv();
+    const response = await onRequestPost({
+      request: signedRequest(payload(overrides, env)), env
+    });
+    assert.equal(response.status, 422);
+    assert.equal(env.state.updateCalls, 0);
+  }
+
+  const env = makeEnv();
+  const tooLarge = "x".repeat(9000);
+  const response = await onRequestPost({ request: signedRequest(tooLarge), env });
+  assert.equal(response.status, 413);
+  assert.equal(env.state.updateCalls, 0);
+});
+
+test("callback returns conflict when the conditional one-time update loses a race", async () => {
+  const env = makeEnv({ updateChanges: 0 });
+  const response = await onRequestPost({
+    request: signedRequest(payload({}, env)), env
+  });
+  assert.equal(response.status, 409);
+});
