@@ -169,6 +169,13 @@ inspection_after_callback = db.execute(
     "FROM media_inspections WHERE id='inspection-2'"
 ).fetchone()
 assert tuple(inspection_after_callback) == ("clean", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 8, 1, 0), tuple(inspection_after_callback)
+audit_after_callback = db.execute(
+    "SELECT action, resource_type, resource_id, metadata_json FROM audit_log "
+    "WHERE resource_type='media_asset' AND resource_id='media-2' "
+    "AND action='media_content_inspected_clean'"
+).fetchone()
+assert audit_after_callback is not None, "async scan callback did not create an audit event"
+assert audit_after_callback["resource_id"] == "media-2"
 expect_media_integrity_error(
     "UPDATE media_scan_jobs SET callback_received_at='2026-12-07T00:31:00.000Z' WHERE id='scan-job-1'",
     "a second callback was accepted for an already consumed scan job",
