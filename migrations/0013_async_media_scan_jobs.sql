@@ -59,6 +59,7 @@ BEGIN
       AND i.id = NEW.inspection_id
       AND m.private_object_key = NEW.object_key
       AND m.byte_size = NEW.object_size
+      AND m.review_status = 'pending'
       AND i.status IN ('pending','error')
   ) THEN RAISE(ABORT, 'scan job binding does not match pending private media') END;
 END;
