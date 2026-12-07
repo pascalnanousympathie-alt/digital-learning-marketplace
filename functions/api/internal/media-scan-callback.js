@@ -38,7 +38,7 @@ function constantTimeEqual(left, right) {
 
 async function readBoundedBody(request) {
   const declared = request.headers.get("content-length");
-  if (declared && /^\\d+$/.test(declared) && Number(declared) > MAX_CALLBACK_BYTES) {
+  if (declared && /^\d+$/.test(declared) && Number(declared) > MAX_CALLBACK_BYTES) {
     try { await request.body?.cancel(); } catch { /* Reject oversized input. */ }
     throw new Error("callback_too_large");
   }
