@@ -100,7 +100,7 @@ export async function onRequestPost({ request, env, params }) {
   };
   const expectedExtension = extensionByMime[media.mime_type];
   const validObjectKey = typeof media.private_object_key === "string" &&
-    /^products\\/[0-9a-f-]{36}\\/[0-9a-f-]{36}\\.(?:pdf|mp4|webm)$/i.test(media.private_object_key) &&
+    /^products\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:pdf|mp4|webm)$/i.test(media.private_object_key) &&
     media.private_object_key.toLowerCase().endsWith("." + expectedExtension);
   if (!Number.isSafeInteger(objectSize) || objectSize <= 0 || objectSize > MAX_SCAN_BYTES ||
       !ALLOWED_MIME_TYPES.has(media.mime_type) || !validObjectKey) {
