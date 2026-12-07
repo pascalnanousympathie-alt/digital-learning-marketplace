@@ -164,6 +164,11 @@ db.execute(
        callback_received_at='2026-12-07T00:30:00.000Z'
        WHERE id='scan-job-1'"""
 )
+inspection_after_callback = db.execute(
+    "SELECT status, sha256, bytes_scanned, scan_complete, limits_exceeded "
+    "FROM media_inspections WHERE id='inspection-2'"
+).fetchone()
+assert tuple(inspection_after_callback) == ("clean", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 8, 1, 0), tuple(inspection_after_callback)
 expect_media_integrity_error(
     "UPDATE media_scan_jobs SET callback_received_at='2026-12-07T00:31:00.000Z' WHERE id='scan-job-1'",
     "a second callback was accepted for an already consumed scan job",
