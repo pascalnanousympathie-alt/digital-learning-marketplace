@@ -873,3 +873,46 @@ No private media was transmitted to an external scanner. No database rows, objec
 - ClamAV runner self-test run #13 (ID `47894141575`), job `146892028775`: SUCCESS. ClamAV installed, official signature database updated, and the isolated EICAR test was detected as `Eicar-Test-Signature FOUND`; the temporary test file was removed by the job trap. The freshclam log includes a non-fatal `NotifyClamd` missing-configuration warning; the signature update and detection steps completed successfully.
 - This refresh verifies runner capability only. It does not implement the asynchronous GitHub App dispatch/callback, configure `MEDIA_SCANNER`, transfer B2 media, verify B2 credentials, enable OAuth, prove a buyer purchase, or deploy Preview/Production. PR #37 remains a test/design checkpoint and must not be represented as a working antivirus integration.
 - The separate main-branch PROJECT_STATUS snapshot is still behind the current main ref and should be reconciled in a documentation-only main update after review; this PR branch update deliberately does not modify main.
+
+
+
+## 2026-12-07 — authoritative Preview, OAuth, scanner and media-integrity refresh
+
+This section supersedes contradictory earlier status bullets in this file. The uploaded local status snapshot dated 2026-12-02 is older than the current GitHub refs and is not the source of truth.
+
+### Git and CI
+- Current `main` ref: `3dba2b9d137fa176200b96386d9702408f7da067` (verified via GitHub branch API).
+- PR #37 branch `feat/github-actions-clamav-selftest-20261207`: `7d6528237ffabd26df70bf31dc5ee93d71b6043e`; PR OPEN / Draft / unmerged, GitHub reports mergeable. No merge or rebase performed.
+- PR-head Linux CI run #654 (`47904676919`), job `146926095723`: SUCCESS; log confirms 158 tests passed, migrations/invariants, browser JS syntax and build passed.
+- Main push CI run #612 (`47829728433`): SUCCESS.
+- ClamAV self-test run #15 (`47895684334`), job `146897482302`: SUCCESS; official signatures updated and isolated EICAR test detected. This is runner capability only, not an integration or a scan of user media.
+- ClamAV run #16 (`47900618909`): startup_failure with zero jobs/steps; no job log exists. Do not infer code failure or retry without new runner diagnostics.
+
+### Cloudflare Pages Preview — latest live API configuration
+- Pages project: `academie-numerique-preview`; latest deployment `425f77b7-8208-4195-9cce-311c434dd266`, URL `https://425f77b7.academie-numerique-preview.pages.dev`, all stages SUCCESS.
+- Deployment commit: PR #37 head `7d6528237ffabd26df70bf31dc5ee93d71b6043e`.
+- Preview D1 binding `DB` points to `digital-learning-marketplace-preview` (`8ff2703d-da67-41ff-8b3d-a933c74fe809`).
+- Preview configuration contains the existing public `GOOGLE_CLIENT_ID`, B2 bucket/endpoint settings, encrypted secret entries named `B2_KEY_ID` and `B2_APPLICATION_KEY` (values redacted by API; never read), and `BSC_CHECKOUT_ENABLED=false`.
+- User confirms the existing Google OAuth Web client is Audience External, Published / In production, and the Preview Authorized JavaScript origin is already configured. Do not ask for those settings again and do not create a duplicate OAuth client.
+- The remaining OAuth verification is a real GIS sign-in and authenticated `/api/me` response. A missing-token 401 is expected and is not proof of successful sign-in.
+- The retrieved Pages Preview configuration contains no `MEDIA_SCANNER` service binding. The app inspection endpoint therefore fails closed and cannot scan media.
+- Production deployments remain disabled (`production_deployments_enabled=false`); Production env vars are null. Do not enable Production.
+
+### Media upload and scan code audit
+Reviewed `functions/api/products/[id]/media.js`, `functions/api/admin/media/[id]/inspect.js`, `functions/api/admin/moderation.js`, `functions/_shared/b2-storage.js`, migrations 0001, 0003, 0010, 0012, and their tests on current main.
+- Multipart completion stores `media_assets.byte_size` from the declared upload `total_size`; it does not persist a server-verified whole-object SHA-256.
+- The inspection endpoint streams the private B2 object body to `MEDIA_SCANNER` and requires `bytesScanned === media_assets.byte_size`, `scanComplete === true`, `limitsExceeded === false`, scanner identity/version/signature metadata and a syntactically valid 64-hex SHA-256.
+- The endpoint does not have an independently stored expected whole-object digest to compare with the returned digest. The current inspection test fixture returns a fixed `"a".repeat(64)` for an eight-byte PDF; it validates response shape, not digest provenance.
+- This is an integrity-verification gap, not proof that a malicious scanner has been used. Before claiming trusted attestation, the scanner must compute SHA-256 incrementally from the exact stream it scans; async callbacks must additionally be authenticated and bound to a nonce, lease, media ID/object key, expiry and byte count, with replay rejection.
+- Current upload envelope remains up to 10,000 parts with a maximum 64 MiB part size (625 GiB theoretical), while the tested ClamAV capability is bounded at 2 GiB per file. Any object exceeding the scanner's complete-scan limit must remain private/pending and must not be approved.
+- The GitHub-hosted ClamAV self-test workflow is ephemeral and does not fetch B2 objects, create a persistent scanner service, dispatch an async scan, or callback into D1. No GitHub App, dedicated B2 read-only key, HMAC secret, D1 job/nonce schema or callback endpoint has been configured.
+
+### Remaining blockers and safety posture
+1. Real GIS sign-in + authenticated `/api/me` remains unverified; no repeated Google Console setup is requested.
+2. Trusted scanner integration and exact-object digest provenance remain unimplemented.
+3. Complete scanning coverage for the accepted upload size envelope is not solved; do not claim coverage above the scanner's hard limit.
+4. Authenticated B2 multipart upload → private GET/checksum → moderation → paid-buyer download E2E remains unverified. Secret values remain unread.
+5. Browser connector timed out during the latest attempt; local Termux branch/status/HEAD is not verified in this continuation.
+6. Keep all media private/pending until a complete trusted scan and manual moderation. Keep Production, live payments, wallet transfers, withdrawals, payouts and seller billing disabled.
+
+No application code, schema, Preview binding, secret value, private B2 object or Production resource was changed in this documentation refresh. No media was transferred or scanned and no payment or wallet transaction was executed.
