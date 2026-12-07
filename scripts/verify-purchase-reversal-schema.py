@@ -169,7 +169,7 @@ expect_media_integrity_error(
     "a second callback was accepted for an already consumed scan job",
 )
 expect_media_integrity_error(
-    "UPDATE media_scan_jobs SET sha256='""" + "f" * 64 + """' WHERE id='scan-job-1'",
+    """UPDATE media_scan_jobs SET sha256='""" + "f" * 64 + """' WHERE id='scan-job-1'""",
     "a completed scan job's attestation was mutable",
 )
 print("PASS nonce-bound async media scan job constraints")
