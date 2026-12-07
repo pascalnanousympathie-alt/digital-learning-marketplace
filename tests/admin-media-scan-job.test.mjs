@@ -1,0 +1,167 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { onRequestPost } from "../functions/api/admin/media/[id]/scan-job.js";
+
+const clientId = "marketplace-test.apps.googleusercontent.com";
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: "jwk" }), kid: "scan-job-test-key", use: "sig", alg: "RS256" };
+const originalFetch = globalThis.fetch;
+const mediaId = "22222222-2222-4222-8222-222222222222";
+const objectKey = "products/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.pdf";
+
+function token() {
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const header = encode({ alg: "RS256", typ: "JWT", kid: "scan-job-test-key" });
+  const claims = encode({
+    iss: "https://accounts.google.com", aud: clientId, sub: "admin-subject",
+    email: "admin@example.test", email_verified: true,
+    iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600
+  });
+  const input = header + "." + claims;
+  return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
+}
+
+function makeEnv({
+  role = "admin", recentJobs = 0, reviewStatus = "pending",
+  inspectionStatus = "pending", byteSize = 8, mimeType = "application/pdf",
+  dispatchStatus = 202, dispatchThrows = false, missingDispatch = false
+} = {}) {
+  const state = {
+    batchCalls: 0, runCalls: 0, dispatchCalls: 0, dispatchPayload: null,
+    failed: false, audit: []
+  };
+  const DB = {
+    prepare(sql) {
+      let args = [];
+      return {
+        sql,
+        bind(...values) { args = values; this.args = values; return this; },
+        async first() {
+          if (sql.includes("SELECT id, display_name AS displayName")) {
+            return { id: "admin-1", displayName: "Admin", role, kycStatus: "not_started" };
+          }
+          if (sql.includes("FROM media_assets m") && sql.includes("JOIN media_inspections")) {
+            return {
+              id: mediaId, product_id: "11111111-1111-4111-8111-111111111111",
+              private_object_key: objectKey, mime_type: mimeType, byte_size: byteSize,
+              review_status: reviewStatus, inspection_id: "inspection-1",
+              inspection_status: inspectionStatus, inspection_attempts: 0, lease_until: null
+            };
+          }
+          if (sql.includes("SELECT COUNT(*) AS total")) return { total: recentJobs };
+          return null;
+        },
+        async run() {
+          state.runCalls++;
+          if (sql.includes("SET status = 'running'")) return { meta: { changes: 1 } };
+          return { meta: { changes: 1 } };
+        }
+      };
+    },
+    async batch(statements) {
+      state.batchCalls++;
+      if (statements.length === 3) {
+        state.audit.push("media_scan_job_requested");
+        return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }];
+      }
+      state.failed = true;
+      return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
+    }
+  };
+  const MEDIA_SCAN_DISPATCH = {
+    async fetch(request) {
+      state.dispatchCalls++;
+      assert.equal(request.url, "https://media-scan-dispatch.internal/jobs");
+      assert.equal(request.method, "POST");
+      const payload = await request.json();
+      state.dispatchPayload = payload;
+      assert.equal(payload.mediaId, mediaId);
+      assert.equal(payload.objectKey, objectKey);
+      assert.equal(payload.objectSize, byteSize);
+      assert.equal(payload.callbackPath, "/api/internal/media-scan-callback");
+      assert.equal("callbackUrl" in payload, false);
+      assert.equal(typeof payload.nonce, "string");
+      assert.equal(typeof payload.leaseToken, "string");
+      return new Response("accepted", { status: dispatchStatus });
+    }
+  };
+  const env = { DB, GOOGLE_CLIENT_ID: clientId, MEDIA_SCAN_DISPATCH, state };
+  if (missingDispatch) delete env.MEDIA_SCAN_DISPATCH;
+  if (dispatchThrows) env.MEDIA_SCAN_DISPATCH.fetch = async () => { throw new Error("unavailable"); };
+  return env;
+}
+
+async function withKeys(fn) {
+  globalThis.fetch = async url => {
+    assert.equal(url, "https://www.googleapis.com/oauth2/v3/certs");
+    return new Response(JSON.stringify({ keys: [jwk] }), {
+      headers: { "cache-control": "public, max-age=300" }
+    });
+  };
+  try { return await fn(); } finally { globalThis.fetch = originalFetch; }
+}
+
+function request() {
+  return new Request("https://marketplace.test/api/admin/media/" + mediaId + "/scan-job", {
+    method: "POST",
+    headers: { authorization: "Bearer " + token() }
+  });
+}
+
+test("scan-job creation is admin-only and fails closed without a dispatch binding", async () => withKeys(async () => {
+  const member = makeEnv({ role: "member" });
+  assert.equal((await onRequestPost({ request: request(), env: member, params: { id: mediaId } })).status, 403);
+  const missing = makeEnv({ missingDispatch: true });
+  assert.equal((await onRequestPost({ request: request(), env: missing, params: { id: mediaId } })).status, 503);
+  assert.equal(missing.state.batchCalls, 0);
+  assert.equal(missing.state.dispatchCalls, 0);
+}));
+
+test("admin creates a nonce-bound job and dispatches only to the internal service", async () => withKeys(async () => {
+  const env = makeEnv();
+  const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+  assert.equal(response.status, 202, await response.clone().text());
+  const result = await response.json();
+  assert.equal(result.status, "accepted");
+  assert.match(result.jobId, /^[0-9a-f-]{36}$/i);
+  assert.equal(env.state.batchCalls, 1);
+  assert.equal(env.state.dispatchCalls, 1);
+  assert.deepEqual(env.state.audit, ["media_scan_job_requested"]);
+  assert.equal(env.state.dispatchPayload.jobId, result.jobId);
+  assert.equal(env.state.dispatchPayload.nonce.length, 64);
+  assert.equal(env.state.dispatchPayload.leaseToken.length, 64);
+}));
+
+test("scan-job request enforces media state, MIME type, size and admin rate limit", async () => withKeys(async () => {
+  for (const options of [
+    { reviewStatus: "approved" },
+    { inspectionStatus: "clean" },
+    { mimeType: "application/octet-stream" },
+    { byteSize: 0 },
+    { byteSize: 2 * 1024 * 1024 * 1024 + 1 },
+    { recentJobs: 10 }
+  ]) {
+    const env = makeEnv(options);
+    const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+    assert.ok([404, 409, 422, 429].includes(response.status), String(response.status));
+    assert.equal(env.state.batchCalls, 0);
+    assert.equal(env.state.dispatchCalls, 0);
+  }
+}));
+
+test("failed dispatch marks the durable job failed and the inspection retryable", async () => withKeys(async () => {
+  const env = makeEnv({ dispatchThrows: true });
+  const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+  assert.equal(response.status, 503);
+  assert.equal(env.state.dispatchCalls, 1);
+  assert.equal(env.state.batchCalls, 2);
+  assert.equal(env.state.failed, true);
+}));
+
+test("non-admin media scan requests never dispatch", async () => withKeys(async () => {
+  const env = makeEnv({ role: "moderator" });
+  const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+  assert.equal(response.status, 403);
+  assert.equal(env.state.dispatchCalls, 0);
+}));
