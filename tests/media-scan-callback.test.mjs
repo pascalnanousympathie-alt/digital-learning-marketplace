@@ -74,7 +74,7 @@ function payload(overrides = {}, env = makeEnv()) {
   };
 }
 
-function signedRequest(body, signingSecret = secret, signatureOverride = null) {
+function signedRequest(body, signingSecret = secret, signatureOverride = null, extraHeaders = {}) {
   const raw = typeof body === "string" ? body : JSON.stringify(body);
   const signature = signatureOverride ??
     "sha256=" + createHmac("sha256", signingSecret).update(raw).digest("hex");
@@ -82,7 +82,8 @@ function signedRequest(body, signingSecret = secret, signatureOverride = null) {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-media-scan-signature": signature
+      "x-media-scan-signature": signature,
+      ...extraHeaders
     },
     body: raw
   });
@@ -162,6 +163,26 @@ test("callback rejects incomplete, oversized or mismatched scan attestations", a
   const response = await onRequestPost({ request: signedRequest(tooLarge), env });
   assert.equal(response.status, 413);
   assert.equal(env.state.updateCalls, 0);
+});
+
+test("callback enforces a numeric declared content-length before reading the body", async () => {
+  const acceptedEnv = makeEnv();
+  const acceptedBody = JSON.stringify(payload({}, acceptedEnv));
+  const acceptedLength = new TextEncoder().encode(acceptedBody).byteLength;
+  const accepted = await onRequestPost({
+    request: signedRequest(acceptedBody, secret, null, { "content-length": String(acceptedLength) }),
+    env: acceptedEnv
+  });
+  assert.equal(accepted.status, 200, await accepted.clone().text());
+
+  const rejectedEnv = makeEnv();
+  const oversizedBody = JSON.stringify(payload({}, rejectedEnv));
+  const rejected = await onRequestPost({
+    request: signedRequest(oversizedBody, secret, null, { "content-length": "8193" }),
+    env: rejectedEnv
+  });
+  assert.equal(rejected.status, 413);
+  assert.equal(rejectedEnv.state.updateCalls, 0);
 });
 
 test("callback returns conflict when the conditional one-time update loses a race", async () => {
