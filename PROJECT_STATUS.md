@@ -850,3 +850,16 @@ No private media was transmitted to an external scanner. No database rows, objec
 - This `preview` branch is a snapshot of `main` at the commit above; after future application changes, fast-forward it from `main` and verify the Preview deployment before relying on the stable alias.
 - Main at checkpoint: `f9b0d0e504d839eb373e4204aa0830374e4111c3`; CI #506 SUCCESS, 157/157. Production remains disabled.
 - Remaining blockers are unchanged: no trusted private antivirus service, no dedicated OAuth Web client yet, no genuine paid Preview purchase, and unapproved seller storage billing. Keep payments, payouts and Production disabled.
+
+
+## 2026-12-07 — GitHub-hosted ClamAV capability checkpoint (PR #37)
+
+- Dedicated branch: `feat/github-actions-clamav-selftest-20261207`; PR #37 remains OPEN/Draft and is not merged.
+- Branch head at the capability checkpoint: `ceeb2af70d9c62d248b145a1462fa77c5343e05f`; comparison against base `3dba2b9d137fa176200b96386d9702408f7da067` reports 7 commits ahead, 0 behind. This is a GitHub ref comparison, not a local Termux worktree status.
+- ClamAV self-test run #9, ID `47890388113`, job `146878809218`: SUCCESS. Official signature database updated and the isolated EICAR test was detected as `Eicar-Test-Signature FOUND`; the temporary file was cleaned. The freshclam log contains a non-fatal `NotifyClamd` configuration warning; the workflow job and detection step succeeded.
+- Linux CI run #646, ID `47890388217`, job `146878807050`: SUCCESS. Test suite, SQLite/financial reversal invariants, browser JavaScript syntax and build all succeeded; build log reports `Build OK: public/ copied to dist/`.
+- Rechecked base main CI run #636, ID `47888043948`, job `146870389386`: SUCCESS with all test, migration/invariant, syntax and build steps successful.
+- PR #37 adds only a GitHub runner capability self-test and design documentation. It does not implement the async dispatch/callback integration or configure `MEDIA_SCANNER`.
+- No user media or B2 object was transferred to GitHub. No GitHub App, dedicated B2 read-only key or HMAC secret was created. No D1 Preview or Production configuration was changed by this checkpoint. No deployment, merge, payment, wallet movement or payout was triggered.
+- Consolidated follow-up work: Issue #38, `Preview readiness batch: OAuth, ClamAV, B2 lifecycle and authenticated E2E`.
+- Current hard blockers remain: dedicated marketplace Google Web OAuth Client ID absent; scanner integration credentials and async endpoints absent; authenticated B2 lifecycle and buyer-positive E2E not yet demonstrated. Keep all media private/pending and all Production/payment/payout controls disabled.
