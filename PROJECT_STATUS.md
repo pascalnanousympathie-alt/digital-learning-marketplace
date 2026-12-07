@@ -959,3 +959,14 @@ No application code, schema, Preview binding, secret value, private B2 object or
 - Tightened the dispatch endpoint to accept only the exact private object-key shape `products/{uuid}/{uuid}.{pdf|mp4|webm}`, with the extension required to match the MIME type. Added regression cases for traversal-like keys and MIME/extension mismatch.
 - Corrected a regex-literal escaping issue found by CI; the final code commit `32e974d0dcdc07d87585a92378af22b751b73989` passed Linux CI run #714 (ID `47912611108`): **169/169 tests**, migration 0013 invariants, browser syntax and build all passed.
 - Cloudflare Preview deployment for that code commit was building at the time of this note. No runtime smoke test was available through the connected browser/web path.
+
+## 2026-12-07 — scan dispatch and content-length hardening (PR #37)
+
+- Latest verified PR branch head before this documentation update: `ed32ca30cadd70c34d07d1bf018ebc9c3f8bfeb7`; PR #37 remains OPEN / Draft / unmerged, 44 commits ahead and 0 behind `main` at `3dba2b9d137fa176200b96386d9702408f7da067`.
+- The admin-only scan-job dispatch endpoint and signed callback are implemented on this PR branch, together with migration `0013_async_media_scan_jobs.sql`. The dispatch endpoint requires the internal `MEDIA_SCAN_DISPATCH` service binding and fails closed if it is absent.
+- Security review found both numeric `Content-Length` checks used an over-escaped digit regex. Corrected the scan-job empty-body check and callback early-size check; streaming callback size enforcement remains in place.
+- Added regression tests for explicit zero/non-zero dispatch body lengths and callback declared lengths (valid numeric length and >8 KiB rejection).
+- PR CI run #722 (ID `47913651903`), job `146957533946`: **SUCCESS**; **171 tests passed / 0 failed**, migrations 0001–0013 and financial invariants passed, browser JS syntax passed, build reported `Build OK`.
+- Reopened the four changed code/test files from the exact PR head and confirmed the corrected regex and new tests are present.
+- This is code-level verification only. No trusted scanner service, `MEDIA_SCAN_DISPATCH` Preview binding, `MEDIA_SCAN_CALLBACK_SECRET`, dedicated B2 read-only credential or GitHub App is configured. Migration 0013 has not been applied to remote D1; no private B2 object was read or scanned. All media remains private/pending/rejected.
+- Next: implement the trusted scanner adapter behind the internal service binding, with a narrowly scoped B2 read-only object fetch, full-stream SHA-256 + ClamAV scan, and authenticated callback. Before activation, define and test a retrieval/dispatch protocol that does not expose nonce/lease values in browser responses, GitHub logs, or public workflow inputs. Keep the PR Draft and Production disabled.
