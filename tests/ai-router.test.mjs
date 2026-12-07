@@ -186,10 +186,13 @@ test("router fails closed if persistent quota reservation cannot be recorded", a
   throw new Error("provider must not be called");
 }, async () => {
   const env = makeEnv();
-  env.DB.prepare = () => ({
+  env.DB.prepare = sql => ({
     bind() { return this; },
     async first() { return { id: "user-1", displayName: "Admin", role: "admin" }; },
-    async run() { throw new Error("D1 unavailable"); }
+    async run() {
+      if (sql.includes("INSERT INTO audit_log")) throw new Error("D1 unavailable");
+      return { meta: { changes: 1 } };
+    }
   });
   const response = await onRequestPost({ request: makeRequest(validBody), env });
   assert.equal(response.status, 503);
