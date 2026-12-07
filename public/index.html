@@ -75,6 +75,30 @@
     <div class="page-intro"><p class="eyebrow">ESPACE ÉQUIPE</p><h1>Modération des contenus</h1><p>Les propositions privées sont contrôlées avant toute publication publique.</p></div>
     <div class="notice"><span>ⓘ</span><p>Accès réservé aux comptes moderator/admin. Les décisions sont vérifiées et enregistrées par le serveur. Les fichiers restent privés pendant leur examen.</p></div>
     <div id="moderation-scanner-warning" class="notice" role="status" aria-live="polite" hidden><span>ⓘ</span><p id="moderation-scanner-warning-text"></p></div>
+    <section id="ai-router-panel" class="panel ai-router-panel" hidden aria-labelledby="ai-router-title">
+      <div class="panel-head"><div><p class="eyebrow">OUTIL ADMINISTRATEUR</p><h2 id="ai-router-title">Assistant IA de développement</h2></div><span class="demo-pill">FREE TIER · BÊTA</span></div>
+      <p class="ai-router-intro">Utilisez cet assistant pour analyser une question technique ou obtenir une revue de code non confidentiel. Il ne peut ni modifier le dépôt, ni exécuter des commandes, ni déployer l'application.</p>
+      <form id="ai-router-form" class="ai-router-form">
+        <label for="ai-router-task">Type de tâche
+          <select id="ai-router-task" name="task">
+            <option value="coding">Coding et debugging</option>
+            <option value="reasoning">Architecture et raisonnement</option>
+            <option value="quick">Analyse rapide</option>
+            <option value="review">Revue indépendante (Gemini peut être utilisé)</option>
+          </select>
+        </label>
+        <label for="ai-router-prompt">Votre demande
+          <textarea id="ai-router-prompt" name="prompt" rows="5" maxlength="12000" required placeholder="Décrivez le problème ou collez un extrait de code non confidentiel…"></textarea>
+        </label>
+        <div class="ai-router-privacy">Ne transmettez jamais de mot de passe, OTP, clé API, secret, clé privée, seed phrase, fichier .env, donnée personnelle ou code confidentiel. Gemini Free reste désactivé sans opt-in explicite.</div>
+        <button id="ai-router-submit" class="btn btn-primary" type="submit">Envoyer à l'assistant IA <span>→</span></button>
+        <p id="ai-router-status" class="form-message" role="status" aria-live="polite"></p>
+      </form>
+      <section id="ai-router-result" class="ai-router-result" hidden aria-live="polite">
+        <div class="ai-router-result-meta" id="ai-router-result-meta"></div>
+        <pre id="ai-router-result-text"></pre>
+      </section>
+    </section>
     <div id="moderation-list" class="moderation-list"></div>
   </section>
 </main>
