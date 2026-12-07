@@ -916,3 +916,14 @@ Reviewed `functions/api/products/[id]/media.js`, `functions/api/admin/media/[id]
 6. Keep all media private/pending until a complete trusted scan and manual moderation. Keep Production, live payments, wallet transfers, withdrawals, payouts and seller billing disabled.
 
 No application code, schema, Preview binding, secret value, private B2 object or Production resource was changed in this documentation refresh. No media was transferred or scanned and no payment or wallet transaction was executed.
+
+
+## 2026-12-07 — asynchronous media scan job schema (PR #37, not deployed)
+
+- Added migration `0013_async_media_scan_jobs.sql` on the PR branch. It creates immutable scan-job bindings to the exact D1 media row, inspection row, private object key and stored byte size; stores only SHA-256 digests of the one-time nonce and lease token; enforces nonce uniqueness, one active job per inspection, expiry metadata, single-use callback state and immutable terminal records.
+- A job cannot be inserted unless its object key and size match the private media metadata and its inspection is pending/error. A completed job requires a clean/infected result, scanner identity/version/signature version, a valid digest, exact full-object byte count, explicit `scan_complete=1`, `limits_exceeded=0`, and a callback timestamp.
+- Extended `scripts/verify-purchase-reversal-schema.py` with SQLite regression checks for wrong object binding, wrong size, one-time callback consumption and terminal attestation immutability.
+- PR-head CI run #666 (run ID `47907670421`), commit `a7f4552aeaca25cb60480e9a6043dbcf08850a71`: **SUCCESS**. Logs confirm **158 passed / 0 failed**, migration `0013` applied in ephemeral SQLite, nonce-bound job invariants passed, foreign-key check passed, JavaScript syntax passed and build reported `Build OK`.
+- The first CI attempt exposed a Python verifier string-literal syntax error; the exact line was corrected and the subsequent PR CI run passed. No failure was hidden or waived.
+- Migration `0013` has **not** been applied to D1 Preview or Production. No scanner dispatch, HMAC callback endpoint, scanner service, secret, B2 read, media scan or moderation approval was created. Existing media remains private/pending/rejected.
+- Next implementation: HMAC-SHA256 callback verification over a canonical, job-bound payload (job ID, nonce, media ID, object key, expiry, byte count, result digest), constant-time signature comparison, nonce/lease/expiry checks and atomic one-time D1 consumption. Then implement a server-side job creation/dispatch path. Do not accept callbacks until the scanner can independently fetch and hash the exact private B2 object.
