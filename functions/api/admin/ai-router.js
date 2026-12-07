@@ -129,7 +129,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   return json({
-    error: "Tsy nisy mpamaly AI afaka namita ny fangatahana. Tsy nisy provider afaka namaly.",
+    error: "Aucun fournisseur IA disponible n'a pu traiter la demande.",
     attemptedProviders: attempted
   }, 503);
 }
