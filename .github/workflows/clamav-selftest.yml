@@ -1,6 +1,9 @@
 name: ClamAV runner self-test
 
 on:
+  push:
+    branches:
+      - "feat/github-actions-clamav-selftest-20261207"
   workflow_dispatch:
   pull_request:
     paths:
