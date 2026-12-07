@@ -67,3 +67,9 @@ Send a valid Google ID token in the `Authorization: Bearer ...` header. Never pl
 - Benchmark the same 5–10 non-confidential development tasks across providers; compare latency, code quality and test outcomes.
 - Do not treat model output as proof. Review diffs and run the repository's tests/build before accepting code changes.
 - No Preview binding, provider credential, Production setting, payment, wallet or deployment was changed by the code PR.
+
+## Admin interface
+
+The moderation view includes a small assistant panel visible only when the current server-authenticated user has role `admin`. It sends one manually entered prompt to the route and renders the response as text (not HTML). The UI blocks several recognizable private-key/API-token formats before submission and warns against sending secrets or confidential data. This client-side check is only a convenience; it is not a substitute for secret hygiene. The endpoint remains the authoritative authentication/RBAC boundary.
+
+The panel does not upload files, attach repository content, persist chat history, or offer tools/actions. Model output is advisory and must be reviewed before any code change.
