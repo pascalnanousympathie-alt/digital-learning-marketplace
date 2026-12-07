@@ -138,6 +138,23 @@ test("Groq coding route uses the allowlisted Qwen model and never audits prompt 
   assert.equal(JSON.stringify(env.state.audit).includes(validBody.messages[0].content), false);
 }));
 
+test("router rejects recognizable API keys and private-key blocks before provider dispatch", async () => withFetch(async () => {
+  throw new Error("provider must not be called");
+}, async () => {
+  const env = makeEnv();
+  const apiKey = await onRequestPost({
+    request: makeRequest({ task: "coding", messages: [{ role: "user", content: "Use this key sk-123456789012345678901234567890" }] }),
+    env
+  });
+  const privateKey = await onRequestPost({
+    request: makeRequest({ task: "coding", messages: [{ role: "user", content: "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----" }] }),
+    env
+  });
+  assert.equal(apiKey.status, 400);
+  assert.equal(privateKey.status, 400);
+  assert.equal(env.state.audit.length, 0);
+}));
+
 test("Gemini is skipped unless its Free-tier data-use gate is explicitly enabled", async () => withFetch(async () => {
   throw new Error("no provider should be enabled");
 }, async () => {
