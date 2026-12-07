@@ -65,7 +65,7 @@ export async function onRequestPost({ request, env, params }) {
     return json({ error: "Service de scan asynchrone non configuré; le média reste privé." }, 503);
   }
   if (request.headers.get("content-length") &&
-      (!/^\\d+$/.test(request.headers.get("content-length")) ||
+      (!/^\d+$/.test(request.headers.get("content-length")) ||
        Number(request.headers.get("content-length")) > 0)) {
     return json({ error: "Cette opération n'accepte aucun corps de requête." }, 400);
   }
