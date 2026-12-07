@@ -6,8 +6,8 @@ Statut : **conception validée techniquement, intégration non activée**
 ## 1. État vérifié
 
 - Le workflow `.github/workflows/clamav-selftest.yml` installe ClamAV sur un runner GitHub-hosted, met à jour la base officielle et détecte le fichier EICAR de test.
-- Le run ClamAV #5 (`47888376498`) est SUCCESS; le run Linux CI #642 (`47888376482`) est SUCCESS.
-- Le test EICAR a été détecté comme `Eicar-Test-Signature FOUND`; aucun média utilisateur, objet B2, secret ou artefact n'a été transmis.
+- Le run ClamAV #9 (`47890388113`) est SUCCESS; le run Linux CI #646 (`47890388217`) est SUCCESS. Le CI de base main #636 (`47888043948`) est également SUCCESS.
+- Le test EICAR a été détecté comme `Eicar-Test-Signature FOUND`; le fichier temporaire a été nettoyé. Aucun média utilisateur, objet B2, secret ou artefact n'a été transmis. Le log freshclam contient un avertissement non bloquant `NotifyClamd` lié à l'absence de configuration clamd; l'étape de mise à jour et le job complet ont réussi.
 - L'API actuelle `POST /api/admin/media/:id/inspect` est synchrone et dépend de `env.MEDIA_SCANNER.fetch`, un Service Binding Cloudflare. Elle réserve un lease D1, lit l'objet B2 privé et valide une attestation complète.
 - Le binding `MEDIA_SCANNER` n'est pas configuré. Le endpoint échoue fermé avant de lire l'objet si le binding est absent.
 - Le runner GitHub est éphémère : il ne peut pas être utilisé comme Service Binding Cloudflare et ne fournit pas un endpoint permanent.
@@ -29,7 +29,7 @@ Ne pas faire passer GitHub Actions pour un scanner interne permanent. Si cette o
 
 ## 4. Contrôles obligatoires avant implémentation
 
-- **Confidentialité / transfert tiers :** les GitHub-hosted runners sont opérés par GitHub. Télécharger un objet B2 privé dans ce runner transfère le contenu hors de l'environnement B2/Cloudflare. Aucun transfert réel n'est autorisé par ce self-test. Une autorisation explicite sur ce transfert et sa portée est requise avant le premier média utilisateur.
+- **Confidentialité / transfert tiers :** les GitHub-hosted runners sont opérés par GitHub. Télécharger un objet B2 privé dans ce runner transfère le contenu hors de l'environnement B2/Cloudflare. Aucun transfert réel n'est autorisé par ce self-test. L'utilisateur a explicitement autorisé le transfert temporaire vers GitHub-hosted runner pour le scan antivirus uniquement, sans publication ni artifact. Cette autorisation limitée ne permet aucun autre traitement ou transfert.
 - **Clés B2 :** clé dédiée en lecture seule, bucket limité, sans permissions d'écriture, suppression, listage global ni gestion de clés. Ne jamais réutiliser la clé admin existante.
 - **GitHub App :** installation limitée à ce seul dépôt; permissions minimales pour déclencher le workflow; clé privée et identifiants stockés comme secrets chiffrés Cloudflare uniquement.
 - **Callback :** HMAC-SHA256, nonce à usage unique, fenêtre temporelle courte, comparaison en temps constant, body limité, validation stricte, rate limit et journal d'audit sans objet/secret.
@@ -54,7 +54,7 @@ Ne pas faire passer GitHub Actions pour un scanner interne permanent. Si cette o
 - Aucun secret HMAC ou secret GitHub App n'a été configuré.
 - Aucune migration D1 de job/nonce n'a été créée ou appliquée.
 - Aucune route de dispatch, job-fetch ou callback n'a été implémentée.
-- Aucun fichier média utilisateur n'a été téléchargé vers GitHub.
+- Aucun fichier média utilisateur n'a encore été téléchargé vers GitHub; le consentement limité existe, mais l'intégration technique et les clés dédiées ne sont pas configurées.
 - Aucun scan média réel ni approbation n'a eu lieu.
 
 **Conclusion :** le runner GitHub est validé comme environnement ClamAV de test, mais il n'est pas encore un service antivirus intégré. Conserver `MEDIA_SCANNER` absent et le comportement fail-closed jusqu'à l'implémentation, aux tests Preview, à la revue de confidentialité et à l'autorisation du transfert.
