@@ -863,3 +863,13 @@ No private media was transmitted to an external scanner. No database rows, objec
 - No user media or B2 object was transferred to GitHub. No GitHub App, dedicated B2 read-only key or HMAC secret was created. No D1 Preview or Production configuration was changed by this checkpoint. No deployment, merge, payment, wallet movement or payout was triggered.
 - Consolidated follow-up work: Issue #38, `Preview readiness batch: OAuth, ClamAV, B2 lifecycle and authenticated E2E`.
 - Current hard blockers remain: dedicated marketplace Google Web OAuth Client ID absent; scanner integration credentials and async endpoints absent; authenticated B2 lifecycle and buyer-positive E2E not yet demonstrated. Keep all media private/pending and all Production/payment/payout controls disabled.
+
+
+## 2026-12-07 — PR #37 verification refresh (supersedes checkpoint details above)
+
+- Verified GitHub branch ref: `main` HEAD is `3dba2b9d137fa176200b96386d9702408f7da067`. Its parent is `3116eb488fd67e04af917e9ba132eaa54ca26566`; therefore the earlier 2026-12-07 snapshot line naming 3116eb as main HEAD was stale by one documentation commit. The uploaded local PROJECT_STATUS snapshot is older still and is not authoritative for this GitHub ref.
+- PR #37 head is `38ddfc09d255d1011eefc087c2db6c32f500a914`; it is 9 commits ahead and 0 behind current main. PR #37 remains OPEN/Draft, unmerged; no review threads or submitted reviews were found. No rebase or merge was performed.
+- Linux CI run #650 (ID `47894141203`), job `146892028291`: SUCCESS. All seven job steps completed, including `npm test`, SQLite/migration and financial reversal invariants, browser JavaScript syntax, and production asset build.
+- ClamAV runner self-test run #13 (ID `47894141575`), job `146892028775`: SUCCESS. ClamAV installed, official signature database updated, and the isolated EICAR test was detected as `Eicar-Test-Signature FOUND`; the temporary test file was removed by the job trap. The freshclam log includes a non-fatal `NotifyClamd` missing-configuration warning; the signature update and detection steps completed successfully.
+- This refresh verifies runner capability only. It does not implement the asynchronous GitHub App dispatch/callback, configure `MEDIA_SCANNER`, transfer B2 media, verify B2 credentials, enable OAuth, prove a buyer purchase, or deploy Preview/Production. PR #37 remains a test/design checkpoint and must not be represented as a working antivirus integration.
+- The separate main-branch PROJECT_STATUS snapshot is still behind the current main ref and should be reconciled in a documentation-only main update after review; this PR branch update deliberately does not modify main.
