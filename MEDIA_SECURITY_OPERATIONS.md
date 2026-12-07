@@ -118,3 +118,18 @@ Sources officielles :
 - https://blog.clamav.net/2023/08/clamav-120-feature-version-and-111-102.html
 - https://github.com/Cisco-Talos/clamav/blob/main/docs/man/clamd.conf.5.in
 - https://docs.clamav.net/manual/Usage/ClamdProtocol.html
+
+
+## GitHub-hosted runner — self-test uniquement (2026-12-07)
+
+Le workflow `.github/workflows/clamav-selftest.yml` vérifie que le runner GitHub peut installer ClamAV, télécharger la base officielle et détecter le fichier de test EICAR généré localement dans le runner.
+
+- Déclencheurs : push sur la branche de validation dédiée et lancement manuel (`workflow_dispatch`).
+- Permissions : `contents: read`; durée maximale : 15 minutes.
+- Aucun fichier du marketplace, aucun objet B2, aucun secret et aucune donnée client ne sont transmis ou lus par ce workflow.
+- Le fichier EICAR temporaire est supprimé à la fin du job; aucun artefact n'est publié.
+- Ce workflow est un test de capacité du runner, **pas** un service `MEDIA_SCANNER`, pas une intégration D1/B2 et pas une preuve qu'un média réel a été inspecté.
+- GitHub-hosted runners sont éphémères. Le chemin de production asynchrone (déclenchement autorisé, accès B2 minimal, callback authentifié, lease/retry D1, idempotence et audit) reste à concevoir et à tester avant tout transfert de média privé.
+- Ne pas marquer une inspection `clean` depuis un résultat fourni par le navigateur ou un artefact non authentifié. En l'absence d'un scanner interne opérationnel, garder le binding `MEDIA_SCANNER` absent et le média privé/pending.
+
+Aucune transmission de média privé à GitHub n'est activée par cette livraison.
