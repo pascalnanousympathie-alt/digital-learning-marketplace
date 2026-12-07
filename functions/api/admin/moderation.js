@@ -125,6 +125,10 @@ export async function onRequestPost({ request, env }) {
             OR i.sha256 IS NULL
             OR length(i.sha256) != 64
             OR i.scanned_at IS NULL
+            OR i.bytes_scanned IS NULL
+            OR i.bytes_scanned != m.byte_size
+            OR i.scan_complete IS NOT 1
+            OR i.limits_exceeded IS NOT 0
           )
         LIMIT 1
       `).bind(productId).first();
