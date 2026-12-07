@@ -27,6 +27,10 @@ function json(data, status = 200) {
   });
 }
 
+function containsLikelySecret(value) {
+  return /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\\b(?:sk-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{15,}|AKIA[0-9A-Z]{16})\\b/i.test(value);
+}
+
 function validatePayload(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   if (!TASKS.has(body.task) || !Array.isArray(body.messages) ||
@@ -39,7 +43,8 @@ function validatePayload(body) {
         !["user", "assistant"].includes(item.role) ||
         typeof item.content !== "string" ||
         !item.content.trim() ||
-        item.content.length > MAX_MESSAGE_CHARS) return null;
+        item.content.length > MAX_MESSAGE_CHARS ||
+        containsLikelySecret(item.content)) return null;
     total += item.content.length;
     if (total > MAX_TOTAL_CHARS) return null;
     messages.push({ role: item.role, content: item.content });
