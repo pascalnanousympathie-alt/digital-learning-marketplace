@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the PR #2 migration chain and atomic purchase-reversal ledger invariants."""
+"""Exercise migration, financial-ledger and complete media-scan invariants."""
 
 from __future__ import annotations
 
@@ -41,6 +41,89 @@ db.execute(
        VALUES ('product-1', 'seller-1', 'Product test', 'Description for the product test',
                'Numérique', 5000, 'MGA', 'approved')"""
 )
+# Complete media-scan attestations are durable database invariants, not only API checks.
+db.execute(
+    """INSERT INTO media_assets
+       (id, product_id, media_type, private_object_key, original_filename,
+        mime_type, byte_size, review_status)
+       VALUES ('media-1', 'product-1', 'pdf', 'products/product-1/media-1.pdf',
+               'test.pdf', 'application/pdf', 8, 'pending')"""
+)
+db.execute(
+    """INSERT INTO media_inspections (id, media_id, status)
+       VALUES ('inspection-1', 'media-1', 'pending')"""
+)
+
+def expect_media_integrity_error(statement: str, description: str) -> None:
+    try:
+        db.execute(statement)
+    except sqlite3.IntegrityError:
+        return
+    raise AssertionError(description)
+
+# Metadata alone must not permit a clean decision when scanner coverage is absent.
+expect_media_integrity_error(
+    """UPDATE media_inspections SET status='clean',
+       scanner_name='ClamAV', scanner_version='1.4.0',
+       signature_database_version='test-db', sha256='""" + "a" * 64 + """',
+       scanned_at='2026-12-07T00:00:00.000Z'
+       WHERE id='inspection-1'""",
+    "clean inspection accepted without complete scan coverage",
+)
+# A scanner that inspected fewer bytes than the stored object must be rejected.
+expect_media_integrity_error(
+    """UPDATE media_inspections SET status='clean',
+       scanner_name='ClamAV', scanner_version='1.4.0',
+       signature_database_version='test-db', sha256='""" + "a" * 64 + """',
+       scanned_at='2026-12-07T00:00:00.000Z', bytes_scanned=7,
+       scan_complete=1, limits_exceeded=0 WHERE id='inspection-1'""",
+    "clean inspection accepted with a mismatched scanned byte count",
+)
+# An incomplete scan or any exceeded scan limit must be rejected.
+expect_media_integrity_error(
+    """UPDATE media_inspections SET status='clean',
+       scanner_name='ClamAV', scanner_version='1.4.0',
+       signature_database_version='test-db', sha256='""" + "a" * 64 + """',
+       scanned_at='2026-12-07T00:00:00.000Z', bytes_scanned=8,
+       scan_complete=0, limits_exceeded=0 WHERE id='inspection-1'""",
+    "clean inspection accepted with an incomplete scan",
+)
+# A scanner that exceeded any configured scan limit must also be rejected.
+expect_media_integrity_error(
+    """UPDATE media_inspections SET status='clean',
+       scanner_name='ClamAV', scanner_version='1.4.0',
+       signature_database_version='test-db', sha256='""" + "a" * 64 + """',
+       scanned_at='2026-12-07T00:00:00.000Z', bytes_scanned=8,
+       scan_complete=1, limits_exceeded=1 WHERE id='inspection-1'""",
+    "clean inspection accepted despite an exceeded scan limit",
+)
+# Exact byte coverage and explicit successful flags permit the clean transition.
+db.execute(
+    """UPDATE media_inspections SET status='clean',
+       scanner_name='ClamAV', scanner_version='1.4.0',
+       signature_database_version='test-db', sha256='""" + "a" * 64 + """',
+       scanned_at='2026-12-07T00:00:00.000Z', bytes_scanned=8,
+       scan_complete=1, limits_exceeded=0 WHERE id='inspection-1'"""
+)
+# Once clean, later updates cannot erase the complete-scan attestation.
+expect_media_integrity_error(
+    "UPDATE media_inspections SET scan_complete=0 WHERE id='inspection-1'",
+    "clean inspection attestation could be downgraded",
+)
+# INSERT must enforce the same invariant as UPDATE.
+db.execute(
+    """INSERT INTO media_assets
+       (id, product_id, media_type, private_object_key, original_filename,
+        mime_type, byte_size, review_status)
+       VALUES ('media-2', 'product-1', 'pdf', 'products/product-1/media-2.pdf',
+               'test-2.pdf', 'application/pdf', 8, 'pending')"""
+)
+expect_media_integrity_error(
+    """INSERT INTO media_inspections (id, media_id, status)
+       VALUES ('inspection-2', 'media-2', 'clean')""",
+    "clean inspection could be inserted without a complete attestation",
+)
+print("PASS complete media-scan attestation constraints")
 db.execute(
     """INSERT INTO purchases
        (id, buyer_user_id, product_id, gross_amount_mga, discount_amount_mga,
