@@ -43,6 +43,7 @@ function makeEnv({
     attempts: 0,
     audit: [],
     auditMetadata: null,
+    inspectionAttestation: null,
     scannerCalls: 0,
     scannerResponseCanceled: false
   };
@@ -88,6 +89,11 @@ function makeEnv({
     },
     async batch(statements) {
       state.inspectionStatus = statements[0].args?.[0] || scannerStatus;
+      state.inspectionAttestation = {
+        bytesScanned: statements[0].args?.[6],
+        scanComplete: statements[0].args?.[7],
+        limitsExceeded: statements[0].args?.[8]
+      };
       state.leaseToken = null;
       state.audit.push(statements[1].args?.[2]);
       state.auditMetadata = JSON.parse(statements[1].args?.[4] || "{}");
@@ -187,6 +193,11 @@ test("clean scanner result is durably recorded with scanner identity and audit",
   assert.deepEqual(env.state.audit, ["media_content_inspected_clean"]);
   assert.equal(env.state.auditMetadata.scanComplete, true);
   assert.equal(env.state.auditMetadata.limitsExceeded, false);
+  assert.deepEqual(env.state.inspectionAttestation, {
+    bytesScanned: 8,
+    scanComplete: 1,
+    limitsExceeded: 0
+  });
   assert.equal(env.state.attempts, 1);
 }));
 
