@@ -25,7 +25,7 @@ function token() {
 function makeEnv({
   role = "admin", recentJobs = 0, reviewStatus = "pending",
   inspectionStatus = "pending", byteSize = 8, mimeType = "application/pdf",
-  dispatchStatus = 202, dispatchThrows = false, missingDispatch = false
+  privateObjectKey = objectKey, dispatchStatus = 202, dispatchThrows = false, missingDispatch = false
 } = {}) {
   const state = {
     batchCalls: 0, runCalls: 0, dispatchCalls: 0, dispatchPayload: null,
@@ -44,7 +44,7 @@ function makeEnv({
           if (sql.includes("FROM media_assets m") && sql.includes("JOIN media_inspections")) {
             return {
               id: mediaId, product_id: "11111111-1111-4111-8111-111111111111",
-              private_object_key: objectKey, mime_type: mimeType, byte_size: byteSize,
+              private_object_key: privateObjectKey, mime_type: mimeType, byte_size: byteSize,
               review_status: reviewStatus, inspection_id: "inspection-1",
               inspection_status: inspectionStatus, inspection_attempts: 0, lease_until: null
             };
@@ -138,6 +138,8 @@ test("scan-job request enforces media state, MIME type, size and admin rate limi
     { reviewStatus: "approved" },
     { inspectionStatus: "clean" },
     { mimeType: "application/octet-stream" },
+    { privateObjectKey: "products/../escape.pdf" },
+    { privateObjectKey: "products/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.mp4" },
     { byteSize: 0 },
     { byteSize: 2 * 1024 * 1024 * 1024 + 1 },
     { recentJobs: 10 }
