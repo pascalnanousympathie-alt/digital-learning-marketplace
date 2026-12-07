@@ -88,6 +88,15 @@ expect_media_integrity_error(
        scan_complete=0, limits_exceeded=0 WHERE id='inspection-1'""",
     "clean inspection accepted with an incomplete scan",
 )
+# A scanner that exceeded any configured scan limit must also be rejected.
+expect_media_integrity_error(
+    """UPDATE media_inspections SET status='clean',
+       scanner_name='ClamAV', scanner_version='1.4.0',
+       signature_database_version='test-db', sha256='""" + "a" * 64 + """',
+       scanned_at='2026-12-07T00:00:00.000Z', bytes_scanned=8,
+       scan_complete=1, limits_exceeded=1 WHERE id='inspection-1'""",
+    "clean inspection accepted despite an exceeded scan limit",
+)
 # Exact byte coverage and explicit successful flags permit the clean transition.
 db.execute(
     """UPDATE media_inspections SET status='clean',
