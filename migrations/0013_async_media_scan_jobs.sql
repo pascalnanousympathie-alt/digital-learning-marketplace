@@ -30,20 +30,24 @@ CREATE TABLE media_scan_jobs (
   CHECK (
     status != 'completed' OR (
       callback_received_at IS NOT NULL
-      AND result_status IN ('clean','infected')
+      AND result_status IS NOT NULL AND result_status IN ('clean','infected')
       AND scanner_name IS NOT NULL AND length(trim(scanner_name)) > 0
       AND scanner_version IS NOT NULL AND length(trim(scanner_version)) > 0
       AND signature_database_version IS NOT NULL AND length(trim(signature_database_version)) > 0
       AND sha256 IS NOT NULL
-      AND bytes_scanned = object_size
-      AND scan_complete = 1
-      AND limits_exceeded = 0
+      AND bytes_scanned IS NOT NULL AND bytes_scanned = object_size
+      AND scan_complete IS 1
+      AND limits_exceeded IS 0
     )
   )
 );
 
 CREATE INDEX media_scan_jobs_due
   ON media_scan_jobs(status, expires_at, created_at);
+
+CREATE UNIQUE INDEX media_scan_one_active_job
+  ON media_scan_jobs(inspection_id)
+  WHERE status IN ('pending','running');
 
 CREATE TRIGGER media_scan_job_binding_matches_media_insert
 BEFORE INSERT ON media_scan_jobs
