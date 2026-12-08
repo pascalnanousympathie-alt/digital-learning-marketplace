@@ -150,3 +150,50 @@ test("B2 adapter refuses non-product object keys and invalid multipart manifests
   await assert.rejects(multipart.complete([{ partNumber: 2, etag: '"x"' }]), /Invalid multipart completion manifest/);
   await assert.rejects(multipart.uploadPart(0, new Uint8Array([1])), /Invalid multipart part number/);
 });
+
+
+function oversizedResponseStream(byteCount) {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(byteCount));
+      controller.close();
+    }
+  });
+}
+
+test("B2 rejects and cancels an oversized streamed S3 error response", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(4097));
+      // Keep the stream open so the reader's overflow path must cancel it.
+    },
+    cancel() { cancelled = true; }
+  });
+  const storage = createBackblazeB2Storage(config, async () => new Response(body, { status: 500 }));
+  await assert.rejects(storage.get(objectKey), /response invalid or too large/i);
+  assert.equal(cancelled, true);
+});
+
+test("B2 rejects oversized streamed multipart XML before parsing upload ID", async () => {
+  const storage = createBackblazeB2Storage(config, async (_url, init) => {
+    assert.equal(init.method, "POST");
+    return new Response(oversizedResponseStream(16 * 1024 + 1));
+  });
+  await assert.rejects(storage.createMultipartUpload(objectKey), /configured size limit/i);
+});
+
+test("B2 rejects oversized streamed XML while confirming multipart abort", async () => {
+  let abortResponse = false;
+  const storage = createBackblazeB2Storage(config, async (_url, init) => {
+    if (init.method === "POST") {
+      return response("<InitiateMultipartUploadResult><UploadId>upload-id-123</UploadId></InitiateMultipartUploadResult>");
+    }
+    assert.equal(init.method, "DELETE");
+    abortResponse = true;
+    return new Response(oversizedResponseStream(4097), { status: 404 });
+  });
+  const upload = await storage.createMultipartUpload(objectKey);
+  await assert.rejects(upload.abort(), /configured size limit/i);
+  assert.equal(abortResponse, true);
+});
