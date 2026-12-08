@@ -1,3 +1,20 @@
+## Snapshot vérifié — 2026-12-08, après fusion des PR #115–#117
+
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`. Branche source `main` : `75ea4abd10fa880ff08c4c0522d3829695eaf6ed` (PR #116 documentation et PR #117 correction upload/scan incluses). La PR #115 a synchronisé `main` vers `preview`; aucun déploiement Production n'a été exécuté.
+- PR #114 Papi Hosted Checkout, #115 sync Preview, #116 documentation et #117 alignement des limites upload/scan sont fusionnées. CI du commit source `75ea4abd...` : runs #1456 (push) et #1457 (pull_request) **SUCCESS**. PR #117 avait déjà validé **298/298 tests**, vérifications migration/ledger, syntaxe JavaScript et build.
+- La correction #117 impose une limite commune de **2 GiB** à l'upload média et au scan complet. Tout fichier supérieur est refusé en HTTP 413 avant création de l'objet multipart B2. Cela évite d'accepter des fichiers que le scanner complet ne peut pas attester; cela ne signifie pas que le scanner est opérationnel.
+- Une branche UI distincte `ui/professional-marketplace` contient le travail de thème et d'accessibilité en cours. Elle ajoute une feuille CSS premium, un module séparé de préférence Light/Dark et menu mobile, ainsi que des tests ciblés; elle ne modifie pas les routes, RBAC, paiement, stockage ou ledger. CI et revue Preview de cette branche restent à faire. Les modifications UI ne sont pas encore dans `main`.
+- Figma: fichier de travail éditable « Académie Numérique — Design System & UI » — https://www.figma.com/design/TvSeh3E0nvVQ3L2X2puMeO. Il contient des compositions desktop/mobile, tokens couleur Light/Dark, styles typographiques Inter, composant bouton, carte de formation et repères 2.5D. La limite d'appels MCP du plan Starter a été atteinte pendant la revue; la validation visuelle finale Figma n'est donc pas déclarée.
+- Dernier smoke HTTP/navigateur documenté du Preview antérieur : homepage chargée; `/api/health` indiquait D1 et B2 configurés, scanner et dispatch non configurés, paiements désactivés; `/api/products` retournait `items: []`; les routes `/api/me`, `/api/admin/moderation`, `/api/me/wallet` sans session affichaient une erreur d'authentification. Ce smoke doit être répété sur la dernière version Preview; aucun login Google/Turnstile authentifié n'a été réalisé.
+- D1 Preview : migrations `0001`–`0014` uniquement; migrations Papi `0015`–`0017` validées en SQLite CI mais non appliquées à la base distante. Bucket `academie-numerique-private` reste privé.
+- Scanner média : ClamAV 1.5.5 présent sur Termux, mais le test EICAR standard de 68 octets a expiré après 90 secondes (exit 124); `clamd` n'est pas démarré, sa configuration est limitée à 128 MiB et aucun service persistant, binding `MEDIA_SCANNER`/dispatch, secret callback ou clé B2 scanner dédiée n'a été configuré. Aucun scan d'objet B2 n'est prouvé. Ce point reste **BLOCKED**.
+- Authentification : Google OIDC et Turnstile sont implémentés, mais aucun flux réel avec consentement/login/CAPTCHA n'a été achevé. Les tests end-to-end authentifiés Admin/Moderator/Member restent à faire, sous contrôle de l'utilisateur pour la connexion.
+- Paiements Papi : le code Hosted Checkout est présent, mais l'environnement Preview ne dispose pas de `PAPI_SANDBOX_ONLY`, `PAPI_SANDBOX_API_KEY` ni `PAPI_SANDBOX_SIGNING_SECRET`; aucune transaction sandbox n'a été exécutée. Ne pas substituer des identifiants Production. Aucun mouvement financier réel.
+- BNB checkout reste désactivé. Les retraits/payouts restent bloqués faute de KYC/compliance, risk checks, limites et sandbox de paiement sortant. PR #5 (facturation automatique du stockage vendeur) reste Draft/non fusionnée; aucune facturation automatique n'a été activée.
+- Production : `production_deployments_enabled=false` selon la dernière vérification Cloudflare connue. Aucun déploiement Production, secret Production, retrait, payout ou transfert wallet effectué dans cette session.
+
+---
+
 # PROJECT_STATUS — Académie Numérique
 
 ## Snapshot vérifié — 2026-12-08, après CI #1446
