@@ -1,3 +1,16 @@
+## État vérifié — 8 décembre 2026, UI PR #118 et Preview
+
+- PR #118 `feat(ui): premium responsive marketplace experience` est ouverte, mergeable et non fusionnée : https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/pull/118.
+- HEAD UI `052e330e808d2673006fb5ea996edb909abb8f6c`; `main` reste `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`.
+- CI #1477/#1482 SUCCESS : **305/305 tests PASS**, dont tests exécutés des interactions thème/menu; migrations/ledger, syntaxe JS et build `Build OK`.
+- Preview Cloudflare : https://e294023b.academie-numerique-preview.pages.dev/ — déploiement `e294023b-7f1c-4f6f-9a09-24144a9df68b`, cinq étapes SUCCESS. Production n'a pas été déployée.
+- Design Figma : https://www.figma.com/design/TvSeh3E0nvVQ3L2X2puMeO. Corrections de dimensions confirmées par metadata; le contrôle screenshot final est bloqué par la limite Figma Starter, sans upgrade.
+- Le rendu visuel final au navigateur reste BLOCKED (timeout Opera, hostname Pages inaccessible depuis le navigateur web/runtime de contrôle). Build + Preview sont vérifiés, pas la validation visuelle E2E.
+- Plugins étudiés : MagicPath, Product Design, Canva. Non connectés; aucun abonnement ajouté. Le code de ce projet continue dans son stack HTML/CSS/JavaScript existant.
+- Backend non finalisé : antivirus scanner non configuré, login E2E authentifié non fait, Papi sandbox credentials absents, BNB désactivé, retraits bloqués. Aucun flux financier réel n'a été activé.
+
+---
+
 ## État vérifié — 8 décembre 2026, PR #118 UI en Preview
 
 - `main` reste au commit `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`; PR #114, #115 (sync Preview), #116 (docs) et #117 (limite upload/scan 2 GiB) fusionnées.
