@@ -7,6 +7,8 @@ import { onRequestGet as readPurchasedMedia } from "../functions/api/purchases/[
 const clientId = "marketplace-test.apps.googleusercontent.com";
 const purchaseId = "11111111-1111-4111-8111-111111111111";
 const mediaId = "22222222-2222-4222-8222-222222222222";
+const productId = "33333333-3333-4333-8333-333333333333";
+const privateObjectKey = `products/${productId}/${mediaId}.pdf`;
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: "library-key", use: "sig", alg: "RS256" };
 const originalFetch = globalThis.fetch;
@@ -55,8 +57,8 @@ test("purchase library requires authentication", () => withKeys(async () => {
 }));
 
 test("buyer can stream a paid approved PDF inline", () => withKeys(async () => {
-  const DB = makeDb({ media: { objectKey: "products/p1/file.pdf", filename: "cours.pdf", mimeType: "application/pdf" } });
-  const MEDIA_BUCKET = { async get(key) { assert.equal(key, "products/p1/file.pdf"); return { body: new Response("%PDF-1.7 test").body, size: 13 }; } };
+  const DB = makeDb({ media: { productId, objectKey: privateObjectKey, filename: "cours.pdf", mimeType: "application/pdf", byteSize: 13 } });
+  const MEDIA_BUCKET = { async get(key) { assert.equal(key, privateObjectKey); return { body: new Response("%PDF-1.7 test").body, size: 13 }; } };
   const response = await readPurchasedMedia({ request: request(`/api/purchases/${purchaseId}/media/${mediaId}`), env: { DB, MEDIA_BUCKET, GOOGLE_CLIENT_ID: clientId }, params: { id: purchaseId, mediaId } });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "application/pdf");
@@ -66,11 +68,25 @@ test("buyer can stream a paid approved PDF inline", () => withKeys(async () => {
 }));
 
 test("paid buyer can request attachment download", () => withKeys(async () => {
-  const DB = makeDb({ media: { objectKey: "products/p1/file.pdf", filename: "cours.pdf", mimeType: "application/pdf" } });
+  const DB = makeDb({ media: { productId, objectKey: privateObjectKey, filename: "cours.pdf", mimeType: "application/pdf", byteSize: 3 } });
   const MEDIA_BUCKET = { async get() { return { body: new Response("pdf").body, size: 3 }; } };
   const response = await readPurchasedMedia({ request: request(`/api/purchases/${purchaseId}/media/${mediaId}?download=1`), env: { DB, MEDIA_BUCKET, GOOGLE_CLIENT_ID: clientId }, params: { id: purchaseId, mediaId } });
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-disposition"), /^attachment;/);
+}));
+
+test("buyer download rejects an object key not bound to product and media IDs", () => withKeys(async () => {
+  const DB = makeDb({ media: { productId, objectKey: "products/another-product/another-media.pdf", filename: "cours.pdf", mimeType: "application/pdf", byteSize: 13 } });
+  const MEDIA_BUCKET = { async get() { assert.fail("mismatched object key must not be fetched"); } };
+  const response = await readPurchasedMedia({ request: request(`/api/purchases/${purchaseId}/media/${mediaId}`), env: { DB, MEDIA_BUCKET, GOOGLE_CLIENT_ID: clientId }, params: { id: purchaseId, mediaId } });
+  assert.equal(response.status, 415);
+}));
+
+test("buyer download rejects an object whose size differs from the approved media metadata", () => withKeys(async () => {
+  const DB = makeDb({ media: { productId, objectKey: privateObjectKey, filename: "cours.pdf", mimeType: "application/pdf", byteSize: 13 } });
+  const MEDIA_BUCKET = { async get() { return { body: new Response("wrong-size").body, size: 10 }; } };
+  const response = await readPurchasedMedia({ request: request(`/api/purchases/${purchaseId}/media/${mediaId}`), env: { DB, MEDIA_BUCKET, GOOGLE_CLIENT_ID: clientId }, params: { id: purchaseId, mediaId } });
+  assert.equal(response.status, 409);
 }));
 
 test("unpaid, refunded, wrong-owner or unapproved media is not streamed", () => withKeys(async () => {
@@ -104,7 +120,7 @@ test("invalid IDs and unsafe file metadata are rejected", () => withKeys(async (
   assert.equal(badId.status, 400);
   assert.equal(badId.headers.get("cache-control"), "no-store");
   assert.equal(badId.headers.get("x-content-type-options"), "nosniff");
-  const DB = makeDb({ media: { objectKey: "products/p1/file.html", filename: "file.html", mimeType: "text/html" } });
+  const DB = makeDb({ media: { productId, objectKey: `products/${productId}/${mediaId}.html`, filename: "file.html", mimeType: "text/html", byteSize: 3 } });
   const response = await readPurchasedMedia({ request: request(`/api/purchases/${purchaseId}/media/${mediaId}`), env: { DB, MEDIA_BUCKET: { async get() { assert.fail("unsafe object must not be read"); } }, GOOGLE_CLIENT_ID: clientId }, params: { id: purchaseId, mediaId } });
   assert.equal(response.status, 415);
 }));
