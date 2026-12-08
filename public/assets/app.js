@@ -50,10 +50,12 @@ function updateAuthUI() {
   const status = document.querySelector("#auth-status");
   const profile = document.querySelector("#profile-button");
   const googleSignIn = document.querySelector("#google-signin");
+  const loginChallenge = document.querySelector("#turnstile-login");
   status.textContent = currentUser ? "CONNECTÉ" : "NON CONNECTÉ";
   profile.textContent = currentUser ? (currentUser.displayName || "M").trim().slice(0,1).toUpperCase() : "?";
   profile.title = currentUser ? currentUser.displayName : "Profil non connecté";
   if (googleSignIn) googleSignIn.hidden = Boolean(currentUser);
+  if (loginChallenge) loginChallenge.hidden = Boolean(currentUser);
 }
 function initializeTurnstile(siteKey) {
   if (!siteKey) return;
