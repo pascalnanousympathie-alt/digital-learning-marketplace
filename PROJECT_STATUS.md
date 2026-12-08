@@ -959,3 +959,10 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Google login, Turnstile Siteverify, authenticated `/api/me`, real B2 multipart upload/read/checksum, moderation and buyer download remain unverified; Opera Browser Connector timed out while listing tabs. Public catalogue still has no approved product. Keep pending/rejected media private.
 - No Production deployment, real payment, wallet movement, payout, seller billing, D1 migration 0015, or B2 object operation was performed.
 
+## 2026-12-08 — Additional Termux scanner and B2 access check
+
+- Termux B2 CLI credentials were checked without displaying secrets: `isMasterKey=true`. Read-only `b2 bucket list` succeeded and returned `academie-numerique-private` with type `allPrivate`. This verified account access and bucket privacy only; no object was read, written or deleted. No restricted scanner key was created.
+- ClamAV 1.5.5 is installed; `freshclam` updated the daily database to about 83 MiB. The first 45-second EICAR attempt timed out; a longer attempt produced `Eicar-Test-Signature FOUND` in the scan log. The shell did not capture the scanner exit code, so record this as signature detection observed, not a complete scanner-service PASS. The temporary EICAR file and directory were removed.
+- `clamd`, `sv`, `termux-wake-lock`, and `termux-services` are installed. No clamd service was started; Termux:Boot app installation was not verified. There is still no bucket-scoped read-only scanner key, callback secret, dispatch binding, persistent scanner service, or authenticated B2 media scan. No private media was scanned.
+- No D1 rows, B2 objects, production settings or live payment settings were modified during these checks. Papi checkout remains disabled until a dedicated sandbox application/key is configured; migration 0015 remains unapplied to remote Preview D1.
+
