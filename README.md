@@ -1,3 +1,16 @@
+## État vérifié — 8 décembre 2026, UI PR #118, Preview et diagnostic
+
+- Dépôt privé : pascalnanousympathie-alt/digital-learning-marketplace. main = 75ea4abd10fa880ff08c4c0522d3829695eaf6ed.
+- PR #118 est ouverte, mergeable et non fusionnée. Branche ui/professional-marketplace, HEAD 97ee534746d1e99766d8a02abaed0b15324e82ac, 18 commits en avance et 0 en retard sur main.
+- CI #1485 : SUCCESS, 305/305 tests PASS; build OK.
+- Preview actuel : https://c9d36dd8.academie-numerique-preview.pages.dev/ — deployment c9d36dd8-0c7b-4739-a68f-9dda8d9d715c, commit 97ee534746d1e99766d8a02abaed0b15324e82ac, deploy SUCCESS.
+- Production deployments désactivés. Aucun merge, paiement, payout ou changement Production n'est inclus.
+- Opera Browser Connector 6.3.0 est intermittent : l'extension conserve connectorEnabled=true, signInRequired=false et ChatGPT actif, mais signale browser_response_return_failed lorsque le Push request expire en attendant Browser Operator. CDP local 127.0.0.1:9247 répond HTTP 200; l'appel list_tabs a réussi puis a de nouveau expiré. Ne pas déclarer le connecteur réparé ou stable avant une série de tests réussis.
+- D1 Preview : migrations 0013–0017 appliquées et relues; papi_payment_attempts, purchases, purchase_reversals et wallet_transactions comptent chacun 0 ligne. Contrôles SELECT en read-only, sans écriture.
+- Backend restant : scanner antivirus privé/dispatch et clé B2 dédiée absents; E2E Google/Turnstile non fait; Papi Sandbox credentials absents; BNB désactivé; retraits/payouts bloqués par les gates compliance/risk; seller billing PR #5 non approuvée.
+- Figma : corrections de dimensions relues via metadata; capture screenshot finale encore bloquée par la limite Figma Starter, sans upgrade.
+
+---
 ## État vérifié — 8 décembre 2026, UI PR #118 et Preview
 
 - PR #118 `feat(ui): premium responsive marketplace experience` est ouverte, mergeable et non fusionnée : https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/pull/118.
