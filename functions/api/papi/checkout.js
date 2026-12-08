@@ -46,7 +46,7 @@ async function markAttemptBlocked(DB, attempt, code) {
   `).bind(code, new Date().toISOString(), attempt.id).run();
 }
 
-async function resumeAttempt(env, attempt, requestedProvider) {
+async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl) {
   if (attempt.status === "paid" || attempt.purchaseStatus === "paid") {
     return json({ status: "paid", purchaseId: attempt.purchase_id, reused: true });
   }
@@ -109,7 +109,7 @@ async function resumeAttempt(env, attempt, requestedProvider) {
     clientName: attempt.client_name,
     description: attempt.description,
     provider: requestedProvider,
-    publicBaseUrl: new URL(request.url).origin
+    publicBaseUrl
   });
   const data = await readPapiPaymentLink(env, attempt.merchant_reference);
   const candidate = {
@@ -207,7 +207,7 @@ export async function onRequestPost({ request, env }) {
       LIMIT 1
     `).bind(body.purchaseId, user.id).first();
     if (!existingPurchase) return json({ error: "Commande Papi introuvable." }, 404);
-    return await resumeAttempt(env, existingPurchase, existingPurchase.provider);
+    return await resumeAttempt(env, existingPurchase, existingPurchase.provider, new URL(request.url).origin);
   }
 
   if (!UUID.test(body.productId || "") ||
@@ -232,7 +232,7 @@ export async function onRequestPost({ request, env }) {
           attempt.provider !== provider) {
         return json({ error: "Cette clé d'idempotence est déjà liée à un autre produit ou moyen de paiement." }, 409);
       }
-      return await resumeAttempt(env, attempt, provider);
+      return await resumeAttempt(env, attempt, provider, new URL(request.url).origin);
     }
 
     const product = await env.DB.prepare(`
@@ -315,12 +315,12 @@ export async function onRequestPost({ request, env }) {
       if (raced.productId !== body.productId || raced.provider !== provider) {
         return json({ error: "Cette clé d'idempotence est déjà liée à un autre produit ou moyen de paiement." }, 409);
       }
-      return await resumeAttempt(env, raced, provider);
+      return await resumeAttempt(env, raced, provider, new URL(request.url).origin);
     }
 
     attempt = await findAttempt(env.DB, user.id, key);
     if (!attempt || attempt.id !== attemptId) return json({ error: "Checkout Papi non enregistré." }, 503);
-    return await resumeAttempt(env, attempt, provider);
+    return await resumeAttempt(env, attempt, provider, new URL(request.url).origin);
   } catch {
     return json({ error: "Le checkout Papi sandbox est momentanément indisponible. Aucun contenu n'a été débloqué." }, 503);
   }
