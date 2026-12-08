@@ -966,3 +966,13 @@ No private media was transmitted to an external scanner. No database rows, objec
 - `clamd`, `sv`, `termux-wake-lock`, and `termux-services` are installed. No clamd service was started; Termux:Boot app installation was not verified. There is still no bucket-scoped read-only scanner key, callback secret, dispatch binding, persistent scanner service, or authenticated B2 media scan. No private media was scanned.
 - No D1 rows, B2 objects, production settings or live payment settings were modified during these checks. Papi checkout remains disabled until a dedicated sandbox application/key is configured; migration 0015 remains unapplied to remote Preview D1.
 
+## 2026-12-08 — Papi reversal commission-completeness guard
+
+- Added migration `0017_papi_reversal_complete_ledger.sql`. A Papi reversal cannot be inserted unless the original commission ledger exists and sums exactly to `purchases.net_paid_mga`.
+- A Papi purchase cannot transition from `paid` to `refunded` or `chargeback` until every original commission is `reversed` and has a matching immutable reversal row. The API now performs the purchase status transition after commission and wallet reversal statements so the database guard can abort an incomplete batch.
+- `reverse-papi.js` rejects missing, malformed or mismatched commission allocations before batching. Route tests cover missing/mismatched allocations, valid refund/chargeback evidence, wallet posting and statement order.
+- `scripts/verify-purchase-reversal-schema.py` now exercises Papi no-commission rejection, mismatched commission-total rejection, early purchase-transition rejection, and successful complete reversal in in-memory SQLite.
+- Verification on application commit `3c7e91193dbc10bef54807e30377d7964fb5841e`: GitHub Actions CI #1408 **295/295 PASS**; SQLite migration/financial invariants PASS; JS syntax PASS; build PASS. Cloudflare PR Preview deployment `fdfb5cdb-30ef-49a1-b06e-8358a1ac1cda` completed all stages successfully; HTTP smoke returned homepage/health/config/products 200 and unauthenticated member/admin 401.
+- Remote Preview D1 remains at migrations `0001`–`0014`; migrations `0015`–`0017` are not applied. PR #114 remains Draft and unmerged. No real payment, payout, production deployment, or remote D1 mutation occurred.
+- Papi refund/chargeback reconciliation remains admin-reviewed against external provider evidence; no automatic Papi refund API call is implemented or assumed.
+
