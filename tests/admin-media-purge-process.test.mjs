@@ -23,8 +23,8 @@ function token() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 
-function makeEnv({ role = "admin", eligible = true, deleteFails = false, claimChanges = 1, validKey = true } = {}) {
-  const job = { id: "job-1", media_id: mediaId, product_id: productId, object_key: validKey ? objectKey : "../bad/key", attempts: 0 };
+function makeEnv({ role = "admin", eligible = true, deleteFails = false, claimChanges = 1, validKey = true, objectKeyValue = null } = {}) {
+  const job = { id: "job-1", media_id: mediaId, product_id: productId, object_key: objectKeyValue || (validKey ? objectKey : "../bad/key"), attempts: 0 };
   const state = { jobStatus: "pending", leaseToken: null, attempts: 0, mediaPurgedAt: null, deleteCalls: 0, audits: [] };
   const DB = {
     prepare(sql) {
@@ -43,7 +43,7 @@ function makeEnv({ role = "admin", eligible = true, deleteFails = false, claimCh
           if (sql.includes("SELECT id, media_id, product_id, object_key, attempts") && sql.includes("lease_token")) {
             return state.jobStatus === "claimed" && args[1] === state.leaseToken ? job : null;
           }
-          if (sql.includes("FROM media_assets m") && sql.includes("JOIN products")) return eligible ? { id: mediaId } : null;
+          if (sql.includes("FROM media_assets m") && sql.includes("JOIN products")) return eligible ? { id: mediaId, mime_type: "application/pdf" } : null;
           return null;
         },
         async run() {
@@ -152,4 +152,11 @@ test("concurrent claim skips and invalid private references are held", async () 
   assert.equal((await response.json()).held, 1);
   assert.equal(invalid.state.deleteCalls, 0);
   assert.equal(invalid.state.jobStatus, "orphan_review");
+
+  const mismatched = makeEnv({ objectKeyValue: `products/${productId}/33333333-3333-4333-8333-333333333333.pdf` });
+  const mismatchResponse = await onRequestPost({ request: request(), env: mismatched });
+  assert.equal(mismatchResponse.status, 200);
+  assert.equal((await mismatchResponse.json()).held, 1);
+  assert.equal(mismatched.state.deleteCalls, 0);
+  assert.equal(mismatched.state.jobStatus, "orphan_review");
 }));
