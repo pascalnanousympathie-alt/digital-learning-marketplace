@@ -174,9 +174,13 @@ test("Papi refund records external evidence and reverses commissions through bal
   assert.match(sql, /UPDATE purchases SET status = \?/);
   assert.match(sql, /UPDATE commission_ledger SET status = 'reversed'/);
   assert.match(sql, /INSERT INTO wallet_transactions/);
-  assert.match(sql, /commission-reversal:/);
   assert.match(sql, /INSERT INTO wallet_ledger_entries/);
-  assert.match(sql, /papi_refund_recorded/);
+  const walletReversal = DB.statements.find(statement => statement.sql.includes("INSERT INTO wallet_transactions"));
+  assert.ok(walletReversal);
+  assert.match(walletReversal.args[1], /^commission-reversal:/);
+  const auditInsert = DB.statements.find(statement => statement.sql.includes("INSERT INTO audit_log"));
+  assert.ok(auditInsert);
+  assert.equal(auditInsert.args[2], "papi_refund_recorded");
   const reversalInsert = DB.statements.find(statement => statement.sql.includes("INSERT INTO purchase_reversals"));
   assert.equal(reversalInsert.args[2], externalReference);
   assert.equal(reversalInsert.args[3], "PAPI:" + providerReference);
@@ -203,8 +207,9 @@ test("Papi chargeback is recorded without pretending that an external transactio
   assert.ok(statement);
   assert.equal(statement.args[3], null);
   assert.equal(statement.args[6], "PAPI-CHARGEBACK-0002");
-  const audit = DB.statements.find(item => item.sql.includes("papi_chargeback_recorded"));
+  const audit = DB.statements.find(item => item.sql.includes("INSERT INTO audit_log"));
   assert.ok(audit);
+  assert.equal(audit.args[2], "papi_chargeback_recorded");
 });
 
 test("Papi reversal idempotency requires the same provider, kind and evidence reference", async () => {
