@@ -891,12 +891,12 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Keep pending/rejected media private. Do not mark a file clean based on the GitHub EICAR self-test or an unsigned callback.
 
 
-## Withdrawal controls — implementation in progress (2026-12-08)
+## Withdrawal controls — request-only workflow (PR #51 merged 2026-12-08)
 
-- The existing wallet API calculates MGA ledger balance, pending commissions and reserved withdrawals from the double-entry ledger and withdrawal request table.
-- PR #51 adds a request-only withdrawal endpoint and admin read-only queue. Requests are always created as `compliance_hold`; even verified KYC does not trigger approval or payout. A deterministic idempotency ID prevents duplicate reservations.
+- The wallet API calculates MGA ledger balance, pending commissions and reserved withdrawals from the double-entry ledger and withdrawal request table.
+- PR #51 is merged into main (`fb9b32ac3e01fae54027b86727eec7c04847a3ea`). Requests are always created as `compliance_hold`; even verified KYC does not trigger approval or payout. Deterministic idempotency prevents duplicate reservations.
 - The endpoint is disabled until the operator configures explicit `WITHDRAWAL_DAILY_LIMIT_MGA` and `WITHDRAWAL_MAX_REQUESTS_PER_DAY` values. No business limits are invented.
-- No payout provider, KYC provider, automated risk engine, admin approval-to-payout action or external transfer is enabled. Requests cannot be paid by this endpoint.
+- Admin review is limited to `hold` or `reject`; there is no approve-to-payout action. No payout provider, KYC provider, automated risk engine or external transfer is enabled.
 
 
 ## Live-payment safety gate — implementation in progress (2026-12-08)
@@ -904,3 +904,12 @@ No private media was transmitted to an external scanner. No database rows, objec
 - BNB checkout and on-chain confirmation now require both `BSC_CHECKOUT_ENABLED=true` and the separate explicit `BSC_LIVE_PAYMENTS_APPROVED=true` flag.
 - The Preview configuration keeps `BSC_CHECKOUT_ENABLED=false` and does not set the approval flag. Production deployments remain disabled.
 - This is a fail-closed guard only; no live payment was enabled, no wallet transfer occurred, and no provider credentials or payment configuration were changed.
+
+
+## 2026-12-08 — Retrait: protection des corps JSON
+
+- Main avant ce correctif : `53c1ed00dfb7297cab03f73b0a2f1f0ffb18f1a2` (inclut PR #51 workflow de retrait et PR #52 double gate BNB). Correctif isolé sur `work/withdrawal-body-limit-main-20261208`, commit `d9d97375b95b7d5659eb259fb78c0a0c7485ce09`.
+- Ajout de `functions/_shared/http.js` avec `readBoundedJson`: contrôle anticipé de Content-Length, lecture streaming UTF-8 stricte, annulation au-delà de 2 048 octets et erreurs JSON fail-closed. Les endpoints membre `POST /api/me/withdrawals` et admin `POST /api/admin/withdrawals/:id/review` n'allouent plus le corps entier avant d'appliquer la limite.
+- Régression ajoutée : corps streaming supérieur à 2 KiB refusé HTTP 413 sur les deux routes, sans batch ni écriture D1. Tests ciblés sur le dernier main : 10/10 PASS.
+- Suite complète sur le worktree PR #51 + correctif avant l'intégration du PR #52 : 193/193 PASS. Sur le dernier main après cherry-pick : `npm run build` PASS; `scripts/verify-purchase-reversal-schema.py` PASS (migrations 0001–0008 et 0010–0013, contraintes scan et invariants financiers); `node --check` sur les fichiers modifiés et `public/assets/app.js` PASS; `git diff --check` PASS.
+- Aucun D1 distant, objet B2, secret, paiement, retrait réel, wallet movement ou configuration Production n'a été modifié.
