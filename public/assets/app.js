@@ -50,6 +50,8 @@ function updateAuthUI() {
   profile.textContent = currentUser ? (currentUser.displayName || "M").trim().slice(0,1).toUpperCase() : "?";
   profile.title = currentUser ? currentUser.displayName : "Profil non connecté";
   if (googleSignIn) googleSignIn.hidden = Boolean(currentUser);
+  const aiPanel = document.querySelector("#ai-router-panel");
+  if (aiPanel) aiPanel.hidden = currentUser?.role !== "admin";
 }
 async function initializeGoogleSignIn() {
   const target = document.querySelector("#google-signin");
@@ -969,6 +971,48 @@ document.querySelector("#moderation-list").addEventListener("click", async event
     renderModeration(); notify(approve ? "Contenu approuvé." : "Contenu refusé.");
   } catch (error) { notify(error.message); }
 });
+
+document.querySelector("#ai-router-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const prompt = document.querySelector("#ai-router-prompt").value.trim();
+  const task = document.querySelector("#ai-router-task").value;
+  const status = document.querySelector("#ai-router-status");
+  const result = document.querySelector("#ai-router-result");
+  const submit = document.querySelector("#ai-router-submit");
+  if (!currentUser || currentUser.role !== "admin" || !idToken) {
+    status.textContent = "Accès réservé à un compte administrateur authentifié.";
+    return;
+  }
+  if (!prompt || prompt.length > 12000) {
+    status.textContent = "Saisissez une demande de 1 à 12 000 caractères.";
+    return;
+  }
+  if (/(-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{15,})\b)/i.test(prompt)) {
+    status.textContent = "Envoi bloqué : un format ressemblant à un secret ou une clé a été détecté.";
+    return;
+  }
+  submit.disabled = true;
+  result.hidden = true;
+  status.textContent = "Analyse en cours…";
+  try {
+    const response = await api("/api/admin/ai-router", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ task, messages: [{ role: "user", content: prompt }] })
+    });
+    document.querySelector("#ai-router-result-meta").textContent =
+      response.provider + " · " + response.model + (response.fallback ? " · fallback utilisé" : "");
+    document.querySelector("#ai-router-result-text").textContent = response.text || "";
+    result.hidden = false;
+    status.textContent = "Réponse reçue. Vérifiez toujours les propositions et exécutez les tests avant toute modification.";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.querySelector("#profile-button").addEventListener("click", () => notify(currentUser ? `Connecté : ${currentUser.displayName}` : "Connectez-vous avec Google."));
 
 loadCatalogue();
