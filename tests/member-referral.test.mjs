@@ -96,7 +96,7 @@ test("member becomes eligible after buying an approved course with an approved v
   assert.equal(user.paidCourseCount, 1);
   assert.equal(user.canSubmitFormation, true);
   const eligibilitySql = DB.queries.find(sql => sql.includes("paid_course_count"));
-  assert.match(eligibilitySql, /COUNT\\(DISTINCT CASE/);
+  assert.ok(eligibilitySql.includes("COUNT(DISTINCT CASE"));
   assert.match(eligibilitySql, /pr.status = 'approved'/);
   assert.match(eligibilitySql, /m.review_status = 'approved'/);
   assert.match(eligibilitySql, /m.media_type = 'video'/);
