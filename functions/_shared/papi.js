@@ -116,11 +116,10 @@ export async function createPapiPaymentLink(env, {
     notificationUrl: "https://preview.academie-numerique-preview.pages.dev/api/webhooks/papi",
     successUrl: "https://preview.academie-numerique-preview.pages.dev/?payment=papi-success",
     failureUrl: "https://preview.academie-numerique-preview.pages.dev/?payment=papi-failure",
-    validDuration: 15,
+    validDuration: 1,
     provider
   }, fetchImpl);
   const data = payload?.data;
-  if (data?.isTestMode !== true) throw new Error("papi_live_shop_rejected");
   if (!data || data.paymentReference !== reference ||
       typeof data.paymentLink !== "string" ||
       typeof data.notificationToken !== "string" || !data.notificationToken ||
