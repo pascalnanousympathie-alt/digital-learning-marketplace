@@ -101,7 +101,28 @@ test("Papi create response does not claim environment mode; the GET read-back pr
   assert.equal("isTestMode" in response, false);
 });
 
-test("Papi callback and return URLs accept only HTTPS Académie Numérique Preview origins", async () => {
+test("Papi callback and return URLs accept stable and exact PR Preview origins only", async () => {
+  for (const allowed of [
+    publicBaseUrl,
+    "https://feat-papi-sandbox-hosted-che.academie-numerique-preview.pages.dev",
+    "https://1234abcd.academie-numerique-preview.pages.dev"
+  ]) {
+    let requestBody;
+    await createPapiPaymentLink(env, {
+      amount: 12000, reference, clientName: "Client", description: "Order",
+      provider: "MVOLA", publicBaseUrl: allowed
+    }, async (url, options) => {
+      requestBody = JSON.parse(options.body);
+      return new Response(JSON.stringify({ data: {
+        amount: 12000, currency: "MGA", paymentReference: reference,
+        paymentLink, notificationToken: "notification-token-123456"
+      }}), { status: 200 });
+    });
+    const expectedOrigin = new URL(allowed).origin;
+    assert.equal(requestBody.notificationUrl, expectedOrigin + "/api/webhooks/papi");
+    assert.equal(requestBody.successUrl, expectedOrigin + "/?payment=papi-success");
+    assert.equal(requestBody.failureUrl, expectedOrigin + "/?payment=papi-failure");
+  }
   await assert.rejects(createPapiPaymentLink(env, {
     amount: 12000, reference, clientName: "Client", description: "Order",
     provider: "MVOLA", publicBaseUrl: "https://evil.example"
