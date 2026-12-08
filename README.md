@@ -2,36 +2,33 @@
 
 Prototype autonome, sans Replit Agent ni dépendance de build externe.
 
-## État vérifié — 8 décembre 2026, 15:24 UTC
+## État vérifié — 8 décembre 2026, après CI #1428
 
 - Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`.
-- Stable `main` : `73e749a54ac12cd52834965e624cf9f22b243ef8`; stable `preview` : `01e4219a843567716b5fb0c50e15200d7ff77bd4`. PR #114 reste Draft, tsy misy merge na stable Preview sync.
-- PR #114 branch `feat/papi-sandbox-hosted-checkout-20261208`, HEAD `a5de0b3531deccf3307bf02c9533acc5c1489eeb`, 24 fichiers. GitHub Actions CI #1422 (push) sy #1423 (PR) SUCCESS: **296/296 tests PASS**, 0 failure; migrations SQLite 0015–0017, FK/ledger/reversal invariants, JS syntax et build PASS.
-- Cloudflare Pages PR Preview deployment `8f6b3911-7378-44bb-8840-788b46f52223`, commit `a5de0b3`, stages all SUCCESS; alias `https://feat-papi-sandbox-hosted-che.academie-numerique-preview.pages.dev/`. Direct `curl`/HTTP probes from this session failed DNS resolution (HTTP 000); deployment stage SUCCESS alone is not reported as an HTTP smoke pass.
-- Production `production_deployments_enabled=false`; no Production environment D1/B2/AI/secrets config, and no Production deployment.
-- Preview D1 `digital-learning-marketplace-preview` (`8ff2703d-da67-41ff-8b3d-a933c74fe809`) remains on migrations `0001`–`0014` only: 25 app tables; 2 users, 1 rejected product, 1 rejected media, 0 inspections, 0 scan jobs, 0 multipart uploads, 0 purchases, 0 wallet transactions, 0 withdrawals. Migrations `0015`–`0017` validated in isolated SQLite CI only; not applied to remote D1.
-- Preview environment has no `PAPI_SANDBOX_ONLY`, `PAPI_SANDBOX_API_KEY` or `PAPI_SANDBOX_SIGNING_SECRET`; `BSC_CHECKOUT_ENABLED=false`; daily withdrawal limit variables absent. Secret values were not read.
-- Papi Hosted Checkout branch code supports MVola, Orange Money, Airtel Money and BRED through Hosted Checkout; authenticated owner-scoped purchase handling, idempotency and recovery, bounded Papi API requests, HMAC-SHA256 raw-body callback/replay protection, official HMAC vector, `isTestMode=true` status read-back, provider fees separate, and net-paid commission settlement. Callback/success/failure URLs use the request origin only when it matches an allowlisted Académie Numérique Preview origin. With no sandbox credentials, no payment link is exposed and no payment can be made.
-- Papi refund/chargeback is admin-reviewed external evidence only. Migration 0017 requires commission allocation total = net paid and one immutable reversal per commission before purchase status can become refunded/chargeback. No automatic Papi refund call, payout or transfer is sent.
-- BNB checkout remains disabled. Legacy MVola/Orange/Airtel webhook endpoint remains intentionally 404; Papi has a separate gated endpoint. No real payment, wallet movement, refund, withdrawal or payout occurred.
-- Termux/B2 recorded evidence (commit `271a2bb`): read-only `b2 bucket list` returned `academie-numerique-private` with type `allPrivate`; no B2 object was read/written/deleted and no dedicated scanner key created.
-- ClamAV 1.5.5 installed and daily signatures updated (~83 MiB). Initial 45-second EICAR scan timed out (124); longer log contained `Eicar-Test-Signature FOUND`, but no scanner exit status was captured. This is signature detection evidence only, not a scanner service PASS. `clamd`/`sv`/`termux-services` installed but no clamd service started; Termux:Boot and B2 media scan not verified.
-- Termux resource snapshot: 5.84 GiB total RAM, ~1.1–1.6 GiB available under scan load, ~0.75–0.96 GiB free swap, 6.4 GiB free disk. Desktop Commander Mercia localhost currently Offline (last seen 986h); reboot/service persistence cannot be tested in this session.
-- Media scanner still missing: `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, callback secret and bucket-scoped B2 read-only key. Upload envelope 600 GiB; scanner job max 2 GiB. Pending/rejected media stay private.
-- Google OIDC/RBAC and Turnstile config exist in Preview; genuine Google login, Siteverify, authenticated `/api/me` and role matrix not E2E-tested. Opera Browser Connector timed out.
-- PR #5 seller-storage billing remains Draft/unapproved; migration 0009 already in Preview schema, but no seller storage account/invoice rows or automatic debit. Do not activate.
-- `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent from repo; local Termux Git worktree not inspected because Desktop Commander is offline.
+- Main `f8ed9b95124e18bce8079fa5137863c9389cc9f8`; PR #114 Papi Hosted Checkout fusionnée le 8 décembre à 15:27:44 UTC.
+- CI main #1427 SUCCESS (tests, invariants SQLite/ledger/reversal, syntaxe JS navigateur, build). PR #114 #1425/#1426 : 296/296 tests PASS. PR #115 (main → preview) reste open, mergeable et CI #1428 SUCCESS; pas encore fusionnée.
+- Branche preview : `01e4219a843567716b5fb0c50e15200d7ff77bd4`, encore en retard sur les changements Papi. Le dernier PR Preview Papi vérifié `fe72ac66-80ab-497a-b3bf-66e4ccc3b100` a toutes ses étapes de déploiement SUCCESS, mais le test HTTP direct n'a pas été confirmé.
+- Production deployments désactivés. Aucun déploiement ou configuration Production.
+- D1 Preview : migrations `0001`–`0014) appliquées; `0015)–`0017) testées en SQLite CI seulement, pas encore appliquées à D1. Comptes read-only : 2 users, 1 product, 1 media asset, 0 inspections/jobs/uploads/achats/wallet transactions/retraits, 1 referral code, 0 seller-storage invoices.
+- Papi Hosted Checkout est fusionné dans main pour MVola, Orange Money, Airtel Money et BRED. Il reste désactivé : aucune application Papi Sandbox dédiée ni secrets Preview `PAPI_SANDBOX_ONLY`, `PAPI_SANDBOX_API_KEY`, `PAPI_SANDBOX_SIGNING_SECRET). Aucun achat sandbox E2E ou paiement réel. Le code impose signature HMAC/replay, read-back provider, idempotence, commissions sur net payé et frais provider séparés.
+- Refund/chargeback Papi : réconciliation admin sur preuves externes; pas de remboursement API ou de transfert automatique.
+- BNB désactivé (`BSC_CHECKOUT_ENABLED=false)); retrait/KYC/risk/payout non configurés; seller billing PR #5 Draft/non approuvée.
+- Bucket Preview `academie-numerique-private` précédemment listé `allPrivate); secrets non lus. Aucune opération B2 sur objets pendant cette vérification.
+- Scanner média non opérationnel : code de scan job/callback existe et migration 0013 est appliquée, mais aucun service/binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, secret callback ni clé B2 read-only dédiée. 0 scan job/inspection. Capacité scan 2 GiB contre upload pouvant aller jusqu'à 600 GiB; hors capacité, les médias restent privés/non publiables.
+- Google OIDC/RBAC/Turnstile sont codés mais login réel, Siteverify et tests navigateur authentifiés ne sont pas prouvés.
+- Desktop Commander : appareil Pascal listé Online, mais les commandes distantes ont expiré; worktree local/branch/status non vérifiés. Opera Browser Connector n'a pas répondu. `PARALLEL_ORCHESTRATION_RUNBOOK.md` est absent du dépôt (404).
+- Aucun mouvement financier, paiement réel, retrait, payout, seller billing, migration distante 0015–0017, changement Production ou secret affiché.
 
-## Phases remaining and exit criteria
+## Prochaines phases
 
-1. Scanner: reconnect Termux; verify memory/disk/boot; run a bounded ClamAV service and EICAR with a reliable exit status; then configure dedicated B2 read-only identity and signed callback/dispatch. Resolve the 600 GiB upload vs 2 GiB scan envelope before approving any media.
-2. Auth/RBAC: real Google Sign-In, Turnstile Siteverify, `/api/me`, and Admin/Moderator/Member role tests in an authenticated browser session.
-3. B2 E2E: authenticated multipart upload, exact object key/size/checksum, private admin preview, signed clean scan attestation, approve/reject, paid buyer download and non-owner denial.
-4. Papi sandbox: create a dedicated sandbox application in Papi dashboard, install API key and `pwhsec_` signing secret directly in Preview (never chat), review/merge code, apply migrations 0015–0017 to Preview only after sandbox setup, then run payment/callback/manual resend/status/commission/refund/reversal E2E. Keep checkout disabled until then.
-5. Ledger: synthetic sandbox purchase to verify split, net paid, separate provider fee, double-entry and refund/chargeback reconciliation. No real funds.
-6. Withdrawals: define limits, eligibility, KYC/compliance/risk and manual review; add sandbox payout provider only after gates. No actual payout.
-7. Seller billing: decide storage quota, price, billing cycle, dispute and wallet-debit rules before considering PR #5.
-8. Production: disabled until all previous phases and final security review pass; no live payment, custody, auto-payout or automatic seller charge.
+1. Scanner privé fiable + B2 read-only + callback signé; traiter le mismatch 600 GiB/2 GiB.
+2. E2E Google Sign-In, Turnstile, `/api/me` et matrice RBAC.
+3. E2E multipart B2, scan complet, modération et accès acheteur.
+4. Application Papi Sandbox dédiée, secrets saisis directement dans Cloudflare Preview, merge/sync PR #115 puis migrations 0015–0017 et E2E sandbox.
+5. Vérification ledger/commissions/reversal avec transactions synthétiques.
+6. Définir gates KYC/compliance/risk/limits et payout sandbox.
+7. Définir seller-storage pricing/quota/disputes avant PR #5.
+8. Revue sécurité finale; Production uniquement après accord explicite et fermeture des gates.
 
 ## Fonctionnalités implémentées
 
