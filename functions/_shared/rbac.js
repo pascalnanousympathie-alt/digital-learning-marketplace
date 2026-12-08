@@ -25,13 +25,7 @@ export async function authenticateRequest(request, env, { requireTurnstile = fal
   const identity = await verifyGoogleIdToken(match[1], {
     clientId: env.GOOGLE_CLIENT_ID
   });
-  let existingUser;
-  try {
-    existingUser = await env.DB.prepare("SELECT id FROM users WHERE auth_subject = ? LIMIT 1").bind(identity.sub).first();
-  } catch {
-    throw new AuthConfigurationError("Account lookup is unavailable.");
-  }
-  if (requireTurnstile || !existingUser) {
+  if (requireTurnstile) {
     await verifyTurnstile(request, env, { expectedAction: turnstileAction });
   }
 
