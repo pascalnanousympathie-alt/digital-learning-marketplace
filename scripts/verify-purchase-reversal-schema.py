@@ -119,11 +119,26 @@ db.execute(
 )
 print("PASS Papi sandbox-only payment and purchase settlement invariants")
 
-# Papi reversals store the provider evidence separately from the BSC transaction hash.
+# Papi reversals store provider evidence separately from the BSC transaction hash.
 reversal_columns = {
     row["name"] for row in db.execute("PRAGMA table_info(purchase_reversals)")
 }
 assert {"payment_provider", "provider_reference"}.issubset(reversal_columns), reversal_columns
+
+# Every paid Papi purchase must have a complete commission allocation before a
+# manual refund/chargeback can be recorded.
+db.execute(
+    """INSERT INTO commission_ledger
+       (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status)
+       VALUES ('papi-commission-seller', 'papi-purchase-1', 'seller-1',
+               'seller', 2500, 'pending')"""
+)
+db.execute(
+    """INSERT INTO commission_ledger
+       (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status)
+       VALUES ('papi-commission-admin', 'papi-purchase-1', 'admin-1',
+               'admin', 2500, 'pending')"""
+)
 expect_media_integrity_error(
     """INSERT INTO purchase_reversals
        (id, purchase_id, kind, external_reference, transaction_hash,
@@ -134,8 +149,8 @@ expect_media_integrity_error(
     "Papi reversal was accepted without a provider evidence reference",
 )
 # The legacy transaction_hash column is NOT a blockchain hash for Papi.
-# It stores a clearly namespaced compatibility marker; the real external
-# evidence identifier lives in provider_reference.
+# It stores a namespaced compatibility marker; provider_reference stores the
+# real external evidence identifier.
 db.execute(
     """INSERT INTO purchase_reversals
        (id, purchase_id, kind, external_reference, transaction_hash,
@@ -152,8 +167,33 @@ papi_reversal = db.execute(
 assert tuple(papi_reversal) == (
     "papi", "PAPI-REFUND-0001", "PAPI:PAPI-REFUND-0001"
 ), tuple(papi_reversal)
+
+# A purchase must not be marked refunded until every original commission has
+# a matching reversal row. The trigger makes the entire D1 batch abortable.
+expect_media_integrity_error(
+    "UPDATE purchases SET status='refunded' WHERE id='papi-purchase-1'",
+    "Papi purchase was refunded before all commissions were reversed",
+)
+db.execute(
+    """UPDATE commission_ledger SET status='reversed'
+       WHERE id IN ('papi-commission-seller', 'papi-commission-admin')"""
+)
+db.execute(
+    """INSERT INTO commission_ledger
+       (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status, reversal_of)
+       VALUES ('papi-commission-reversal-seller', 'papi-purchase-1', 'seller-1',
+               'seller', 2500, 'reversed', 'papi-commission-seller')"""
+)
+db.execute(
+    """INSERT INTO commission_ledger
+       (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status, reversal_of)
+       VALUES ('papi-commission-reversal-admin', 'papi-purchase-1', 'admin-1',
+               'admin', 2500, 'reversed', 'papi-commission-admin')"""
+)
 db.execute("UPDATE purchases SET status='refunded' WHERE id='papi-purchase-1'")
-# A Papi payment reference cannot be attached to a second purchase.
+print("PASS Papi reversal requires complete commission reversals")
+
+# A Papi reversal cannot be recorded if the commission allocation is missing.
 db.execute(
     """INSERT INTO purchases
        (id, buyer_user_id, product_id, gross_amount_mga, discount_amount_mga,
@@ -187,12 +227,82 @@ expect_media_integrity_error(
     """INSERT INTO purchase_reversals
        (id, purchase_id, kind, external_reference, transaction_hash,
         reason, actor_user_id, payment_provider, provider_reference)
+       VALUES ('papi-reversal-no-commission', 'papi-purchase-duplicate',
+        'chargeback', 'PAPI-CASE-NO-COMMISSION-001', 'PAPI:PAPI-EMPTY-REF-0001',
+        'No commission ledger', 'admin-1', 'papi', 'PAPI-EMPTY-REF-0001')""",
+    "Papi reversal was accepted without commission ledger entries",
+)
+db.execute(
+    """INSERT INTO commission_ledger
+       (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status)
+       VALUES ('papi-duplicate-seller', 'papi-purchase-duplicate', 'seller-1',
+               'seller', 2500, 'pending')"""
+)
+db.execute(
+    """INSERT INTO commission_ledger
+       (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status)
+       VALUES ('papi-duplicate-admin', 'papi-purchase-duplicate', 'admin-1',
+               'admin', 2500, 'pending')"""
+)
+expect_media_integrity_error(
+    """INSERT INTO purchase_reversals
+       (id, purchase_id, kind, external_reference, transaction_hash,
+        reason, actor_user_id, payment_provider, provider_reference)
        VALUES ('papi-reversal-duplicate-reference', 'papi-purchase-duplicate',
         'chargeback', 'PAPI-CASE-VALID-002', NULL,
         'Duplicate provider payment evidence', 'admin-1',
         'papi', 'PAPI-REFUND-0001')""",
     "Papi provider evidence reference was reused for another purchase",
 )
+
+# The database also rejects an incomplete commission total, even if an admin
+# attempts to record a unique provider reference.
+db.execute(
+    """INSERT INTO purchases
+       (id, buyer_user_id, product_id, gross_amount_mga, discount_amount_mga,
+        provider_fee_mga, net_paid_mga, status)
+       VALUES ('papi-purchase-mismatch', 'buyer-1', 'product-1',
+               5000, 0, 500, 5000, 'pending')"""
+)
+db.execute(
+    """INSERT INTO papi_payment_attempts
+       (id, purchase_id, buyer_user_id, merchant_reference, idempotency_key,
+        provider, amount_mga, status, is_test_mode)
+       VALUES ('papi-attempt-mismatch', 'papi-purchase-mismatch', 'buyer-1',
+               'AN-papi-purchase-mismatch', 'papi-idem-mismatch',
+               'MVOLA', 5000, 'initiating', 0)"""
+)
+db.execute(
+    """UPDATE papi_payment_attempts
+       SET status='paid', is_test_mode=1, payment_status='SUCCESS',
+           payment_link='https://payment-form.papi.mg/sandbox',
+           notification_token='notice-token-mismatch',
+           papi_payment_reference='papi-payment-mismatch',
+           payment_method='MVOLA', provider_fee_mga=500
+       WHERE id='papi-attempt-mismatch'"""
+)
+db.execute(
+    """UPDATE purchases
+       SET status='paid', paid_at='2026-12-08T00:02:00.000Z', provider_fee_mga=500
+       WHERE id='papi-purchase-mismatch'"""
+)
+db.execute(
+    """INSERT INTO commission_ledger
+       (id, purchase_id, beneficiary_user_id, beneficiary_role, amount_mga, status)
+       VALUES ('papi-mismatch-commission', 'papi-purchase-mismatch', 'admin-1',
+               'admin', 4999, 'pending')"""
+)
+expect_media_integrity_error(
+    """INSERT INTO purchase_reversals
+       (id, purchase_id, kind, external_reference, transaction_hash,
+        reason, actor_user_id, payment_provider, provider_reference)
+       VALUES ('papi-reversal-mismatched-commission', 'papi-purchase-mismatch',
+        'refund', 'PAPI-CASE-MISMATCH-001', 'PAPI:PAPI-MISMATCH-REF-0001',
+        'Mismatched commission total', 'admin-1',
+        'papi', 'PAPI-MISMATCH-REF-0001')""",
+    "Papi reversal was accepted with a commission total different from net paid",
+)
+
 for statement in (
     "UPDATE purchase_reversals SET reason='tampered' WHERE id='papi-reversal-1'",
     "DELETE FROM purchase_reversals WHERE id='papi-reversal-1'",
@@ -201,7 +311,7 @@ for statement in (
         statement,
         "Papi reversal evidence record was mutable",
     )
-print("PASS Papi provider-reference uniqueness and immutable reversal evidence")
+print("PASS Papi provider-reference uniqueness, commission completeness and immutable evidence")
 
 # Metadata alone must not permit a clean decision when scanner coverage is absent.
 expect_media_integrity_error(

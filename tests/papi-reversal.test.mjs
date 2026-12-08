@@ -155,7 +155,8 @@ test("Papi refund records external evidence and reverses commissions through bal
   const DB = makeDb({
     commissions: [
       { id: "commission-available", beneficiaryUserId: "seller-1", beneficiaryRole: "seller", amountMGA: 6000, status: "available", walletPosted: 1 },
-      { id: "commission-pending", beneficiaryUserId: "affiliate-1", beneficiaryRole: "affiliate", amountMGA: 3000, status: "pending", walletPosted: 0 }
+      { id: "commission-affiliate-pending", beneficiaryUserId: "affiliate-1", beneficiaryRole: "affiliate", amountMGA: 3000, status: "pending", walletPosted: 0 },
+      { id: "commission-admin-pending", beneficiaryUserId: "admin-1", beneficiaryRole: "admin", amountMGA: 3000, status: "pending", walletPosted: 0 }
     ]
   });
   const { response } = await call({ DB });
@@ -164,7 +165,7 @@ test("Papi refund records external evidence and reverses commissions through bal
   assert.deepEqual(payload, {
     status: "refunded",
     provider: "papi",
-    reversedCommissions: 2,
+    reversedCommissions: 3,
     payout: "disabled"
   });
   assert.equal(DB.batches, 1);
@@ -181,6 +182,15 @@ test("Papi refund records external evidence and reverses commissions through bal
   const auditInsert = DB.statements.find(statement => statement.sql.includes("INSERT INTO audit_log"));
   assert.ok(auditInsert);
   assert.equal(auditInsert.args[2], "papi_refund_recorded");
+  const purchaseUpdateIndex = DB.statements.findIndex(statement => statement.sql.includes("UPDATE purchases SET status = ?"));
+  const auditInsertIndex = DB.statements.findIndex(statement => statement.sql.includes("INSERT INTO audit_log"));
+  const lastLedgerIndex = DB.statements.reduce((last, statement, index) => (
+    /UPDATE commission_ledger SET status = 'reversed'|INSERT INTO commission_ledger|INSERT INTO wallet_transactions|INSERT INTO wallet_ledger_entries|UPDATE wallet_transactions SET status = 'posted'/.test(statement.sql)
+      ? index
+      : last
+  ), -1);
+  assert.ok(purchaseUpdateIndex > lastLedgerIndex);
+  assert.ok(auditInsertIndex > purchaseUpdateIndex);
   const reversalInsert = DB.statements.find(statement => statement.sql.includes("INSERT INTO purchase_reversals"));
   assert.equal(reversalInsert.args[2], externalReference);
   assert.equal(reversalInsert.args[3], "PAPI:" + providerReference);
@@ -190,7 +200,16 @@ test("Papi refund records external evidence and reverses commissions through bal
 });
 
 test("Papi chargeback is recorded without pretending that an external transaction hash exists", async () => {
-  const DB = makeDb({ commissions: [] });
+  const DB = makeDb({
+    commissions: [{
+      id: "commission-admin-pending",
+      beneficiaryUserId: "admin-1",
+      beneficiaryRole: "admin",
+      amountMGA: 12000,
+      status: "pending",
+      walletPosted: 0
+    }]
+  });
   const { response } = await call({
     DB,
     body: defaultBody({
@@ -264,22 +283,43 @@ test("Papi reversal requires a fully paid sandbox purchase with exact net and pr
   }
 });
 
+test("Papi reversal refuses missing or mismatched commission allocations before batching", async () => {
+  const missing = makeDb({ commissions: [] });
+  const missingResult = await call({ DB: missing });
+  assert.equal(missingResult.response.status, 503);
+  assert.equal(missing.batches, 0);
+
+  const mismatched = makeDb({
+    commissions: [{
+      id: "commission-mismatch",
+      beneficiaryUserId: "admin-1",
+      beneficiaryRole: "admin",
+      amountMGA: 11999,
+      status: "pending",
+      walletPosted: 0
+    }]
+  });
+  const mismatchResult = await call({ DB: mismatched });
+  assert.equal(mismatchResult.response.status, 503);
+  assert.equal(mismatched.batches, 0);
+});
+
 test("Papi reversal refuses reserved or unreconciled available commissions", async () => {
   const reserved = makeDb({
-    commissions: [{
-      id: "commission-reserved", beneficiaryUserId: "seller-1",
-      beneficiaryRole: "seller", amountMGA: 6000, status: "reserved", walletPosted: 1
-    }]
+    commissions: [
+      { id: "commission-reserved", beneficiaryUserId: "seller-1", beneficiaryRole: "seller", amountMGA: 6000, status: "reserved", walletPosted: 1 },
+      { id: "commission-admin-pending", beneficiaryUserId: "admin-1", beneficiaryRole: "admin", amountMGA: 6000, status: "pending", walletPosted: 0 }
+    ]
   });
   const reservedResult = await call({ DB: reserved });
   assert.equal(reservedResult.response.status, 409);
   assert.equal(reserved.batches, 0);
 
   const unposted = makeDb({
-    commissions: [{
-      id: "commission-unposted", beneficiaryUserId: "seller-1",
-      beneficiaryRole: "seller", amountMGA: 6000, status: "available", walletPosted: 0
-    }]
+    commissions: [
+      { id: "commission-unposted", beneficiaryUserId: "seller-1", beneficiaryRole: "seller", amountMGA: 6000, status: "available", walletPosted: 0 },
+      { id: "commission-admin-pending", beneficiaryUserId: "admin-1", beneficiaryRole: "admin", amountMGA: 6000, status: "pending", walletPosted: 0 }
+    ]
   });
   const unpostedResult = await call({ DB: unposted });
   assert.equal(unpostedResult.response.status, 503);
@@ -289,10 +329,10 @@ test("Papi reversal refuses reserved or unreconciled available commissions", asy
 test("Papi reversal rejects an MGA wallet overdraft without acknowledging the reversal", async () => {
   const DB = makeDb({
     overdraw: true,
-    commissions: [{
-      id: "commission-available", beneficiaryUserId: "seller-1",
-      beneficiaryRole: "seller", amountMGA: 6000, status: "available", walletPosted: 1
-    }]
+    commissions: [
+      { id: "commission-available", beneficiaryUserId: "seller-1", beneficiaryRole: "seller", amountMGA: 6000, status: "available", walletPosted: 1 },
+      { id: "commission-admin-pending", beneficiaryUserId: "admin-1", beneficiaryRole: "admin", amountMGA: 6000, status: "pending", walletPosted: 0 }
+    ]
   });
   const { response } = await call({ DB });
   assert.equal(response.status, 409);

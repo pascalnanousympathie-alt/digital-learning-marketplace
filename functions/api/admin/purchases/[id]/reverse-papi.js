@@ -144,6 +144,21 @@ export async function onRequestPost({ request, env, params }) {
       ORDER BY c.created_at ASC, c.id ASC
     `).bind(purchaseId).all();
     const commissions = commissionsResult.results || [];
+    if (!commissions.length) {
+      return json({ error: "Le registre des commissions est absent; revue manuelle requise." }, 503);
+    }
+    const commissionTotalMGA = commissions.reduce((total, row) => {
+      const amount = Number(row.amountMGA);
+      if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(total + amount)) {
+        return Number.NaN;
+      }
+      return total + amount;
+    }, 0);
+    const netPaidMGA = Number(purchase.netPaidMGA);
+    if (!Number.isSafeInteger(netPaidMGA) || netPaidMGA <= 0 ||
+        !Number.isSafeInteger(commissionTotalMGA) || commissionTotalMGA !== netPaidMGA) {
+      return json({ error: "Le registre des commissions ne correspond pas au net payé; revue manuelle requise." }, 503);
+    }
     if (commissions.some(row => row.status === "reserved")) {
       return json({ error: "Une commission est déjà réservée; traitez d'abord la réservation associée." }, 409);
     }
@@ -179,19 +194,6 @@ export async function onRequestPost({ request, env, params }) {
       `).bind(
         reversalId, kind, externalReference, compatibilityReference,
         reason, admin.id, providerReference, purchaseId
-      ),
-      env.DB.prepare(`
-        UPDATE purchases SET status = ?
-        WHERE id = ? AND status = 'paid'
-          AND EXISTS (
-            SELECT 1 FROM purchase_reversals
-            WHERE id = ? AND purchase_id = ? AND kind = ?
-              AND payment_provider = 'papi'
-              AND external_reference = ? AND provider_reference = ?
-          )
-      `).bind(
-        kind === "refund" ? "refunded" : "chargeback",
-        purchaseId, reversalId, purchaseId, kind, externalReference, providerReference
       )
     ];
 
@@ -262,6 +264,22 @@ export async function onRequestPost({ request, env, params }) {
       }
     }
 
+    // Finalize the purchase only after every commission reversal and wallet posting is in the batch.
+    const purchaseUpdateIndex = statements.length;
+    statements.push(env.DB.prepare(`
+      UPDATE purchases SET status = ?
+      WHERE id = ? AND status = 'paid'
+        AND EXISTS (
+          SELECT 1 FROM purchase_reversals
+          WHERE id = ? AND purchase_id = ? AND kind = ?
+            AND payment_provider = 'papi'
+            AND external_reference = ? AND provider_reference = ?
+        )
+    `).bind(
+      kind === "refund" ? "refunded" : "chargeback",
+      purchaseId, reversalId, purchaseId, kind, externalReference, providerReference
+    ));
+
     const auditIndex = statements.length;
     statements.push(env.DB.prepare(`
       INSERT INTO audit_log
@@ -301,7 +319,7 @@ export async function onRequestPost({ request, env, params }) {
     }
 
     if (Number(results?.[0]?.meta?.changes || 0) !== 1 ||
-        Number(results?.[1]?.meta?.changes || 0) !== 1) {
+        Number(results?.[purchaseUpdateIndex]?.meta?.changes || 0) !== 1) {
       return json({ error: "Commande déjà réversée ou état modifié simultanément." }, 409);
     }
     if (commissionUpdateIndexes.some(index => Number(results?.[index]?.meta?.changes || 0) !== 1) ||
