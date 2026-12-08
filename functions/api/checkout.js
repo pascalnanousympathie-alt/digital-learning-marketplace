@@ -108,6 +108,36 @@ export async function onRequestPost({ request, env }) {
     await env.DB.batch(statements);
     return Response.json({ checkout: { purchaseId, chainId:56, chainName:"BNB Smart Chain", tokenSymbol:"BSC-USD", tokenContract:TOKEN_CONTRACT, tokenDecimals:18, amountMGA:amountMga, amountUSDT, recipient, status:"pending", expiresAt, paymentInitiation:"wallet_transfer_required" }, reused:false }, { status:201, headers:{ "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff" } });
   } catch {
+    // Two requests can pass the initial SELECT concurrently. The unique
+    // (buyer_user_id, idempotency_key) constraint prevents duplicate orders;
+    // after a losing insert, recover the winner's persisted quote instead of
+    // returning a misleading 503 to the same buyer.
+    try {
+      const racedCheckout = await env.DB.prepare(`SELECT c.purchase_id AS purchaseId, p.product_id AS productId,
+        p.net_paid_mga AS amountMGA, c.chain_id AS chainId, c.token_contract AS tokenContract,
+        c.token_decimals AS tokenDecimals, c.expected_amount_display AS amountUSDT,
+        c.recipient_address AS recipient, c.status, c.expires_at AS expiresAt
+        FROM crypto_payment_attempts c JOIN purchases p ON p.id = c.purchase_id
+        WHERE c.buyer_user_id = ? AND c.idempotency_key = ? LIMIT 1`).bind(user.id, idempotencyKey).first();
+
+      if (racedCheckout) {
+        if (racedCheckout.productId !== body.productId) {
+          return Response.json({ error: "Clé d'idempotence déjà utilisée pour un autre produit." }, {
+            status: 409, headers: { "Cache-Control": "no-store" }
+          });
+        }
+        if (racedCheckout.status === "pending" && Date.parse(racedCheckout.expiresAt) <= Date.now()) {
+          return Response.json({ error: "La cotation existante a expiré. Relancez la préparation pour créer une nouvelle commande." }, {
+            status: 409, headers: { "Cache-Control": "no-store" }
+          });
+        }
+        return Response.json({ checkout: racedCheckout, reused: true }, {
+          headers: { "Cache-Control": "no-store" }
+        });
+      }
+    } catch {
+      // Keep the original fail-closed response if the recovery read also fails.
+    }
     return Response.json({ error: "Création de commande crypto indisponible." }, { status:503, headers:{ "Cache-Control":"no-store" } });
   }
 }
