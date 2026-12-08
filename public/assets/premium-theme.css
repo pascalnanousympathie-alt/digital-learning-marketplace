@@ -355,7 +355,8 @@ html[data-theme="dark"] .withdrawal-review-card {background:#172545;border-color
   .card-body {padding:17px}
 }
 @media (max-width:860px) {
-  .topbar {position:sticky;min-height:70px;padding:10px 18px;display:flex;flex-wrap:nowrap}
+  .topbar {position:sticky;min-height:70px;padding:10px 18px;display:flex;flex-wrap:wrap;row-gap:8px}
+  .brand {order:1}
   .mobile-menu-toggle {display:grid;order:2;margin-left:auto}
   .main-nav {
     display:none;position:absolute;top:calc(100% + 8px);left:12px;right:12px;z-index:30;
@@ -365,10 +366,10 @@ html[data-theme="dark"] .withdrawal-review-card {background:#172545;border-color
   }
   .main-nav.is-open {display:flex;animation:an-view-in .18s ease both}
   .nav-link {width:100%;text-align:left;padding:13px 14px;font-size:13px}
-  .top-actions {order:3;gap:7px}
-  .demo-pill {display:none}
-  .top-actions #turnstile-login {display:none}
-  .top-actions #google-signin {max-width:112px;overflow:hidden}
+  .top-actions {order:3;gap:8px;width:100%;justify-content:flex-end;flex-wrap:wrap}
+  .demo-pill {display:inline-flex;font-size:8px;padding:6px 9px}
+  .top-actions #turnstile-login {display:block;max-width:100%}
+  .top-actions #google-signin {max-width:none;overflow:visible}
   .avatar {width:35px;height:35px}
   .theme-toggle {width:35px;height:35px}
   .hero {grid-template-columns:1fr;gap:12px;padding:48px 28px 40px}
@@ -384,13 +385,14 @@ html[data-theme="dark"] .withdrawal-review-card {background:#172545;border-color
 }
 @media (max-width:620px) {
   html {scroll-padding-top:75px}
-  .topbar {gap:9px;padding:9px 13px}
+  .topbar {gap:8px;padding:10px 13px;row-gap:8px}
   .brand {gap:9px;font-size:16px;letter-spacing:-.6px}
   .brand-mark {width:37px;height:37px;border-radius:12px;font-size:22px}
   .brand-light {display:none}
   .mobile-menu-toggle {width:37px;height:37px}
-  .top-actions {gap:6px}
-  .top-actions #google-signin {max-width:92px}
+  .top-actions {gap:7px;width:100%;justify-content:flex-end}
+  .top-actions #google-signin {max-width:none;overflow:visible}
+  .top-actions #turnstile-login {display:block;max-width:100%}
   .avatar {display:none}
   .hero {padding:43px 22px 30px;gap:8px}
   .hero h1 {font-size:clamp(38px,10vw,48px);letter-spacing:-2.2px}
