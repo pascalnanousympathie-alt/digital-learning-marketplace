@@ -133,6 +133,13 @@ test("moderator cannot approve media until every file has a durable clean inspec
     assert.match(inspectionQuery, /bytes_scanned/);
     assert.match(inspectionQuery, /scan_complete/);
     assert.match(inspectionQuery, /limits_exceeded/);
+    assert.match(inspectionQuery, /scanner_name IS NULL/);
+    assert.match(inspectionQuery, /length\(trim\(i\.scanner_name\)\)/);
+    assert.match(inspectionQuery, /scanner_version IS NULL/);
+    assert.match(inspectionQuery, /signature_database_version IS NULL/);
+    assert.match(inspectionQuery, /length\(trim\(i\.signature_database_version\)\)/);
+    assert.match(inspectionQuery, /sha256 GLOB/);
+    assert.match(inspectionQuery, /bytes_scanned <= 0/);
   });
 });
 
