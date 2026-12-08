@@ -1,4 +1,5 @@
 import { authenticateRequest, authErrorResponse } from "../../_shared/rbac.js";
+import { readBoundedJson } from "../../_shared/http.js";
 
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{8,128}$/;
 const ACTIVE_RESERVATIONS = "'pending','compliance_hold','approved'";
@@ -79,14 +80,9 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Content-Type application/json requis." }, 415);
   }
 
-  let body;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 2048) return json({ error: "Requête trop volumineuse." }, 413);
-    body = JSON.parse(raw);
-  } catch {
-    return json({ error: "Corps JSON invalide." }, 400);
-  }
+  const parsed = await readBoundedJson(request, 2048);
+  if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
+  const body = parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       Object.keys(body).some(field => field !== "amountMinor" && field !== "currency") ||
       body.currency !== "MGA" || !Number.isSafeInteger(body.amountMinor) ||
