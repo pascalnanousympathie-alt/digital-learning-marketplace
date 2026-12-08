@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { Script } from "node:vm";
 
 const [html,css,js]=await Promise.all([
   readFile(new URL("../public/index.html",import.meta.url),"utf8"),
@@ -32,6 +33,9 @@ test("theme switcher persists only a light or dark UI preference",()=>{
 test("existing marketplace view and interaction hooks remain present",()=>{
   for(const id of ["view-catalogue","view-espace","view-vendeur","view-moderation","google-signin","turnstile-login","profile-button","product-grid","search-input"])
     assert.ok(html.includes('id="'+id+'"'),"missing existing hook: "+id);
+});
+test("new UI module parses as valid JavaScript without executing browser actions",()=>{
+  assert.doesNotThrow(()=>new Script(js,{filename:"public/assets/ui-enhancements.js"}));
 });
 test("motion respects reduced-motion preferences and interactive controls retain focus visibility",()=>{
   assert.match(css,/@media \(prefers-reduced-motion:reduce\)/);
