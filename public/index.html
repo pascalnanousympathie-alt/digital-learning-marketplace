@@ -97,6 +97,12 @@
       <section id="ai-router-result" class="ai-router-result" hidden aria-live="polite">
         <div class="ai-router-result-meta" id="ai-router-result-meta"></div>
         <pre id="ai-router-result-text"></pre>
+        <div id="ai-router-feedback" class="ai-router-feedback" hidden>
+          <span>Cette réponse Coarena vous a-t-elle aidé ?</span>
+          <button class="btn-small" type="button" data-ai-feedback="up">Utile</button>
+          <button class="btn-small" type="button" data-ai-feedback="down">Pas utile</button>
+          <p id="ai-router-feedback-status" class="form-message" role="status" aria-live="polite"></p>
+        </div>
       </section>
     </section>
     <div id="moderation-list" class="moderation-list"></div>
