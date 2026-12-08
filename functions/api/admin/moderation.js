@@ -117,11 +117,18 @@ export async function onRequestPost({ request, env }) {
                 i.id IS NULL
                 OR i.status != 'clean'
                 OR i.scanner_name IS NULL
+                OR length(trim(i.scanner_name)) = 0
                 OR i.scanner_version IS NULL
+                OR length(trim(i.scanner_version)) = 0
+                OR i.signature_database_version IS NULL
+                OR length(trim(i.signature_database_version)) = 0
                 OR i.sha256 IS NULL
                 OR length(i.sha256) != 64
+                OR i.sha256 GLOB '*[^0-9a-f]*'
                 OR i.scanned_at IS NULL
+                OR length(trim(i.scanned_at)) = 0
                 OR i.bytes_scanned IS NULL
+                OR i.bytes_scanned <= 0
                 OR i.bytes_scanned != m.byte_size
                 OR i.scan_complete IS NOT 1
                 OR i.limits_exceeded IS NOT 0
