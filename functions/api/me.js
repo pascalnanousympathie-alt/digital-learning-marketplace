@@ -21,8 +21,18 @@ export async function onRequestGet({ request, env }) {
       "SELECT COUNT(*) AS paid_count FROM purchases WHERE buyer_user_id = ? AND status = 'paid'"
     ).bind(user.id).first();
     const paidPurchaseCount = Math.max(0, Math.trunc(Number(purchaseResult?.paid_count) || 0));
-    const canSubmitFormation = user.role === "admin" || paidPurchaseCount >= 1;
-    return Response.json({ user: { ...user, referralCode, paidPurchaseCount, canSubmitFormation } }, {
+    const courseResult = await env.DB.prepare(`
+      SELECT COUNT(DISTINCT p.id) AS eligible_course_purchase_count
+      FROM purchases p
+      JOIN products pr ON pr.id = p.product_id AND pr.status = 'approved'
+      JOIN media_assets m ON m.product_id = pr.id
+        AND m.review_status = 'approved'
+        AND m.media_type = 'video'
+      WHERE p.buyer_user_id = ? AND p.status = 'paid'
+    `).bind(user.id).first();
+    const eligibleCoursePurchaseCount = Math.max(0, Math.trunc(Number(courseResult?.eligible_course_purchase_count) || 0));
+    const canSubmitFormation = user.role === "admin" || eligibleCoursePurchaseCount >= 1;
+    return Response.json({ user: { ...user, referralCode, paidPurchaseCount, eligibleCoursePurchaseCount, canSubmitFormation } }, {
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
     });
   } catch (error) {
