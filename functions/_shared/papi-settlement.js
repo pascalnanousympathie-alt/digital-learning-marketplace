@@ -74,7 +74,7 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
             provider_fee_mga = ?, is_test_mode = 1,
             last_error_code = NULL, updated_at = ?
         WHERE id = ? AND purchase_id = ? AND buyer_user_id = ?
-          AND status IN ('initiating','pending')
+          AND status IN ('initiating','pending','expired','disabled')
           AND is_test_mode = 1
           AND notification_token = ?
           AND amount_mga = ?
