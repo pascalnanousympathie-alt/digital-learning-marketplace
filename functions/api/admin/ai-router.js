@@ -124,7 +124,8 @@ export async function onRequestPost({ request, env }) {
         fallback: attempted.length > 0,
         attemptedProviders: attempted,
         text: result.text,
-        usage: result.usage
+        usage: result.usage,
+        ...(provider === "coarena" && result.requestId ? { requestId: result.requestId } : {})
       });
     } catch {
       attempted.push({ provider, status: "unavailable" });
