@@ -48,18 +48,6 @@ BEGIN
   SELECT RAISE(ABORT, 'Papi payment attempt requires its matching pending purchase');
 END;
 
-CREATE TRIGGER papi_paid_attempt_requires_test_mode
-BEFORE UPDATE OF status ON papi_payment_attempts
-WHEN NEW.status = 'paid' AND OLD.status != 'paid'
-BEGIN
-  SELECT CASE WHEN NEW.is_test_mode != 1
-    OR NEW.payment_status != 'SUCCESS'
-    OR NEW.payment_link IS NULL
-    OR NEW.notification_token IS NULL
-    THEN RAISE(ABORT, 'Papi paid attempt requires verified sandbox payment evidence')
-  END;
-END;
-
 CREATE TRIGGER papi_attempt_paid_requires_verified_sandbox
 BEFORE UPDATE OF status ON papi_payment_attempts
 WHEN NEW.status = 'paid' AND OLD.status != 'paid'
