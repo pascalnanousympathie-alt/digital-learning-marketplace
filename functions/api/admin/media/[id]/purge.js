@@ -4,6 +4,7 @@ import {
   forbiddenResponse,
   hasAnyRole
 } from "../../../../_shared/rbac.js";
+import { readBoundedJson } from "../../../../_shared/http.js";
 
 function json(data, status = 200) {
   return Response.json(data, {
@@ -30,14 +31,9 @@ export async function onRequestPost({ request, env, params }) {
     return json({ error: "Content-Type application/json requis." }, 415);
   }
 
-  let body;
-  try {
-    const raw = await request.text();
-    if (raw.length > 4096) return json({ error: "Requête trop volumineuse." }, 413);
-    body = JSON.parse(raw);
-  } catch {
-    return json({ error: "Corps JSON invalide." }, 400);
-  }
+  const parsed = await readBoundedJson(request, 4096);
+  if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
+  const body = parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body) || body.confirm !== true) {
     return json({ error: "Confirmation explicite requise." }, 400);
   }

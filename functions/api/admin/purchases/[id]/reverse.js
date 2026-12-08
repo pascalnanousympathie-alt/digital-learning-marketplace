@@ -5,6 +5,7 @@ import {
   hasAnyRole
 } from "../../../../_shared/rbac.js";
 import { CLEARING_USER_ID } from "../../../../_shared/commission-posting.js";
+import { readBoundedJson } from "../../../../_shared/http.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
@@ -110,16 +111,9 @@ export async function onRequestPost({ request, env, params }) {
     return Response.json({ error: "Content-Type application/json requis." }, { status: 415 });
   }
 
-  let body;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 4096) {
-      return Response.json({ error: "Requête trop volumineuse." }, { status: 413 });
-    }
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Corps JSON invalide." }, { status: 400 });
-  }
+  const parsed = await readBoundedJson(request, 4096);
+  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: parsed.status });
+  const body = parsed.value;
 
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return Response.json({ error: "Objet de réversion requis." }, { status: 400 });

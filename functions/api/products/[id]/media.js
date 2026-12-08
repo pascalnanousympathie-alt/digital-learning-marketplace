@@ -1,5 +1,6 @@
 import { authenticateRequest, authErrorResponse } from "../../../_shared/rbac.js";
 import { getMediaBucket } from "../../../_shared/b2-storage.js";
+import { readBoundedBytes, readBoundedJson } from "../../../_shared/http.js";
 
 const MAX_MEDIA_PER_PRODUCT = 30;
 const MIN_PART_SIZE = 8 * 1024 * 1024;
@@ -51,9 +52,9 @@ export async function onRequestPost({ request, env, params }) {
   const productId = params?.id || "";
   const ctx = await contextFor({ request, env, productId });
   if (ctx.response) return ctx.response;
-  let body;
-  try { body = await request.json(); }
-  catch { return json({ error: "Corps JSON invalide." }, 400); }
+  const parsed = await readBoundedJson(request, 4096);
+  if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
+  const body = parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Objet JSON requis." }, 400);
 
   if (body.action === "create") {
@@ -151,11 +152,11 @@ export async function onRequestPut({ request, env, params }) {
   const partCount = Math.ceil(Number(record.total_size) / Number(record.part_size));
   if (partNumber > partCount) return json({ error: "Numéro de bloc hors limites." }, 400);
   const expectedSize = Math.min(Number(record.part_size), Number(record.total_size) - (partNumber - 1) * Number(record.part_size));
-  let bytes;
-  try { bytes = await request.arrayBuffer(); }
-  catch { return json({ error: "Lecture du bloc impossible." }, 400); }
+  const body = await readBoundedBytes(request, expectedSize);
+  if (!body.ok) return json({ error: body.error }, body.status);
+  const bytes = body.value;
   if (bytes.byteLength !== expectedSize) return json({ error: "Taille du bloc incorrecte." }, 400);
-  if (partNumber === 1 && !validSignature(new Uint8Array(bytes.slice(0, 12)), record.mime_type)) return json({ error: "Signature du fichier invalide." }, 415);
+  if (partNumber === 1 && !validSignature(bytes.subarray(0, 12), record.mime_type)) return json({ error: "Signature du fichier invalide." }, 415);
   let uploadedParts;
   try { uploadedParts = JSON.parse(record.uploaded_parts_json || "[]"); }
   catch { return json({ error: "État du transfert invalide." }, 409); }

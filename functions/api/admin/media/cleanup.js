@@ -5,6 +5,7 @@ import {
   hasAnyRole
 } from "../../../_shared/rbac.js";
 import { getMediaBucket } from "../../../_shared/b2-storage.js";
+import { readBoundedJson } from "../../../_shared/http.js";
 
 const MAX_BATCH = 20;
 const DEFAULT_INACTIVITY_HOURS = 24;
@@ -75,14 +76,9 @@ export async function onRequestPost({ request, env }) {
   const bucket = getMediaBucket(env);
   if (!bucket) return json({ error: "Stockage privé indisponible." }, 503);
 
-  let body = {};
-  try {
-    const raw = await request.text();
-    if (raw.length > 2048) return json({ error: "Requête trop volumineuse." }, 413);
-    if (raw.trim()) body = JSON.parse(raw);
-  } catch {
-    return json({ error: "Corps JSON invalide." }, 400);
-  }
+  const parsed = await readBoundedJson(request, 2048, { allowEmpty:true, emptyValue:{} });
+  if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
+  const body = parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return json({ error: "Objet JSON requis." }, 400);
   }
