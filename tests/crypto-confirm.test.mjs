@@ -32,7 +32,7 @@ function db({expiresAt=new Date(Date.now()+60000).toISOString(),transactionHash=
     async batch(items){statements.push(...items);return items.map(()=>({meta:{changes:1}}));}
   };
 }
-async function call({rpcResultOverride={},checkoutEnabled="true",livePaymentsApproved="true",expiresAt,storedTransactionHash=null,storedSenderAddress=null,transactionHash=txHash,walletAddress=buyer}={}){const DB=db({expiresAt,transactionHash:storedTransactionHash,senderWalletAddress:storedSenderAddress});globalThis.fetch=async(url,options={})=>{if(String(url)==="https://www.googleapis.com/oauth2/v3/certs")return new Response(JSON.stringify({keys:[jwk]}),{headers:{"cache-control":"public,max-age=300"}});const req=JSON.parse(options.body);let result;if(req.method==="eth_chainId")result="0x38";else if(req.method==="eth_getTransactionReceipt")result={transactionHash:txHash,status:"0x1",blockNumber:"0x100",logs:[{address:contract,topics:["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",topicAddress(buyer),topicAddress(recipient)],data:"0x"+BigInt(amount).toString(16)}]};else if(req.method==="eth_blockNumber")result="0x10b";else if(req.method==="eth_getBlockByNumber")result={timestamp:"0x"+Math.floor(Date.now()/1000).toString(16),hash:"0x"+"d".repeat(64)};else result=null;if(req.method in rpcResultOverride)result=rpcResultOverride[req.method];return new Response(JSON.stringify({jsonrpc:"2.0",id:1,result}));};try{const request=new Request("https://marketplace.test/api/crypto/confirm",{method:"POST",headers:{authorization:`Bearer ${token()}`,"content-type":"application/json"},body:JSON.stringify({purchaseId:"11111111-1111-4111-8111-111111111111",transactionHash,walletAddress})});return {response:await onRequestPost({request,env:{DB,GOOGLE_CLIENT_ID:clientId,BSC_CHECKOUT_ENABLED:checkoutEnabled,BSC_LIVE_PAYMENTS_APPROVED:livePaymentsApproved}}),DB};}finally{globalThis.fetch=originalFetch;}}
+async function call({rpcResultOverride={},rpcResponseOverride={},rpcSignals=[],checkoutEnabled="true",livePaymentsApproved="true",expiresAt,storedTransactionHash=null,storedSenderAddress=null,transactionHash=txHash,walletAddress=buyer}={}){const DB=db({expiresAt,transactionHash:storedTransactionHash,senderWalletAddress:storedSenderAddress});globalThis.fetch=async(url,options={})=>{if(String(url)==="https://www.googleapis.com/oauth2/v3/certs")return new Response(JSON.stringify({keys:[jwk]}),{headers:{"cache-control":"public,max-age=300"}});const req=JSON.parse(options.body);rpcSignals.push(options.signal);if(req.method in rpcResponseOverride){const value=rpcResponseOverride[req.method];return typeof value==="function"?value(options):value;}let result;if(req.method==="eth_chainId")result="0x38";else if(req.method==="eth_getTransactionReceipt")result={transactionHash:txHash,status:"0x1",blockNumber:"0x100",logs:[{address:contract,topics:["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",topicAddress(buyer),topicAddress(recipient)],data:"0x"+BigInt(amount).toString(16)}]};else if(req.method==="eth_blockNumber")result="0x10b";else if(req.method==="eth_getBlockByNumber")result={timestamp:"0x"+Math.floor(Date.now()/1000).toString(16),hash:"0x"+"d".repeat(64)};else result=null;if(req.method in rpcResultOverride)result=rpcResultOverride[req.method];return new Response(JSON.stringify({jsonrpc:"2.0",id:1,result}));};try{const request=new Request("https://marketplace.test/api/crypto/confirm",{method:"POST",headers:{authorization:`Bearer ${token()}`,"content-type":"application/json"},body:JSON.stringify({purchaseId:"11111111-1111-4111-8111-111111111111",transactionHash,walletAddress})});return {response:await onRequestPost({request,env:{DB,GOOGLE_CLIENT_ID:clientId,BSC_CHECKOUT_ENABLED:checkoutEnabled,BSC_LIVE_PAYMENTS_APPROVED:livePaymentsApproved}}),DB};}finally{globalThis.fetch=originalFetch;}}
 test("persists the submitted transaction and sender before waiting for the receipt",async()=>{
   const {response,DB}=await call({rpcResultOverride:{eth_getTransactionReceipt:null}});
   assert.equal(response.status,202,JSON.stringify(await response.clone().json()));
@@ -84,4 +84,81 @@ test("BSC confirmation requires a second explicit live-payment approval gate",as
   assert.equal(response.status,503);
   assert.equal(DB.statements.length,0);
   assert.equal(DB.updates.length,0);
+});
+
+test("bounds blockchain RPC JSON responses and cancels oversized streams", async () => {
+  let cancelled = false;
+  const oversizedBody = new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array(256 * 1024 + 1)); },
+    cancel() { cancelled = true; }
+  });
+  const rpcSignals = [];
+  const { response, DB } = await call({
+    rpcSignals,
+    rpcResponseOverride: {
+      eth_chainId: () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "application/json" }),
+        body: oversizedBody
+      })
+    }
+  });
+  assert.equal(response.status, 503);
+  assert.equal(DB.statements.length, 0);
+  assert.equal(cancelled, true);
+  assert.equal(rpcSignals.length, 1);
+  assert.ok(rpcSignals[0] instanceof AbortSignal);
+});
+
+test("rejects malformed JSON-RPC payloads without posting a purchase", async () => {
+  const { response, DB } = await call({
+    rpcResponseOverride: { eth_chainId: new Response("{not-json", { status: 200 }) }
+  });
+  assert.equal(response.status, 503);
+  assert.equal(DB.statements.length, 0);
+});
+
+test("rejects JSON-RPC responses with a mismatched request ID", async () => {
+  const { response, DB } = await call({
+    rpcResponseOverride: {
+      eth_chainId: new Response(JSON.stringify({ jsonrpc: "2.0", id: 2, result: "0x38" }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      })
+    }
+  });
+  assert.equal(response.status, 503);
+  assert.equal(DB.statements.length, 0);
+});
+
+test("refuses non-HTTPS or credential-bearing blockchain RPC endpoints", async () => {
+  const DB = db();
+  globalThis.fetch = async url => {
+    if (String(url) === "https://www.googleapis.com/oauth2/v3/certs") {
+      return new Response(JSON.stringify({ keys: [jwk] }), { headers: { "cache-control": "public,max-age=300" } });
+    }
+    throw new Error("RPC network request should not occur");
+  };
+  try {
+    const request = new Request("https://marketplace.test/api/crypto/confirm", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token(), "content-type": "application/json" },
+      body: JSON.stringify({ purchaseId: "11111111-1111-4111-8111-111111111111", transactionHash: txHash, walletAddress: buyer })
+    });
+    const response = await onRequestPost({
+      request,
+      env: {
+        DB,
+        GOOGLE_CLIENT_ID: clientId,
+        BSC_CHECKOUT_ENABLED: "true",
+        BSC_LIVE_PAYMENTS_APPROVED: "true",
+        BSC_RPC_URL: "http://user:pass@localhost:8545"
+      }
+    });
+    assert.equal(response.status, 503);
+    assert.equal(DB.statements.length, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
