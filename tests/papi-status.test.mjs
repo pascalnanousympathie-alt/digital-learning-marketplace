@@ -46,7 +46,7 @@ function token() {
 }
 
 function makeDb({ attemptOverride = {}, purchaseStatus = "pending" } = {}) {
-  const state = { updates: [], queries: [] };
+  const state = { updates: [], queries: [], provisionedUsers: [] };
   const DB = {
     state,
     prepare(sql) {
@@ -66,7 +66,12 @@ function makeDb({ attemptOverride = {}, purchaseStatus = "pending" } = {}) {
           return null;
         },
         async run() {
-          state.updates.push({ sql, args });
+          const write = { sql, args };
+          if (sql.includes("INSERT INTO users (id, auth_subject, display_name)")) {
+            state.provisionedUsers.push(write);
+          } else {
+            state.updates.push(write);
+          }
           return { meta: { changes: 1 } };
         }
       };
