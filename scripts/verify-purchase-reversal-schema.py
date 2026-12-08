@@ -213,7 +213,7 @@ print("PASS complete media-scan attestation constraints")
 # This catches drift between the API gate and the SQLite migration invariants.
 moderation_source = (ROOT / "functions/api/admin/moderation.js").read_text(encoding="utf-8")
 moderation_match = re.search(
-    r"uninspectedMedia = await env\\.DB\\.prepare\\(\\s*`(.*?)`\\s*\\)\\.bind\\(productId,\\s*productId\\)",
+    r"uninspectedMedia = await env\.DB\.prepare\(\s*`(.*?)`\s*\)\.bind\(productId,\s*productId\)",
     moderation_source,
     re.DOTALL,
 )
