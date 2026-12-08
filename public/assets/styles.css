@@ -29,4 +29,4 @@
 .ai-router-result[hidden]{display:none}
 .ai-router-result-meta{padding:10px 13px;background:#f2f6fb;color:#48617f;font-size:10px;font-weight:800}
 .ai-router-result pre{margin:0;padding:15px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;color:#263c58;max-height:560px;overflow:auto}
-@media(max-width:640px){.ai-router-panel .panel-head{align-items:flex-start;flex-direction:column}.ai-router-form button{width:100%}}
+.ai-router-feedback{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}.ai-router-feedback[hidden]{display:none}.ai-router-feedback .form-message{flex-basis:100%;margin:0}.ai-router-feedback button:disabled{opacity:.55;cursor:wait}@media(max-width:640px){.ai-router-panel .panel-head{align-items:flex-start;flex-direction:column}.ai-router-form button{width:100%}}
