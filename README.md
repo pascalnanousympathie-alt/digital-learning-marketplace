@@ -2,31 +2,36 @@
 
 Prototype autonome, sans Replit Agent ni dépendance de build externe.
 
-## État vérifié — 8 décembre 2026, 13:52 UTC
+## État vérifié — 8 décembre 2026, 15:15 UTC
 
 - Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`.
-- Main : `7329bc60a34ccba1abd5009fa0006df62af28c45` (PR #111, récupération idempotente du checkout concurrent). Preview : `01e4219a843567716b5fb0c50e15200d7ff77bd4` (PR #112, sync de main vers preview).
-- CI GitHub : Main #1291 et Preview #1293 SUCCESS, **246/246 tests PASS**, 0 failure. PR #111 CI #1290 et PR #112 CI #1292 SUCCESS. Migrations SQLite, invariants de ledger, syntaxe JS et build PASS.
-- Preview HTTP Smoke #7 SUCCESS : `/`, `/api/health`, `/api/config`, `/api/products` = HTTP 200; `/api/me`, `/api/admin/moderation`, `/api/admin/withdrawals`, `/api/checkout`, `/api/crypto/confirm`, `/api/me/withdrawals` sans authentification = HTTP 401. Health indique D1/B2 configurés; paiements et scanner restent fail-closed. Aucune fiche produit publique (0 approved).
-- Cloudflare Pages Preview : deployment `8c925798-1623-4888-a255-dc8d00de7c1a`, cinq étapes SUCCESS, alias https://preview.academie-numerique-preview.pages.dev/. `production_deployments_enabled=false`; aucune config Production DB/B2/AI/env/secret.
-- D1 Preview : 25 tables applicatives + `d1_migrations` (et la table SQLite système `sqlite_sequence`), 14 migrations appliquées (`0001`–`0014`). Audit read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 inspection, 0 scan job, 0 multipart upload, 0 achat, 0 wallet transaction, 0 retrait, 1 code de parrainage. Aucune donnée applicative ni objet B2 modifié.
-- Checkout idempotency : PR #111 corrige les requêtes concurrentes utilisant le même `(buyer_user_id, idempotency_key)`. Le gagnant conserve une seule commande; la seconde requête récupère le devis persisté du même acheteur/produit, ou répond 409 si la clé appartient à un autre produit ou si le devis pending a expiré. En cas d'échec de récupération, reste 503 fail-closed. Checkout BNB reste désactivé.
-- Upload multipart : PR #102 ajoute un lease D1 atomique pour finaliser/annuler, protège les PUT et le cleanup concurrent et évite de supprimer un objet déjà référencé après une réponse D1 ambiguë.
-- Accès média : PR #106 exige le chemin objet exact `products/{product_id}/{media_id}.{extension}` et que la taille B2 corresponde à `media_assets.byte_size` avant le flux admin ou le téléchargement acheteur.
-- Modération : l'approbation exige au moins un média et une attestation complète du scanner (nom/version, base de signatures, SHA-256 hex valide, timestamp, octets strictement positifs et égaux à la taille de l'objet, scan terminé et aucune limite dépassée). Les médias pending/rejected restent privés.
-- B2 : adaptateur multipart S3-compatible Backblaze B2 privé et paramètres Preview configurés; les valeurs de secrets n'ont pas été lues. Le cycle réel upload→GET/checksum→scan→review→download n'est pas encore démontré.
-- Scanner : aucun binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, secret callback ni clé B2 read-only dédiée. L'upload accepte jusqu'à 600 GiB, mais le job scanner actuel est limité à 2 GiB. Cloudflare Workers Free (10 ms CPU/128 MiB RAM) et Containers sans instance Free ne permettent pas de prouver un ClamAV fiable à grande échelle. Les médias ne peuvent donc pas être approuvés.
-- Piste Termux : le repo officiel Termux contient ClamAV 1.5.5; ClamAV demande environ 3 GiB RAM et 5 GiB libres. Le Desktop Commander du téléphone est Offline; RAM/disque, installation, scan EICAR, callback signé et fonctionnement après reboot non vérifiés. Ce n'est pas un scanner opérationnel.
-- Render Free : 512 MiB RAM et stockage éphémère; inférieur à la mémoire requise par ClamAV. Aucun nouveau service Render n'a été créé.
-- Auth : Google OIDC/RBAC, OAuth Client ID public et Turnstile config présents en Preview; login réel, validation Siteverify et session authentifiée `/api/me` non testés. Opera Browser Connector a expiré après 30 s.
-- Commissions/ledger : calcul net après remise, frais prestataire séparés, répartitions 50/50 et 50/25/25, double-entry, idempotence et reversal sont couverts par tests; aucun fonds réel déplacé.
-- Paiements : `BSC_CHECKOUT_ENABLED=false`; second gate `BSC_LIVE_PAYMENTS_APPROVED` absent. Les webhooks mobile money MVola/Orange/Airtel répondent 404 (désactivés). Aucun achat ni paiement sandbox réel n'a été exécuté.
-- Retraits : limites quotidiennes absentes; demande de retrait désactivée. Admin ne peut que mettre en attente ou rejeter; aucun payout/KYC/risk provider actif.
-- AI router : Workers AI/Groq/Gemini et quotas/opt-ins uniquement; pas d'inférence authentifiée testée. Le secret Preview inutilisé `COARENA_API_KEY` a été retiré sans lire sa valeur.
-- PR fonctionnelle #5 reste Draft, sur la branche `work/commission-ledger-integration`, concernant les frais de stockage vendeur et le prélèvement MGA automatique; non fusionnée/non activée.
-- Aucun fichier `PARALLEL_ORCHESTRATION_RUNBOOK.md` dans le repo. Workspace Termux local non inspecté.
+- `main` reste `73e749a54ac12cd52834965e624cf9f22b243ef8`; stable `preview` reste `01e4219a843567716b5fb0c50e15200d7ff77bd4`. Tsy nisy PR #114 merge na stable Preview/Production sync natao.
+- PR #114 `Draft` (`feat/papi-sandbox-hosted-checkout-20261208`), HEAD `590133ad28cc7da605340aece4d1a0ebf9b40bc7`, 23 fichiers. CI #1410 (push) sy #1411 (pull request) SUCCESS, **295/295 tests PASS**, 0 échec; migrations SQLite 0015–0017, foreign keys, ledger/reversal invariants, JS syntax et build PASS.
+- Cloudflare Pages PR Preview `9d05d88b-f989-418d-80ae-2b9bd27801f0` sur HEAD `590133ad`, five stages SUCCESS; alias `https://feat-papi-sandbox-hosted-che.academie-numerique-preview.pages.dev/`. Tsy mitovy amin’ny stable `preview`; ny HTTP request mivantana tamin’ity session ity tsy nahavaha DNS, ka tsy lazaina ho smoke test mivantana nahomby.
+- Production deployments `production_deployments_enabled=false`; tsy misy config Production DB/B2/AI na secrets, ary tsy nisy Production deployment.
+- Preview D1 `digital-learning-marketplace-preview` (`8ff2703d-da67-41ff-8b3d-a933c74fe809`) mbola misy migrations `0001`–`0014` ihany: 25 application tables; 2 users, 1 rejected product, 1 rejected media, 0 inspections, 0 scan jobs, 0 multipart uploads, 0 purchases, 0 wallet transactions, 0 withdrawals. Migrations `0015`–`0017` dia notsapaina tamin’ny isolated SQLite CI ihany, tsy nampiharina tamin’ny D1 lavitra.
+- Preview environment: tsy misy `PAPI_SANDBOX_ONLY`, `PAPI_SANDBOX_API_KEY`, na `PAPI_SANDBOX_SIGNING_SECRET`; `BSC_CHECKOUT_ENABLED=false`; withdrawal limit variables absent. Tsy nisy secret values novakiana.
+- Papi Hosted Checkout code dia manohana MVola, Orange Money, Airtel Money ary BRED amin’ny Hosted Checkout; authenticated buyer, idempotency, HMAC raw-body verification (Papi official test vector), replay window, status read-back `isTestMode=true`, provider fees misaraka, net-paid commission settlement, ary owner-only purchase recovery. Tsy misy Papi sandbox credentials, ka tsy misy lien aseho na paiement azo tanterahina amin’ny Preview.
+- Refund/chargeback Papi: admin-reviewed external evidence ihany; migration 0017 mitaky commission ledger total = net paid sy reversal row isaky ny commission alohan’ny hanovana purchase ho refunded/chargeback. Tsy misy Papi refund API call, payout na transfer ataon’ny endpoint.
+- BNB checkout mbola disabled; legacy MVola/Orange/Airtel webhook endpoint taloha mbola miverina 404 (Papi dia endpoint misaraka). Tsy nisy payment, wallet transfer, refund, withdrawal na payout tena izy.
+- Termux/B2 evidence voarakitra tao amin’ny commit `271a2bb`: Master Application Key access was detected without showing key material; read-only `b2 bucket list` returned `academie-numerique-private` as `allPrivate`. Tsy nisy B2 object read/write/delete na scanner-scoped key creation.
+- ClamAV 1.5.5 / daily signatures (~83 MiB) no napetraka tao Termux; ny 45-second EICAR scan voalohany timeout (124), ary ny andrana lava kokoa dia nahita `Eicar-Test-Signature FOUND` tao amin’ny log, saingy tsy voarakitra ny exit code. `clamd`/`sv`/`termux-services` installed, fa tsy mbola natomboka ny daemon, tsy voamarina ny Termux:Boot, ary tsy nisy B2 media scan.
+- Resource snapshot tao amin’ilay Termux record: total RAM 5.84 GiB, free RAM ~1.1–1.6 GiB, swap free ~0.75–0.96 GiB, free disk 6.4 GiB. Desktop Commander amin’ny kaonty Mercia ankehitriny Offline (last seen 986h); tsy afaka manao test service persistence amin’ity session ity.
+- Scanner end-to-end mbola tsy misy: tsy misy `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, callback secret na dedicated B2 read-only scanner key; upload envelope 600 GiB raha 2 GiB ny scan job limit. Pending/rejected media tsy azo approved ary mijanona private.
+- Google OIDC/RBAC sy Turnstile settings ao Preview, fa Google login, Siteverify, authenticated `/api/me` sy RBAC role scenarios mbola tsy vita E2E. Opera Browser Connector timed out/tsy namoaka tabs.
+- PR #5 seller-storage billing mbola Draft ary unapproved; migration 0009 dia efa hita ao amin’ny Preview D1 fa tsy nisy seller-storage rows/invoices na automatic charge. Aza activate billing.
+- `PARALLEL_ORCHESTRATION_RUNBOOK.md` tsy hita ao amin’ny repo. Local Termux worktree current status tsy azo hamarinina satria DC offline.
 
-Les validations CI et HTTP Smoke ne prouvent pas l'accès réel B2, le scan antivirus réel, Google Sign-In/Turnstile, un paiement sandbox bout-en-bout ou la readiness Production.
+## Dingana mbola tsy vita sy fepetra hanakatonana
+
+1. Scanner: avereno idirana ny Termux, hamarinina memory/boot, atombohy sy andramo ClamAV daemon amin’ny EICAR; avy eo ampifandraiso amin’ny read-only B2 scanner key sy HMAC callback. Tsy maintsy voavaha ny 600 GiB upload / 2 GiB scan envelope, na ferana ara-dalàna ny upload envelope amin’ny server. Tsy azo mark clean avy amin’ny log EICAR irery.
+2. Auth: tena Google Sign-In + Turnstile Siteverify + `/api/me` session sy RBAC Admin/Moderator/Member amin’ny browser.
+3. B2: authenticated upload→GET/checksum/size→admin private preview→scan callback→approve/reject→paid buyer download; 403/404 an’ny non-owner sy tsy nandoa.
+4. Papi: mamorona dedicated sandbox application ao amin’ny Papi dashboard, mametraka ny API key sy signing secret ao amin’ny Preview secrets ihany (tsy alefa ato amin’ny chat), avy eo review PR #114, apply migrations 0015–0017 amin’ny Preview, ary manao test payment/callback/resend/status/reversal E2E. Papi checkout mijanona disabled mandra-pahavitan’izany.
+5. Orders/ledger: test purchase sandbox amin’ny users synthetic, verify commission splits, provider fee, wallet double-entry, reversal/refund/chargeback sy reconciliation. Tsy misy vola tena izy.
+6. Retraits: mametraka limits, KYC/compliance/risk, manual review sy payout sandbox, nefa tsy alefa ny actual payout.
+7. Seller billing: mila fanapahan-kevitra momba storage quota, fee, cycle, dispute ary debit; PR #5 mijanona Draft.
+8. Production: mijanona disabled hatramin’ny fanamarinana rehetra sy review farany; tsy misy live payments, custody, auto-payout na billing.
 
 ## Fonctionnalités implémentées
 
@@ -37,7 +42,7 @@ Les validations CI et HTTP Smoke ne prouvent pas l'accès réel B2, le scan anti
 - Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs); nécessite D1 Preview et la migration 0003. Le Preview courant utilise l’adaptateur S3 privé Backblaze B2; le binding R2 reste une compatibilité de code, mais R2 n'est pas activé sur le compte Cloudflare. Voir BACKBLAZE_B2_SETUP.md.
 - Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
-- Wallet MGA consultable en lecture seule via le ledger D1. Le catalogue API, le stockage privé B2, le posting atomique des commissions et les inversions comptables refund/chargeback sont présents dans le code. PR #70 impose l'achat d'une formation approuvée avec vidéo approuvée avant la soumission vendeur; PR #74 applique la même règle au profil `GET /api/me`; PR #76 renforce les tests du contrat SQL. PR #83 borne les réponses S3; PR #86/#88 ajoutent un client BSC RPC HTTPS-only, timeout 10 s et lecture JSON-RPC streaming ≤256 KiB. La CI actuelle main/Preview valide 246/246 tests (Main #1218, Preview #1220); elle ne prouve pas l'authentification B2 réelle, le scan antivirus privé, Google Sign-In/Turnstile ni un achat payé de bout en bout.
+- Wallet MGA consultable en lecture seule via le ledger D1. Les commissions 50/50 et 50/25/25 sont calculées sur le net payé, les frais prestataire restent séparés et les reversals BSC/Papi sont audités. Le support Papi sandbox est en Draft PR #114; il reste désactivé sans credentials d'une application sandbox et sans migrations 0015–0017 appliquées à Preview. La dernière CI du PR valide 295/295 tests, mais ne prouve pas une transaction sandbox réelle, un scan privé B2, Google Sign-In ou la readiness Production.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
