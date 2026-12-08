@@ -96,6 +96,7 @@ function normalizePapiPublicBaseUrl(value) {
   catch { throw new Error("papi_public_base_url_invalid"); }
   const host = url.hostname.toLowerCase();
   const allowedHost = host === "preview.academie-numerique-preview.pages.dev" ||
+    host === "feat-papi-sandbox-hosted-che.academie-numerique-preview.pages.dev" ||
     /^[a-f0-9]{8}\.academie-numerique-preview\.pages\.dev$/.test(host);
   if (url.protocol !== "https:" || !allowedHost ||
       url.username || url.password || url.port ||
