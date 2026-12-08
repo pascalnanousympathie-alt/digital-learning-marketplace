@@ -903,12 +903,12 @@ No private media was transmitted to an external scanner. No database rows, objec
 
 - PR #51 merged as `fb9b32ac3e01fae54027b86727eec7c04847a3ea`: member withdrawal request/history API, admin compliance queue, and hold/reject-only review. Requests remain `compliance_hold`; the endpoint requires explicit daily limits and never initiates payout.
 - PR #52 merged as `53c1ed00dfb7297cab03f73b0a2f1f0ffb18f1a2`: BNB checkout and confirmation require both `BSC_CHECKOUT_ENABLED=true` and `BSC_LIVE_PAYMENTS_APPROVED=true`. Preview keeps checkout false and has no live approval flag.
-- PR #53 and PR #54 were closed as superseded by PR #56, which ports the Turnstile integration onto the latest mainline. The widget/public sitekey were previously observed on Preview and the final branch still requires its own build and Siteverify verification; real challenge success and Google consent remain unverified.
+- PR #53 and PR #54 were closed as superseded by PR #57, which ports the Turnstile integration onto the latest mainline. The widget/public sitekey were previously observed on Preview and the final branch still requires its own build and Siteverify verification; real challenge success and Google consent remain unverified.
 - The first intermediate Pages build for PR #53 failed because the `rbac.js` commit was deployed before the new `turnstile.js` file existed. The final complete commit deployment `e8f8a739` succeeded; this was commit-order timing, not a remaining source build failure.
 
 
 ## Wallet multi-currency and Turnstile current branch — 2026-12-08
 
 - PR #55 is merged as `16aacd8c220aeb53c51d3a165e8802c6fb623aa0`; the wallet read API now exposes native currency balances/reservations/available amounts and native history, with legacy MGA fields preserved.
-- PR #56 is the current Turnstile integration branch based on the post-PR #55 mainline. It remains Draft pending CI, Preview verification and a real human challenge/Siteverify result.
+- PR #57 is the current Turnstile integration branch based on the post-PR #55 mainline. It remains Draft pending CI, Preview verification and a real human challenge/Siteverify result.
 - FX conversion, external wallet signing, live payment, payout, KYC provider and trusted ClamAV service remain disabled/unconfigured.
