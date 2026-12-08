@@ -1,10 +1,10 @@
-import { authenticateRequest, authErrorResponse } from "../../../_shared/rbac.js";
+import { authenticateRequest, authErrorResponse } from "../../_shared/rbac.js";
 import {
   papiSandboxEnabled,
   readPapiPaymentLink,
   validatePapiSandboxStatus
-} from "../../../_shared/papi.js";
-import { recordPapiPaymentStatus } from "../../../_shared/papi-settlement.js";
+} from "../../_shared/papi.js";
+import { recordPapiPaymentStatus } from "../../_shared/papi-settlement.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PROVIDERS = new Set(["MVOLA", "ORANGE_MONEY", "AIRTEL_MONEY", "BRED"]);
