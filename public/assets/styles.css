@@ -37,3 +37,10 @@
 .wallet-account-head>span{font-size:11px;letter-spacing:1.2px;font-weight:850;color:var(--blue)}
 .wallet-account-head strong{font-size:19px;line-height:1.35;overflow-wrap:anywhere}
 .wallet-account-meta{display:flex;flex-direction:column;gap:6px;margin-top:13px;color:var(--muted);font-size:12px}
+
+.withdrawal-review-panel{margin-top:22px}
+.withdrawal-review-card{grid-template-columns:minmax(0,1fr) minmax(240px,.8fr)}
+.withdrawal-review-form{display:flex;flex-direction:column;gap:12px;min-width:0}
+.withdrawal-review-form label{display:flex;flex-direction:column;gap:7px;color:var(--muted);font-size:12px;font-weight:700}
+.withdrawal-review-form input{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--ink);background:#fff}
+@media(max-width:760px){.withdrawal-review-card{grid-template-columns:1fr}}
