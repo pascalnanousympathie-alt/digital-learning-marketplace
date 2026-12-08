@@ -1,5 +1,5 @@
 /** Read JSON without buffering an unbounded request body. */
-export async function readBoundedJson(request, maxBytes = 2048) {
+export async function readBoundedJson(request, maxBytes = 2048, { allowEmpty = false, emptyValue = null } = {}) {
   const declared = request.headers.get("content-length");
   if (declared !== null) {
     if (!/^\d+$/.test(declared)) {
@@ -11,7 +11,7 @@ export async function readBoundedJson(request, maxBytes = 2048) {
       return { ok: false, status: 413, error: "Requête trop volumineuse." };
     }
   }
-  if (!request.body) return { ok: false, status: 400, error: "Corps JSON invalide." };
+  if (!request.body) return allowEmpty ? { ok: true, value: emptyValue } : { ok: false, status: 400, error: "Corps JSON invalide." };
 
   const reader = request.body.getReader();
   const chunks = [];
@@ -45,6 +45,7 @@ export async function readBoundedJson(request, maxBytes = 2048) {
   } catch {
     return { ok: false, status: 400, error: "Corps JSON invalide." };
   }
+  if (allowEmpty && decoded.trim() === "") return { ok: true, value: emptyValue };
   try {
     return { ok: true, value: JSON.parse(decoded) };
   } catch {
@@ -59,7 +60,7 @@ export async function readBoundedBytes(request, maxBytes) {
   }
   const declared = request.headers.get("content-length");
   if (declared !== null) {
-    if (!/^\\d+$/.test(declared)) {
+    if (!/^\d+$/.test(declared)) {
       try { await request.body?.cancel(); } catch { /* Reject malformed length. */ }
       return { ok: false, status: 400, error: "Longueur de requête invalide." };
     }
