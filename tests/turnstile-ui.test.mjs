@@ -10,7 +10,7 @@ const sellerRoute = await readFile(new URL("../functions/api/products.js", impor
 test("Turnstile seller widget mounts only while the seller view is visible", () => {
   assert.match(html, /id="turnstile-login"/);
   assert.match(html, /id="turnstile-seller"/);
-  assert.match(app, /sellerView\\?\\.classList\\.contains\\("active"\\)/);
+  assert.ok(app.includes('sellerView?.classList.contains("active")'));
 });
 
 test("login and seller create use distinct one-time Turnstile tokens", () => {
