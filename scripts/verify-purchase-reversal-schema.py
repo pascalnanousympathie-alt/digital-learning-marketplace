@@ -119,6 +119,90 @@ db.execute(
 )
 print("PASS Papi sandbox-only payment and purchase settlement invariants")
 
+# Papi reversals store the provider evidence separately from the BSC transaction hash.
+reversal_columns = {
+    row["name"] for row in db.execute("PRAGMA table_info(purchase_reversals)")
+}
+assert {"payment_provider", "provider_reference"}.issubset(reversal_columns), reversal_columns
+expect_media_integrity_error(
+    """INSERT INTO purchase_reversals
+       (id, purchase_id, kind, external_reference, transaction_hash,
+        reason, actor_user_id, payment_provider, provider_reference)
+       VALUES ('papi-reversal-missing-evidence', 'papi-purchase-1', 'refund',
+        'PAPI-CASE-MISSING-001', 'PAPI:PAPI-REF-MISSING',
+        'Missing provider evidence reference', 'admin-1', 'papi', NULL)""",
+    "Papi reversal was accepted without a provider evidence reference",
+)
+# The legacy transaction_hash column is NOT a blockchain hash for Papi.
+# It stores a clearly namespaced compatibility marker; the real external
+# evidence identifier lives in provider_reference.
+db.execute(
+    """INSERT INTO purchase_reversals
+       (id, purchase_id, kind, external_reference, transaction_hash,
+        reason, actor_user_id, payment_provider, provider_reference)
+       VALUES ('papi-reversal-1', 'papi-purchase-1', 'refund',
+        'PAPI-CASE-VALID-001', 'PAPI:PAPI-REFUND-0001',
+        'Papi refund confirmed in merchant dashboard', 'admin-1',
+        'papi', 'PAPI-REFUND-0001')"""
+)
+papi_reversal = db.execute(
+    """SELECT payment_provider, provider_reference, transaction_hash
+       FROM purchase_reversals WHERE id='papi-reversal-1'"""
+).fetchone()
+assert tuple(papi_reversal) == (
+    "papi", "PAPI-REFUND-0001", "PAPI:PAPI-REFUND-0001"
+), tuple(papi_reversal)
+db.execute("UPDATE purchases SET status='refunded' WHERE id='papi-purchase-1'")
+# A Papi payment reference cannot be attached to a second purchase.
+db.execute(
+    """INSERT INTO purchases
+       (id, buyer_user_id, product_id, gross_amount_mga, discount_amount_mga,
+        provider_fee_mga, net_paid_mga, status)
+       VALUES ('papi-purchase-duplicate', 'buyer-1', 'product-1',
+               5000, 0, 500, 5000, 'pending')"""
+)
+db.execute(
+    """INSERT INTO papi_payment_attempts
+       (id, purchase_id, buyer_user_id, merchant_reference, idempotency_key,
+        provider, amount_mga, status, is_test_mode)
+       VALUES ('papi-attempt-duplicate', 'papi-purchase-duplicate', 'buyer-1',
+               'AN-papi-purchase-duplicate', 'papi-idem-duplicate',
+               'MVOLA', 5000, 'initiating', 0)"""
+)
+db.execute(
+    """UPDATE papi_payment_attempts
+       SET status='paid', is_test_mode=1, payment_status='SUCCESS',
+           payment_link='https://payment-form.papi.mg/sandbox',
+           notification_token='notice-token-duplicate',
+           papi_payment_reference='papi-payment-duplicate',
+           payment_method='MVOLA', provider_fee_mga=500
+       WHERE id='papi-attempt-duplicate'"""
+)
+db.execute(
+    """UPDATE purchases
+       SET status='paid', paid_at='2026-12-08T00:01:00.000Z', provider_fee_mga=500
+       WHERE id='papi-purchase-duplicate'"""
+)
+expect_media_integrity_error(
+    """INSERT INTO purchase_reversals
+       (id, purchase_id, kind, external_reference, transaction_hash,
+        reason, actor_user_id, payment_provider, provider_reference)
+       VALUES ('papi-reversal-duplicate-reference', 'papi-purchase-duplicate',
+        'chargeback', 'PAPI-CASE-VALID-002', NULL,
+        'Duplicate provider payment evidence', 'admin-1',
+        'papi', 'PAPI-REFUND-0001')""",
+    "Papi provider evidence reference was reused for another purchase",
+)
+for statement in (
+    "UPDATE purchase_reversals SET reason='tampered' WHERE id='papi-reversal-1'",
+    "DELETE FROM purchase_reversals WHERE id='papi-reversal-1'",
+):
+    expect_media_integrity_error(
+        statement,
+        "Papi reversal evidence record was mutable",
+    )
+print("PASS Papi provider-reference uniqueness and immutable reversal evidence")
+
 # Metadata alone must not permit a clean decision when scanner coverage is absent.
 expect_media_integrity_error(
     """UPDATE media_inspections SET status='clean',
