@@ -1,0 +1,176 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { onRequestGet as getWithdrawals, onRequestPost } from "../functions/api/me/withdrawals.js";
+import { onRequestGet as getAdminQueue } from "../functions/api/admin/withdrawals.js";
+
+const clientId = "withdrawals-test.apps.googleusercontent.com";
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: "jwk" }), kid: "withdrawals-test-key", use: "sig", alg: "RS256" };
+const originalFetch = globalThis.fetch;
+
+function token() {
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const header = encode({ alg: "RS256", typ: "JWT", kid: "withdrawals-test-key" });
+  const claims = encode({
+    iss: "https://accounts.google.com", aud: clientId, sub: "withdrawal-user",
+    email: "member@example.test", email_verified: true,
+    iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600
+  });
+  const input = header + "." + claims;
+  return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
+}
+
+function makeEnv({ role = "member", kycStatus = "not_started", limits = true, allowInsert = true, existing = null } = {}) {
+  const state = { user: { id: "user-1", displayName: "Member", role, kycStatus }, existing, created: null, batchCalls: 0, audit: [], allowInsert };
+  const DB = {
+    prepare(sql) {
+      let args = [];
+      const statement = {
+        sql,
+        bind(...values) { args = values; statement.args = values; return statement; },
+        async run() {
+          if (sql.includes("INSERT INTO users")) return { meta: { changes: 1 } };
+          return { meta: { changes: 1 } };
+        },
+        async first() {
+          if (sql.includes("SELECT id, display_name AS displayName")) return state.user;
+          if (sql.includes("FROM withdrawal_requests") && sql.includes("WHERE id = ? AND user_id = ?")) {
+            if (state.created && args[0] === state.created.id) return state.created;
+            return state.existing;
+          }
+          return null;
+        },
+        async all() {
+          if (sql.includes("FROM withdrawal_requests")) return { results: state.created ? [state.created] : [] };
+          return { results: [] };
+        }
+      };
+      return statement;
+    },
+    async batch(statements) {
+      state.batchCalls++;
+      const requestStatement = statements.find(item => item.sql.includes("INSERT INTO withdrawal_requests"));
+      const auditStatement = statements.find(item => item.sql.includes("INSERT INTO audit_log"));
+      if (state.allowInsert && requestStatement) {
+        const [id, amountMinor, userId] = requestStatement.args;
+        state.created = {
+          id, amountMinor, currency: "MGA", status: "compliance_hold",
+          riskReason: state.user.kycStatus === "verified" ? "manual_risk_review_required" : "kyc_not_verified",
+          createdAt: new Date().toISOString(), userId
+        };
+        state.audit.push(auditStatement?.args?.[2]);
+        return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
+      }
+      return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }];
+    }
+  };
+  const env = { DB, GOOGLE_CLIENT_ID: clientId, state };
+  if (limits) {
+    env.WITHDRAWAL_DAILY_LIMIT_MGA = "100000";
+    env.WITHDRAWAL_MAX_REQUESTS_PER_DAY = "2";
+  }
+  return env;
+}
+
+async function withKeys(fn) {
+  globalThis.fetch = async url => {
+    assert.equal(String(url), "https://www.googleapis.com/oauth2/v3/certs");
+    return new Response(JSON.stringify({ keys: [jwk] }), {
+      headers: { "cache-control": "public, max-age=300" }
+    });
+  };
+  try { return await fn(); } finally { globalThis.fetch = originalFetch; }
+}
+
+function request(body = { amountMinor: 5000, currency: "MGA" }, key = "withdrawal-test-001") {
+  return new Request("https://marketplace.test/api/me/withdrawals", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer " + token(),
+      "content-type": "application/json",
+      "idempotency-key": key
+    },
+    body: JSON.stringify(body)
+  });
+}
+
+test("withdrawal intake is disabled until operator limits are configured", async () => withKeys(async () => {
+  const env = makeEnv({ limits: false });
+  const response = await onRequestPost({ request: request(), env });
+  assert.equal(response.status, 503);
+  assert.equal(env.state.batchCalls, 0);
+}));
+
+test("withdrawal request is always held and never pays out", async () => withKeys(async () => {
+  const env = makeEnv({ kycStatus: "not_started" });
+  const response = await onRequestPost({ request: request(), env });
+  const payload = await response.json();
+  assert.equal(response.status, 202);
+  assert.equal(payload.request.status, "compliance_hold");
+  assert.equal(payload.request.riskReason, "kyc_not_verified");
+  assert.equal(payload.payout, "disabled");
+  assert.equal(env.state.audit.length, 1);
+}));
+
+test("verified KYC does not bypass manual risk review or auto-payout", async () => withKeys(async () => {
+  const env = makeEnv({ kycStatus: "verified" });
+  const response = await onRequestPost({ request: request(), env });
+  const payload = await response.json();
+  assert.equal(response.status, 202);
+  assert.equal(payload.request.status, "compliance_hold");
+  assert.equal(payload.request.riskReason, "manual_risk_review_required");
+  assert.equal(payload.payout, "disabled");
+}));
+
+test("withdrawal request fails closed when available funds or daily limits fail", async () => withKeys(async () => {
+  const env = makeEnv({ allowInsert: false });
+  const response = await onRequestPost({ request: request(), env });
+  assert.equal(response.status, 409);
+  assert.equal(env.state.audit.length, 0);
+}));
+
+test("withdrawal idempotency reuses the same request without a second ledger reservation", async () => withKeys(async () => {
+  const env = makeEnv({ existing: {
+    id: "existing-id", amountMinor: 5000, currency: "MGA",
+    status: "compliance_hold", riskReason: "manual_risk_review_required"
+  } });
+  const response = await onRequestPost({ request: request(), env });
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.reused, true);
+  assert.equal(env.state.batchCalls, 0);
+}));
+
+test("member withdrawal history is private to the authenticated member", async () => withKeys(async () => {
+  const env = makeEnv();
+  const response = await getWithdrawals({
+    request: new Request("https://marketplace.test/api/me/withdrawals", {
+      headers: { authorization: "Bearer " + token() }
+    }),
+    env
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.deepEqual(payload.items, []);
+}));
+
+test("admin queue rejects members and allows administrators", async () => withKeys(async () => {
+  const memberEnv = makeEnv({ role: "member" });
+  const denied = await getAdminQueue({
+    request: new Request("https://marketplace.test/api/admin/withdrawals", {
+      headers: { authorization: "Bearer " + token() }
+    }),
+    env: memberEnv
+  });
+  assert.equal(denied.status, 403);
+
+  const adminEnv = makeEnv({ role: "admin" });
+  const allowed = await getAdminQueue({
+    request: new Request("https://marketplace.test/api/admin/withdrawals", {
+      headers: { authorization: "Bearer " + token() }
+    }),
+    env: adminEnv
+  });
+  assert.equal(allowed.status, 200);
+}));
