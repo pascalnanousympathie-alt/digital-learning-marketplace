@@ -43,7 +43,6 @@ test("motion respects reduced-motion preferences and interactive controls retain
 });
 
 test("theme and mobile navigation controls behave correctly when executed",()=>{
-  const {runInNewContext}=await import("node:vm");
   const makeElement=(initial={})=>{
     const attributes={...initial};
     const listeners={};
