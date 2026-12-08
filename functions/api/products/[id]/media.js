@@ -281,6 +281,7 @@ export async function onRequestGet({ request, env, params }) {
   const record = await uploadRecord(env, uploadId, ctx.user.id, productId);
   if (!record || record.status !== "uploading") return json({ error: "Transfert introuvable ou expiré." }, 404);
   if (record.cleanup_state && record.cleanup_state !== "active") return json({ error: "Transfert en cours de réconciliation." }, 409);
+  if (record.completion_state !== "open") return json({ error: "Finalisation ou annulation déjà en cours." }, 409);
   let parts;
   try { parts = JSON.parse(record.uploaded_parts_json || "[]"); }
   catch { return json({ error: "État du transfert invalide." }, 409); }
