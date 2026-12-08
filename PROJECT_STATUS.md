@@ -870,7 +870,7 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Main HEAD before this PR: `26003cc8c89c11a82f662116588b555598dbd44b`.
 - Merged: PR #36 (Preview Google OAuth client ID), PR #40 (Pages API-only routing), PR #44 (admin-only AI router), PR #46 (free-only opt-in gates for Groq/Gemini), and PR #49 (Workers AI routed through the existing AI Gateway).
 - PR #47 Turnstile integration remains Draft. Its Preview deployment `a1ef9e54` completed successfully; `/api/config` returned the public Google Client ID and Turnstile sitekey. The widget container rendered in the browser. A real challenge token, Siteverify success, Google consent and authenticated `/api/me` session have not been verified.
-- PR #50 adds asynchronous media-scan job/callback scaffolding and migration 0013. It remains Draft until a trusted scanner service is provisioned and tested. Do not apply migration 0013 remotely yet.
+- PR #50 merged as `a34f9649df89fedcae30348c5d2ff2c255954fb6`; asynchronous scan-job/callback scaffolding and migration 0013 are now in main. Migration 0013 is NOT applied to remote Preview D1. No `MEDIA_SCAN_DISPATCH` service, callback secret or dedicated read-only B2 credential is configured; no real B2 object has been scanned.
 
 ### Cloudflare Preview
 - Pages project `academie-numerique-preview`; Production deployments remain disabled.
@@ -889,3 +889,11 @@ No private media was transmitted to an external scanner. No database rows, objec
 - No Production deployment, Production configuration change, real payment, withdrawal, wallet movement, seller billing, or B2 object operation was performed during this continuation.
 - OAuth consent, real Turnstile Siteverify, trusted private scanner service, B2 end-to-end upload/review/download, paid sandbox purchase, refund reversal, withdrawal compliance and authenticated AI inference remain unverified.
 - Keep pending/rejected media private. Do not mark a file clean based on the GitHub EICAR self-test or an unsigned callback.
+
+
+## Withdrawal controls — implementation in progress (2026-12-08)
+
+- The existing wallet API calculates MGA ledger balance, pending commissions and reserved withdrawals from the double-entry ledger and withdrawal request table.
+- PR #51 adds a request-only withdrawal endpoint and admin read-only queue. Requests are always created as `compliance_hold`; even verified KYC does not trigger approval or payout. A deterministic idempotency ID prevents duplicate reservations.
+- The endpoint is disabled until the operator configures explicit `WITHDRAWAL_DAILY_LIMIT_MGA` and `WITHDRAWAL_MAX_REQUESTS_PER_DAY` values. No business limits are invented.
+- No payout provider, KYC provider, automated risk engine, admin approval-to-payout action or external transfer is enabled. Requests cannot be paid by this endpoint.
