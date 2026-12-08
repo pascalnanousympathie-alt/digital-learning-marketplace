@@ -31,9 +31,9 @@ export function providerOrder(task, env) {
     review: ["workers_ai", "groq", "gemini"]
   }[task] || [];
   return order.filter(provider => {
-    if (provider === "groq") return Boolean(env?.GROQ_API_KEY);
+    if (provider === "groq") return env?.GROQ_FREE_ONLY_CONFIRMED === "true" && Boolean(env?.GROQ_API_KEY);
     if (provider === "gemini") {
-      return Boolean(env?.GEMINI_API_KEY) && env?.GEMINI_FREE_DATA_APPROVED === "true";
+      return Boolean(env?.GEMINI_API_KEY) && env?.GEMINI_FREE_ONLY_CONFIRMED === "true" && env?.GEMINI_FREE_DATA_APPROVED === "true";
     }
     if (provider === "workers_ai") return typeof env?.AI?.run === "function";
     return false;
