@@ -65,6 +65,69 @@ test("crypto checkout reuses the same idempotency key without creating another o
   assert.equal(DB.statements.length, 0);
 });
 
+test("concurrent checkout with the same idempotency key recovers the winning persisted quote", async () => {
+  const DB = makeDb();
+  let attemptReads = 0;
+  const originalPrepare = DB.prepare.bind(DB);
+  DB.prepare = sql => {
+    const statement = originalPrepare(sql);
+    if (sql.includes("FROM crypto_payment_attempts")) {
+      const originalFirst = statement.first.bind(statement);
+      statement.first = async () => {
+        attemptReads += 1;
+        if (attemptReads === 1) return null;
+        return {
+          purchaseId: "purchase-winner",
+          productId: "11111111-1111-4111-8111-111111111111",
+          amountMGA: 12000, chainId: 56,
+          tokenContract: "0x55d398326f99059fF775485246999027B3197955",
+          tokenDecimals: 18, amountUSDT: "2.4",
+          recipient: "0x1111111111111111111111111111111111111111",
+          status: "pending",
+          expiresAt: new Date(Date.now() + 60000).toISOString()
+        };
+      };
+    }
+    return statement;
+  };
+  DB.batch = async items => {
+    DB.statements.push(...items);
+    throw new Error("UNIQUE constraint failed: crypto_payment_attempts.buyer_user_id, crypto_payment_attempts.idempotency_key");
+  };
+
+  const response = await run({ db: DB });
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.reused, true);
+  assert.equal(payload.checkout.purchaseId, "purchase-winner");
+  assert.equal(attemptReads, 2);
+});
+
+test("concurrent checkout race rejects a quote created for a different product", async () => {
+  const DB = makeDb();
+  let attemptReads = 0;
+  const originalPrepare = DB.prepare.bind(DB);
+  DB.prepare = sql => {
+    const statement = originalPrepare(sql);
+    if (sql.includes("FROM crypto_payment_attempts")) {
+      statement.first = async () => {
+        attemptReads += 1;
+        return attemptReads === 1 ? null : {
+          purchaseId: "purchase-winner",
+          productId: "22222222-2222-4222-8222-222222222222",
+          status: "pending",
+          expiresAt: new Date(Date.now() + 60000).toISOString()
+        };
+      };
+    }
+    return statement;
+  };
+  DB.batch = async items => { DB.statements.push(...items); throw new Error("unique idempotency conflict"); };
+
+  const response = await run({ db: DB });
+  assert.equal(response.status, 409);
+});
+
 test("crypto checkout rejects changing product for an existing idempotency key", async () => {
   const DB = makeDb({ existing: { purchaseId:"purchase-existing", productId:"product-other", chainId:56, tokenContract:"0x55d398326f99059fF775485246999027B3197955", amountUSDT:"2.4", recipient:"0x1111111111111111111111111111111111111111", status:"pending", expiresAt:new Date(Date.now()+60000).toISOString() } });
   const response = await run({ db: DB });
