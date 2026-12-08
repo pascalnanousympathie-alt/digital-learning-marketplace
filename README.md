@@ -1,3 +1,15 @@
+## État vérifié — 8 décembre 2026, après les PR #115–#117
+
+- `main` : `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`; PR #114, #115 (sync Preview), #116 (docs) et #117 (limite média 2 GiB) fusionnées. La PR #115 a synchronisé la branche `preview`.
+- CI #1456 (push) et #1457 (pull_request) pour le commit source `75ea4abd...` : **SUCCESS**. PR #117 : **298/298 tests PASS**, build et contrôles ledger/migration/syntaxe PASS.
+- Correction médias : upload et scan complet utilisent désormais la même limite de 2 GiB; dépassement rejeté avant création du multipart B2. Le scanner lui-même n'est PAS opérationnel à ce stade.
+- UI premium en cours sur `ui/professional-marketplace` : CSS responsive, palette Light/Dark, menu mobile accessible, logo/hero/cartes 2.5D, préférence de thème locale et tests ciblés. Figma design éditable : https://www.figma.com/design/TvSeh3E0nvVQ3L2X2puMeO. Cette branche UI doit encore passer CI et Preview; aucun changement UI n'est dans `main` pour le moment.
+- Dernier smoke Preview documenté : health OK, D1/B2 configurés, scanner/dispatch non configurés, paiements désactivés, catalogue vide et routes privées protégées sans session. Smoke à répéter sur le dernier Preview; aucune authentification réelle n'a été terminée.
+- Blocages restants : EICAR ClamAV timeout 90 s (exit 124) et aucun scanner persistant/Cloudflare dispatch/B2 key; migrations Papi `0015`–`0017` pas encore appliquées à D1 distant; application Papi Sandbox et secrets Preview manquants; login Google/Turnstile authentifié à faire par l'utilisateur; aucun produit approuvé dans le dernier smoke.
+- BNB checkout désactivé; aucun achat, transfert ledger réel, retrait ou payout. PR #5 stockage vendeur reste Draft. Production non déployée.
+
+---
+
 # Plateforme de formation numérique
 
 Prototype autonome, sans Replit Agent ni dépendance de build externe.
