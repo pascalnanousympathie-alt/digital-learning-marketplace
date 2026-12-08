@@ -1,3 +1,42 @@
+## Snapshot vérifié — 2026-12-08, après CI #1485 et Preview c9d36dd8
+
+### Dépôt et interface
+
+- Dépôt privé : pascalnanousympathie-alt/digital-learning-marketplace. Branche principale main au commit 75ea4abd10fa880ff08c4c0522d3829695eaf6ed.
+- PR #118 reste ouverte, mergeable et non fusionnée. Branche ui/professional-marketplace, HEAD 97ee534746d1e99766d8a02abaed0b15324e82ac; comparaison GitHub : 18 commits en avance, 0 en retard sur main.
+- CI GitHub Actions #1485 sur le HEAD UI : SUCCESS. Les logs précédemment lus confirment 305/305 tests PASS et Build OK. Aucune fusion ni déploiement Production.
+- Dernier Preview Cloudflare : https://c9d36dd8.academie-numerique-preview.pages.dev/ ; deployment c9d36dd8-0c7b-4739-a68f-9dda8d9d715c ; branche ui/professional-marketplace ; commit 97ee534746d1e99766d8a02abaed0b15324e82ac ; stage deploy SUCCESS.
+- Cloudflare Pages confirme production_deployments_enabled=false. Le changement de documentation actuel vise uniquement la branche Preview.
+
+### Opera Browser Connector — diagnostic
+
+- Environnement vérifié : Opera Developer 141 sur Termux/Android ARM64. Le CDP reste lié à 127.0.0.1:9247; /json/version et /json/list ont répondu HTTP 200. Aucun redémarrage noVNC n'a été effectué.
+- Browser Connector 6.3.0 présent; les six tool permissions sont ON et auto-disconnect est réglé sur Never. L'état local indique connectorEnabled=true, signInRequired=false et un client ChatGPT actif.
+- L'erreur persistante enregistrée par l'extension est browser_response_return_failed — Connection lost. Le code local de l'extension confirme que cette erreur survient lorsqu'un Push request expire en attendant la réponse de Browser Operator, ou lorsque le callback ne revient pas avant expiresAt.
+- Le flux observé : list_tabs a réussi une fois après réveil du popup, tab_content a réussi, puis le list_tabs suivant a expiré après 30 secondes. Le connecteur demeure donc intermittent et n'est pas déclaré fixed.
+- Le réseau TLS vers connector.mcp.opera.com répond; la racine retourne HTTP 404, ce qui confirme seulement que le domaine répond, pas la santé du service MCP. Aucun token, secret, consentement ou login n'a été modifié.
+- Des signalements publics d'Opera décrivent le même cycle intermittent (list-tabs/tab-content fonctionnent puis Browser not connected); voir https://forums.opera.com/topic/89645/opera-browser-connector-for-chatgpt-repeatedly-disconnects-during-active-use/5?lang=en-GB.
+
+### D1 Preview et sécurité financière
+
+- Lecture seule D1 Preview : les migrations 0013, 0014, 0015, 0016 et 0017 sont enregistrées comme appliquées; la migration 0017 a été relue dans d1_migrations.
+- Comptages relus : papi_payment_attempts=0, purchases=0, purchase_reversals=0, wallet_transactions=0. Toutes les requêtes SELECT ont retourné changed_db=false et rows_written=0.
+- Papi Sandbox demeure désactivé faute de configuration dédiée et de credentials Preview; aucune transaction sandbox n'a été lancée. BNB demeure désactivé. Aucun achat, reversal, mouvement de wallet, retrait ou payout n'a été créé.
+- Le bucket Backblaze B2 reste privé selon le dernier contrôle; aucune lecture/écriture/suppression d'objet n'a été faite pendant ce checkpoint.
+
+### Blocages de mise en service
+
+- Scanner privé : pas de binding MEDIA_SCANNER/MEDIA_SCAN_DISPATCH, de secret callback ni de clé B2 read-only dédiée. ClamAV 1.5.5 est installé, mais aucun service persistant ni scan complet d'objet B2 n'est prouvé; EICAR clamscan avait dépassé 90 secondes sur un essai. Aucun contenu ne doit être approuvé sur la base de ce résultat incomplet.
+- Authentification : Google OIDC et Turnstile sont codés, mais un vrai flux Google consent/login, Siteverify et les tests E2E authentifiés Admin/Moderator/Member restent à faire sous contrôle de l'utilisateur.
+- Paiements : pas de Papi Sandbox app/credentials; pas de transaction test. Aucun paiement réel n'est autorisé.
+- Retraits : éligibilité, limites, KYC/compliance/risk et payout sandbox restent incomplets; aucun payout automatique n'est disponible.
+- Seller-storage billing PR #5 reste Draft/non approuvée. Ne pas activer sans décision explicite sur quota, prix, litiges et consentement vendeur.
+- Figma screenshot final reste BLOCKED par la limite d'appels du plan Starter; les dimensions corrigées ont été relues par metadata, sans vérification screenshot finale.
+
+> Ity snapshot ity no loharano vaovao; ny sections et historiques ci-dessous sont conservées pour la traçabilité et peuvent contenir des états antérieurs.
+
+---
+
 ## Snapshot vérifié — 2026-12-08, UI CI #1482 et Preview #e294023b
 
 - Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace`. Base `main` : `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`. Aucun changement UI n'a été fusionné dans `main`.
