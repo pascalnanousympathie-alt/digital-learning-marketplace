@@ -1,26 +1,31 @@
-# Plateforme de formation numerique
+# Plateforme de formation numérique
 
-Prototype autonome, sans Replit Agent ni dependance de build externe.
+Prototype autonome, sans Replit Agent ni dépendance de build externe.
 
-## État vérifié — 8 décembre 2026
+## État vérifié — 8 décembre 2026, 13:02 UTC
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; main `12d8188` (PR #95, contrôle média avant approbation); Preview `cb0adf9` synchronisée par PR #96.
-- GitHub Actions : main run #1202 et Preview Linux run #1204 SUCCESS; **236/236 tests** chacun. Preview HTTP Smoke run #2 SUCCESS; tests migrations/ledger, syntaxe JS et build PASS.
-- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Deployment `6b92bee4-371c-4517-988c-e28048cc877e` sur `cb0adf9`, toutes les étapes Cloudflare SUCCESS. Le dernier record Production est `is_skipped=true`, donc aucun déploiement Production.
-- D1 Preview : 26 tables, migrations `0001`–`0013`; 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 produit/média approuvé, 0 inspection/scan job/achat/wallet transaction/retrait, 1 referral code. Requêtes D1 en lecture seule uniquement.
-- Le contrôle de modération PR #95 interdit désormais d'approuver un produit sans fichier; chaque média doit encore avoir une attestation de scan complète et clean.
-- Éligibilité vendeur : achat `paid` d'un produit `approved` comprenant au moins une vidéo approuvée; ebook/document seul insuffisant.
-- Google OIDC/RBAC et Turnstile Siteverify sont codés/configurés en Preview, mais login Google et challenge humain réels restent non vérifiés.
-- B2 privé configuré mais cycle réel upload/read/checksum/modération/download non prouvé. Scanner privé absent; l'upload admet jusqu'à 600 GiB mais le scan-job est borné à 2 GiB. Les médias restent privés tant qu'ils ne sont pas scannés.
-- Commissions/ledger/reversals couverts par tests; aucun mouvement de fonds réel. Retraits désactivés faute de limites et KYC/risk provider. BNB checkout désactivé par les deux gates.
-- AI router admin-only codé; pas de test d'inférence authentifiée. Groq/Gemini gated par opt-ins Free/privacy.
-- Seule PR fonctionnelle non fusionnée : PR #5 Draft (frais vendeur/automatic MGA debit non approuvés).
-- Preview Smoke vérifie les routes publiques 200 et les routes membres/admin sans authentification 401. Aucun upload, login, paiement ou changement de données.
-- Termux local non inspecté (Desktop Commander Offline); Opera connector indisponible. `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent du dépôt.
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`.
+- Main : `326229bc74a63cfd5598e218ea762092fdfdaa14` (PR #98, durcissement de l'attestation antivirus avant modération).
+- Preview : `b8476707cc2383cffa34fa1390c4e1a3f5260155` (PR #99, synchronisation de main vers preview).
+- GitHub Actions : Main CI #1218 et Preview CI #1220 SUCCESS, **236/236 tests PASS**. PR CI #1219 SUCCESS. Vérification SQLite/migrations/ledger, syntaxe JS et build PASS.
+- Preview HTTP Smoke #3 SUCCESS : homepage, health, config et catalogue répondent 200; routes membre/admin/checkout/retrait sans authentification rejettent en 401.
+- Cloudflare Pages Preview : déploiement `678b875d-782f-410d-adcb-4c5b6e65d247`, cinq étapes SUCCESS, alias stable https://preview.academie-numerique-preview.pages.dev/.
+- Production : aucune configuration d'environnement D1/B2/AI ni secret Production n'est présente; aucun déploiement Production n'a été exécuté.
+- D1 Preview : 26 tables, migrations 0001–0013 appliquées. Dernier audit read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 approbation, 0 inspection/scan job/achat/wallet transaction/retrait, 1 code de parrainage. Aucune ligne ni aucun objet n'a été modifié.
+- Modération : PR #95 exige au moins un média; PR #98 exige un scanner et une attestation complète (nom/version du scanner, base de signatures, SHA-256 hex valide, timestamp, couverture exacte des octets, scan terminé et aucune limite dépassée). Le test SQLite exécute la requête d'approbation exacte de l'API et couvre média absent/non scanné.
+- Scanner privé : aucun service de confiance ni binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH` n'est configuré. Les médias restent pending/private et ne peuvent pas être approuvés. L'upload multipart est encore configuré jusqu'à 600 GiB alors que le job de scan actuel refuse au-delà de 2 GiB; ne pas approuver ni réduire arbitrairement cette limite avant une architecture de scan streaming démontrée.
+- Authentification : Google OIDC/RBAC et Turnstile Siteverify sont codés/configurés en Preview; login Google réel, challenge réel et session authentifiée restent non validés.
+- B2 privé : paramètres et secrets chiffrés présents en Preview (valeurs non lues); le cycle réel upload → GET/checksum → scan → modération → téléchargement acheteur n'est pas démontré.
+- Paiements/ledger : règles de commission, posting idempotent, double-entry et reversals couverts par tests; BNB checkout reste désactivé par les deux gates. Aucun mouvement financier réel.
+- Wallet/retraits : wallet interne multi-devises et ledger implémentés; retraits désactivés, pas de KYC/risk provider ni de payout actif. Aucun transfert externe.
+- AI router : Workers AI, Groq et Gemini sont les seuls providers du code; opt-ins et quotas respectés. Le secret Preview inutile `COARENA_API_KEY`, sans référence au code, a été supprimé sans lire sa valeur; les autres variables/secrets Preview ont été conservés. Aucune inférence authentifiée validée.
+- PR fonctionnelle ouverte : PR #5 Draft, frais de stockage vendeur et prélèvement MGA automatique non approuvés. Ne pas la fusionner/activer sans validation spécifique.
+- Termux local non inspecté : Desktop Commander Offline. Opera Browser Connector indisponible. `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent du dépôt.
 
-Les CI et le workflow Preview Smoke ne remplacent pas une connexion Google réelle, un challenge Turnstile, le cycle d'objets B2 privés, un scanner antivirus privé ni une commande sandbox positive.
+Les tests CI et le HTTP smoke ne prouvent pas un login réel, un challenge Turnstile, un accès objet B2 réel, un scan antivirus réel, un achat payé de bout en bout ou la readiness Production.
 
 ## Fonctionnalités implémentées
+
 
 - Catalogue connecté à GET /api/products pour afficher les produits approuvés et leurs statistiques agrégées côté serveur (pagination par pages de 50, avec recherche et filtres côté serveur); mode de démonstration local explicitement signalé si Pages Functions/D1 ne répond pas.
 - Fiches produit avec statistiques calculees depuis les objets media.
