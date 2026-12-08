@@ -971,3 +971,11 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Remote Preview D1 remains at migrations `0001`–`0014`; migrations `0015`–`0017` are not applied. PR #114 remains Draft and unmerged. No real payment, payout, production deployment, or remote D1 mutation occurred.
 - Papi refund/chargeback reconciliation remains admin-reviewed against external provider evidence; no automatic Papi refund API call is implemented or assumed.
 
+## 2026-12-08 — Papi Preview callback origin and resume verification
+
+- Papi Hosted Checkout now derives notification, success and failure URLs from the active request origin. The helper accepts only HTTPS origins matching the stable Preview alias or an eight-hex Cloudflare Pages PR deployment hostname; arbitrary hosts, HTTP, credentials, paths and query strings are rejected.
+- The authenticated checkout route passes the origin explicitly through the new/resume flow. A first CI failure exposed an out-of-scope `request` reference in `resumeAttempt`; the fix passes `publicBaseUrl` through the helper and all resume call sites.
+- Verification on commit `25b46b42e35a8398045b781b429a3415532dd9dc`: CI #1417 **296/296 PASS**, SQLite migrations/financial invariants PASS, browser JS syntax PASS, build PASS. Cloudflare PR Preview deployment `4c711cb0-729c-4bef-9c68-742fa800b551` all stages SUCCESS.
+- HTTP smoke on `https://4c711cb0.academie-numerique-preview.pages.dev`: `/`, `/api/health`, `/api/config`, `/api/products` returned 200; unauthenticated `/api/me` and `/api/admin/moderation` returned 401; POST `/api/webhooks/papi` returned 503 as expected while Papi sandbox credentials are absent.
+- No Papi credentials were added, no real payment was made, no remote D1 migration was applied, and Production remains disabled. PR #114 is still Draft and unmerged.
+
