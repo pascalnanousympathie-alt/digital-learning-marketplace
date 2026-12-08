@@ -25,7 +25,7 @@ function makeToken() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 
-function makeDb(role = "moderator", eventChanges = 1, hasUninspectedMedia = true, failInspectionQuery = false) {
+function makeDb(role = "moderator", eventChanges = 1, hasUninspectedMedia = true, failInspectionQuery = false, mediaCount = 1) {
   const batches = [];
   const queries = [];
   return {
@@ -41,7 +41,7 @@ function makeDb(role = "moderator", eventChanges = 1, hasUninspectedMedia = true
             first: async () => {
               if (sql.includes("FROM media_assets m") && sql.includes("media_inspections")) {
                 if (failInspectionQuery) throw new Error("Simulated inspection audit query failure");
-                return hasUninspectedMedia ? { id: "media-123" } : null;
+                return { media_count: mediaCount, uninspected_media_id: hasUninspectedMedia ? "media-123" : null };
               }
               return { id: "reviewer-1", displayName: "Moderator", role, kycStatus: "not_started" };
             }
@@ -97,6 +97,22 @@ test("moderator decision updates product and media in an atomic D1 batch", async
     assert.match(DB.batches[0][0].sql, /UPDATE products/);
     assert.match(DB.batches[0][1].sql, /UPDATE media_assets/);
     assert.match(DB.batches[0][2].sql, /INSERT INTO moderation_events/);
+  });
+});
+
+test("moderator cannot approve a product that has no uploaded media", async () => {
+  await withGoogleKeys(async () => {
+    const DB = makeDb("moderator", 1, false, false, 0);
+    const response = await onRequestPost({
+      request: makeRequest("approved"),
+      env: { DB, GOOGLE_CLIENT_ID: clientId }
+    });
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /au moins un fichier/i);
+    assert.equal(DB.batches.length, 0);
+    const inspectionQuery = DB.queries.find(sql => sql.includes("FROM media_assets m") && sql.includes("media_inspections"));
+    assert.ok(inspectionQuery);
+    assert.match(inspectionQuery, /media_count/);
   });
 });
 
