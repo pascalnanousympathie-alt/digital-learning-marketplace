@@ -897,3 +897,10 @@ No private media was transmitted to an external scanner. No database rows, objec
 - PR #51 adds a request-only withdrawal endpoint and admin read-only queue. Requests are always created as `compliance_hold`; even verified KYC does not trigger approval or payout. A deterministic idempotency ID prevents duplicate reservations.
 - The endpoint is disabled until the operator configures explicit `WITHDRAWAL_DAILY_LIMIT_MGA` and `WITHDRAWAL_MAX_REQUESTS_PER_DAY` values. No business limits are invented.
 - No payout provider, KYC provider, automated risk engine, admin approval-to-payout action or external transfer is enabled. Requests cannot be paid by this endpoint.
+
+
+## Live-payment safety gate — implementation in progress (2026-12-08)
+
+- BNB checkout and on-chain confirmation now require both `BSC_CHECKOUT_ENABLED=true` and the separate explicit `BSC_LIVE_PAYMENTS_APPROVED=true` flag.
+- The Preview configuration keeps `BSC_CHECKOUT_ENABLED=false` and does not set the approval flag. Production deployments remain disabled.
+- This is a fail-closed guard only; no live payment was enabled, no wallet transfer occurred, and no provider credentials or payment configuration were changed.
