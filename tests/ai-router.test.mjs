@@ -54,6 +54,7 @@ function makeEnv({ role = "admin", groq = true, gemini = false, geminiApproved =
   if (gemini) env.GEMINI_API_KEY = "test-gemini-key";
   if (geminiApproved) env.GEMINI_FREE_DATA_APPROVED = "true";
   if (workersAI) {
+    env.AI_GATEWAY_ID = "test-gateway";
     env.AI = {
       async run(model, payload, options) {
         state.providerCalls.push({ provider: "workers_ai", model, payload, options });
@@ -198,7 +199,7 @@ test("Workers AI Free is the primary provider when the Preview AI binding exists
   assert.equal(payload.model, "@cf/zai-org/glm-4.7-flash");
   assert.equal(payload.fallback, false);
   assert.deepEqual(env.state.providerCalls.map(call => call.provider), ["workers_ai"]);
-  assert.equal(env.state.providerCalls[0].options, undefined);
+  assert.deepEqual(env.state.providerCalls[0].options, { gateway: { id: "test-gateway" } });
 }));
 
 test("router falls back from unavailable Workers AI to Groq without any paid provider", async () => withFetch(async (url, init) => {
