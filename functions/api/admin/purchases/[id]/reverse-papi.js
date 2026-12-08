@@ -262,6 +262,7 @@ export async function onRequestPost({ request, env, params }) {
       }
     }
 
+    const auditIndex = statements.length;
     statements.push(env.DB.prepare(`
       INSERT INTO audit_log
         (id, actor_user_id, action, resource_type, resource_id, metadata_json)
@@ -305,7 +306,8 @@ export async function onRequestPost({ request, env, params }) {
     }
     if (commissionUpdateIndexes.some(index => Number(results?.[index]?.meta?.changes || 0) !== 1) ||
         commissionInsertIndexes.some(index => Number(results?.[index]?.meta?.changes || 0) !== 1) ||
-        postingIndexes.some(index => Number(results?.[index]?.meta?.changes || 0) !== 1)) {
+        postingIndexes.some(index => Number(results?.[index]?.meta?.changes || 0) !== 1) ||
+        Number(results?.[auditIndex]?.meta?.changes || 0) !== 1) {
       return json({ error: "La réversion comptable nécessite une vérification manuelle." }, 503);
     }
 
