@@ -47,10 +47,10 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
       throw new Error("papi_provider_mismatch");
     }
 
-    const current = await env.DB.prepare(\`
+    const current = await env.DB.prepare(`
       SELECT status FROM purchases
       WHERE id = ? AND buyer_user_id = ? LIMIT 1
-    \`).bind(attempt.purchase_id, attempt.buyer_user_id).first();
+    `).bind(attempt.purchase_id, attempt.buyer_user_id).first();
     if (current?.status === "paid") return { status: "paid", idempotent: true };
     if (!current || current.status !== "pending") throw new Error("papi_purchase_not_pending");
 
@@ -61,13 +61,13 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
       now
     );
     const writes = await env.DB.batch([
-      env.DB.prepare(\`
+      env.DB.prepare(`
         INSERT INTO payment_events
           (id, provider, provider_event_id, purchase_id, event_type,
            payload_sha256, processing_status, processed_at)
         VALUES (?, 'papi', ?, ?, 'SUCCESS', ?, 'processed', ?)
-      \`).bind(crypto.randomUUID(), eventId, attempt.purchase_id, payloadHash, now),
-      env.DB.prepare(\`
+      `).bind(crypto.randomUUID(), eventId, attempt.purchase_id, payloadHash, now),
+      env.DB.prepare(`
         UPDATE papi_payment_attempts
         SET status = 'paid', payment_status = 'SUCCESS',
             papi_payment_reference = ?, payment_method = ?,
@@ -78,12 +78,12 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
           AND is_test_mode = 1
           AND notification_token = ?
           AND amount_mga = ?
-      \`).bind(
+      `).bind(
         paymentReference, paymentMethod, fee, now,
         attempt.id, attempt.purchase_id, attempt.buyer_user_id,
         attempt.notification_token, attempt.amount_mga
       ),
-      env.DB.prepare(\`
+      env.DB.prepare(`
         UPDATE purchases
         SET status = 'paid', paid_at = ?, provider_fee_mga = ?
         WHERE id = ? AND buyer_user_id = ? AND status = 'pending'
@@ -93,18 +93,18 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
             WHERE id = ? AND status = 'paid' AND is_test_mode = 1
               AND payment_status = 'SUCCESS'
           )
-      \`).bind(
+      `).bind(
         now, fee, attempt.purchase_id, attempt.buyer_user_id,
         attempt.amount_mga, attempt.id
       ),
-      env.DB.prepare(\`
+      env.DB.prepare(`
         INSERT INTO audit_log
           (id, actor_user_id, action, resource_type, resource_id, metadata_json)
         SELECT ?, ?, 'papi_sandbox_payment_confirmed', 'purchase', ?, ?
         WHERE EXISTS (
           SELECT 1 FROM purchases WHERE id = ? AND status = 'paid' AND paid_at = ?
         )
-      \`).bind(
+      `).bind(
         crypto.randomUUID(), attempt.buyer_user_id, attempt.purchase_id,
         JSON.stringify({
           provider: "papi",
@@ -131,16 +131,16 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
   const nextStatus = statusForLink(data.linkStatus);
   try {
     await env.DB.batch([
-      env.DB.prepare(\`
+      env.DB.prepare(`
         INSERT OR IGNORE INTO payment_events
           (id, provider, provider_event_id, purchase_id, event_type,
            payload_sha256, processing_status, processed_at)
         VALUES (?, 'papi', ?, ?, ?, ?, 'processed', ?)
-      \`).bind(
+      `).bind(
         crypto.randomUUID(), eventId, attempt.purchase_id,
         paymentStatus, payloadHash, now
       ),
-      env.DB.prepare(\`
+      env.DB.prepare(`
         UPDATE papi_payment_attempts
         SET status = ?, payment_status = ?, papi_payment_reference = ?,
             payment_method = ?, provider_fee_mga = ?, updated_at = ?
@@ -148,7 +148,7 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
           AND status IN ('initiating','pending')
           AND is_test_mode = 1
           AND notification_token = ?
-      \`).bind(
+      `).bind(
         nextStatus, paymentStatus, paymentReference, paymentMethod,
         fee, now, attempt.id, attempt.buyer_user_id, attempt.notification_token
       )
