@@ -108,7 +108,7 @@ test("admin can bootstrap the first formation without a purchase but it stays pe
     const DB = makeDb(0, "admin");
     const response = await onRequestPost({
       request: request(validProduct),
-      env: { DB, GOOGLE_CLIENT_ID: clientId }
+      env: { DB, GOOGLE_CLIENT_ID: clientId, TURNSTILE_SECRET_KEY:"turnstile-test-secret", TURNSTILE_ALLOWED_HOSTNAME:"marketplace.test" }
     });
     assert.equal(response.status, 201);
     const payload = await response.json();
@@ -130,7 +130,7 @@ test("seller submission is rejected without a completed paid purchase", async ()
     const DB = makeDb(0);
     const response = await onRequestPost({
       request: request(validProduct),
-      env: { DB, GOOGLE_CLIENT_ID: clientId }
+      env: { DB, GOOGLE_CLIENT_ID: clientId, TURNSTILE_SECRET_KEY:"turnstile-test-secret", TURNSTILE_ALLOWED_HOSTNAME:"marketplace.test" }
     });
     assert.equal(response.status, 403);
     assert.equal(DB.writes.length, 0);
@@ -142,7 +142,7 @@ test("seller submission rejects invalid input before writing product data", asyn
     const DB = makeDb(1);
     const response = await onRequestPost({
       request: request({ ...validProduct, priceMga: -1 }),
-      env: { DB, GOOGLE_CLIENT_ID: clientId }
+      env: { DB, GOOGLE_CLIENT_ID: clientId, TURNSTILE_SECRET_KEY:"turnstile-test-secret", TURNSTILE_ALLOWED_HOSTNAME:"marketplace.test" }
     });
     assert.equal(response.status, 400);
     assert.equal(DB.writes.length, 0);
@@ -154,7 +154,7 @@ test("seller submission fails closed when no bearer identity token is supplied",
     const DB = makeDb(1);
     const response = await onRequestPost({
       request: request(validProduct, ""),
-      env: { DB, GOOGLE_CLIENT_ID: clientId }
+      env: { DB, GOOGLE_CLIENT_ID: clientId, TURNSTILE_SECRET_KEY:"turnstile-test-secret", TURNSTILE_ALLOWED_HOSTNAME:"marketplace.test" }
     });
     assert.equal(response.status, 401);
     assert.equal(DB.writes.length, 0);
