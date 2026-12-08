@@ -42,9 +42,15 @@ export async function onRequestPost({ request, env }) {
     // The role is loaded by authenticateRequest from D1; token claims never grant this bypass.
     const isAdminBootstrap = user.role === "admin";
     if (!isAdminBootstrap) {
-      const eligibility = await env.DB.prepare(
-        "SELECT COUNT(*) AS completed_count FROM purchases WHERE buyer_user_id = ? AND status = 'paid'"
-      ).bind(user.id).first();
+      const eligibility = await env.DB.prepare(`
+        SELECT COUNT(DISTINCT p.id) AS completed_count
+        FROM purchases p
+        JOIN products pr ON pr.id = p.product_id AND pr.status = 'approved'
+        JOIN media_assets m ON m.product_id = pr.id
+          AND m.review_status = 'approved'
+          AND m.media_type = 'video'
+        WHERE p.buyer_user_id = ? AND p.status = 'paid'
+      `).bind(user.id).first();
       if (!eligibility || Number(eligibility.completed_count) < 1) {
         return Response.json({ error: "Un achat terminé est requis pour proposer un contenu." }, { status: 403 });
       }
