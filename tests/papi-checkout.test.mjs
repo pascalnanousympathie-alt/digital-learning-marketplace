@@ -144,6 +144,7 @@ async function invoke({
         data: {
           amount: payload.amount,
           currency: "MGA",
+          isTestMode: true,
           paymentReference: payload.reference,
           paymentLink,
           notificationToken: "papi-notification-token-0001"
@@ -224,6 +225,29 @@ test("Papi checkout creates one pending order and returns only a verified sandbo
   assert.equal(Object.hasOwn(postBody, "isTestMode"), false);
   assert.equal(calls[0].options.headers.Token, sandboxEnv.PAPI_SANDBOX_API_KEY);
   assert.match(calls[1].url, /\/payment-links\/AN-/);
+});
+
+test("Papi checkout blocks a production shop from creation response before status read-back", async () => {
+  const DB = makeDb();
+  const { response, calls, DB: result } = await invoke({
+    DB,
+    onPapiRequest: async (url, options) => {
+      assert.equal(options.method, "POST");
+      return new Response(JSON.stringify({
+        data: {
+          amount: 12000, currency: "MGA", isTestMode: false,
+          paymentReference: reference, paymentLink,
+          notificationToken: "papi-notification-token-0001"
+        }
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(Object.hasOwn(body, "paymentLink"), false);
+  assert.equal(calls.length, 1);
+  assert.equal(result.state.attempt.status, "blocked");
+  assert.equal(result.state.attempt.is_test_mode, 0);
 });
 
 test("Papi checkout with a production shop read-back is blocked and never returns the link", async () => {
