@@ -255,6 +255,11 @@ async function openProductDetail(product) {
       <div id="product-detail-checkout-panel"></div>
       <p class="product-detail-notice">Un retour depuis la page du prestataire ne débloque jamais le contenu à lui seul. Le serveur vérifie le statut signé et l’état du paiement auprès du prestataire.</p>
     `;
+    const papiProviderSelect = content.querySelector("#papi-provider");
+    if (papiProviderSelect && papiCheckoutState?.productId === product.id &&
+        Object.hasOwn(PAPI_PROVIDER_LABELS, papiCheckoutState.provider)) {
+      papiProviderSelect.value = papiCheckoutState.provider;
+    }
     renderProductCheckoutPanel();
   } catch (error) {
     if (requestId !== productDetailRequestId) return;
@@ -328,6 +333,70 @@ const PAPI_PROVIDER_LABELS = Object.freeze({
   BRED: "Carte bancaire (BRED)"
 });
 
+async function resumeExistingPapiCheckout(state) {
+  const product = activeProduct;
+  if (!state?.purchaseId || !product || state.productId !== product.id) {
+    notify("Commande Papi introuvable pour ce produit.");
+    return;
+  }
+  const key = state.productId + ":" + state.provider;
+  const idempotencyKey = papiCheckoutIdempotencyKeys.get(key) || crypto.randomUUID();
+  papiCheckoutIdempotencyKeys.set(key, idempotencyKey);
+  const button = document.querySelector("#product-detail-papi-checkout");
+  if (button) button.disabled = true;
+  try {
+    const payload = await api("/api/papi/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ purchaseId: state.purchaseId })
+    });
+    if (payload.status === "paid") {
+      Object.assign(state, {
+        status: "paid",
+        paymentLink: null,
+        message: "Paiement sandbox confirmé."
+      });
+      papiCheckoutStatesByProduct.set(product.id, state);
+      papiCheckoutState = state;
+      renderProductCheckoutPanel();
+      renderSpace();
+      notify("Paiement sandbox confirmé.");
+      return;
+    }
+    if (payload.status === "confirming") {
+      Object.assign(state, {
+        status: "confirming",
+        paymentLink: null,
+        message: payload.message || "Confirmation du prestataire en attente."
+      });
+    } else {
+      const paymentLink = new URL(payload.paymentLink);
+      if (paymentLink.protocol !== "https:" ||
+          !["payment-form.papi.mg", "pay.papi.mg", "link.papi.mg"].includes(paymentLink.hostname) ||
+          payload.isTestMode !== true || payload.currency !== "MGA") {
+        throw new Error("Le serveur n'a pas retourné un lien sandbox Papi vérifié.");
+      }
+      Object.assign(state, {
+        status: "pending",
+        paymentLink: paymentLink.href,
+        amountMGA: Number(payload.amountMGA),
+        expiresAt: payload.expiresAt,
+        message: "Nouveau lien sandbox vérifié. Aucun fonds réel ne doit être transféré."
+      });
+    }
+    papiCheckoutStatesByProduct.set(product.id, state);
+    papiCheckoutState = state;
+    renderProductCheckoutPanel();
+    notify(state.status === "confirming"
+      ? "Paiement déjà signalé par Papi; rapprochement de la notification signé en attente."
+      : "Lien sandbox renouvelé pour la même commande.");
+  } catch (error) {
+    notify(error.message || "Reprise du paiement Papi impossible.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 async function preparePapiCheckout() {
   const product = activeProduct;
   checkoutState = null;
@@ -347,12 +416,30 @@ async function preparePapiCheckout() {
     return;
   }
   const stateKey = product.id + ":" + provider;
-  const existing = papiCheckoutStatesByProduct.get(product.id);
-  if (existing && existing.provider === provider &&
-      ["pending", "confirming", "paid"].includes(existing.status) &&
-      (!existing.expiresAt || Date.parse(existing.expiresAt) > Date.now())) {
+  const selectedState = papiCheckoutState?.productId === product.id &&
+    papiCheckoutState?.provider === provider
+      ? papiCheckoutState
+      : papiCheckoutStatesByProduct.get(product.id);
+  const existing = selectedState?.provider === provider ? selectedState : null;
+  if (existing?.status === "paid") {
     papiCheckoutState = existing;
     renderProductCheckoutPanel();
+    return;
+  }
+  if (existing?.status === "confirming") {
+    papiCheckoutState = existing;
+    renderProductCheckoutPanel();
+    await refreshPapiPaymentStatus();
+    return;
+  }
+  if (existing?.purchaseId) {
+    if (existing.status === "pending" && existing.paymentLink &&
+        (!existing.expiresAt || Date.parse(existing.expiresAt) > Date.now())) {
+      papiCheckoutState = existing;
+      renderProductCheckoutPanel();
+      return;
+    }
+    await resumeExistingPapiCheckout(existing);
     return;
   }
   const button = document.querySelector("#product-detail-papi-checkout");
@@ -444,9 +531,7 @@ async function refreshPapiPaymentStatus() {
     }
     if (payload.status === "expired" || payload.status === "disabled") {
       state.status = payload.status;
-      state.message = "Lien expiré ou désactivé. Vous pouvez préparer un nouveau lien.";
-      const key = state.productId + ":" + state.provider;
-      papiCheckoutIdempotencyKeys.delete(key);
+      state.message = "Lien expiré ou désactivé. Reprenez cette même commande pour générer un nouveau lien.";
       state.paymentLink = null;
     } else if (payload.status === "confirming") {
       state.message = payload.message || "Paiement constaté; rapprochement du callback signé en attente.";
