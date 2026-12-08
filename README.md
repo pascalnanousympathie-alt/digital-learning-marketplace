@@ -6,7 +6,8 @@
 - Cloudflare Preview du commit UI applicatif vérifié `245d1b0e4347072ad5e97a2e9c12466b5e7a1947` : https://f5505320.academie-numerique-preview.pages.dev/ — cinq étapes de déploiement SUCCESS. Production deployments restent désactivés.
 - UI : thème Light/Dark persistant localement, menu mobile accessible, logo typographique en relief, palette premium, boutons/cartes, hero et illustration 2.5D, responsive. Google Sign-In et Turnstile restent visibles sur mobile. Figma : https://www.figma.com/design/TvSeh3E0nvVQ3L2X2puMeO.
 - Le contrôle visuel direct du site reste **BLOCKED** : Opera Browser Connector a expiré deux fois à 30 s et le browser public n'a pas ouvert le hostname Pages. Build/Preview stages vérifiés, mais pas de screenshot ou interaction browser PASS.
-- Backend restant : ClamAV EICAR timeout 90 s (exit 124), scanner/dispatch/B2 scanner key absents; Papi sandbox et ses variables Preview manquants; migrations `0015`–`0017` pas appliquées à D1 distant; authentification Google/Turnstile réelle non effectuée; catalogue vide dans le dernier smoke connu.
+- D1 Preview : migrations Papi `0015`–`0017` appliquées et relues (table, indexes et triggers présents; aucune tentative/achat/reversal créé). Les PRAGMA d'intégrité et de clés étrangères sont bloqués par `SQLITE_AUTH`; aucun PASS revendiqué pour eux. L'application Papi Sandbox et ses variables Preview sont toujours absentes; aucune transaction n'a été effectuée.
+- Backend restant : ClamAV EICAR timeout 90 s (exit 124), scanner/dispatch/B2 scanner key absents; authentification Google/Turnstile réelle non effectuée; catalogue vide dans le dernier smoke connu.
 - BNB checkout désactivé, aucun achat/retrait/payout réel; seller storage billing PR #5 Draft. Production non déployée.
 
 ---
