@@ -2,7 +2,17 @@
 
 Prototype autonome, sans Replit Agent ni dependance de build externe.
 
-## État actuel vérifié — 7 décembre 2026
+## Actualisation opérationnelle vérifiée — 8 décembre 2026
+
+- Smoke HTTP réel depuis Termux sur le Preview stable : `/api/config` **200** avec un Google Web Client ID public non vide; `/api/health` **200** (D1 et B2 configurés, scanner non configuré, paiements désactivés); `/api/products` **200** avec catalogue vide; `/api/me` **401** sans jeton, comportement attendu. Cette vérification remplace les affirmations contradictoires de la section historique du 7 décembre concernant l'absence du Client ID.
+- Google Sign-In est configuré côté endpoint public, mais la connexion interactive n'est pas encore validée : le sélecteur Google est ouvert dans Opera, aucun compte n'a été choisi et aucun consentement n'a été envoyé. Les parcours authentifiés restent à tester.
+- Audit D1 Preview en lecture seule : 2 utilisateurs (1 admin, 1 membre; KYC des deux à `not_started`), 1 produit rejeté, 1 média rejeté, 0 inspection, 0 achat, 0 transaction wallet, 0 entrée ledger, 0 retrait, 1 code de parrainage, 0 compte/facture de stockage vendeur. Migration appliquée jusqu'à `0012`; migration `0013` et tables de scan asynchrone absentes. Toutes les requêtes de comptage ont confirmé `changed_db=false`, `rows_written=0`.
+- La table `withdrawal_requests` ne contient actuellement que `id`, `user_id`, `amount_minor`, `currency`, `status`, `risk_reason`, `created_at`; aucun workflow opérationnel KYC/compliance/risk/payout n'est démontré.
+- B2 est configuré mais le cycle upload multipart → lecture/checksum → modération → téléchargement acheteur n'est pas prouvé. Le scanner privé manque; aucun média ne doit être approuvé sur la seule base de la configuration.
+- Revalidation Termux sur l'ancienne branche `work/commission-ledger-bsc`, HEAD `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, worktree clean : 106/106 tests PASS, build PASS et `git diff --check` PASS. Ce résultat ne représente pas un test local du dernier code de `main`.
+- Aucun PR fusionné ni déploiement Production. PR #36 reste ouverte/non-Draft; #37, #39, #40, #42 et #5 restent Draft. PR #39 contient une intégration Coarena optionnelle à revoir pour la rétention des données et l'éligibilité réellement gratuite.
+
+## Historique — état vérifié le 7 décembre 2026 (supersédé par l'actualisation ci-dessus)
 
 - Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`. La dernière révision applicative est `3c2f87801b541cf56126280d31d59ede3a53c53a` (PR #30), et la branche `preview` pointe sur ce commit. `main` contient aussi la mise à jour documentaire PR #31 (`21d5c069...`), sans changement du code applicatif : le code de `main` et de `preview` reste identique.
 - GitHub Actions main run #593 sur le code applicatif : **158/158 tests, 0 échec**, migrations SQL, contraintes media-scan, invariants financiers/refund, syntaxe JavaScript et build réussis. Les pushes main suivant PR #31 (run #600) et PR #32 (run #605) sont aussi SUCCESS avec 158/158 tests. CI PR #30 run #591, PR #31 run #598 et PR #32 run #604 sont SUCCESS.
