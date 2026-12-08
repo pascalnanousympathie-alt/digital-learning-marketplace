@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import sqlite3
 import sys
 
@@ -207,6 +208,56 @@ expect_media_integrity_error(
 print("PASS nonce-bound async media scan job constraints")
 
 print("PASS complete media-scan attestation constraints")
+
+# Execute the exact approval-gate SELECT embedded in the Pages moderation route.
+# This catches drift between the API gate and the SQLite migration invariants.
+moderation_source = (ROOT / "functions/api/admin/moderation.js").read_text(encoding="utf-8")
+moderation_match = re.search(
+    r"uninspectedMedia = await env\\.DB\\.prepare\\(\\s*`(.*?)`\\s*\\)\\.bind\\(productId,\\s*productId\\)",
+    moderation_source,
+    re.DOTALL,
+)
+if not moderation_match:
+    raise AssertionError("could not extract the moderation approval query from the route")
+moderation_gate_sql = moderation_match.group(1)
+
+def moderation_gate(product_id: str) -> str:
+    row = db.execute(moderation_gate_sql, (product_id, product_id)).fetchone()
+    if int(row["media_count"] or 0) < 1:
+        return "no_media"
+    if row["uninspected_media_id"] is not None:
+        return "uninspected"
+    return "eligible"
+
+assert moderation_gate("product-1") == "eligible"
+db.execute(
+    """INSERT INTO products
+       (id, owner_user_id, title, description, category, price_mga, currency, status)
+       VALUES ('product-no-media', 'seller-1', 'No media product',
+               'A product deliberately created without uploaded files',
+               'Numérique', 5000, 'MGA', 'pending')"""
+)
+assert moderation_gate("product-no-media") == "no_media"
+db.execute(
+    """INSERT INTO products
+       (id, owner_user_id, title, description, category, price_mga, currency, status)
+       VALUES ('product-unscanned', 'seller-1', 'Unscanned product',
+               'A product with a pending private media asset',
+               'Numérique', 5000, 'MGA', 'pending')"""
+)
+db.execute(
+    """INSERT INTO media_assets
+       (id, product_id, media_type, private_object_key, original_filename,
+        mime_type, byte_size, review_status)
+       VALUES ('media-unscanned', 'product-unscanned', 'pdf',
+               'products/product-unscanned/media-unscanned.pdf',
+               'unscanned.pdf', 'application/pdf', 8, 'pending')"""
+)
+db.execute(
+    "INSERT INTO media_inspections (id, media_id, status) VALUES ('inspection-unscanned', 'media-unscanned', 'pending')"
+)
+assert moderation_gate("product-unscanned") == "uninspected"
+print("PASS moderation approval gate: media required and every file fully attested")
 db.execute(
     """INSERT INTO purchases
        (id, buyer_user_id, product_id, gross_amount_mga, discount_amount_mga,
