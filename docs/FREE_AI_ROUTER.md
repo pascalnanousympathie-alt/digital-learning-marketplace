@@ -46,7 +46,7 @@ Google states that content submitted through its unpaid Gemini API tier may be u
 - Groq rate limits vary by model, account and plan; this app-level cap does not guarantee provider availability.
 - Workers AI includes 10,000 Neurons/day on the Cloudflare Free Workers plan. The 10-attempt application cap is not a promise that 10 model calls fit inside that allocation; actual neuron usage depends on input/output. Check current model pricing and account usage. No paid fallback is implemented.
 - Gemini Free tier limits and model access vary by project and may change. The configured model is `gemini-3.5-flash-lite`; verify that the user's AI Studio project currently offers it on the Free tier.
-- Routing order is Workers AI Free → Groq (if configured) → Gemini (only after explicit data-use opt-in). Coarena is excluded because its documented prompt/reply retention is incompatible with the current privacy policy. A provider returning 429, 5xx, invalid output or a timeout is treated as unavailable. If every configured provider fails or is out of quota, the route returns HTTP 503.
+- Routing order is Workers AI Free → Groq (if configured) → Gemini (only after explicit data-use opt-in). Coarena (excluded) is excluded because its documented prompt/reply retention is incompatible with the current privacy policy. A provider returning 429, 5xx, invalid output or a timeout is treated as unavailable. If every configured provider fails or is out of quota, the route returns HTTP 503.
 
 ## API example
 
@@ -74,20 +74,3 @@ Send a valid Google ID token in the `Authorization: Bearer ...` header. Never pl
 The moderation view includes a small assistant panel visible only when the current server-authenticated user has role `admin`. It sends one manually entered prompt to the route and renders the response as text (not HTML). The UI blocks several recognizable private-key/API-token formats before submission and warns against sending secrets or confidential data. This client-side check is only a convenience; it is not a substitute for secret hygiene. The endpoint remains the authoritative authentication/RBAC boundary.
 
 The panel does not upload files, attach repository content, persist chat history, or offer tools/actions. Model output is advisory and must be reviewed before any code change.
-
-
-## Coarena — Claude-compatible optional provider
-
-Coarena is an optional last-resort provider. The integration uses the OpenAI-compatible API at `https://coarena.ai/api/v1` and the fixed model ID `claude-fable-5-2`. Before sending a prompt, the server reads the public `GET /api/v1/models` catalogue without credentials and skips Coarena if that exact model is absent. A 402/429 or any other provider failure is treated as unavailable and the router continues to the next provider only if one remains.
-
-**Privacy gate:** Coarena's current official API documentation says every prompt, reply, reasoning trace, tool call and usage record is stored, whatever the client's `store` setting says. The data may be used in datasets Coarena licenses to others. Coarena says submissions cannot be withdrawn and remain in its data/datasets after the account stops using the service, except where law requires deletion. The request still sends `store:false` as defense-in-depth; it does not prevent retention. The Preview-only provider requires encrypted secret `COARENA_API_KEY`, `COARENA_DATA_STORAGE_APPROVED=true` (explicit opt-in to this retention), and `COARENA_FREE_ONLY_CONFIRMED=true`. Do not send confidential code, private uploads, customer data, personal data or secrets. Coarena's Model API terms require the account user to be 18 or older.
-
-**Free-only enforcement:** Before every inference request, the server calls `GET /api/v1/credits` with the key and fails closed unless the returned account plan is exactly `free` and `auto_recharge` is exactly `false`. The server then checks that the fixed Claude model ID `claude-fable-5-2` is present in the current public `GET /api/v1/models` catalogue. If the model is not included in the free daily allowance, a 402 is treated as unavailable; the router never requests a limit increase, buys credits, or falls back to paid use. An application cap of 5 Coarena attempts per administrator per UTC day remains in place. Coarena publishes 30 requests/minute and 2 concurrent calls; free model allowances are separate and can change.
-
-**Model and feedback:** The OpenAI-compatible base URL is `https://coarena.ai/api/v1`; the model ID is `claude-fable-5-2`. The server returns Coarena's request ID (body `id` or `x-coarena-request-id`) only to the authenticated admin. The UI offers explicit **Utile / Pas utile** choices; they call the admin-only `POST /api/admin/ai-router-feedback`, which forwards only `request_id` and `rating` to Coarena's `POST /api/v1/feedback`. The API key remains server-side. No rating is sent automatically.
-
-Preview setup only:
-1. Add the API key as encrypted Preview secret `COARENA_API_KEY`.
-2. Only after knowingly accepting permanent request/response/reasoning retention, set `COARENA_DATA_STORAGE_APPROVED=true`.
-3. Set `COARENA_FREE_ONLY_CONFIRMED=true` to enable the code's additional live free-plan and no-auto-recharge checks.
-4. Leave Production unconfigured. Never paste the key into chat, source, GitHub, browser code or Wrangler files.
