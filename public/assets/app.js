@@ -1,4 +1,4 @@
-import { getContentStats, formatBytes, formatDuration, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "./domain.js";
+import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "./domain.js";
 
 const seedProducts = [
   { id:"p1", ownerType:"seller", seller:"Miora Andria", category:"Business", title:"Lancer son activité en ligne", description:"Les fondamentaux pour structurer une offre, trouver ses premiers clients et vendre avec méthode.", price:29000, rating:"4,9", media:[{type:"video",durationSeconds:2100,bytes:184000000},{type:"video",durationSeconds:1560,bytes:142000000},{type:"pdf",bytes:4200000},{type:"document",bytes:1800000}], status:"approved", icon:"↗", cover:"cover-1" },
@@ -416,9 +416,11 @@ async function renderWallet() {
   const available = document.querySelector("#wallet-available");
   const pending = document.querySelector("#wallet-pending");
   const reserved = document.querySelector("#wallet-reserved");
+  const accounts = document.querySelector("#wallet-accounts-list");
   const history = document.querySelector("#wallet-history-list");
   if (!idToken || !currentUser) {
     available.textContent = pending.textContent = reserved.textContent = "—";
+    if (accounts) accounts.innerHTML = '<div class="empty-state">Connectez-vous pour consulter les soldes multi-devises.</div>';
     history.innerHTML = '<div class="empty-state">Connectez-vous pour consulter le portefeuille.</div>';
     return;
   }
@@ -427,15 +429,28 @@ async function renderWallet() {
     available.textContent = money(wallet.availableMGA);
     pending.textContent = money(wallet.pendingCommissionsMGA);
     reserved.textContent = money(wallet.reservedMGA);
-    history.innerHTML = wallet.history.length ? wallet.history.map(entry => {
-      const credit = Number(entry.creditMGA) || 0;
-      const debit = Number(entry.debitMGA) || 0;
+    const walletAccounts = Array.isArray(wallet.accounts) ? wallet.accounts : [];
+    if (accounts) {
+      accounts.innerHTML = walletAccounts.length ? walletAccounts.map(account => {
+        const currency = String(account.currency || "");
+        return `<article class="stat-card wallet-account-card">
+          <div class="wallet-account-head"><span>${escapeHtml(currency)}</span><strong>${escapeHtml(formatWalletUnits(currency, account.balanceMinor))}</strong></div>
+          <div class="wallet-account-meta"><span>Disponible · ${escapeHtml(formatWalletUnits(currency, account.availableMinor))}</span><span>Réservé · ${escapeHtml(formatWalletUnits(currency, account.reservedMinor))}</span></div>
+        </article>`;
+      }).join("") : '<div class="empty-state">Aucun compte multi-devises actif pour le moment.</div>';
+    }
+    const entries = Array.isArray(wallet.history) ? wallet.history : [];
+    history.innerHTML = entries.length ? entries.map(entry => {
+      const currency = String(entry.currency || "MGA");
+      const credit = Number(entry.creditMinor ?? entry.creditMGA) || 0;
+      const debit = Number(entry.debitMinor ?? entry.debitMGA) || 0;
       const amount = credit - debit;
       const label = String(entry.type || "Mouvement").replaceAll("_", " ");
-      return `<div class="activity-item"><strong>${escapeHtml(label)} · ${escapeHtml(entry.referenceType || "wallet")}</strong><span>${amount >= 0 ? "+" : "−"}${money(Math.abs(amount))} · ${escapeHtml(entry.postedAt || "")}</span></div>`;
-    }).join("") : '<div class="empty-state">Aucun mouvement MGA comptabilisé pour le moment. Le solde affiché reste à zéro tant qu’aucune écriture validée n’existe.</div>';
+      return `<div class="activity-item"><strong>${escapeHtml(label)} · ${escapeHtml(entry.referenceType || "wallet")}</strong><span>${amount >= 0 ? "+" : "−"}${escapeHtml(formatWalletUnits(currency, Math.abs(amount)))} · ${escapeHtml(entry.postedAt || "")}</span></div>`;
+    }).join("") : '<div class="empty-state">Aucun mouvement comptabilisé pour le moment. Le solde affiché reste à zéro tant qu’aucune écriture validée n’existe.</div>';
   } catch (error) {
     available.textContent = pending.textContent = reserved.textContent = "Indisponible";
+    if (accounts) accounts.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
     history.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
   }
 }

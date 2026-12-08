@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getContentStats, formatBytes, formatDuration, netPaidAmount, computeCommissionSplit, canSubmitProduct, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, setMediaReviewStatus, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "../public/assets/domain.js";
+import { getContentStats, formatBytes, formatDuration, formatWalletUnits, netPaidAmount, computeCommissionSplit, canSubmitProduct, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, setMediaReviewStatus, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "../public/assets/domain.js";
 import { escapeLikePattern } from "../functions/api/products.js";
 
 test("les statistiques media sont derivees des metadonnees", () => {
@@ -71,6 +71,15 @@ test("la recherche SQL échappe les jokers %, _ et le backslash", () => {
 test("formats de durée et taille", () => {
   assert.equal(formatDuration(3660), "1 h 01 min");
   assert.equal(formatBytes(1024), "1 Ko");
+});
+
+test("formate les soldes natifs sans inventer de décimales ni de conversion FX", () => {
+  const number = value => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value);
+  assert.equal(formatWalletUnits("MGA", 1200), number(1200) + " Ar");
+  assert.equal(formatWalletUnits("USDT", 2500000), number(2500000) + " unités mineures USDT");
+  assert.throws(() => formatWalletUnits("USDT", -1), TypeError);
+  assert.throws(() => formatWalletUnits("usd$", 10), TypeError);
+  assert.throws(() => formatWalletUnits("MGA", 1.5), TypeError);
 });
 
 test("un seul code global de parrainage produit une URL", () => {
