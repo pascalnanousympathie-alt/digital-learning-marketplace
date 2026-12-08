@@ -1,6 +1,7 @@
 import { authenticateRequest, authErrorResponse } from "../../../_shared/rbac.js";
 import { getMediaBucket } from "../../../_shared/b2-storage.js";
 import { readBoundedBytes, readBoundedJson } from "../../../_shared/http.js";
+import { MAX_SCANNABLE_MEDIA_BYTES } from "../../../_shared/media-limits.js";
 
 const MAX_MEDIA_PER_PRODUCT = 30;
 const MIN_PART_SIZE = 8 * 1024 * 1024;
@@ -79,6 +80,7 @@ export async function onRequestPost({ request, env, params }) {
     const totalSize = body.totalSize;
     if (!type || !filename.toLowerCase().endsWith(type.extension)) return json({ error: "Formats autorisés: PDF, MP4 et WebM." }, 415);
     if (!Number.isSafeInteger(totalSize) || totalSize <= 0) return json({ error: "Taille de fichier invalide." }, 400);
+    if (totalSize > MAX_SCANNABLE_MEDIA_BYTES) return json({ error: "La taille maximale pour une inspection antivirus complète est de 2 Gio." }, 413);
     const partSize = choosePartSize(totalSize);
     const partCount = Math.ceil(totalSize / partSize);
     if (partSize > MAX_PART_SIZE || partCount > MAX_PARTS) return json({ error: "Le fichier dépasse la capacité maximale autorisée par le service d'hébergement." }, 413);
