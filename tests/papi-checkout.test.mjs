@@ -66,7 +66,7 @@ function makeDb({ productOwner = "seller-1", existing = null } = {}) {
         },
         async run() {
           state.runStatements.push({ sql, args });
-          if (sql.includes("UPDATE papi_payment_attempts SET payment_link")) {
+          if (sql.includes("UPDATE papi_payment_attempts") && sql.includes("SET payment_link = ?")) {
             const [link, notificationToken, paymentStatus, expiresAt] = args;
             if (state.attempt) {
               Object.assign(state.attempt, {
@@ -152,7 +152,7 @@ async function invoke({
     }
     return new Response(JSON.stringify({
       data: {
-        merchantPaymentReference: reference,
+        merchantPaymentReference: DB.state.attempt?.merchant_reference || reference,
         notificationToken: "papi-notification-token-0001",
         amount: 12000,
         currency: "MGA",
