@@ -62,6 +62,63 @@ def expect_media_integrity_error(statement: str, description: str) -> None:
         return
     raise AssertionError(description)
 
+# Papi Hosted Checkout attempts are separate from the legacy BSC checkout.
+db.execute(
+    """INSERT INTO purchases
+       (id, buyer_user_id, product_id, gross_amount_mga, discount_amount_mga,
+        provider_fee_mga, net_paid_mga, status)
+       VALUES ('papi-purchase-1', 'buyer-1', 'product-1',
+               5000, 0, 0, 5000, 'pending')"""
+)
+db.execute(
+    """INSERT INTO papi_payment_attempts
+       (id, purchase_id, buyer_user_id, merchant_reference, idempotency_key,
+        provider, amount_mga, status, is_test_mode)
+       VALUES ('papi-attempt-1', 'papi-purchase-1', 'buyer-1',
+               'AN-papi-purchase-1', 'papi-idem-0001',
+               'MVOLA', 5000, 'initiating', 0)"""
+)
+expect_media_integrity_error(
+    """UPDATE papi_payment_attempts SET status='paid',
+       payment_status='SUCCESS', payment_link='https://payment-form.papi.mg/sandbox',
+       notification_token='notice-token', papi_payment_reference='papi-ref-0001',
+       payment_method='MVOLA', provider_fee_mga=500
+       WHERE id='papi-attempt-1'""",
+    "Papi attempt was marked paid without test-mode evidence",
+)
+expect_media_integrity_error(
+    """UPDATE purchases SET status='paid', paid_at='2026-12-08T00:00:00.000Z',
+       provider_fee_mga=500 WHERE id='papi-purchase-1'""",
+    "purchase was marked paid while its Papi attempt remained initiating",
+)
+expect_media_integrity_error(
+    """INSERT INTO papi_payment_attempts
+       (id, purchase_id, buyer_user_id, merchant_reference, idempotency_key,
+        provider, amount_mga, status, is_test_mode)
+       VALUES ('papi-attempt-duplicate', 'papi-purchase-1', 'buyer-1',
+               'AN-papi-duplicate', 'papi-idem-0001',
+               'MVOLA', 5000, 'initiating', 0)""",
+    "Papi idempotency key was not unique per buyer",
+)
+# Only a fully verified sandbox success can transition the attempt and purchase.
+db.execute(
+    """UPDATE papi_payment_attempts SET status='paid', is_test_mode=1,
+       payment_status='SUCCESS', payment_link='https://payment-form.papi.mg/sandbox',
+       notification_token='notice-token', papi_payment_reference='papi-ref-0001',
+       payment_method='MVOLA', provider_fee_mga=500
+       WHERE id='papi-attempt-1'"""
+)
+expect_media_integrity_error(
+    """UPDATE purchases SET status='paid', paid_at='2026-12-08T00:00:00.000Z',
+       provider_fee_mga=499 WHERE id='papi-purchase-1'""",
+    "Papi purchase settled with a provider fee different from the verified attempt",
+)
+db.execute(
+    """UPDATE purchases SET status='paid', paid_at='2026-12-08T00:00:00.000Z',
+       provider_fee_mga=500 WHERE id='papi-purchase-1'"""
+)
+print("PASS Papi sandbox-only payment and purchase settlement invariants")
+
 # Metadata alone must not permit a clean decision when scanner coverage is absent.
 expect_media_integrity_error(
     """UPDATE media_inspections SET status='clean',
