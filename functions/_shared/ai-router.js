@@ -114,8 +114,16 @@ async function callGemini(env, model, messages) {
 }
 
 async function callCoarena(env, model, messages) {
-  // Coarena stores every prompt and response even when store:false is supplied.
-  // The provider is therefore disabled unless the administrator explicitly opts in.
+  // Coarena retains prompts and replies regardless of store:false.
+  const creditsPayload = await fetchJson("https://coarena.ai/api/v1/credits", {
+    method: "GET",
+    headers: { Authorization: "Bearer " + env.COARENA_API_KEY, Accept: "application/json" }
+  });
+  const credits = creditsPayload?.data ?? creditsPayload?.result ?? creditsPayload?.credits ?? creditsPayload;
+  if (String(credits?.plan || "").toLowerCase() !== "free" || credits?.auto_recharge !== false) {
+    throw new Error("provider_free_plan_required");
+  }
+
   const catalog = await fetchJson("https://coarena.ai/api/v1/models", {
     method: "GET",
     headers: { Accept: "application/json" }
@@ -125,7 +133,8 @@ async function callCoarena(env, model, messages) {
   if (!available.some(item => item?.id === model)) {
     throw new Error("provider_model_unavailable");
   }
-  const payload = await fetchJson("https://coarena.ai/api/v1/chat/completions", {
+
+  const response = await fetch("https://coarena.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
       Authorization: "Bearer " + env.COARENA_API_KEY,
@@ -137,11 +146,18 @@ async function callCoarena(env, model, messages) {
       max_tokens: 1024,
       temperature: 0.2,
       store: false
-    })
+    }),
+    signal: AbortSignal.timeout(20000)
   });
+  let payload;
+  try { payload = await response.json(); } catch { throw new Error("provider_invalid_response"); }
+  if (!response.ok) throw new Error("provider_http_" + response.status);
+
   const text = payload?.choices?.[0]?.message?.content;
   if (typeof text !== "string" || !text.trim()) throw new Error("provider_empty_response");
-  return { text, usage: payload.usage || null };
+  const requestId = payload?.id || response.headers.get("x-coarena-request-id") || null;
+  const answeredModel = payload?.model || response.headers.get("x-coarena-model") || model;
+  return { text, usage: payload.usage || null, requestId, model: answeredModel };
 }
 
 async function callWorkersAI(env, model, messages) {
@@ -159,7 +175,7 @@ export async function callProvider(env, provider, task, messages) {
   const model = modelFor(provider, task);
   if (provider === "groq") return { ...(await callGroq(env, model, messages)), model };
   if (provider === "gemini") return { ...(await callGemini(env, model, messages)), model };
-  if (provider === "coarena") return { ...(await callCoarena(env, model, messages)), model };
+  if (provider === "coarena") return await callCoarena(env, model, messages);
   if (provider === "workers_ai") return { ...(await callWorkersAI(env, model, messages)), model };
   throw new Error("provider_not_supported");
 }
