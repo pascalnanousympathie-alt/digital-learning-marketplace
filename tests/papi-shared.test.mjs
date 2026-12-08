@@ -18,6 +18,7 @@ const env = {
   PAPI_SANDBOX_SIGNING_SECRET: secret
 };
 const reference = "AN-11111111-1111-4111-8111-111111111111";
+const publicBaseUrl = "https://preview.academie-numerique-preview.pages.dev";
 const paymentLink = "https://payment-form.papi.mg/test-shop/payments/opaque-jwt";
 
 function statusData(overrides = {}) {
@@ -56,7 +57,7 @@ test("Papi payment-link creation uses fixed HTTPS API, exact Token header and no
     reference,
     clientName: "Client Test",
     description: "Académie Numérique — Formation",
-    provider: "MVOLA"
+    provider: "MVOLA", publicBaseUrl
   }, async (url, options) => {
     captured = { url, options };
     return new Response(JSON.stringify({
@@ -81,13 +82,15 @@ test("Papi payment-link creation uses fixed HTTPS API, exact Token header and no
   assert.equal("isTestMode" in response, false);
   assert.equal(body.reference, reference);
   assert.equal(body.notificationUrl, "https://preview.academie-numerique-preview.pages.dev/api/webhooks/papi");
+  assert.equal(body.successUrl, "https://preview.academie-numerique-preview.pages.dev/?payment=papi-success");
+  assert.equal(body.failureUrl, "https://preview.academie-numerique-preview.pages.dev/?payment=papi-failure");
   assert.equal(Object.hasOwn(body, "isTestMode"), false);
   assert.equal(response.paymentLink, paymentLink);
 });
 
 test("Papi create response does not claim environment mode; the GET read-back provides that proof", async () => {
   const response = await createPapiPaymentLink(env, {
-    amount: 12000, reference, clientName: "Client", description: "Order", provider: "MVOLA"
+    amount: 12000, reference, clientName: "Client", description: "Order", provider: "MVOLA", publicBaseUrl
   }, async () => new Response(JSON.stringify({
     data: {
       amount: 12000, currency: "MGA",
@@ -98,15 +101,30 @@ test("Papi create response does not claim environment mode; the GET read-back pr
   assert.equal("isTestMode" in response, false);
 });
 
+test("Papi callback and return URLs accept only HTTPS Académie Numérique Preview origins", async () => {
+  await assert.rejects(createPapiPaymentLink(env, {
+    amount: 12000, reference, clientName: "Client", description: "Order",
+    provider: "MVOLA", publicBaseUrl: "https://evil.example"
+  }, async () => { throw new Error("must not call Papi"); }), /papi_public_base_url_invalid/);
+  await assert.rejects(createPapiPaymentLink(env, {
+    amount: 12000, reference, clientName: "Client", description: "Order",
+    provider: "MVOLA", publicBaseUrl: "http://preview.academie-numerique-preview.pages.dev"
+  }, async () => { throw new Error("must not call Papi"); }), /papi_public_base_url_invalid/);
+  await assert.rejects(createPapiPaymentLink(env, {
+    amount: 12000, reference, clientName: "Client", description: "Order",
+    provider: "MVOLA", publicBaseUrl: "https://preview.academie-numerique-preview.pages.dev/attacker-path"
+  }, async () => { throw new Error("must not call Papi"); }), /papi_public_base_url_invalid/);
+});
+
 test("Papi payment link creation rejects invalid amounts, providers and untrusted URL hosts", async () => {
   await assert.rejects(createPapiPaymentLink(env, {
-    amount: 299, reference, clientName: "Client", description: "Order", provider: "MVOLA"
+    amount: 299, reference, clientName: "Client", description: "Order", provider: "MVOLA", publicBaseUrl
   }, async () => { throw new Error("must not call Papi"); }), /papi_checkout_fields_invalid/);
   await assert.rejects(createPapiPaymentLink(env, {
-    amount: 300, reference, clientName: "Client", description: "Order", provider: "UNLISTED"
+    amount: 300, reference, clientName: "Client", description: "Order", provider: "UNLISTED", publicBaseUrl
   }, async () => { throw new Error("must not call Papi"); }), /papi_checkout_fields_invalid/);
   await assert.rejects(createPapiPaymentLink(env, {
-    amount: 300, reference, clientName: "Client", description: "Order", provider: "MVOLA"
+    amount: 300, reference, clientName: "Client", description: "Order", provider: "MVOLA", publicBaseUrl
   }, async () => new Response(JSON.stringify({
     data: {
       amount: 300, currency: "MGA", isTestMode: true, paymentReference: reference,

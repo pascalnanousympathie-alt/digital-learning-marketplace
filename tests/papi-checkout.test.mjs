@@ -170,7 +170,7 @@ async function invoke({
     }), { status: getStatus, headers: { "content-type": "application/json" } });
   };
   try {
-    const request = new Request("https://marketplace.test/api/papi/checkout", {
+    const request = new Request("https://a1b2c3d4.academie-numerique-preview.pages.dev/api/papi/checkout", {
       method: "POST",
       headers: {
         authorization: `Bearer ${makeToken()}`,
@@ -220,6 +220,9 @@ test("Papi checkout creates one pending order and returns only a verified sandbo
   assert.equal(DB.state.attempt.is_test_mode, 1);
   assert.equal(calls.length, 2);
   const postBody = JSON.parse(calls[0].options.body);
+  assert.equal(postBody.notificationUrl, "https://a1b2c3d4.academie-numerique-preview.pages.dev/api/webhooks/papi");
+  assert.equal(postBody.successUrl, "https://a1b2c3d4.academie-numerique-preview.pages.dev/?payment=papi-success");
+  assert.equal(postBody.failureUrl, "https://a1b2c3d4.academie-numerique-preview.pages.dev/?payment=papi-failure");
   assert.equal(calls[0].url, "https://app.papi.mg/engine/api/payment-links");
   assert.equal(postBody.provider, "MVOLA");
   assert.equal(postBody.amount, 12000);

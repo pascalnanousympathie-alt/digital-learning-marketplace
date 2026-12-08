@@ -90,12 +90,27 @@ async function papiRequest(env, method, path, body, fetchImpl = fetch) {
   return readJsonResponse(response);
 }
 
+function normalizePapiPublicBaseUrl(value) {
+  let url;
+  try { url = new URL(value); }
+  catch { throw new Error("papi_public_base_url_invalid"); }
+  const host = url.hostname.toLowerCase();
+  const allowedHost = host === "preview.academie-numerique-preview.pages.dev" ||
+    /^[a-f0-9]{8}\.academie-numerique-preview\.pages\.dev$/.test(host);
+  if (url.protocol !== "https:" || !allowedHost ||
+      url.username || url.password || url.port ||
+      url.pathname !== "/" || url.search || url.hash) {
+    throw new Error("papi_public_base_url_invalid");
+  }
+  return url.origin;
+}
 export async function createPapiPaymentLink(env, {
   amount,
   reference,
   clientName,
   description,
-  provider
+  provider,
+  publicBaseUrl
 }, fetchImpl = fetch) {
   if (!Number.isSafeInteger(amount) || amount < 300 ||
       typeof reference !== "string" || !/^AN-[0-9a-f-]{36}$/i.test(reference) ||
@@ -104,6 +119,7 @@ export async function createPapiPaymentLink(env, {
       !PROVIDERS.has(provider)) {
     throw new Error("papi_checkout_fields_invalid");
   }
+  const baseUrl = normalizePapiPublicBaseUrl(publicBaseUrl);
   // Do not set isTestMode=true here: Papi documents that flag as a test label
   // which can still move real money. A dedicated sandbox shop/API key is required.
   const payload = await papiRequest(env, "POST", "/payment-links", {
@@ -113,9 +129,9 @@ export async function createPapiPaymentLink(env, {
     reference,
     clientName: clientName.trim().slice(0, 100),
     description,
-    notificationUrl: "https://preview.academie-numerique-preview.pages.dev/api/webhooks/papi",
-    successUrl: "https://preview.academie-numerique-preview.pages.dev/?payment=papi-success",
-    failureUrl: "https://preview.academie-numerique-preview.pages.dev/?payment=papi-failure",
+    notificationUrl: `${baseUrl}/api/webhooks/papi`,
+    successUrl: `${baseUrl}/?payment=papi-success`,
+    failureUrl: `${baseUrl}/?payment=papi-failure`,
     validDuration: 1,
     provider
   }, fetchImpl);

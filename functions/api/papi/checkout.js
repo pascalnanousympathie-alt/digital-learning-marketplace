@@ -108,7 +108,8 @@ async function resumeAttempt(env, attempt, requestedProvider) {
     reference: attempt.merchant_reference,
     clientName: attempt.client_name,
     description: attempt.description,
-    provider: requestedProvider
+    provider: requestedProvider,
+    publicBaseUrl: new URL(request.url).origin
   });
   const data = await readPapiPaymentLink(env, attempt.merchant_reference);
   const candidate = {
