@@ -885,3 +885,23 @@ No private media was transmitted to an external scanner. No database rows, objec
 - **BLOCKED — Coarena configuration location:** the latest read-only Cloudflare Pages project inspection shows `COARENA_API_KEY` listed as an encrypted secret entry under **Production**, while Preview currently has no `COARENA_API_KEY`, `COARENA_DATA_STORAGE_APPROVED` or `COARENA_FREE_ONLY_CONFIRMED`. The secret value was not read. Production deployments remain disabled. Move/configure the key only in Preview and remove the unused Production entry after confirming the intended configuration; do not send the key in chat or source control. Confirm the `inference:write` scope.
 - GitHub Actions Linux CI #801 (ID `47985815233`) on application commit `21466b9fca23e3750f84a70266b89f45e86213c6`: **SUCCESS**, 172/172 tests, SQLite migrations/financial invariants, browser JavaScript syntax and build all passed.
 - Cloudflare Pages deployment of application commit `21466b9` completed **SUCCESS** at `https://b18b94e3.academie-numerique-preview.pages.dev`; branch alias `https://feat-free-ai-router-20261207.academie-numerique-preview.pages.dev`. Latest status-only commit `cb0cb9a` may create another documentation deployment. No live Coarena inference or feedback request was sent. No merge, Production deploy, payment, billing purchase, credits action or auto-recharge change was performed.
+
+
+## 2026-12-08 — AI Router privacy-first routing checkpoint (PR #39)
+
+- PR #39 remains OPEN/Draft/unmerged; branch `feat/free-ai-router-20261207`.
+- Updated provider priority to **Workers AI Free → Groq (if Preview key exists) → Gemini (only with explicit data-use opt-in)** for all tasks. There is no paid fallback.
+- Workers AI model changed to `@cf/zai-org/glm-4.7-flash`, documented by the current account audit as available on Workers Free. This model has not yet been invoked because the Pages Preview `AI` binding remains absent; availability is not claimed as runtime-tested.
+- Removed Coarena from provider selection, deleted its feedback endpoint and UI controls, and removed setup instructions. Rationale: Coarena's documented retention of prompts/replies/reasoning is incompatible with the current privacy-first routing policy. No Coarena inference or feedback was sent.
+- Updated regression tests to prove Workers AI is primary when binding exists and Groq is used only after Workers AI fails. Gemini remains disabled unless `GEMINI_FREE_DATA_APPROVED=true`; no Gemini/Groq secrets are currently verified in Preview.
+- GitHub Actions Linux CI run #855 (ID `47996464148`) on code commit `8ec98fa291eb732ddbc2c95f13aa35c9778ae6ce`: **SUCCESS**, 167/167 tests; SQLite migrations/financial invariants, browser JavaScript syntax and production build all passed.
+- A duplicate run #856 for the same code commit was queued/in progress at checkpoint; run #855 is the successful authoritative result.
+- Cloudflare Pages Preview deployment for code commit `8ec98fa...`: deployment `5b6b2be1-a179-4cac-a63e-8754a576b2fb`, URL `https://5b6b2be1.academie-numerique-preview.pages.dev`; status was still queued/active when checked. Do not claim deployment complete until all stages succeed.
+- AI Gateway exists with logging disabled but is not yet wired to the router. Workers AI binding `AI` remains a dashboard-only action. Groq/Gemini secrets remain unconfigured/unverified.
+- No Production setting, D1 data, B2 object, provider key, billing, payment, wallet, payout or withdrawal was changed. No merge or Production deployment occurred.
+
+### Next
+1. Verify the Preview deployment stages for the current PR #39 code commit.
+2. After the user adds the `AI` binding in Preview, verify it by read-back and run a synthetic non-confidential inference through Pages Functions.
+3. Only then evaluate AI Gateway routing/observability and provider quotas. Keep Gemini opt-in disabled unless the data-use decision is explicit.
+4. Continue independent marketplace work: complete scanner integration prerequisites, OAuth runtime test, B2 lifecycle, seller/buyer E2E and ledger reconciliation.
