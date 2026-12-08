@@ -4,20 +4,21 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## État vérifié — 8 décembre 2026
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; dernier commit applicatif `main` = `e98d3ce`, branche `preview` = `4c748f4` après merge du PR #77. Les PR #74/#76 alignent le profil membre, l'API vendeur et les tests sur la même règle d'achat de formation approuvée avec vidéo approuvée.
-- GitHub Actions : main run #1110 et Preview run #1112 SUCCESS; **228/228 tests**, vérification SQL/ledger/media-scan, syntaxe navigateur et build PASS.
-- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `ca7989ec-6254-413c-aab6-cd70bdcbde80` sur commit `4c748f4`, toutes les étapes Cloudflare SUCCESS. Production deployments désactivés.
-- D1 Preview : migrations `0001` à `0013` appliquées; migration asynchrone scanner 0013 appliquée le 8 décembre à 09:41:27 UTC. 26 tables.
-- D1 contient 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction et 0 retrait. Aucun produit approuvé n'est public. Audit SQL en lecture seule : `changed_db=false`, `rows_written=0`.
-- Google OIDC/RBAC, Client ID public et variables Turnstile sont configurés pour Preview, mais le login réel, le challenge Siteverify et la session authentifiée n'ont pas encore été confirmés.
-- Les secrets/variables B2 et le bucket privé sont configurés; le cycle réel d'upload multipart, lecture/checksum, modération et téléchargement acheteur depuis Pages reste à prouver. Aucun média n'a été envoyé ou supprimé pendant l'audit.
-- Le scanner antivirus reste **non configuré** : pas de binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, pas de secret callback, pas de clé B2 lecture seule dédiée. La migration 0013 fournit le schéma/jobs, pas un moteur de scan. Pending/rejected restent privés.
-- Les règles de commission, ledger double-écriture, reversal comptable et wallet multi-devises sont dans le code et couvertes par CI; aucun mouvement réel n'a été enregistré. Les remboursements sont comptables uniquement, sans transfert externe.
-- BNB checkout reste désactivé et protégé par une deuxième approbation; aucun paiement réel, payout, retrait ou déploiement Production n'a eu lieu. Les retraits requièrent des limites configurées et restent en hold/reject.
-- Seule PR fonctionnelle encore ouverte : PR #5 reste Draft; les frais vendeur et prélèvements MGA automatiques ne sont pas approuvés. Ne pas l'activer.
-- Le smoke navigateur/API n'a pas pu être réalisé : Desktop Commander est Offline et Opera Browser Connector a expiré. Cela ne constitue pas une preuve de panne du Preview; Cloudflare confirme son déploiement réussi.
+- Repository privé : pascalnanousympathie-alt/digital-learning-marketplace; main HEAD e98d3ce (PR #76, tests de contrat), dernier code applicatif PR #74 7032f36. Branche preview 4c748f4; elle contient les mêmes fichiers applicatifs que main (seul PROJECT_STATUS.md diffère).
+- GitHub Actions : main run #48046265389 et PR #76 run #48046153065 SUCCESS; 228/228 tests, vérification SQL/ledger, syntaxe navigateur et build PASS.
+- Preview stable : https://preview.academie-numerique-preview.pages.dev/; déploiement de branche preview ca7989ec-6254-413c-aab6-cd70bdcbde80 (commit 4c748f4), Deploy SUCCESS. Les déploiements Production sont désactivés.
+- D1 Preview : 26 tables; migrations 0001–0013 enregistrées, dont migration asynchrone 0013 appliquée le 8 décembre à 09:41:27 UTC. La migration 0009 liée au stockage vendeur est présente dans Preview par historique, mais la politique de frais automatiques PR #5 n'est pas approuvée.
+- Audit D1 read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction, 0 retrait, 1 referral code et 0 produit approuvé public. SELECT : changed_db=false, rows_written=0.
+- Éligibilité vendeur : achat payé d'un produit approuvé contenant au moins une vidéo approuvée requis; e-book/document seul insuffisant. GET /api/me expose paidCourseCount; canSubmitFormation utilise ce compteur. PR #70, #74 et #76 fusionnées.
+- Google OIDC/RBAC et Turnstile Siteverify sont dans le code et les paramètres Preview existent; un challenge humain et une session Google réellement authentifiée restent à tester.
+- B2 est configuré par variables/secrets Preview, mais l'upload/read/modération/download réel n'a pas été éprouvé dans cette session. Le scanner antivirus privé reste non configuré; pending/rejected demeurent privés.
+- Wallet/commissions/reversals sont couverts par CI; aucun mouvement de fonds réel. Retraits désactivés sans limites configurées et, une fois ouverts, restent en conformité hold; admin hold/reject uniquement.
+- BNB checkout garde deux gates et reste désactivé. Aucun paiement, payout, wallet movement ou déploiement Production.
+- Workers AI GLM-4.7-Flash est configuré comme chemin principal, mais aucune inférence authentifiée n'a été testée. Les fournisseurs externes restent gated par consentements Free/privacy.
+- Opera Browser Connector n'a pas répondu lors de la dernière tentative; cela ne prouve pas une panne du Preview. Les tests navigateur/auth réels restent en attente.
+- Seule PR #5 reste ouverte/Draft; frais de stockage vendeur et prélèvement MGA automatiques non approuvés. Ne pas l'activer.
 
-Les tests CI valident le code isolé; ils ne remplacent pas les vérifications end-to-end d'authentification, stockage B2, antivirus privé et commande sandbox.
+Les tests CI valident le code isolé; ils ne remplacent pas les vérifications end-to-end d'authentification, de stockage B2, du scanner antivirus privé et d'une commande sandbox.
 
 ## Fonctionnalités implémentées
 
@@ -58,7 +59,7 @@ Voir [MEDIA_SECURITY_OPERATIONS.md](MEDIA_SECURITY_OPERATIONS.md) et [PRIVATE_ME
 Un premier socle Google OpenID Connect est présent dans les Pages Functions. Il ne transforme pas encore l'interface statique en application prête pour la production.
 
 - `GET /api/me` accepte un jeton Google ID signé dans `Authorization: Bearer ...`. Après validation cryptographique, un compte D1 est créé au premier accès avec le rôle `member`. Un rôle déjà stocké dans D1 n'est jamais remplacé par une valeur venant du navigateur.
-- `POST /api/products` exige une identité Google vérifiée. Un membre doit avoir au moins un achat `paid` dans D1; seul le rôle `admin` attribué dans D1 peut soumettre un contenu sans achat. Toute proposition, y compris le bootstrap admin, reste `pending` et reçoit une entrée d'audit distincte (`admin_bootstrap_product_created`); le navigateur ne peut pas déclarer lui-même un achat payé.
+- `POST /api/products` exige une identité Google vérifiée. Un membre doit avoir au moins un achat `paid` d'un produit `approved` contenant une vidéo `approved` dans D1; seul le rôle `admin` attribué dans D1 peut soumettre un contenu sans achat. Toute proposition, y compris le bootstrap admin, reste `pending` et reçoit une entrée d'audit distincte (`admin_bootstrap_product_created`); le navigateur ne peut pas déclarer lui-même un achat payé.
 - `GET /api/admin/moderation` est réservé aux rôles `moderator` et `admin` définis dans `users.role`. Il renvoie les métadonnées des propositions en attente, jamais les clés des objets privés.
 - `POST /api/admin/moderation` enregistre une approbation ou un refus dans un lot D1, synchronise le statut des médias et ajoute un événement de modération. Un motif est obligatoire pour un refus.
 
