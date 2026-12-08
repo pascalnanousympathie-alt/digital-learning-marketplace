@@ -4,8 +4,8 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## État vérifié — 8 décembre 2026
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` = `e1ff298`, branche `preview` = `2447bc2` après merge du PR #67.
-- GitHub Actions : main run #1065 et Preview run #1066 SUCCESS; **225/225 tests**, vérification SQL/ledger/media-scan, syntaxe navigateur et build PASS.
+- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` HEAD = `19b46a5` (PR #68, documentation uniquement), dernier commit applicatif `e1ff298`, branche `preview` = `2447bc2` après merge du PR #67. Aucun code applicatif n'a changé dans PR #68.
+- GitHub Actions : main run #1072 sur le HEAD documentaire, main run #1065 sur le code applicatif et Preview run #1066 SUCCESS; **225/225 tests**, vérification SQL/ledger/media-scan, syntaxe navigateur et build PASS.
 - Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `7bd15dc5-2b69-4b86-aaa3-bcbe1885fe83` et toutes les étapes Cloudflare SUCCESS. Production deployments désactivés.
 - D1 Preview : migrations `0001` à `0013` appliquées; migration asynchrone scanner 0013 appliquée le 8 décembre à 09:41:27 UTC. 26 tables.
 - D1 contient 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction et 0 retrait. Aucun produit approuvé n'est public. Audit SQL en lecture seule : `changed_db=false`, `rows_written=0`.
@@ -31,7 +31,7 @@ Les tests CI valident le code isolé; ils ne remplacent pas les vérifications e
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Validation CI actuelle (2026-12-08)** — Preview run #1066: SUCCESS, 225/225 tests; migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. PR #67 synchronise Preview avec les correctifs main #63/#65. La CI ne prouve ni le cycle B2 réel, ni l'antivirus privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
+**Validation CI actuelle (2026-12-08)** — Main run #1072 (documentation #68) et Preview run #1066: SUCCESS; 225/225 tests, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. PR #67 synchronise Preview avec les correctifs main #63/#65. La CI ne prouve ni le cycle B2 réel, ni l'antivirus privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
 
 ## Lancer localement
 
