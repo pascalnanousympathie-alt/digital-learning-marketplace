@@ -26,6 +26,7 @@ function makeDb({
       queries.push(sql);
       return {
         bind() { return this; },
+        async run() { return { meta: { changes: 1 } }; },
         async first() {
           if (sql.includes("FROM users")) return { id: "wallet-user", displayName: "Wallet User", role: "member", kycStatus: "not_started" };
           if (sql.includes("FROM commission_ledger")) return pending;
