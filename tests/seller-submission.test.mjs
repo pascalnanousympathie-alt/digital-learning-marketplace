@@ -55,12 +55,17 @@ function makeDb(completedPurchases = 1, role = "member") {
 }
 
 async function withGoogleKeys(callback) {
-  globalThis.fetch = async url => {
-    assert.equal(url, "https://www.googleapis.com/oauth2/v3/certs");
-    return new Response(JSON.stringify({ keys: [jwk] }), {
-      status: 200,
-      headers: { "cache-control": "public, max-age=300" }
-    });
+  globalThis.fetch = async (url, options = {}) => {
+    if (url === "https://www.googleapis.com/oauth2/v3/certs") {
+      return new Response(JSON.stringify({ keys: [jwk] }), {
+        status: 200,
+        headers: { "cache-control": "public, max-age=300" }
+      });
+    }
+    assert.equal(url, "https://challenges.cloudflare.com/turnstile/v0/siteverify");
+    assert.equal(new URLSearchParams(options.body).get("secret"), "turnstile-test-secret");
+    assert.equal(new URLSearchParams(options.body).get("response"), "turnstile-test-token");
+    return new Response(JSON.stringify({ success:true, hostname:"marketplace.test", action:"seller_submission" }));
   };
   try { return await callback(); }
   finally { globalThis.fetch = originalFetch; }
@@ -69,7 +74,7 @@ async function withGoogleKeys(callback) {
 function request(body, authorization = "Bearer " + makeToken()) {
   return new Request("https://marketplace.test/api/products", {
     method: "POST",
-    headers: { "Content-Type": "application/json", authorization },
+    headers: { "Content-Type": "application/json", authorization, "x-turnstile-token":"turnstile-test-token" },
     body: JSON.stringify(body)
   });
 }
@@ -86,7 +91,7 @@ test("seller submission is persisted as pending and audit logged after a paid pu
     const DB = makeDb(1);
     const response = await onRequestPost({
       request: request(validProduct),
-      env: { DB, GOOGLE_CLIENT_ID: clientId }
+      env: { DB, GOOGLE_CLIENT_ID: clientId, TURNSTILE_SECRET_KEY:"turnstile-test-secret", TURNSTILE_ALLOWED_HOSTNAME:"marketplace.test" }
     });
     assert.equal(response.status, 201);
     const payload = await response.json();
@@ -103,7 +108,7 @@ test("admin can bootstrap the first formation without a purchase but it stays pe
     const DB = makeDb(0, "admin");
     const response = await onRequestPost({
       request: request(validProduct),
-      env: { DB, GOOGLE_CLIENT_ID: clientId }
+      env: { DB, GOOGLE_CLIENT_ID: clientId, TURNSTILE_SECRET_KEY:"turnstile-test-secret", TURNSTILE_ALLOWED_HOSTNAME:"marketplace.test" }
     });
     assert.equal(response.status, 201);
     const payload = await response.json();
@@ -125,7 +130,7 @@ test("seller submission is rejected without a completed paid purchase", async ()
     const DB = makeDb(0);
     const response = await onRequestPost({
       request: request(validProduct),
-      env: { DB, GOOGLE_CLIENT_ID: clientId }
+      env: { DB, GOOGLE_CLIENT_ID: clientId, TURNSTILE_SECRET_KEY:"turnstile-test-secret", TURNSTILE_ALLOWED_HOSTNAME:"marketplace.test" }
     });
     assert.equal(response.status, 403);
     assert.equal(DB.writes.length, 0);
@@ -137,7 +142,7 @@ test("seller submission rejects invalid input before writing product data", asyn
     const DB = makeDb(1);
     const response = await onRequestPost({
       request: request({ ...validProduct, priceMga: -1 }),
-      env: { DB, GOOGLE_CLIENT_ID: clientId }
+      env: { DB, GOOGLE_CLIENT_ID: clientId, TURNSTILE_SECRET_KEY:"turnstile-test-secret", TURNSTILE_ALLOWED_HOSTNAME:"marketplace.test" }
     });
     assert.equal(response.status, 400);
     assert.equal(DB.writes.length, 0);
@@ -149,7 +154,7 @@ test("seller submission fails closed when no bearer identity token is supplied",
     const DB = makeDb(1);
     const response = await onRequestPost({
       request: request(validProduct, ""),
-      env: { DB, GOOGLE_CLIENT_ID: clientId }
+      env: { DB, GOOGLE_CLIENT_ID: clientId, TURNSTILE_SECRET_KEY:"turnstile-test-secret", TURNSTILE_ALLOWED_HOSTNAME:"marketplace.test" }
     });
     assert.equal(response.status, 401);
     assert.equal(DB.writes.length, 0);

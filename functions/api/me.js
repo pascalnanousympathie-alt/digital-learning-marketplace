@@ -15,7 +15,7 @@ async function referralCodeFor(DB, userId) {
 
 export async function onRequestGet({ request, env }) {
   try {
-    const user = await authenticateRequest(request, env);
+    const user = await authenticateRequest(request, env, { requireTurnstile: true, turnstileAction: "login" });
     const referralCode = await referralCodeFor(env.DB, user.id);
     const purchaseResult = await env.DB.prepare(
       "SELECT COUNT(*) AS paid_count FROM purchases WHERE buyer_user_id = ? AND status = 'paid'"
