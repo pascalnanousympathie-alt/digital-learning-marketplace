@@ -919,3 +919,14 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Régression ajoutée : corps streaming supérieur à 2 KiB refusé HTTP 413 sur les deux routes, sans batch ni écriture D1. Tests ciblés sur le dernier main : 10/10 PASS.
 - Suite complète sur le worktree PR #51 + correctif avant l'intégration du PR #52 : 193/193 PASS. Sur le dernier main après cherry-pick : `npm run build` PASS; `scripts/verify-purchase-reversal-schema.py` PASS (migrations 0001–0008 et 0010–0013, contraintes scan et invariants financiers); `node --check` sur les fichiers modifiés et `public/assets/app.js` PASS; `git diff --check` PASS.
 - Aucun D1 distant, objet B2, secret, paiement, retrait réel, wallet movement ou configuration Production n'a été modifié.
+
+
+## 2026-12-08 — Synchronisation du Preview stable avec main
+
+- La branche longue durée `preview` a été synchronisée avec `main` au HEAD `62d8de610a5161a0486e2d48999e017087cd2b1b` en conservant l'historique propre à la branche Preview (merge commit à deux parents).
+- Alias stable Cloudflare Pages : `https://preview.academie-numerique-preview.pages.dev/`. La synchronisation ne modifie que l'environnement Preview; aucun déploiement Production n'est demandé.
+- Le fichier `wrangler.toml` provient du main actuel : D1 Preview, B2 privé et binding Workers AI restent configurés pour Preview; `BSC_CHECKOUT_ENABLED=false`; aucun secret n'est ajouté au dépôt.
+- PR #58 (soldes multi-devises UI), PR #59 (revue admin hold/reject) et PR #60 (demande membre conditionnée aux limites) sont fusionnées. Aucun versement automatique n'est disponible.
+- État D1 connu avant cette synchronisation : migrations 0001–0012 appliquées, 0013 async scan non appliquée; scanner privé non configuré. Les contenus restent en attente/privés sans attestation de scan.
+- OAuth Client ID est une configuration publique Preview; aucun login/consentement utilisateur n'a été effectué. Les tests authentifiés restent à faire.
+- Production, paiements réels, wallet movement, retraits et seller billing restent désactivés.
