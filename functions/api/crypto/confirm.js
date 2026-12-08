@@ -15,7 +15,7 @@ async function readRpcPayload(response) {
   if (declared !== null) {
     if (!/^\\d+$/.test(declared) || !Number.isSafeInteger(Number(declared))) {
       try { await response.body?.cancel(); } catch { /* Reject malformed RPC response. */ }
-      throw new Error("RPC response length is invalid.");
+    if (!/^[0-9]+$/.test(declared) || !Number.isSafeInteger(Number(declared))) {
     }
     if (Number(declared) > MAX_RPC_RESPONSE_BYTES) {
       try { await response.body?.cancel(); } catch { /* Reject oversized RPC response. */ }
