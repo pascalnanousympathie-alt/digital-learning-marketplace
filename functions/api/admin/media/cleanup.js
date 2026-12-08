@@ -105,9 +105,11 @@ export async function onRequestPost({ request, env }) {
         AND cleanup_state IN ('active','retry','claimed')
         AND julianday(last_activity_at) <= julianday(?)
         AND (cleanup_lease_until IS NULL OR julianday(cleanup_lease_until) <= julianday(?))
+        AND (completion_state != 'claimed' OR completion_lease_until IS NULL
+             OR julianday(completion_lease_until) <= julianday(?))
       ORDER BY last_activity_at ASC
       LIMIT ?
-    `).bind(cutoff, nowIso, limit).all();
+    `).bind(cutoff, nowIso, nowIso, limit).all();
     candidates = result.results || [];
   } catch {
     return json({ error: "Schéma ou file de nettoyage indisponible; aucune suppression effectuée." }, 503);
@@ -130,7 +132,9 @@ export async function onRequestPost({ request, env }) {
           AND cleanup_state IN ('active','retry','claimed')
           AND julianday(last_activity_at) <= julianday(?)
           AND (cleanup_lease_until IS NULL OR julianday(cleanup_lease_until) <= julianday(?))
-      `).bind(leaseToken, leaseUntil, candidate.id, cutoff, nowIso).run();
+          AND (completion_state != 'claimed' OR completion_lease_until IS NULL
+               OR julianday(completion_lease_until) <= julianday(?))
+      `).bind(leaseToken, leaseUntil, candidate.id, cutoff, nowIso, nowIso).run();
     } catch {
       summary.retry++;
       continue;
