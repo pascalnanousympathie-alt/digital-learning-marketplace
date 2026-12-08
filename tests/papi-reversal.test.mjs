@@ -185,8 +185,7 @@ test("Papi refund records external evidence and reverses commissions through bal
   assert.equal(reversalInsert.args[2], externalReference);
   assert.equal(reversalInsert.args[3], "PAPI:" + providerReference);
   assert.equal(reversalInsert.args[6], providerReference);
-  const reversalWallet = DB.statements.find(statement => statement.sql.includes("commission-reversal:"));
-  assert.ok(reversalWallet);
+  assert.match(walletReversal.args[1], /^commission-reversal:/);
   assert.equal(DB.statements.filter(statement => statement.sql.includes("INSERT INTO wallet_ledger_entries")).length, 2);
 });
 
