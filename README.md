@@ -1,12 +1,13 @@
-## État vérifié — 8 décembre 2026, après les PR #115–#117
+## État vérifié — 8 décembre 2026, PR #118 UI en Preview
 
-- `main` : `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`; PR #114, #115 (sync Preview), #116 (docs) et #117 (limite média 2 GiB) fusionnées. La PR #115 a synchronisé la branche `preview`.
-- CI #1456 (push) et #1457 (pull_request) pour le commit source `75ea4abd...` : **SUCCESS**. PR #117 : **298/298 tests PASS**, build et contrôles ledger/migration/syntaxe PASS.
-- Correction médias : upload et scan complet utilisent désormais la même limite de 2 GiB; dépassement rejeté avant création du multipart B2. Le scanner lui-même n'est PAS opérationnel à ce stade.
-- UI premium en cours sur `ui/professional-marketplace` : CSS responsive, palette Light/Dark, menu mobile accessible, logo/hero/cartes 2.5D, préférence de thème locale et tests ciblés. Figma design éditable : https://www.figma.com/design/TvSeh3E0nvVQ3L2X2puMeO. Cette branche UI doit encore passer CI et Preview; aucun changement UI n'est dans `main` pour le moment.
-- Dernier smoke Preview documenté : health OK, D1/B2 configurés, scanner/dispatch non configurés, paiements désactivés, catalogue vide et routes privées protégées sans session. Smoke à répéter sur le dernier Preview; aucune authentification réelle n'a été terminée.
-- Blocages restants : EICAR ClamAV timeout 90 s (exit 124) et aucun scanner persistant/Cloudflare dispatch/B2 key; migrations Papi `0015`–`0017` pas encore appliquées à D1 distant; application Papi Sandbox et secrets Preview manquants; login Google/Turnstile authentifié à faire par l'utilisateur; aucun produit approuvé dans le dernier smoke.
-- BNB checkout désactivé; aucun achat, transfert ledger réel, retrait ou payout. PR #5 stockage vendeur reste Draft. Production non déployée.
+- `main` reste au commit `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`; PR #114, #115 (sync Preview), #116 (docs) et #117 (limite upload/scan 2 GiB) fusionnées.
+- PR #118 « feat(ui): premium responsive marketplace experience » ouverte, mergeable et non fusionnée : https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/pull/118. Branche `ui/professional-marketplace`.
+- CI #1470/#1471 : **304/304 PASS**, 0 échec; SQLite migration/ledger checks, JS syntax et `npm run build` PASS.
+- Cloudflare Preview du commit UI applicatif vérifié `245d1b0e4347072ad5e97a2e9c12466b5e7a1947` : https://f5505320.academie-numerique-preview.pages.dev/ — cinq étapes de déploiement SUCCESS. Production deployments restent désactivés.
+- UI : thème Light/Dark persistant localement, menu mobile accessible, logo typographique en relief, palette premium, boutons/cartes, hero et illustration 2.5D, responsive. Google Sign-In et Turnstile restent visibles sur mobile. Figma : https://www.figma.com/design/TvSeh3E0nvVQ3L2X2puMeO.
+- Le contrôle visuel direct du site reste **BLOCKED** : Opera Browser Connector a expiré deux fois à 30 s et le browser public n'a pas ouvert le hostname Pages. Build/Preview stages vérifiés, mais pas de screenshot ou interaction browser PASS.
+- Backend restant : ClamAV EICAR timeout 90 s (exit 124), scanner/dispatch/B2 scanner key absents; Papi sandbox et ses variables Preview manquants; migrations `0015`–`0017` pas appliquées à D1 distant; authentification Google/Turnstile réelle non effectuée; catalogue vide dans le dernier smoke connu.
+- BNB checkout désactivé, aucun achat/retrait/payout réel; seller storage billing PR #5 Draft. Production non déployée.
 
 ---
 
