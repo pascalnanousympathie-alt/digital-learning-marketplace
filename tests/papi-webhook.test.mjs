@@ -198,9 +198,9 @@ test("Papi SUCCESS callback requires successful read-back and posts purchase plu
   assert.match(sql, /UPDATE papi_payment_attempts/);
   assert.match(sql, /UPDATE purchases/);
   assert.match(sql, /INSERT INTO payment_events/);
-  assert.match(sql, /SELECT \?, 'papi', \?, \?, 'SUCCESS'/);
-  assert.match(sql, /status = 'paid' AND paid_at = \?/);
-  assert.match(sql, /notification_token = \?/);
+  assert.ok(sql.includes("SELECT ?, 'papi', ?, ?, 'SUCCESS'"));
+  assert.ok(sql.includes("status = 'paid' AND paid_at = ?"));
+  assert.ok(sql.includes("notification_token = ?"));
   assert.match(sql, /purchase_commission/);
   assert.match(sql, /papi_sandbox_payment_confirmed/);
 });
