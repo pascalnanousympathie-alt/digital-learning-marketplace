@@ -27,10 +27,10 @@ const MODELS = Object.freeze({
 
 export function providerOrder(task, env) {
   const order = {
-    reasoning: ["groq", "gemini", "workers_ai"],
-    coding: ["groq", "gemini", "workers_ai"],
-    quick: ["groq", "gemini", "workers_ai"],
-    review: ["gemini", "groq", "workers_ai"]
+    reasoning: ["groq", "gemini", "workers_ai", "coarena"],
+    coding: ["groq", "gemini", "workers_ai", "coarena"],
+    quick: ["groq", "gemini", "workers_ai", "coarena"],
+    review: ["gemini", "groq", "workers_ai", "coarena"]
   }[task] || [];
   return order.filter(provider => {
     if (provider === "groq") return Boolean(env?.GROQ_API_KEY);
