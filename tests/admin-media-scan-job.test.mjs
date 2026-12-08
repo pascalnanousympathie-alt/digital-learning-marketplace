@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { onRequestPost } from "../functions/api/admin/media/[id]/scan-job.js";
+import { MAX_SCANNABLE_MEDIA_BYTES } from "../functions/_shared/media-limits.js";
 
 const clientId = "marketplace-test.apps.googleusercontent.com";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -133,6 +134,13 @@ test("admin creates a nonce-bound job and dispatches only to the internal servic
   assert.equal(env.state.dispatchPayload.jobId, result.jobId);
   assert.equal(env.state.dispatchPayload.nonce.length, 64);
   assert.equal(env.state.dispatchPayload.leaseToken.length, 64);
+}));
+
+test("scan-job accepts the exact complete-scan byte ceiling", async () => withKeys(async () => {
+  const env = makeEnv({ byteSize: MAX_SCANNABLE_MEDIA_BYTES });
+  const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+  assert.equal(response.status,202);
+  assert.equal(env.state.dispatchPayload.objectSize,MAX_SCANNABLE_MEDIA_BYTES);
 }));
 
 test("scan-job request enforces media state, MIME type, size and admin rate limit", async () => withKeys(async () => {
