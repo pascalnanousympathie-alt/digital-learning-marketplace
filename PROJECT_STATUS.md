@@ -1,40 +1,40 @@
 # PROJECT_STATUS — Académie Numérique
 
-## Snapshot de vérification — 2026-12-08 13:20 UTC
+## Snapshot de vérification — 2026-12-08 13:26 UTC
 
-- Repo privé `pascalnanousympathie-alt/digital-learning-marketplace`. Main applicatif `678375895c108eb74856d9a447a52c844dad23e5` (PR #102). Preview `8053a175eb20c924d8959f947b2c89c841ef1738` (PR #103).
-- GitHub Actions : Main CI #1242, Preview CI #1244, PR #102 CI #1241, PR #103 CI #1243 SUCCESS. **238/238 tests PASS**, 0 failures. SQLite migration/FK/ledger/media-scan/multipart invariants, JS syntax et build PASS.
-- Preview HTTP Smoke #4 SUCCESS : homepage, `/api/health`, `/api/config`, `/api/products` = 200; `/api/me`, `/api/admin/moderation`, `/api/admin/withdrawals`, `/api/checkout`, `/api/crypto/confirm`, `/api/me/withdrawals` sans bearer auth = 401. `/api/health` confirme D1/B2 config shape; payments et scanner sont fail-closed.
-- Cloudflare Pages Preview : alias stable https://preview.academie-numerique-preview.pages.dev/. Deployment `feb1c006-142c-4c88-a24e-725e1558ebb0`, SHA `8053a175`, queued/initialize/clone/build/deploy SUCCESS.
-- Production : `production_deployments_enabled=false`; `deployment_configs.production` sans D1/B2/AI/env/secrets; aucun deployment Production réalisé.
-- Preview config : D1 DB → `digital-learning-marketplace-preview`; Workers AI binding; B2 S3-compatible endpoint/bucket et secrets chiffrés présents; Google Client ID public et Turnstile vars configurés. Secret values non lus. `COARENA_API_KEY` sans code reference retiré de Preview; les autres variables Preview sont restées inchangées.
-- D1 Preview UUID `8ff2703d-da67-41ff-8b3d-a933c74fe809` : 26 tables applicatives + table système `d1_migrations`; migrations 0001–0014. Migration 0014 ajoutée manuellement via D1 API après vérification qu'aucun upload actif n'existait; 3 colonnes (`completion_state` default `open`, token, lease_until), index, migration record appliqués et vérifiés.
-- D1 audit SELECT après migration : 2 users, 1 produit, 1 média (produit/média rejected), 0 approved, 0 inspections, 0 scan jobs, 0 multipart uploads, 0 purchases, 0 wallet transactions, 0 withdrawals, 1 referral code. Aucune ligne applicative n'a été changée; seule l'entrée `d1_migrations` 0014 a été ajoutée. Aucun objet B2 touché.
-- PR #102 root cause/fix : deux requêtes `complete` concurrentes pouvaient passer l'ancien contrôle en lecture seule; la seconde pouvait recevoir `NoSuchUpload` puis supprimer un objet déjà référencé dans `media_assets`. Correctif : lease/token D1 atomique, blocage des routes PUT/progress/complete/delete pendant le lease, exclusion des leases actifs du cleanup admin et vérification de la référence média, de l'inspection et de l'objet B2 avant toute suppression après une erreur ambiguë. Aucun objet référencé n'est supprimé.
-- Regression: tests concurrency => exactly one 201 and one 409; lost D1 response after commit returns existing media without object deletion. SQLite verifier applies migrations 0001–0014 and tests exclusive lease; CI 238/238.
-- Moderation: PR #95 prohibits approval with zero media; PR #98 requires complete scanner identity, signature DB version, valid lowercase SHA-256, nonempty timestamp, exact positive byte coverage, completed scan and limits_exceeded=0. Pending/rejected private.
-- Scanner: bindings `MEDIA_SCANNER` and `MEDIA_SCAN_DISPATCH` absent; no trusted private scanner, callback secret or read-only B2 key. Max upload ~600 GiB, scan job max 2 GiB; no scan/inspection. Keep approval blocked until a trusted streaming scanner is proven.
-- Free-tier assessment: Cloudflare Workers Free 10 ms CPU and 128 MiB memory; Queues consumers inherit Worker CPU cap; Cloudflare Containers have no Free instance. Official refs: https://developers.cloudflare.com/workers/platform/limits/ ; https://developers.cloudflare.com/queues/platform/limits/ ; https://developers.cloudflare.com/containers/platform/pricing/ . No reliable AV scan for large private media proven on Cloudflare Free.
-- Auth: Google OIDC/RBAC and public OAuth Client ID/Turnstile config present; real login, real Siteverify and authenticated `/api/me` remain untested via browser.
-- B2 private storage config: actual upload→GET/checksum→scan→moderation→buyer download not proven. Admin preview media endpoint restricted to moderator/admin and pending media; buyer download checks paid purchase, owner, approved product/media.
-- Commission/ledger: net-after-discount, provider fee separate, split 50/50 and 50/25/25, idempotent double-entry and reversal flows code/test verified; no real funds movement.
-- BNB payments: Preview checkout false and second live-approval gate absent; no wallet transfer or on-chain payment. Withdrawal disabled; no KYC/risk/payout provider.
-- AI router: Workers AI/Groq/Gemini only, quota and explicit Free/privacy opt-ins. No authenticated inference test.
-- PR #5 remains Draft for seller storage billing/automatic MGA wallet debit; not merged or activated.
-- Termux workspace not inspected: Desktop Commander Offline. Opera Browser Connector timed out. `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent.
-- No Production deployment/payment, external wallet movement, payout, seller billing, B2 object change or application row mutation performed.
+- Repo privé : `pascalnanousympathie-alt/digital-learning-marketplace`.
+- Main code applicatif `678375895c108eb74856d9a447a52c844dad23e5` (PR #102); HEAD main `6b8d068c3f5a30d7bc8fdb2d5fe52f8e4b607b36` (PR #104 docs). Preview `8053a175eb20c924d8959f947b2c89c841ef1738` (PR #103).
+- CI Main #1251 et Preview #1244 SUCCESS, 238/238; PR #102 #1241, PR #103 #1243, PR #104 #1250 SUCCESS. SQLite migration/FK/ledger/media-scan/multipart invariants, JS syntax et build PASS.
+- Preview Smoke #4 SUCCESS : pages publiques 200; routes protégées sans auth 401. Health indique DB/B2 config shape présent; payments et scanner fail-closed.
+- Deployment Preview `feb1c006-142c-4c88-a24e-725e1558ebb0` actif avec toutes les étapes SUCCESS; alias stable https://preview.academie-numerique-preview.pages.dev/. Production deployments désactivés explicitement; aucune config Production active.
+- D1 Preview `8ff2703d-da67-41ff-8b3d-a933c74fe809` : 26 tables applicatives + `d1_migrations`; migrations 0001–0014. Migration 0014 a ajouté completion_state/token/lease_until et un index après preuve qu'il n'y avait aucun upload actif. État read-only : 2 users, 1 produit rejeté, 1 média rejeté, 0 inspections/jobs/uploads/purchases/wallet tx/withdrawals, 1 referral code. Seule la ligne `d1_migrations` 0014 a été ajoutée; aucune donnée applicative ni objet B2 touché.
+- PR #102 corrige la course de finalisation multipart : claim compare-and-set D1, token et lease, blocage concurrents PUT/progress/delete/complete, cleanup qui ignore les leases actifs, vérification d'objet et référence D1 avant nettoyage après erreur ambiguë. CI prouve 238 tests; régression 2 completes concurrents (un 201/un 409) et perte de réponse après commit préservent l'objet référencé.
+- PR #95/#98 protègent la modération : media obligatoire et attestation scan complète (scanner identity/version, signature DB, SHA-256 hex, timestamp, octets strictement positifs et égal à l'objet, scan complet, aucune limite dépassée).
+- Scanner Cloudflare Free absent : aucun binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, secret callback ni B2 read-only key scanner. Workers Free 10ms CPU/128MiB RAM; Cloudflare Containers pas de plan gratuit. Les médias pending/rejected restent privés et non publiables.
+- Piste Termux : source package officiel ClamAV 1.5.5 dans `termux/termux-packages`; Termux supporte Android ≥7 et architectures incluant aarch64. ClamAV recommande 3 GiB RAM et 5 GiB disque libre. Le terminal phone Desktop Commander est Offline (dernière tentative de connexion échouée); mémoire/espace disponibles inconnus; installation, EICAR test, service uptime et accès B2 non testés. Ne pas déclarer ce chemin opérationnel avant ces tests.
+- Render Free : 512 MiB RAM/0.1 CPU, filesystem éphémère, sleep 15 min; inférieur aux 3 GiB recommandés pour ClamAV. Aucun service créé.
+- Références officielles scanner/free : https://github.com/termux/termux-packages/tree/master/packages/clamav ; https://github.com/termux/termux-packages/wiki/Mirrors ; https://github.com/termux/termux-app#installation ; https://docs.clamav.net/ ; https://render.com/docs/compute-plans ; https://render.com/docs/free ; https://developers.cloudflare.com/workers/platform/limits/ ; https://developers.cloudflare.com/containers/platform/pricing/ .
+- Auth : Google OIDC/RBAC et Client ID public/Turnstile config présents Preview; vraie connexion Google/Siteverify/session `/api/me` non testées. Opera connector a expiré après 30 secondes lors des tentatives de lecture des onglets.
+- B2 : secrets Preview présents et jamais lus; upload→GET/checksum→scan→moderation→download non démontré sans session admin authentifiée.
+- Paiements/ledger : code et tests 50/50, 50/25/25, frais distincts, net payé, double-entry, idempotency, reversal PASS. Aucun mouvement financier réel.
+- BNB checkout disabled; withdrawal requests disabled; pas de KYC/risk ou payout provider. Pas de mainnet transaction.
+- AI router : Workers AI/Groq/Gemini; opt-ins/quotas; pas d'inférence authentifiée.
+- `COARENA_API_KEY` inutilisé supprimé de Preview sans lecture de valeur; variables Preview restantes conservées; Production inchangée.
+- PR #5 Draft (seller storage billing + automatic MGA deduction) reste non approuvée/non activée.
+- `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent; workspace Termux non inspecté.
+- Aucun paiement réel, payout, transfert wallet, seller billing, modification d'objet B2 ou mutation de données applicatives.
 
-### Remaining phases / blockers
+### Phases restantes / blocages prouvés
 
-1. Provide a trusted private streaming scanner with verified capacity and attestation. Do not send private files to public scan services; do not fake clean results.
-2. Complete actual Google login + Turnstile validation + authenticated `/api/me` with an authorized browser session.
-3. Verify B2 signed access end-to-end: upload, metadata/size/hash, private admin review, scanner callback and buyer download/denials.
-4. Verify sandbox/testnet purchase and check order state, commission postings, ledger balance, refund/reversal on synthetic records.
-5. Define a compliant KYC/risk provider, withdrawal limits and manual review rules before enabling withdrawals.
-6. Decide seller storage billing and automatic MGA deduction separately before PR #5 may be merged or activated.
-7. Keep Production, mainnet checkout, wallet transfer, payout and auto-charge off until a real readiness review and specific authorization.
+1. Activer et mesurer un scanner privé. Piste gratuite Termux ClamAV potentielle, mais nécessite reconnecter l'appareil, mesurer RAM/disque et tester streaming, EICAR, hash/byte coverage, callback HMAC et fiabilité au reboot. ClamAV recommande 3 GiB RAM/5 GiB disque; ne pas utiliser Render Free/Cloudflare Worker seul.
+2. Réaliser login Google + Turnstile Siteverify + `/api/me` avec navigateur autorisé.
+3. Réaliser B2 private E2E via session authentifiée : upload, GET/checksum, inspection, modération, téléchargement acheteur et refus d'accès.
+4. Achat sandbox/testnet réel sans fonds réels si possible; vérifier ordre, postings commission, ledger, refund/reversal sur données synthétiques.
+5. Définir limites, KYC/compliance, risk review et payout provider avant de lever le blocage retraits.
+6. Décision métier séparée avant PR #5 (frais stockage vendeur et prélèvement automatique MGA).
+7. Maintenir Production, mainnet checkout, payout et wallet transfers désactivés jusqu'à vérification et autorisation explicite.
 
-> This Snapshot and current GitHub/Cloudflare evidence supersede older historical notes below.
+> Le Snapshot actuel et preuves GitHub/Cloudflare récentes priment sur les notes historiques suivantes.
 
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.
