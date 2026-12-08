@@ -17,12 +17,15 @@ function token() {
   });
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
-function makeDb(existingCode = null, role = "member", paidPurchaseCount = 0) {
+function makeDb(existingCode = null, role = "member", paidPurchaseCount = 0, paidCourseCount = paidPurchaseCount) {
   let savedCode = existingCode;
   const writes = [];
+  const queries = [];
   return {
     writes,
+    queries,
     prepare(sql) {
+      queries.push(sql);
       return {
         args: [],
         bind(...args) { this.args = args; return this; },
@@ -37,7 +40,7 @@ function makeDb(existingCode = null, role = "member", paidPurchaseCount = 0) {
         },
         async first() {
           if (sql.includes("FROM users")) return { id: "member-1", displayName: "Member", role, kycStatus: "not_started" };
-          if (sql.includes("paid_count")) return { paid_count: paidPurchaseCount };
+          if (sql.includes("paid_purchase_count")) return { paid_purchase_count: paidPurchaseCount, paid_course_count: paidCourseCount };
           if (sql.includes("FROM referral_codes")) return savedCode ? { code: savedCode } : null;
           return null;
         }
@@ -70,6 +73,7 @@ test("member endpoint provisions and returns a unique referral code", async () =
   const body = await response.json();
   assert.match(body.user.referralCode, /^[A-F0-9]{12}$/);
   assert.equal(body.user.paidPurchaseCount, 0);
+  assert.equal(body.user.paidCourseCount, 0);
   assert.equal(body.user.canSubmitFormation, false);
   assert.equal(DB.writes.length, 1);
 });
@@ -83,12 +87,32 @@ test("member endpoint reuses an existing referral code without creating another"
 });
 
 
-test("member becomes eligible to submit after one paid purchase recorded in D1", async () => {
-  const response = await call(makeDb(null, "member", 1));
+test("member becomes eligible after buying an approved course with an approved video", async () => {
+  const DB = makeDb(null, "member", 2, 1);
+  const response = await call(DB);
+  assert.equal(response.status, 200);
+  const { user } = await response.json();
+  assert.equal(user.paidPurchaseCount, 2);
+  assert.equal(user.paidCourseCount, 1);
+  assert.equal(user.canSubmitFormation, true);
+  const eligibilitySql = DB.queries.find(sql => sql.includes("paid_course_count"));
+  assert.ok(eligibilitySql.includes("COUNT(DISTINCT CASE"));
+  assert.match(eligibilitySql, /pr.status = 'approved'/);
+  assert.match(eligibilitySql, /m.review_status = 'approved'/);
+  assert.match(eligibilitySql, /m.media_type = 'video'/);
+  assert.match(eligibilitySql, /p.status = 'paid'/);
+  assert.ok(eligibilitySql.includes("THEN p.id") && eligibilitySql.includes("END)"));
+});
+
+test("a paid ebook-only purchase does not unlock seller submission", async () => {
+  const DB = makeDb(null, "member", 1, 0);
+  const response = await call(DB);
   assert.equal(response.status, 200);
   const { user } = await response.json();
   assert.equal(user.paidPurchaseCount, 1);
-  assert.equal(user.canSubmitFormation, true);
+  assert.equal(user.paidCourseCount, 0);
+  assert.equal(user.canSubmitFormation, false);
+  assert.ok(DB.queries.some(sql => sql.includes("m.media_type = 'video'") && sql.includes("pr.status = 'approved'")));
 });
 
 test("D1 admin may submit the first formation without a paid purchase", async () => {
