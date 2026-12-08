@@ -3,7 +3,7 @@
 ## Snapshot de vérification — 2026-12-08 13:08 UTC
 
 - Dépôt privé : pascalnanousympathie-alt/digital-learning-marketplace.
-- Main HEAD 71078f233695147abb5bb9e2590c1b1b176def1c (PR #100, documentation); code applicatif Main 326229bc74a63cfd5598e218ea762092fdfdaa14 (PR #98). Preview HEAD b8476707cc2383cffa34fa1390c4e1a3f5260155 (PR #99).
+- Main applicatif 326229bc74a63cfd5598e218ea762092fdfdaa14 (PR #98); README/PROJECT_STATUS mis à jour par PR #100 puis par la présente révision. Preview HEAD b8476707cc2383cffa34fa1390c4e1a3f5260155 (PR #99).
 - GitHub Actions : Main CI #1218, Preview CI #1220, PR #99 CI #1219 et PR #100 CI #1224 SUCCESS. 236/236 tests PASS, 0 failure. SQLite migrations/FK, financial ledger invariants, media-scan invariants, JS syntax et build PASS.
 - Preview HTTP Smoke #3 SUCCESS : homepage, health, config et catalogue HTTP 200; routes membre/admin/checkout/retrait sans authentification HTTP 401.
 - Cloudflare Pages Preview : projet academie-numerique-preview, alias https://preview.academie-numerique-preview.pages.dev/. Déploiement 678b875d-782f-410d-adcb-4c5b6e65d247 sur b8476707, étapes queued/initialize/clone/build/deploy SUCCESS.
