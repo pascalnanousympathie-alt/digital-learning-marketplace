@@ -19,6 +19,9 @@ test("responsive navigation exposes an accessible mobile menu",()=>{
   assert.match(html,/id="main-navigation"/);
   assert.match(js,/aria-expanded/);
   assert.match(css,/@media \(max-width:860px\)/);
+  assert.doesNotMatch(css,/\.top-actions #turnstile-login \{display:none\}/);
+  assert.doesNotMatch(css,/#google-signin \{max-width:(?:92|112)px;overflow:hidden\}/);
+  assert.match(css,/\.top-actions #turnstile-login \{display:block/);
 });
 test("theme switcher persists only a light or dark UI preference",()=>{
   assert.match(html,/id="theme-toggle"/);
