@@ -42,7 +42,7 @@ async function markAttemptBlocked(DB, attempt, code) {
   await DB.prepare(`
     UPDATE papi_payment_attempts
     SET status = 'blocked', is_test_mode = 0, last_error_code = ?, updated_at = ?
-    WHERE id = ? AND status IN ('initiating','pending')
+    WHERE id = ? AND status IN ('initiating','pending','expired','disabled')
   `).bind(code, new Date().toISOString(), attempt.id).run();
 }
 
@@ -53,11 +53,12 @@ async function resumeAttempt(env, attempt, requestedProvider) {
   if (attempt.status === "blocked") {
     return json({ error: "Paiement suspendu: cette référence Papi n'a pas été vérifiée comme sandbox." }, 503);
   }
-  if (["expired", "disabled", "failed"].includes(attempt.status)) {
-    return json({ error: "Cette cotation Papi n'est plus active. Préparez un nouveau paiement." }, 409);
+  if (attempt.status === "failed") {
+    return json({ error: "Cette tentative Papi a échoué. Vérifiez son statut avant de créer une nouvelle commande." }, 409);
   }
 
-  if (attempt.payment_link && attempt.notification_token && attempt.status === "pending") {
+  if (attempt.payment_link && attempt.notification_token &&
+      ["pending", "expired", "disabled"].includes(attempt.status)) {
     const data = await readPapiPaymentLink(env, attempt.merchant_reference);
     if (!validatePapiSandboxStatus(data, attempt)) {
       await markAttemptBlocked(env.DB, attempt, data?.isTestMode === false ? "papi_live_shop_rejected" : "papi_status_mismatch");
@@ -87,16 +88,19 @@ async function resumeAttempt(env, attempt, requestedProvider) {
         WHERE id = ? AND status = 'pending'
       `).bind(data.linkStatus === "EXPIRED" ? "expired" : "disabled",
         data.paymentStatus || null, new Date().toISOString(), attempt.id).run();
-      return json({ error: "Le lien Papi a expiré ou a été désactivé. Préparez un nouveau paiement." }, 409);
+      // The authenticated GET has confirmed that the previous link is not
+      // paid. Papi permits a new link under the same merchant reference only
+      // after the former link is expired or disabled.
+    } else {
+      return json({
+        status: "pending",
+        purchaseId: attempt.purchase_id,
+        provider: attempt.provider,
+        paymentLink: attempt.payment_link,
+        expiresAt: attempt.expires_at,
+        reused: true
+      });
     }
-    return json({
-      status: "pending",
-      purchaseId: attempt.purchase_id,
-      provider: attempt.provider,
-      paymentLink: attempt.payment_link,
-      expiresAt: attempt.expires_at,
-      reused: true
-    });
   }
 
   const created = await createPapiPaymentLink(env, {
@@ -131,7 +135,7 @@ async function resumeAttempt(env, attempt, requestedProvider) {
     SET payment_link = ?, notification_token = ?, status = 'pending',
         payment_status = ?, is_test_mode = 1, expires_at = ?,
         last_error_code = NULL, updated_at = ?
-    WHERE id = ? AND buyer_user_id = ? AND status = 'initiating'
+    WHERE id = ? AND buyer_user_id = ? AND status IN ('initiating','expired','disabled')
   `).bind(
     created.paymentLink,
     created.notificationToken,
