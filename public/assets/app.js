@@ -38,6 +38,7 @@ let papiSandboxPaymentsEnabled = false;
 let bscCheckoutEnabled = false;
 const checkoutStatesByProduct = new Map();
 const papiCheckoutStatesByProduct = new Map();
+const pendingCheckoutStatesByPurchase = new Map();
 let productDetailRequestId = 0;
 const checkoutIdempotencyKeys = new Map();
 const papiCheckoutIdempotencyKeys = new Map();
@@ -796,7 +797,7 @@ function renderPendingCheckouts(items = []) {
         <h3>${escapeHtml(item.title || "Contenu")}</h3>
         <p>${amount}</p>
         ${tx}
-      </div><button class="btn-small" type="button" data-resume-checkout="${escapeHtml(item.productId)}">Reprendre</button></div>
+      </div><button class="btn-small" type="button" data-resume-checkout="${escapeHtml(item.purchaseId)}">Reprendre</button></div>
     </article>`;
   }).join("");
 }
@@ -811,6 +812,7 @@ async function renderSpace() {
     document.querySelector("#purchase-count").textContent = "—";
     checkoutStatesByProduct.clear();
     papiCheckoutStatesByProduct.clear();
+    pendingCheckoutStatesByPurchase.clear();
     checkoutState = null;
     papiCheckoutState = null;
     renderPendingCheckouts([]);
@@ -832,6 +834,7 @@ async function renderSpace() {
     const pending = checkoutResult.status === "fulfilled" ? checkoutResult.value.items || [] : [];
     checkoutStatesByProduct.clear();
     papiCheckoutStatesByProduct.clear();
+    pendingCheckoutStatesByPurchase.clear();
     for (const item of pending) {
       const product = {
         id: item.productId, source:"resume", title:item.title,
@@ -839,7 +842,7 @@ async function renderSpace() {
         description:item.description || "", price:item.priceMga || 0, media:[]
       };
       if (item.kind === "papi") {
-        papiCheckoutStatesByProduct.set(item.productId, {
+        const state = {
           productId:item.productId, product, purchaseId:item.purchaseId,
           provider:item.provider, providerLabel:PAPI_PROVIDER_LABELS[item.provider] || item.provider,
           status:item.status, paymentLink:item.paymentLink || null,
@@ -847,7 +850,11 @@ async function renderSpace() {
           message:item.paymentStatus === "FAILED"
             ? "La dernière tentative a échoué; le lien peut rester réutilisable."
             : "Paiement sandbox en attente de confirmation."
-        });
+        };
+        pendingCheckoutStatesByPurchase.set(item.purchaseId, { kind:"papi", state });
+        if (!papiCheckoutStatesByProduct.has(item.productId)) {
+          papiCheckoutStatesByProduct.set(item.productId, state);
+        }
         continue;
       }
       const quote = {
@@ -861,13 +868,17 @@ async function renderSpace() {
         status: item.status,
         expiresAt: item.expiresAt
       };
-      checkoutStatesByProduct.set(item.productId, {
+      const state = {
         productId:item.productId, product, quote,
         phase:item.transactionHash ? "confirming" : "quoted",
         transactionHash:item.transactionHash || null,
         senderAddress:item.senderAddress || null,
         confirmations:0, sending:false, confirming:false
-      });
+      };
+      pendingCheckoutStatesByPurchase.set(item.purchaseId, { kind:"bsc", state });
+      if (!checkoutStatesByProduct.has(item.productId)) {
+        checkoutStatesByProduct.set(item.productId, state);
+      }
     }
     renderPendingCheckouts(pending);
     renderWallet();
@@ -1375,14 +1386,12 @@ document.querySelector("#withdrawal-request-form").addEventListener("submit", as
 document.querySelector("#pending-checkouts-list").addEventListener("click", event => {
   const button = event.target.closest("[data-resume-checkout]");
   if (!button) return;
-  const productId = button.dataset.resumeCheckout;
-  const papiState = papiCheckoutStatesByProduct.get(productId);
-  const bscState = checkoutStatesByProduct.get(productId);
-  const state = papiState || bscState;
+  const selected = pendingCheckoutStatesByPurchase.get(button.dataset.resumeCheckout);
+  const state = selected?.state;
   if (!state?.product) { notify("Cette commande ne peut pas être reprise depuis le catalogue."); return; }
-  if (papiState) { papiCheckoutState = papiState; checkoutState = null; }
-  else { checkoutState = bscState; papiCheckoutState = null; }
-  activeProduct = null;
+  if (selected.kind === "papi") { papiCheckoutState = state; checkoutState = null; }
+  else { checkoutState = state; papiCheckoutState = null; }
+  activeProduct = state.product;
   openProductDetail(state.product);
 });
 
