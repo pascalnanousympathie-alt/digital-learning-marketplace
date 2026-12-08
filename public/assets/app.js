@@ -329,6 +329,7 @@ const PAPI_PROVIDER_LABELS = Object.freeze({
 
 async function preparePapiCheckout() {
   const product = activeProduct;
+  checkoutState = null;
   if (!product || !["api", "resume"].includes(product.source)) return;
   if (!papiSandboxPaymentsEnabled) {
     notify("Le paiement Papi sandbox n'est pas activé sur cet environnement.");
@@ -469,6 +470,7 @@ async function refreshPapiPaymentStatus() {
 
 async function prepareProductCheckout() {
   const product = activeProduct;
+  papiCheckoutState = null;
   if (!product || !["api", "resume"].includes(product.source)) return;
   if (!idToken || !currentUser) { notify("Connectez-vous avec Google avant de préparer un achat."); return; }
   const existingState = checkoutStatesByProduct.get(product.id);
@@ -777,14 +779,22 @@ function renderPendingCheckouts(items = []) {
     return;
   }
   list.innerHTML = items.map(item => {
-    const tx = item.transactionHash
-      ? '<small>Transaction enregistrée · <code>' + escapeHtml(item.transactionHash) + '</code></small>'
-      : '<small>Devis ' + (Date.parse(item.expiresAt) <= Date.now() ? "expiré" : "valide") + ' · transfert non enregistré</small>';
+    const isPapi = item.kind === "papi";
+    const tx = isPapi
+      ? '<small>' + escapeHtml(PAPI_PROVIDER_LABELS[item.provider] || item.provider) + ' · ' +
+        escapeHtml(String(item.amountMGA)) + ' MGA · ' +
+        (item.paymentStatus === "FAILED" ? "dernière tentative échouée" : "confirmation en attente") + '</small>'
+      : item.transactionHash
+        ? '<small>Transaction enregistrée · <code>' + escapeHtml(item.transactionHash) + '</code></small>'
+        : '<small>Devis ' + (Date.parse(item.expiresAt) <= Date.now() ? "expiré" : "valide") + ' · transfert non enregistré</small>';
+    const amount = isPapi
+      ? escapeHtml(String(item.amountMGA)) + ' MGA · Papi sandbox'
+      : escapeHtml(item.amountUSDT) + ' BSC-USD · BNB Smart Chain';
     return `<article class="purchased-item pending-checkout-item">
       <div class="purchased-item-head"><div>
         <span class="purchased-category">${escapeHtml(item.category || "Formation")}</span>
         <h3>${escapeHtml(item.title || "Contenu")}</h3>
-        <p>${escapeHtml(item.amountUSDT)} BSC-USD · BNB Smart Chain</p>
+        <p>${amount}</p>
         ${tx}
       </div><button class="btn-small" type="button" data-resume-checkout="${escapeHtml(item.productId)}">Reprendre</button></div>
     </article>`;
@@ -800,6 +810,9 @@ async function renderSpace() {
   if (!currentUser || !idToken) {
     document.querySelector("#purchase-count").textContent = "—";
     checkoutStatesByProduct.clear();
+    papiCheckoutStatesByProduct.clear();
+    checkoutState = null;
+    papiCheckoutState = null;
     renderPendingCheckouts([]);
     renderWallet();
     renderWithdrawals();
@@ -818,7 +831,25 @@ async function renderSpace() {
     const { items = [] } = purchaseResult.value;
     const pending = checkoutResult.status === "fulfilled" ? checkoutResult.value.items || [] : [];
     checkoutStatesByProduct.clear();
+    papiCheckoutStatesByProduct.clear();
     for (const item of pending) {
+      const product = {
+        id: item.productId, source:"resume", title:item.title,
+        seller:item.seller || "", category:item.category || "",
+        description:item.description || "", price:item.priceMga || 0, media:[]
+      };
+      if (item.kind === "papi") {
+        papiCheckoutStatesByProduct.set(item.productId, {
+          productId:item.productId, product, purchaseId:item.purchaseId,
+          provider:item.provider, providerLabel:PAPI_PROVIDER_LABELS[item.provider] || item.provider,
+          status:item.status, paymentLink:item.paymentLink || null,
+          amountMGA:item.amountMGA, expiresAt:item.expiresAt,
+          message:item.paymentStatus === "FAILED"
+            ? "La dernière tentative a échoué; le lien peut rester réutilisable."
+            : "Paiement sandbox en attente de confirmation."
+        });
+        continue;
+      }
       const quote = {
         purchaseId: item.purchaseId,
         chainId: item.chainId,
@@ -829,11 +860,6 @@ async function renderSpace() {
         recipient: item.recipient,
         status: item.status,
         expiresAt: item.expiresAt
-      };
-      const product = {
-        id: item.productId, source:"resume", title:item.title,
-        seller:item.seller || "", category:item.category || "",
-        description:item.description || "", price:item.priceMga || 0, media:[]
       };
       checkoutStatesByProduct.set(item.productId, {
         productId:item.productId, product, quote,
@@ -850,7 +876,7 @@ async function renderSpace() {
     activity.innerHTML = [
       ["Authentification Google", "Connecté"],
       ["Bibliothèque personnelle", `${items.length} achat(s) payé(s)`],
-      ["Paiements BNB en attente", `${pending.length} commande(s) à reprendre`],
+      ["Paiements en attente", `${pending.length} commande(s) BNB/Papi à reprendre`],
       ["Wallet interne", "Consultation MGA · opérations désactivées"]
     ].map(item => `<div class="activity-item"><strong>${escapeHtml(item[0])}</strong><span>${escapeHtml(item[1])}</span></div>`).join("");
     if (checkoutResult.status !== "fulfilled") {
@@ -1349,9 +1375,13 @@ document.querySelector("#withdrawal-request-form").addEventListener("submit", as
 document.querySelector("#pending-checkouts-list").addEventListener("click", event => {
   const button = event.target.closest("[data-resume-checkout]");
   if (!button) return;
-  const state = checkoutStatesByProduct.get(button.dataset.resumeCheckout);
+  const productId = button.dataset.resumeCheckout;
+  const papiState = papiCheckoutStatesByProduct.get(productId);
+  const bscState = checkoutStatesByProduct.get(productId);
+  const state = papiState || bscState;
   if (!state?.product) { notify("Cette commande ne peut pas être reprise depuis le catalogue."); return; }
-  checkoutState = state;
+  if (papiState) { papiCheckoutState = papiState; checkoutState = null; }
+  else { checkoutState = bscState; papiCheckoutState = null; }
   activeProduct = null;
   openProductDetail(state.product);
 });
