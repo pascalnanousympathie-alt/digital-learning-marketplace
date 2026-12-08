@@ -13,9 +13,9 @@ const RPC_TIMEOUT_MS = 10_000;
 async function readRpcPayload(response) {
   const declared = response.headers.get("content-length");
   if (declared !== null) {
-    if (!/^\\d+$/.test(declared) || !Number.isSafeInteger(Number(declared))) {
-      try { await response.body?.cancel(); } catch { /* Reject malformed RPC response. */ }
     if (!/^[0-9]+$/.test(declared) || !Number.isSafeInteger(Number(declared))) {
+      try { await response.body?.cancel(); } catch { /* Reject malformed RPC response. */ }
+      throw new Error("RPC response has an invalid Content-Length.");
     }
     if (Number(declared) > MAX_RPC_RESPONSE_BYTES) {
       try { await response.body?.cancel(); } catch { /* Reject oversized RPC response. */ }
