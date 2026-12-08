@@ -219,7 +219,8 @@ test("Papi checkout creates one pending order and returns only a verified sandbo
   assert.equal(calls[0].url, "https://app.papi.mg/engine/api/payment-links");
   assert.equal(postBody.provider, "MVOLA");
   assert.equal(postBody.amount, 12000);
-  assert.equal(postBody.reference, reference);
+  assert.equal(postBody.reference, DB.state.attempt.merchant_reference);
+  assert.match(postBody.reference, /^AN-[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   assert.equal(Object.hasOwn(postBody, "isTestMode"), false);
   assert.equal(calls[0].options.headers.Token, sandboxEnv.PAPI_SANDBOX_API_KEY);
   assert.match(calls[1].url, /\/payment-links\/AN-/);
