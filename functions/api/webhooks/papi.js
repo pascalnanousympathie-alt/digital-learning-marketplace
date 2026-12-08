@@ -99,8 +99,8 @@ export async function onRequestPost({ request, env }) {
       idempotent: Boolean(result.idempotent)
     });
   } catch {
-    // Non-2xx makes Papi retry. Do not acknowledge a notification if the
-    // authenticated read-back or the ledger transaction could not complete.
+    // Papi marks a non-2xx callback as failed; the merchant can resend it
+    // from the application dashboard. Never acknowledge an uncommitted event.
     return json({ error: "Notification Papi non rapprochée; le paiement reste non confirmé." }, 503);
   }
 }
