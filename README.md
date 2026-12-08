@@ -5,7 +5,7 @@ Prototype autonome, sans Replit Agent ni dépendance de build externe.
 ## État vérifié — 8 décembre 2026, 13:02 UTC
 
 - Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`.
-- Main HEAD : `71078f233695147abb5bb9e2590c1b1b176def1c` (PR #100, documentation); dernier commit applicatif : `326229bc74a63cfd5598e218ea762092fdfdaa14` (PR #98, durcissement de l'attestation scanner).
+- Main applicatif : `326229bc74a63cfd5598e218ea762092fdfdaa14` (PR #98, durcissement de l'attestation scanner); documentation mise à jour par PR #100 puis par la présente révision.
 - Preview : `b8476707cc2383cffa34fa1390c4e1a3f5260155` (PR #99, synchronisation de main vers preview).
 - GitHub Actions : Main CI #1218 et Preview CI #1220 SUCCESS, **236/236 tests PASS**. PR CI #1219 (sync Preview) et #1224 (docs) SUCCESS. Vérification SQLite/migrations/ledger, syntaxe JS et build PASS.
 - Preview HTTP Smoke #3 SUCCESS : homepage, health, config et catalogue répondent 200; routes membre/admin/checkout/retrait sans authentification rejettent en 401.
