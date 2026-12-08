@@ -16,7 +16,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - BNB checkout exige deux gates et reste désactivé. Aucun paiement réel, payout, wallet movement ou déploiement Production.
 - AI router admin-only: Workers AI `@cf/zai-org/glm-4.7-flash` est le fournisseur principal dans le code, avec un quota applicatif de 10 tentatives par admin/jour. Aucune inférence authentifiée n'a été testée; Groq/Gemini restent gated par opt-ins Free/privacy.
 - Seule PR fonctionnelle ouverte : PR #5, Draft; frais vendeur et prélèvement MGA automatiques non approuvés. Ne pas l'activer.
-- Smoke HTTP/navigateur non réalisé : DNS/HTTP direct inaccessible dans l'environnement, Opera Browser Connector expiré, Desktop Commander Offline. Ce n'est pas une preuve de panne du Preview; le déploiement Cloudflare est confirmé SUCCESS.
+- Smoke public Preview vérifié via Cloudflare Browser Run le 8 décembre à 11:36 UTC : accueil 200, `/api/health` 200, `/api/config` 200, `/api/products` 200, `/api/me` sans token 401 attendu. Scanner non configuré, paiements désactivés, aucun produit public. GET uniquement; aucun login, upload ni changement de données. La configuration B2 est présente mais l'accès réel aux objets n'est pas encore prouvé.
 
 Les tests CI valident le code isolé; ils ne remplacent pas les vérifications end-to-end d'authentification, de stockage B2, du scanner antivirus privé et d'une commande sandbox.
 
