@@ -1,39 +1,40 @@
 # PROJECT_STATUS — Académie Numérique
 
-## Snapshot de vérification — 2026-12-08 13:08 UTC
+## Snapshot de vérification — 2026-12-08 13:20 UTC
 
-- Dépôt privé : pascalnanousympathie-alt/digital-learning-marketplace.
-- Main applicatif 326229bc74a63cfd5598e218ea762092fdfdaa14 (PR #98); README/PROJECT_STATUS mis à jour par PR #100 puis par la présente révision. Preview HEAD b8476707cc2383cffa34fa1390c4e1a3f5260155 (PR #99).
-- GitHub Actions : Main CI #1218, Preview CI #1220, PR #99 CI #1219 et PR #100 CI #1224 SUCCESS. 236/236 tests PASS, 0 failure. SQLite migrations/FK, financial ledger invariants, media-scan invariants, JS syntax et build PASS.
-- Preview HTTP Smoke #3 SUCCESS : homepage, health, config et catalogue HTTP 200; routes membre/admin/checkout/retrait sans authentification HTTP 401.
-- Cloudflare Pages Preview : projet academie-numerique-preview, alias https://preview.academie-numerique-preview.pages.dev/. Déploiement 678b875d-782f-410d-adcb-4c5b6e65d247 sur b8476707, étapes queued/initialize/clone/build/deploy SUCCESS.
-- Cloudflare Git integration : production_deployments_enabled=false; configuration Production sans D1/B2/AI ni variables/secrets. Aucun déploiement Production ne doit être activé.
-- Configuration Preview lue en lecture seule : D1 DB → digital-learning-marketplace-preview; Workers AI AI; B2 S3-compatible; Google Client ID public et paramètres Turnstile présents. Les valeurs de secrets n'ont pas été lues. Le secret Preview inutilisé COARENA_API_KEY a été retiré sans lire sa valeur; les autres noms de variables/secrets Preview ont été conservés. Production non touchée.
-- D1 Preview UUID 8ff2703d-da67-41ff-8b3d-a933c74fe809 : 26 tables, migrations 0001–0013 appliquées. Dernier audit SELECT read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 approuvé, 0 inspection/scan job/achat/wallet transaction/retrait, 1 referral code. Aucune ligne D1 ni aucun objet B2 modifié pendant cette session.
-- Modération : PR #95 empêche l'approbation sans média. PR #98 renforce le gate avec scanner_name/version et signature_database_version non vides, SHA-256 hex valide, timestamp non vide, bytes_scanned > 0 et égal à la taille exacte du média, scan_complete=1 et limits_exceeded=0. Le vérificateur SQLite extrait et exécute le SELECT exact de la route; vérifie média absent, média non scanné et attestation complète.
-- Stockage : code multipart privé B2 et routes admin/buyer sont présents. Le bucket est privé/configuré dans Preview, mais l'accès réel, GET/checksum, scan, modération et téléchargement après achat ne sont pas démontrés.
-- Scanner antivirus privé : MEDIA_SCANNER/MEDIA_SCAN_DISPATCH absents; aucun scanner de confiance, secret callback ou clé B2 read-only séparée; 0 scan/inspection. Pending/rejected restent privés et non publiables. L'upload multipart admet jusqu'à 600 GiB alors que le job de scan refuse au-delà de 2 GiB; ne pas réduire arbitrairement cette limite ni approuver sans scan.
-- Évaluation free-tier : la documentation Cloudflare indique Workers Free à 10 ms CPU par invocation et 128 MiB RAM; les Queue consumers héritent des limites CPU Worker. Cloudflare Containers n'offre pas d'instance Free; les quotas Containers sont inclus dans le plan Workers Paid à partir de 5 USD/mois. Un ClamAV réel pour médias volumineux n'est donc pas validé sur l'offre Cloudflare Free actuelle. Références : https://developers.cloudflare.com/workers/platform/limits/ ; https://developers.cloudflare.com/queues/platform/limits/ ; https://developers.cloudflare.com/containers/platform/pricing/ .
-- Auth : Google OIDC/RBAC implémenté; Client ID OAuth public et Turnstile config présents. Login Google réel, challenge Siteverify réel et session authentifiée /api/me restent à tester via navigateur authentifié.
-- Commissions/ledger : net après remise, frais prestataire séparés, 50/50 et 50/25/25, double-entry, idempotency et reversals couverts par tests. Aucun mouvement financier réel.
-- Paiements BNB : BSC_CHECKOUT_ENABLED=false en Preview; la confirmation exige également BSC_LIVE_PAYMENTS_APPROVED=true. Aucun paiement réel ni transfert wallet.
-- Wallet/retraits : ledger interne multi-devises implémenté; demandes de retrait désactivées sans limites, KYC/compliance/risk engine et payout provider. Aucun payout.
-- AI router : Workers AI, Groq et Gemini uniquement; opt-ins Free/privacy et quotas codés. Aucun test d'inférence authentifiée.
-- PR fonctionnelle ouverte : PR #5 Draft (seller storage billing / prélèvement MGA automatique); non approuvée, non fusionnée et non activée.
-- Local Termux workspace non vérifié : Desktop Commander Offline. Opera Browser Connector indisponible. PARALLEL_ORCHESTRATION_RUNBOOK.md absent du dépôt.
-- Aucune donnée D1, aucun objet B2, aucun paiement, retrait, transfert wallet, seller billing ou configuration Production modifiés.
+- Repo privé `pascalnanousympathie-alt/digital-learning-marketplace`. Main applicatif `678375895c108eb74856d9a447a52c844dad23e5` (PR #102). Preview `8053a175eb20c924d8959f947b2c89c841ef1738` (PR #103).
+- GitHub Actions : Main CI #1242, Preview CI #1244, PR #102 CI #1241, PR #103 CI #1243 SUCCESS. **238/238 tests PASS**, 0 failures. SQLite migration/FK/ledger/media-scan/multipart invariants, JS syntax et build PASS.
+- Preview HTTP Smoke #4 SUCCESS : homepage, `/api/health`, `/api/config`, `/api/products` = 200; `/api/me`, `/api/admin/moderation`, `/api/admin/withdrawals`, `/api/checkout`, `/api/crypto/confirm`, `/api/me/withdrawals` sans bearer auth = 401. `/api/health` confirme D1/B2 config shape; payments et scanner sont fail-closed.
+- Cloudflare Pages Preview : alias stable https://preview.academie-numerique-preview.pages.dev/. Deployment `feb1c006-142c-4c88-a24e-725e1558ebb0`, SHA `8053a175`, queued/initialize/clone/build/deploy SUCCESS.
+- Production : `production_deployments_enabled=false`; `deployment_configs.production` sans D1/B2/AI/env/secrets; aucun deployment Production réalisé.
+- Preview config : D1 DB → `digital-learning-marketplace-preview`; Workers AI binding; B2 S3-compatible endpoint/bucket et secrets chiffrés présents; Google Client ID public et Turnstile vars configurés. Secret values non lus. `COARENA_API_KEY` sans code reference retiré de Preview; les autres variables Preview sont restées inchangées.
+- D1 Preview UUID `8ff2703d-da67-41ff-8b3d-a933c74fe809` : 26 tables applicatives + table système `d1_migrations`; migrations 0001–0014. Migration 0014 ajoutée manuellement via D1 API après vérification qu'aucun upload actif n'existait; 3 colonnes (`completion_state` default `open`, token, lease_until), index, migration record appliqués et vérifiés.
+- D1 audit SELECT après migration : 2 users, 1 produit, 1 média (produit/média rejected), 0 approved, 0 inspections, 0 scan jobs, 0 multipart uploads, 0 purchases, 0 wallet transactions, 0 withdrawals, 1 referral code. Aucune ligne applicative n'a été changée; seule l'entrée `d1_migrations` 0014 a été ajoutée. Aucun objet B2 touché.
+- PR #102 root cause/fix : deux requêtes `complete` concurrentes pouvaient passer l'ancien contrôle en lecture seule; la seconde pouvait recevoir `NoSuchUpload` puis supprimer un objet déjà référencé dans `media_assets`. Correctif : lease/token D1 atomique, blocage des routes PUT/progress/complete/delete pendant le lease, exclusion des leases actifs du cleanup admin et vérification de la référence média, de l'inspection et de l'objet B2 avant toute suppression après une erreur ambiguë. Aucun objet référencé n'est supprimé.
+- Regression: tests concurrency => exactly one 201 and one 409; lost D1 response after commit returns existing media without object deletion. SQLite verifier applies migrations 0001–0014 and tests exclusive lease; CI 238/238.
+- Moderation: PR #95 prohibits approval with zero media; PR #98 requires complete scanner identity, signature DB version, valid lowercase SHA-256, nonempty timestamp, exact positive byte coverage, completed scan and limits_exceeded=0. Pending/rejected private.
+- Scanner: bindings `MEDIA_SCANNER` and `MEDIA_SCAN_DISPATCH` absent; no trusted private scanner, callback secret or read-only B2 key. Max upload ~600 GiB, scan job max 2 GiB; no scan/inspection. Keep approval blocked until a trusted streaming scanner is proven.
+- Free-tier assessment: Cloudflare Workers Free 10 ms CPU and 128 MiB memory; Queues consumers inherit Worker CPU cap; Cloudflare Containers have no Free instance. Official refs: https://developers.cloudflare.com/workers/platform/limits/ ; https://developers.cloudflare.com/queues/platform/limits/ ; https://developers.cloudflare.com/containers/platform/pricing/ . No reliable AV scan for large private media proven on Cloudflare Free.
+- Auth: Google OIDC/RBAC and public OAuth Client ID/Turnstile config present; real login, real Siteverify and authenticated `/api/me` remain untested via browser.
+- B2 private storage config: actual upload→GET/checksum→scan→moderation→buyer download not proven. Admin preview media endpoint restricted to moderator/admin and pending media; buyer download checks paid purchase, owner, approved product/media.
+- Commission/ledger: net-after-discount, provider fee separate, split 50/50 and 50/25/25, idempotent double-entry and reversal flows code/test verified; no real funds movement.
+- BNB payments: Preview checkout false and second live-approval gate absent; no wallet transfer or on-chain payment. Withdrawal disabled; no KYC/risk/payout provider.
+- AI router: Workers AI/Groq/Gemini only, quota and explicit Free/privacy opt-ins. No authenticated inference test.
+- PR #5 remains Draft for seller storage billing/automatic MGA wallet debit; not merged or activated.
+- Termux workspace not inspected: Desktop Commander Offline. Opera Browser Connector timed out. `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent.
+- No Production deployment/payment, external wallet movement, payout, seller billing, B2 object change or application row mutation performed.
 
-### Phases restantes — bloqueurs vérifiés
+### Remaining phases / blockers
 
-1. Fournir un scanner antivirus privé de confiance avec capacité streaming testée jusqu'à la taille maximale autorisée. Pas de scanner public pour les fichiers privés; pas de fausse attestation clean.
-2. Effectuer le vrai login Google/Turnstile et la session /api/me dans un navigateur autorisé.
-3. Tester B2 réel : upload, GET/checksum, inspect, moderation, buyer download; vérifier aussi refus owner/non-acheteur et fichiers rejected.
-4. Exécuter un achat sandbox positif et contrôler les écritures ledger/commissions et le reversal sur données synthétiques.
-5. Définir KYC/risk provider, plafonds et politique de retrait avant toute ouverture des retraits.
-6. Réexaminer PR #5 uniquement après validation séparée des frais et du prélèvement vendeur.
-7. Maintenir Production, paiement live, wallet transfer et payout désactivés jusqu'à preuve de readiness et autorisation spécifique.
+1. Provide a trusted private streaming scanner with verified capacity and attestation. Do not send private files to public scan services; do not fake clean results.
+2. Complete actual Google login + Turnstile validation + authenticated `/api/me` with an authorized browser session.
+3. Verify B2 signed access end-to-end: upload, metadata/size/hash, private admin review, scanner callback and buyer download/denials.
+4. Verify sandbox/testnet purchase and check order state, commission postings, ledger balance, refund/reversal on synthetic records.
+5. Define a compliant KYC/risk provider, withdrawal limits and manual review rules before enabling withdrawals.
+6. Decide seller storage billing and automatic MGA deduction separately before PR #5 may be merged or activated.
+7. Keep Production, mainnet checkout, wallet transfer, payout and auto-charge off until a real readiness review and specific authorization.
 
-> Les sections ci-dessous sont des historiques ou des contrats d'implémentation. Ce Snapshot et les preuves GitHub/Cloudflare les plus récentes priment en cas de divergence.
+> This Snapshot and current GitHub/Cloudflare evidence supersede older historical notes below.
 
 ## Implemented prototype
 - Static HTML/CSS/JavaScript marketplace UI and local demo data.

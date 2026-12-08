@@ -2,27 +2,29 @@
 
 Prototype autonome, sans Replit Agent ni dépendance de build externe.
 
-## État vérifié — 8 décembre 2026, 13:02 UTC
+## État vérifié — 8 décembre 2026, 13:20 UTC
 
 - Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`.
-- Main applicatif : `326229bc74a63cfd5598e218ea762092fdfdaa14` (PR #98, durcissement de l'attestation scanner); documentation mise à jour par PR #100 puis par la présente révision.
-- Preview : `b8476707cc2383cffa34fa1390c4e1a3f5260155` (PR #99, synchronisation de main vers preview).
-- GitHub Actions : Main CI #1218 et Preview CI #1220 SUCCESS, **236/236 tests PASS**. PR CI #1219 (sync Preview) et #1224 (docs) SUCCESS. Vérification SQLite/migrations/ledger, syntaxe JS et build PASS.
-- Preview HTTP Smoke #3 SUCCESS : homepage, health, config et catalogue répondent 200; routes membre/admin/checkout/retrait sans authentification rejettent en 401.
-- Cloudflare Pages Preview : déploiement `678b875d-782f-410d-adcb-4c5b6e65d247`, cinq étapes SUCCESS, alias stable https://preview.academie-numerique-preview.pages.dev/.
-- Production : aucune configuration d'environnement D1/B2/AI ni secret Production n'est présente; aucun déploiement Production n'a été exécuté.
-- D1 Preview : 26 tables, migrations 0001–0013 appliquées. Dernier audit read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 approbation, 0 inspection/scan job/achat/wallet transaction/retrait, 1 code de parrainage. Aucune ligne ni aucun objet n'a été modifié.
-- Modération : PR #95 exige au moins un média; PR #98 exige un scanner et une attestation complète (nom/version du scanner, base de signatures, SHA-256 hex valide, timestamp, couverture exacte des octets, scan terminé et aucune limite dépassée). Le test SQLite exécute la requête d'approbation exacte de l'API et couvre média absent/non scanné.
-- Scanner privé : aucun service de confiance ni binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH` n'est configuré. Les médias restent pending/private et ne peuvent pas être approuvés. L'upload multipart est encore configuré jusqu'à 600 GiB alors que le job de scan actuel refuse au-delà de 2 GiB; ne pas approuver ni réduire arbitrairement cette limite avant une architecture de scan streaming démontrée.
-- Authentification : Google OIDC/RBAC et Turnstile Siteverify sont codés/configurés en Preview; login Google réel, challenge réel et session authentifiée restent non validés.
-- B2 privé : paramètres et secrets chiffrés présents en Preview (valeurs non lues); le cycle réel upload → GET/checksum → scan → modération → téléchargement acheteur n'est pas démontré.
-- Paiements/ledger : règles de commission, posting idempotent, double-entry et reversals couverts par tests; BNB checkout reste désactivé par les deux gates. Aucun mouvement financier réel.
-- Wallet/retraits : wallet interne multi-devises et ledger implémentés; retraits désactivés, pas de KYC/risk provider ni de payout actif. Aucun transfert externe.
-- AI router : Workers AI, Groq et Gemini sont les seuls providers du code; opt-ins et quotas respectés. Le secret Preview inutile `COARENA_API_KEY`, sans référence au code, a été supprimé sans lire sa valeur; les autres variables/secrets Preview ont été conservés. Aucune inférence authentifiée validée.
-- PR fonctionnelle ouverte : PR #5 Draft, frais de stockage vendeur et prélèvement MGA automatique non approuvés. Ne pas la fusionner/activer sans validation spécifique.
-- Termux local non inspecté : Desktop Commander Offline. Opera Browser Connector indisponible. `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent du dépôt.
+- Main applicatif : `678375895c108eb74856d9a447a52c844dad23e5` (PR #102, lease de finalisation multipart); Preview : `8053a175eb20c924d8959f947b2c89c841ef1738` (PR #103).
+- GitHub Actions : Main CI #1242 et Preview CI #1244 SUCCESS, **238/238 tests PASS**. PR #102 CI #1241 et PR #103 CI #1243 SUCCESS. Vérification SQLite/migrations/ledger, JS syntax et build PASS.
+- Preview HTTP Smoke #4 SUCCESS : homepage, health, config et catalogue répondent 200; les routes membre/admin/checkout/crypto-confirm/retrait sans authentification répondent 401. Health indique D1/B2 configurés, paiements et scanner fail-closed.
+- Cloudflare Pages Preview : déploiement `feb1c006-142c-4c88-a24e-725e1558ebb0`, commit `8053a175`, cinq étapes SUCCESS, alias https://preview.academie-numerique-preview.pages.dev/.
+- Cloudflare Production : `production_deployments_enabled=false`; configuration Production sans D1/B2/AI ni env/secrets. Aucun déploiement Production exécuté.
+- D1 Preview : **26 tables applicatives + `d1_migrations`**, migrations `0001`–`0014` appliquées. Dernier audit read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 produit/média approuvé, 0 inspection/scan job/multipart upload/achat/wallet transaction/retrait, 1 referral code. Aucune ligne applicative ni aucun objet B2 modifié; seule la ligne d'historique migration `0014` a été ajoutée.
+- Upload multipart : PR #102 ajoute un lease atomique D1 pour `complete`/abort, bloque PUT/progress pendant le lease, empêche le cleanup admin d'interrompre une finalisation active, et vérifie référence média/inspection/objet avant toute suppression après une erreur ambiguë. Regression tests couvrent deux `complete` concurrents et une réponse D1 perdue après commit.
+- Modération : PR #95 interdit l'approbation sans média; PR #98 exige scanner name/version, signature database version, SHA-256 hex, timestamp, bytes_scanned > 0 et égal à la taille de l'objet, scan terminé et aucune limite dépassée.
+- Stockage B2 : adapter multipart S3-compatible privé, B2 Preview config/secrets présents (valeurs jamais lues). Le cycle réel upload → GET/checksum → scan → modération → téléchargement acheteur n'est pas démontré.
+- Scanner antivirus : aucun `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, scanner privé de confiance, callback secret ou B2 read-only key dédiée. Les médias pending/rejected restent privés. Upload max jusqu'à 600 GiB, mais job scan actuel limité à 2 GiB; aucune fausse attestation clean et aucun scan public de fichiers privés.
+- Évaluation Free : Workers Free est limité à 10 ms CPU et 128 MiB RAM par invocation; Queue consumers héritent des limites Worker; Containers n'a pas d'instance Free. Références officielles : https://developers.cloudflare.com/workers/platform/limits/ ; https://developers.cloudflare.com/queues/platform/limits/ ; https://developers.cloudflare.com/containers/platform/pricing/ . Aucun ClamAV fiable pour gros fichiers n'a été démontré sur l'offre Cloudflare Free.
+- Auth : Google OIDC/RBAC, Client ID OAuth public et Turnstile Preview configurés; login réel, challenge Siteverify réel et session `/api/me` authentifiée restent non testés.
+- Commissions/ledger : 50/50 et 50/25/25 sur net après remise, frais prestataire séparés, double-entry/idempotence/refund reversals couverts par tests; aucun mouvement financier réel.
+- Paiement BNB : checkout reste désactivé; `BSC_CHECKOUT_ENABLED=false` en Preview et confirmation exige aussi `BSC_LIVE_PAYMENTS_APPROVED=true`. Aucun transfert wallet.
+- Wallet/retraits : wallet ledger multi-devises implémenté; retraits désactivés, sans KYC/risk provider ni payout provider.
+- AI router : Workers AI, Groq et Gemini uniquement; opt-ins Free/privacy/quota; pas d'inférence authentifiée validée. Le secret Preview inutilisé `COARENA_API_KEY` a été retiré sans lire sa valeur; les autres variables Preview ont été conservées et aucune configuration Production n'a été modifiée.
+- PR fonctionnelle encore ouverte : PR #5 Draft (frais vendeur + prélèvement MGA automatique), non approuvée et non activée.
+- Workspace Termux non vérifié (Desktop Commander Offline); Opera Browser Connector indisponible; `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent du dépôt.
 
-Les tests CI et le HTTP smoke ne prouvent pas un login réel, un challenge Turnstile, un accès objet B2 réel, un scan antivirus réel, un achat payé de bout en bout ou la readiness Production.
+Les tests CI et HTTP smoke ne prouvent pas un login réel, un challenge Turnstile, un accès objet B2 réel, un scan antivirus réel, un achat sandbox de bout en bout ou la readiness Production.
 
 ## Fonctionnalités implémentées
 
@@ -80,7 +82,7 @@ La consultation privée est implémentée côté API et interface. Le Preview di
 - `GET /api/me/wallet` fournit au membre connecté le solde MGA calculé depuis le ledger double-écriture `posted`, les commissions encore `pending`, les retraits réservés et les 20 derniers mouvements comptabilisés. Les chiffres simulés du tableau de bord ont été supprimés. Cette API est en lecture seule hors création d’identité par le middleware d’authentification; elle ne crédite aucun fonds et n’active ni dépôt, ni transfert, ni retrait.
 - `GET /api/me/purchases` renvoie uniquement les achats `paid` du membre connecté, pour les produits approuvés et leurs médias approuvés.
 - `GET /api/purchases/:purchaseId/media/:mediaId` vérifie côté serveur le propriétaire, l'état payé de l'achat, l'approbation du produit et du média avant de lire le fichier dans le bucket privé B2 S3-compatible du Preview. `?download=1` demande une réponse en pièce jointe.
-- L'espace membre affiche les contenus débloqués avec consultation PDF/vidéo et téléchargement des fichiers autorisés. Les fichiers restent privés; aucune clé R2 ou URL publique n'est exposée.
+- L'espace membre affiche les contenus débloqués avec consultation PDF/vidéo et téléchargement des fichiers autorisés. Les fichiers restent privés; aucune clé d'objet privé ou URL publique n'est exposée.
 - Le déblocage dépend de `purchases.status = 'paid'`. Le endpoint BNB `POST /api/crypto/confirm` vérifie le reçu on-chain et utilise les migrations `0005`/`0006` pour la comptabilisation atomique des commissions dans le ledger MGA. Ces migrations sont appliquées au D1 Preview uniquement; elles ne sont pas appliquées à Production. Les routes restent bloquées tant que `BSC_CHECKOUT_ENABLED` n'est pas exactement `true`; aucun paiement live ni migration Production n'a été effectué. Un client ne peut pas marquer son achat payé depuis le navigateur.
 
 
@@ -92,7 +94,7 @@ La consultation privée est implémentée côté API et interface. Le Preview di
 
 
 ### Public product detail
-- `GET /api/products/:id` returns only approved products and approved media metadata; private R2 object keys are never exposed.
+- `GET /api/products/:id` returns only approved products and approved media metadata; private B2 object keys are never exposed.
 - The catalogue's **Découvrir** action opens a product detail dialog. The dialog can request a BNB quote, prepare an explicit wallet transfer and submit the transaction hash for server confirmation. The API still rejects checkout unless `BSC_CHECKOUT_ENABLED` is exactly `true`; no transfer is initiated automatically.
 
 ### Commissions et wallet — code validé CI, activation bloquée
