@@ -906,6 +906,12 @@ No private media was transmitted to an external scanner. No database rows, objec
 - This is a fail-closed guard only; no live payment was enabled, no wallet transfer occurred, and no provider credentials or payment configuration were changed.
 
 
+## Multi-currency wallet read API — implementation in progress (2026-12-08)
+
+- PR #55 extends `GET /api/me/wallet` to return each active currency account's native `balanceMinor`, `reservedMinor` and `availableMinor`, while preserving the existing MGA fields for compatibility.
+- History rows now include the native currency. No exchange rate or MGA equivalent is fabricated.
+- Pending commissions remain reported in MGA because the commission ledger is MGA-denominated. External wallet signing/connection is not implemented.
+
 ## 2026-12-08 — Retrait: protection des corps JSON
 
 - Main avant ce correctif : `53c1ed00dfb7297cab03f73b0a2f1f0ffb18f1a2` (inclut PR #51 workflow de retrait et PR #52 double gate BNB). Correctif isolé sur `work/withdrawal-body-limit-main-20261208`, commit `d9d97375b95b7d5659eb259fb78c0a0c7485ce09`.
