@@ -135,7 +135,7 @@ async function resumeAttempt(env, attempt, requestedProvider) {
     SET payment_link = ?, notification_token = ?, status = 'pending',
         payment_status = ?, is_test_mode = 1, expires_at = ?,
         last_error_code = NULL, updated_at = ?
-    WHERE id = ? AND buyer_user_id = ? AND status IN ('initiating','expired','disabled')
+    WHERE id = ? AND buyer_user_id = ? AND status IN ('initiating','pending','expired','disabled')
   `).bind(
     created.paymentLink,
     created.notificationToken,
