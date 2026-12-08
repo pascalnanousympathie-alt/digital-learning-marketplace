@@ -9,7 +9,7 @@ export function escapeLikePattern(value) {
 export async function onRequestPost({ request, env }) {
   let user;
   try {
-    user = await authenticateRequest(request, env);
+    user = await authenticateRequest(request, env, { requireTurnstile: true, turnstileAction: "seller_submission" });
   } catch (error) {
     return authErrorResponse(error);
   }

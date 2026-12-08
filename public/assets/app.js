@@ -24,6 +24,12 @@ let pendingUploadFiles = [];
 let uploadedPendingFiles = new Set();
 let pendingMultipartIds = new Map();
 let sellerSubmissionBusy = false;
+let loginTurnstileWidgetId = null;
+let sellerTurnstileWidgetId = null;
+let loginTurnstileToken = "";
+let sellerTurnstileToken = "";
+let turnstileSiteKey = "";
+let turnstilePollActive = false;
 let connectedWalletAddress = null;
 let activeProduct = null;
 let checkoutState = null;
@@ -50,9 +56,46 @@ function updateAuthUI() {
   profile.textContent = currentUser ? (currentUser.displayName || "M").trim().slice(0,1).toUpperCase() : "?";
   profile.title = currentUser ? currentUser.displayName : "Profil non connecté";
   if (googleSignIn) googleSignIn.hidden = Boolean(currentUser);
+  const loginChallenge = document.querySelector("#turnstile-login");
+  if (loginChallenge) loginChallenge.hidden = Boolean(currentUser);
   const aiPanel = document.querySelector("#ai-router-panel");
   if (aiPanel) aiPanel.hidden = currentUser?.role !== "admin";
 }
+function renderTurnstileWidgets() {
+  if (!turnstileSiteKey || turnstilePollActive) return;
+  turnstilePollActive = true;
+  let attempts = 0;
+  const tryRender = () => {
+    if (!window.turnstile) {
+      if (attempts++ < 60) setTimeout(tryRender, 150);
+      else {
+        turnstilePollActive = false;
+        notify("Le service de vérification anti-robot ne répond pas. La connexion et les dépôts restent protégés.");
+      }
+      return;
+    }
+    if (loginTurnstileWidgetId === null && document.querySelector("#turnstile-login")) {
+      loginTurnstileWidgetId = window.turnstile.render("#turnstile-login", {
+        sitekey: turnstileSiteKey, action:"login",
+        callback: token => { loginTurnstileToken = token; },
+        "expired-callback": () => { loginTurnstileToken = ""; },
+        "error-callback": () => { loginTurnstileToken = ""; }
+      });
+    }
+    const sellerView = document.querySelector("#view-vendeur");
+    if (sellerTurnstileWidgetId === null && sellerView?.classList.contains("active")) {
+      sellerTurnstileWidgetId = window.turnstile.render("#turnstile-seller", {
+        sitekey: turnstileSiteKey, action:"seller_submission",
+        callback: token => { sellerTurnstileToken = token; },
+        "expired-callback": () => { sellerTurnstileToken = ""; },
+        "error-callback": () => { sellerTurnstileToken = ""; }
+      });
+    }
+    turnstilePollActive = false;
+  };
+  tryRender();
+}
+
 async function initializeGoogleSignIn() {
   const target = document.querySelector("#google-signin");
   let clientId = "";
@@ -60,9 +103,15 @@ async function initializeGoogleSignIn() {
     const response = await fetch("/api/config", { headers: { Accept:"application/json" } });
     const config = await response.json().catch(() => ({}));
     if (response.ok && typeof config.googleClientId === "string") clientId = config.googleClientId;
+    if (response.ok && typeof config.turnstileSiteKey === "string") turnstileSiteKey = config.turnstileSiteKey;
   } catch {
     // Keep authentication unavailable rather than guessing or using a stale client ID.
   }
+  if (!turnstileSiteKey) {
+    target.textContent = "Vérification anti-robot à configurer";
+    return;
+  }
+  renderTurnstileWidgets();
   if (!clientId) {
     target.textContent = "OAuth à configurer";
     return;
@@ -70,9 +119,16 @@ async function initializeGoogleSignIn() {
   const waitForGoogle = () => {
     if (!window.google?.accounts?.id) return setTimeout(waitForGoogle, 150);
     google.accounts.id.initialize({ client_id: clientId, callback: async ({ credential }) => {
+      if (!loginTurnstileToken) {
+        notify("Validez la vérification anti-robot avant de vous connecter.");
+        return;
+      }
+      const turnstileToken = loginTurnstileToken;
+      loginTurnstileToken = "";
+      if (loginTurnstileWidgetId !== null) window.turnstile?.reset(loginTurnstileWidgetId);
       idToken = credential;
       try {
-        const result = await api("/api/me");
+        const result = await api("/api/me", { headers: { "X-Turnstile-Token": turnstileToken } });
         currentUser = result.user;
         member.name = currentUser.displayName || "Membre";
         member.referralCode = currentUser.referralCode || "";
@@ -101,7 +157,10 @@ function setView(name) {
   document.querySelectorAll(".nav-link").forEach(button => button.classList.toggle("active", button.dataset.view === name));
   if (name === "moderation") renderModeration();
   if (name === "espace") renderSpace();
-  if (name === "vendeur") renderEligibility();
+  if (name === "vendeur") {
+    renderEligibility();
+    renderTurnstileWidgets();
+  }
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function renderProducts() {
@@ -917,7 +976,15 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
   submitButton.textContent = "Enregistrement et transfert…";
   try {
     if (!pendingUploadProductId) {
-      const created = await api("/api/products", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(product) });
+      if (!sellerTurnstileToken) throw new Error("Validez la vérification anti-robot avant la soumission.");
+      const turnstileToken = sellerTurnstileToken;
+      sellerTurnstileToken = "";
+      if (sellerTurnstileWidgetId !== null) window.turnstile?.reset(sellerTurnstileWidgetId);
+      const created = await api("/api/products", {
+        method:"POST",
+        headers:{ "Content-Type":"application/json", "X-Turnstile-Token":turnstileToken },
+        body:JSON.stringify(product)
+      });
       if (!created.product?.id) throw new Error("Le serveur n'a pas retourné l'identifiant du dépôt.");
       pendingUploadProductId = created.product.id;
       pendingUploadFiles = selectedFiles;

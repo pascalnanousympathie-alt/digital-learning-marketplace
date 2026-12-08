@@ -51,3 +51,12 @@
 .withdrawal-request-form button:disabled{opacity:.55;cursor:not-allowed}
 .withdrawal-history-item{align-items:flex-start}
 .withdrawal-history-item strong{max-width:70%;overflow-wrap:anywhere}
+
+#turnstile-login{display:flex;align-items:center;min-height:65px}
+#turnstile-login[hidden]{display:none}
+#turnstile-seller{margin:12px 0;min-height:65px}
+@media(max-width:760px){
+  .topbar{height:auto;min-height:78px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}
+  .top-actions{width:100%;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+  #turnstile-login{max-width:100%;overflow:visible}
+}
