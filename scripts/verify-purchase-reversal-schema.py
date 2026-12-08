@@ -285,6 +285,48 @@ db.execute(
 )
 assert moderation_gate("product-unscanned") == "uninspected"
 print("PASS moderation approval gate: media required and every file fully attested")
+
+# Multipart upload completion must have an exclusive, lease-bound D1 claim.
+# The application deliberately omits these new columns when creating uploads;
+# the migration default must make pre-existing/new uploads start in "open".
+db.execute(
+    """INSERT INTO media_multipart_uploads
+       (id, product_id, owner_user_id, media_id, object_key, upload_id,
+        original_filename, mime_type, total_size, part_size,
+        uploaded_parts_json, status, last_activity_at, cleanup_state)
+       VALUES ('multipart-row-1', 'product-1', 'seller-1', 'media-upload-1',
+        'products/product-1/media-upload-1.pdf', 'multipart-upload-1',
+        'upload.pdf', 'application/pdf', 8, 8388608,
+        '[]', 'uploading', '2026-12-08T00:00:00.000Z', 'active')"""
+)
+multipart_state = db.execute(
+    "SELECT completion_state, completion_token FROM media_multipart_uploads WHERE id='multipart-row-1'"
+).fetchone()
+assert tuple(multipart_state) == ("open", None), tuple(multipart_state)
+claim_sql = """UPDATE media_multipart_uploads
+               SET completion_state='claimed', completion_token=?,
+                   completion_lease_until=?
+               WHERE id=? AND status='uploading'
+                 AND cleanup_state='active' AND completion_state='open'"""
+first_claim = db.execute(
+    claim_sql,
+    ("completion-lease-one", "2026-12-08T00:30:00.000Z", "multipart-row-1"),
+)
+assert first_claim.rowcount == 1, first_claim.rowcount
+second_claim = db.execute(
+    claim_sql,
+    ("completion-lease-two", "2026-12-08T00:30:00.000Z", "multipart-row-1"),
+)
+assert second_claim.rowcount == 0, second_claim.rowcount
+claimed_state = db.execute(
+    "SELECT completion_state, completion_token FROM media_multipart_uploads WHERE id='multipart-row-1'"
+).fetchone()
+assert tuple(claimed_state) == ("claimed", "completion-lease-one"), tuple(claimed_state)
+expect_media_integrity_error(
+    "UPDATE media_multipart_uploads SET completion_state='unknown' WHERE id='multipart-row-1'",
+    "multipart completion accepted an unsupported state",
+)
+print("PASS multipart completion lease is exclusive and state constrained")
 db.execute(
     """INSERT INTO purchases
        (id, buyer_user_id, product_id, gross_amount_mga, discount_amount_mga,

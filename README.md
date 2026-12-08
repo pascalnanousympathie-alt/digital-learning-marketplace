@@ -1,26 +1,31 @@
-# Plateforme de formation numerique
+# Plateforme de formation numérique
 
-Prototype autonome, sans Replit Agent ni dependance de build externe.
+Prototype autonome, sans Replit Agent ni dépendance de build externe.
 
-## État vérifié — 8 décembre 2026
+## État vérifié — 8 décembre 2026, 13:02 UTC
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; main `12d8188` (PR #95, contrôle média avant approbation); Preview `cb0adf9` synchronisée par PR #96.
-- GitHub Actions : main run #1202 et Preview Linux run #1204 SUCCESS; **236/236 tests** chacun. Preview HTTP Smoke run #2 SUCCESS; tests migrations/ledger, syntaxe JS et build PASS.
-- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Deployment `6b92bee4-371c-4517-988c-e28048cc877e` sur `cb0adf9`, toutes les étapes Cloudflare SUCCESS. Le dernier record Production est `is_skipped=true`, donc aucun déploiement Production.
-- D1 Preview : 26 tables, migrations `0001`–`0013`; 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 produit/média approuvé, 0 inspection/scan job/achat/wallet transaction/retrait, 1 referral code. Requêtes D1 en lecture seule uniquement.
-- Le contrôle de modération PR #95 interdit désormais d'approuver un produit sans fichier; chaque média doit encore avoir une attestation de scan complète et clean.
-- Éligibilité vendeur : achat `paid` d'un produit `approved` comprenant au moins une vidéo approuvée; ebook/document seul insuffisant.
-- Google OIDC/RBAC et Turnstile Siteverify sont codés/configurés en Preview, mais login Google et challenge humain réels restent non vérifiés.
-- B2 privé configuré mais cycle réel upload/read/checksum/modération/download non prouvé. Scanner privé absent; l'upload admet jusqu'à 600 GiB mais le scan-job est borné à 2 GiB. Les médias restent privés tant qu'ils ne sont pas scannés.
-- Commissions/ledger/reversals couverts par tests; aucun mouvement de fonds réel. Retraits désactivés faute de limites et KYC/risk provider. BNB checkout désactivé par les deux gates.
-- AI router admin-only codé; pas de test d'inférence authentifiée. Groq/Gemini gated par opt-ins Free/privacy.
-- Seule PR fonctionnelle non fusionnée : PR #5 Draft (frais vendeur/automatic MGA debit non approuvés).
-- Preview Smoke vérifie les routes publiques 200 et les routes membres/admin sans authentification 401. Aucun upload, login, paiement ou changement de données.
-- Termux local non inspecté (Desktop Commander Offline); Opera connector indisponible. `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent du dépôt.
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`.
+- Main applicatif : `326229bc74a63cfd5598e218ea762092fdfdaa14` (PR #98, durcissement de l'attestation scanner); documentation mise à jour par PR #100 puis par la présente révision.
+- Preview : `b8476707cc2383cffa34fa1390c4e1a3f5260155` (PR #99, synchronisation de main vers preview).
+- GitHub Actions : Main CI #1218 et Preview CI #1220 SUCCESS, **236/236 tests PASS**. PR CI #1219 (sync Preview) et #1224 (docs) SUCCESS. Vérification SQLite/migrations/ledger, syntaxe JS et build PASS.
+- Preview HTTP Smoke #3 SUCCESS : homepage, health, config et catalogue répondent 200; routes membre/admin/checkout/retrait sans authentification rejettent en 401.
+- Cloudflare Pages Preview : déploiement `678b875d-782f-410d-adcb-4c5b6e65d247`, cinq étapes SUCCESS, alias stable https://preview.academie-numerique-preview.pages.dev/.
+- Production : aucune configuration d'environnement D1/B2/AI ni secret Production n'est présente; aucun déploiement Production n'a été exécuté.
+- D1 Preview : 26 tables, migrations 0001–0013 appliquées. Dernier audit read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 approbation, 0 inspection/scan job/achat/wallet transaction/retrait, 1 code de parrainage. Aucune ligne ni aucun objet n'a été modifié.
+- Modération : PR #95 exige au moins un média; PR #98 exige un scanner et une attestation complète (nom/version du scanner, base de signatures, SHA-256 hex valide, timestamp, couverture exacte des octets, scan terminé et aucune limite dépassée). Le test SQLite exécute la requête d'approbation exacte de l'API et couvre média absent/non scanné.
+- Scanner privé : aucun service de confiance ni binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH` n'est configuré. Les médias restent pending/private et ne peuvent pas être approuvés. L'upload multipart est encore configuré jusqu'à 600 GiB alors que le job de scan actuel refuse au-delà de 2 GiB; ne pas approuver ni réduire arbitrairement cette limite avant une architecture de scan streaming démontrée.
+- Authentification : Google OIDC/RBAC et Turnstile Siteverify sont codés/configurés en Preview; login Google réel, challenge réel et session authentifiée restent non validés.
+- B2 privé : paramètres et secrets chiffrés présents en Preview (valeurs non lues); le cycle réel upload → GET/checksum → scan → modération → téléchargement acheteur n'est pas démontré.
+- Paiements/ledger : règles de commission, posting idempotent, double-entry et reversals couverts par tests; BNB checkout reste désactivé par les deux gates. Aucun mouvement financier réel.
+- Wallet/retraits : wallet interne multi-devises et ledger implémentés; retraits désactivés, pas de KYC/risk provider ni de payout actif. Aucun transfert externe.
+- AI router : Workers AI, Groq et Gemini sont les seuls providers du code; opt-ins et quotas respectés. Le secret Preview inutile `COARENA_API_KEY`, sans référence au code, a été supprimé sans lire sa valeur; les autres variables/secrets Preview ont été conservés. Aucune inférence authentifiée validée.
+- PR fonctionnelle ouverte : PR #5 Draft, frais de stockage vendeur et prélèvement MGA automatique non approuvés. Ne pas la fusionner/activer sans validation spécifique.
+- Termux local non inspecté : Desktop Commander Offline. Opera Browser Connector indisponible. `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent du dépôt.
 
-Les CI et le workflow Preview Smoke ne remplacent pas une connexion Google réelle, un challenge Turnstile, le cycle d'objets B2 privés, un scanner antivirus privé ni une commande sandbox positive.
+Les tests CI et le HTTP smoke ne prouvent pas un login réel, un challenge Turnstile, un accès objet B2 réel, un scan antivirus réel, un achat payé de bout en bout ou la readiness Production.
 
 ## Fonctionnalités implémentées
+
 
 - Catalogue connecté à GET /api/products pour afficher les produits approuvés et leurs statistiques agrégées côté serveur (pagination par pages de 50, avec recherche et filtres côté serveur); mode de démonstration local explicitement signalé si Pages Functions/D1 ne répond pas.
 - Fiches produit avec statistiques calculees depuis les objets media.
@@ -28,11 +33,11 @@ Les CI et le workflow Preview Smoke ne remplacent pas une connexion Google réel
 - Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs); nécessite D1 Preview et la migration 0003. Le Preview courant utilise l’adaptateur S3 privé Backblaze B2; le binding R2 reste une compatibilité de code, mais R2 n'est pas activé sur le compte Cloudflare. Voir BACKBLAZE_B2_SETUP.md.
 - Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
-- Wallet MGA consultable en lecture seule via le ledger D1. Le catalogue API, le stockage privé B2, le posting atomique des commissions et les inversions comptables refund/chargeback sont présents dans le code. PR #70 impose l'achat d'une formation approuvée avec vidéo approuvée avant la soumission vendeur; PR #74 applique la même règle au profil `GET /api/me`; PR #76 renforce les tests du contrat SQL. PR #83 borne les réponses S3; PR #86/#88 ajoutent un client BSC RPC HTTPS-only, timeout 10 s et lecture JSON-RPC streaming ≤256 KiB. La CI actuelle main/Preview valide 235/235 tests, mais ne prouve pas l'authentification B2 réelle, le scan antivirus privé, Google Sign-In/Turnstile ni un achat payé de bout en bout.
+- Wallet MGA consultable en lecture seule via le ledger D1. Le catalogue API, le stockage privé B2, le posting atomique des commissions et les inversions comptables refund/chargeback sont présents dans le code. PR #70 impose l'achat d'une formation approuvée avec vidéo approuvée avant la soumission vendeur; PR #74 applique la même règle au profil `GET /api/me`; PR #76 renforce les tests du contrat SQL. PR #83 borne les réponses S3; PR #86/#88 ajoutent un client BSC RPC HTTPS-only, timeout 10 s et lecture JSON-RPC streaming ≤256 KiB. La CI actuelle main/Preview valide 236/236 tests (Main #1218, Preview #1220); elle ne prouve pas l'authentification B2 réelle, le scan antivirus privé, Google Sign-In/Turnstile ni un achat payé de bout en bout.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Validation CI actuelle (2026-12-08)** — Main run #1202 et Preview run #1204: SUCCESS; 236/236 tests sur chaque branche, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. Preview HTTP Smoke run #2 SUCCESS. Les tests B2/RPC utilisent des réponses mockées; ils ne prouvent pas l'accès réel au bucket ni une transaction on-chain. La CI ne prouve ni le scanner privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
+**Validation CI actuelle (2026-12-08)** — Main run #1218 et Preview run #1220: SUCCESS; 236/236 tests sur chaque branche, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. Preview HTTP Smoke run #3 SUCCESS. Les tests B2/RPC utilisent des réponses mockées; ils ne prouvent pas l'accès réel au bucket ni une transaction on-chain. La CI ne prouve ni le scanner privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
 
 ## Lancer localement
 
@@ -65,8 +70,8 @@ Un premier socle Google OpenID Connect est présent dans les Pages Functions. Il
 
 Les nouveaux comptes commencent avec le rôle `member`. Les promotions `moderator`/`admin` doivent être faites uniquement par un opérateur autorisé directement dans D1, jamais depuis une requête web. Le rôle admin provient de D1 après validation du jeton Google; les claims du navigateur ne peuvent pas accorder ce rôle. Le Client ID OAuth est public, tandis que l'ID token reste en mémoire et doit être renouvelé après un rechargement. `npm run dev` sert uniquement les fichiers statiques et ne démarre pas les Pages Functions.
 
-La consultation privée est implémentée côté API et interface. Le Preview dispose du binding D1 `DB` et de secrets B2 chiffrés; leur authentification réelle et le cycle upload→lecture→modération→téléchargement restent à valider. Le code serveur Google OIDC existe, mais aucun Client ID dédié et vérifié pour Académie Numérique n'est actuellement configuré; le login est donc indisponible dans le Preview. Ne jamais présenter ce socle comme une authentification de production, et ne jamais stocker de jeton, mot de passe, seed phrase ou clé privée dans `localStorage`.
-- `GET /api/admin/media/:id` permet uniquement aux rôles `moderator` et `admin` de lire en flux un média encore `pending` depuis R2 privé. Le serveur vérifie le type autorisé (PDF/MP4/WebM), ne renvoie jamais la clé R2 et applique `private, no-store`, `nosniff` et une politique CSP restrictive.
+La consultation privée est implémentée côté API et interface. Le Preview dispose du binding D1 `DB` et de secrets B2 chiffrés; leur authentification réelle et le cycle upload→lecture→modération→téléchargement restent à valider. Le Client ID OAuth Web public et la configuration Turnstile sont présents en Preview. Le login Google réel, le challenge Turnstile réellement validé et la session authentifiée restent toutefois non testés; leur présence en configuration ne prouve pas leur fonctionnement. Ne jamais présenter ce socle comme une authentification de production, et ne jamais stocker de jeton, mot de passe, seed phrase ou clé privée dans `localStorage`.
+- `GET /api/admin/media/:id` permet uniquement aux rôles `moderator` et `admin` de lire en flux un média encore `pending` depuis le stockage privé B2 S3-compatible du Preview. Le serveur vérifie le type autorisé (PDF/MP4/WebM), ne renvoie jamais la clé de l'objet privé et applique `private, no-store`, `nosniff` et une politique CSP restrictive.
 - L’interface de modération affiche désormais chaque média en attente avec un bouton de prévisualisation PDF/vidéo. Le navigateur utilise `fetch` avec le jeton Google en mémoire, affiche le Blob dans une boîte de dialogue et révoque l’URL locale à la fermeture. Le bouton n’est disponible que pour les médias `pending` dont le MIME est autorisé.
 - Le formulaire vendeur crée d’abord la proposition puis transfère les fichiers un par un vers `POST /api/products/:id/media`. Les formats acceptés sont PDF, MP4 et WebM, sans plafond de taille défini par l’application. Les échecs conservent l’identifiant du dépôt et la progression en mémoire pour reprendre sans créer de proposition doublon; le navigateur n’enregistre ni jeton ni fichier dans le stockage persistant.
 
@@ -74,7 +79,7 @@ La consultation privée est implémentée côté API et interface. Le Preview di
 
 - `GET /api/me/wallet` fournit au membre connecté le solde MGA calculé depuis le ledger double-écriture `posted`, les commissions encore `pending`, les retraits réservés et les 20 derniers mouvements comptabilisés. Les chiffres simulés du tableau de bord ont été supprimés. Cette API est en lecture seule hors création d’identité par le middleware d’authentification; elle ne crédite aucun fonds et n’active ni dépôt, ni transfert, ni retrait.
 - `GET /api/me/purchases` renvoie uniquement les achats `paid` du membre connecté, pour les produits approuvés et leurs médias approuvés.
-- `GET /api/purchases/:purchaseId/media/:mediaId` vérifie côté serveur le propriétaire, l'état payé de l'achat, l'approbation du produit et du média avant de lire le fichier dans le bucket R2 privé. `?download=1` demande une réponse en pièce jointe.
+- `GET /api/purchases/:purchaseId/media/:mediaId` vérifie côté serveur le propriétaire, l'état payé de l'achat, l'approbation du produit et du média avant de lire le fichier dans le bucket privé B2 S3-compatible du Preview. `?download=1` demande une réponse en pièce jointe.
 - L'espace membre affiche les contenus débloqués avec consultation PDF/vidéo et téléchargement des fichiers autorisés. Les fichiers restent privés; aucune clé R2 ou URL publique n'est exposée.
 - Le déblocage dépend de `purchases.status = 'paid'`. Le endpoint BNB `POST /api/crypto/confirm` vérifie le reçu on-chain et utilise les migrations `0005`/`0006` pour la comptabilisation atomique des commissions dans le ledger MGA. Ces migrations sont appliquées au D1 Preview uniquement; elles ne sont pas appliquées à Production. Les routes restent bloquées tant que `BSC_CHECKOUT_ENABLED` n'est pas exactement `true`; aucun paiement live ni migration Production n'a été effectué. Un client ne peut pas marquer son achat payé depuis le navigateur.
 
