@@ -99,22 +99,13 @@ async function resumeAttempt(env, attempt, requestedProvider) {
     });
   }
 
-  let created;
-  try {
-    created = await createPapiPaymentLink(env, {
-      amount: Number(attempt.amount_mga),
-      reference: attempt.merchant_reference,
-      clientName: attempt.client_name,
-      description: attempt.description,
-      provider: requestedProvider
-    });
-  } catch (error) {
-    if (error?.message === "papi_live_shop_rejected") {
-      await markAttemptBlocked(env.DB, attempt, "papi_live_shop_rejected");
-      return json({ error: "L'application Papi n'est pas explicitement en mode sandbox. Aucun lien n'a été transmis." }, 503);
-    }
-    throw error;
-  }
+  const created = await createPapiPaymentLink(env, {
+    amount: Number(attempt.amount_mga),
+    reference: attempt.merchant_reference,
+    clientName: attempt.client_name,
+    description: attempt.description,
+    provider: requestedProvider
+  });
   const data = await readPapiPaymentLink(env, attempt.merchant_reference);
   const candidate = {
     ...attempt,
