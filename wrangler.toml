@@ -14,6 +14,9 @@ B2_S3_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
 # Add B2_KEY_ID and B2_APPLICATION_KEY as encrypted Pages Preview secrets only.
 # Never place either credential in this file or in Git.
 BSC_CHECKOUT_ENABLED = "false"
+# Public Turnstile sitekey and exact base hostname; secret stays in Pages encrypted Preview secret.
+TURNSTILE_SITE_KEY = "0x4AAAAAAGlhUveFR7rb5Vxj"
+TURNSTILE_ALLOWED_HOSTNAME = "academie-numerique-preview.pages.dev"
 # Set GOOGLE_CLIENT_ID only after creating a dedicated Académie Numérique Web OAuth client.
 NODE_VERSION = "24"
 
