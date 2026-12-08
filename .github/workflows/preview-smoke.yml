@@ -1,0 +1,36 @@
+name: Preview HTTP Smoke
+
+on:
+  push:
+    branches:
+      - preview
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-http-smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Public Preview and auth-gate smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Verify stable Preview HTTP and access controls
+        env:
+          PREVIEW_BASE_URL: https://preview.academie-numerique-preview.pages.dev
+        run: node scripts/smoke-preview.mjs
