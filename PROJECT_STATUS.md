@@ -25,14 +25,15 @@
 
 ### Phases restantes — critères de sortie
 
-1. **Scanner privé** : corriger les limites ClamAV et mesurer clamd; obtenir un EICAR standard avec exit code 1 confirmé; installer un service runit/boot testé; fournir un B2 read-only key limité + binding/dispatch + callback HMAC; démontrer scan intégral, SHA-256 et taille exacte. Aucun fichier réel ne doit être approuvé avant ce gate. PR #117 aligne l'admission d'upload sur 2 GiB, mais reste à merger.
-2. **Google/Turnstile/RBAC E2E** : test navigateur authentifié réel pour login, Siteverify, `/api/me`, rôles Admin/Moderator/Member et accès refusés.
-3. **B2 E2E** : upload multipart réel en Preview, vérification key/taille/checksum, preview privé admin, scan signé complet, modération et téléchargement réservé à l'acheteur.
-4. **Papi Sandbox** : créer une application Sandbox dédiée; saisir ses deux secrets directement dans Cloudflare Preview (jamais dans le chat); revue du code; synchroniser PR #115 vers Preview; appliquer `0015`–`0017` uniquement après contrôle; E2E Hosted Checkout/callback/retry/status/commission/reversal sans argent réel.
-5. **Ledger** : achat synthétique sandbox pour prouver 50/50 et 50/25/25, montant net, frais séparés, double-entry, idempotence et reversal.
-6. **Retraits** : définir limites/éligibilité, KYC/compliance/risk, revue manuelle et adaptateur sandbox; aucun payout réel.
-7. **Seller billing** : décision métier explicite sur quota, prix, cycle, litige et prélèvement avant toute activation de PR #5.
-8. **Production** : sécurité finale, toutes phases précédentes et autorisation explicite distincte; Production/live payment/custody/payout restent désactivés.
+1. **Scanner privé** : PR #50 fournit le contrat async fail-closed, PR #117 limite l'admission à 2 GiB, mais le scanner reste absent. Choisir et provisionner un service de scan fiable; fournir une clé B2 read-only dédiée, un dispatch Preview et un callback HMAC nonce/lease-bound. Ne jamais exposer le média publiquement ni publier un artifact. L'essai ClamAV local du 2026-12-08 n'a pas atteint le socket après plus de 60 s et a consommé ~793 MiB RSS; retester seulement avec une stratégie mémoire sûre. Appliquer la migration 0013 distante uniquement après revue et vérification du service.
+2. **Google/Turnstile/RBAC E2E** : réaliser un vrai challenge Turnstile et un login Google dans le navigateur, puis vérifier /api/me, les rôles Admin/Moderator/Member, les refus d'accès et l'absence de side effects sur échec. Ne pas demander ni copier de mot de passe, OTP ou secret dans le chat.
+3. **B2 lifecycle E2E** : avec un objet privé jetable uniquement, vérifier multipart upload, read-back, identité exacte de l'objet, taille/checksum, preview admin, rejet/approbation et suppression de l'objet de test. Garder les médias réels pending/private tant que l'attestation complète n'est pas vérifiée.
+4. **Papi Sandbox** : créer une application Papi Sandbox dédiée et saisir les deux credentials directement dans Cloudflare Preview; ne jamais les transmettre dans le chat. Revoir le code, appliquer 0015–0017 au D1 Preview seulement après contrôle, puis exécuter checkout/callback/retry/status/commission/reversal en sandbox sans argent réel.
+5. **Ledger** : effectuer un achat de test sandbox autorisé pour prouver les répartitions 50/50 et 50/25/25, le net payé, les frais provider séparés, le double-entry, l'idempotence et les inversions. Aucun transfert wallet réel.
+6. **Retraits** : définir et configurer les limites métier, l'éligibilité, KYC/compliance/risk, revue manuelle et adaptateur sandbox. Les demandes restent en compliance_hold; aucun payout réel ni bouton d'approbation-vers-paiement.
+7. **Seller billing** : PR #5 reste Draft/non approuvée. Obtenir une décision métier explicite sur quota, prix, cycle, litige et prélèvement avant toute activation.
+8. **Preview stable** : après le merge de PR #115, vérifier le déploiement stable courant et exécuter un HTTP/browser smoke post-merge; ne pas déduire le succès du seul merge.
+9. **Production** : revue sécurité finale après les phases précédentes et autorisation explicite distincte. Production, live payment, custody, automatic payout et seller billing restent désactivés.
 
 > Les sections historiques ci-dessous documentent les anciennes phases; ce snapshot vérifié prévaut pour l'état courant.
 
