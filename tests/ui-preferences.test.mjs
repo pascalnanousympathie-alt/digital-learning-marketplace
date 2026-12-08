@@ -41,3 +41,83 @@ test("motion respects reduced-motion preferences and interactive controls retain
   assert.match(css,/@media \(prefers-reduced-motion:reduce\)/);
   assert.match(css,/:focus-visible/);
 });
+
+test("theme and mobile navigation controls behave correctly when executed",()=>{
+  const {runInNewContext}=await import("node:vm");
+  const makeElement=(initial={})=>{
+    const attributes={...initial};
+    const listeners={};
+    const classes=new Set();
+    return {
+      attributes,listeners,innerHTML:"",
+      classList:{
+        add:name=>classes.add(name),
+        remove:name=>classes.delete(name),
+        contains:name=>classes.has(name),
+        toggle(name,force){
+          const next=force===undefined?!classes.has(name):Boolean(force);
+          if(next) classes.add(name); else classes.delete(name);
+          return next;
+        }
+      },
+      setAttribute(name,value){attributes[name]=String(value)},
+      getAttribute(name){return attributes[name]??null},
+      addEventListener(name,callback){listeners[name]=callback},
+      dispatch(name,event={}){listeners[name]?.(event)}
+    };
+  };
+  const root={dataset:{}};
+  const themeButton=makeElement({"aria-pressed":"false"});
+  const menuButton=makeElement({"aria-expanded":"false"});
+  const navigation=makeElement();
+  const meta=makeElement();
+  const documentListeners={};
+  const windowListeners={};
+  const store=new Map([["an-theme","dark"]]);
+  const sandbox={
+    document:{
+      documentElement:root,
+      querySelector(selector){
+        if(selector==="#theme-toggle") return themeButton;
+        if(selector==="#mobile-menu-toggle") return menuButton;
+        if(selector==="#main-navigation") return navigation;
+        if(selector==='meta[name="theme-color"]') return meta;
+        return null;
+      },
+      addEventListener(name,callback){documentListeners[name]=callback}
+    },
+    window:{
+      innerWidth:390,
+      addEventListener(name,callback){windowListeners[name]=callback}
+    },
+    localStorage:{
+      getItem:key=>store.get(key)??null,
+      setItem:(key,value)=>store.set(key,value)
+    }
+  };
+  new Script(js,{filename:"ui-enhancements.js"}).runInNewContext(sandbox);
+
+  assert.equal(root.dataset.theme,"dark");
+  assert.equal(themeButton.getAttribute("aria-pressed"),"true");
+  assert.equal(meta.getAttribute("content"),"#0c142b");
+  themeButton.dispatch("click");
+  assert.equal(root.dataset.theme,"light");
+  assert.equal(store.get("an-theme"),"light");
+
+  menuButton.dispatch("click");
+  assert.equal(menuButton.getAttribute("aria-expanded"),"true");
+  assert.equal(navigation.classList.contains("is-open"),true);
+  documentListeners.keydown({key:"Escape"});
+  assert.equal(menuButton.getAttribute("aria-expanded"),"false");
+  assert.equal(navigation.classList.contains("is-open"),false);
+
+  menuButton.dispatch("click");
+  documentListeners.click({target:{closest:()=>false}});
+  assert.equal(menuButton.getAttribute("aria-expanded"),"false");
+  assert.equal(navigation.classList.contains("is-open"),false);
+
+  menuButton.dispatch("click");
+  sandbox.window.innerWidth=1024;
+  windowListeners.resize();
+  assert.equal(menuButton.getAttribute("aria-expanded"),"false");
+});
