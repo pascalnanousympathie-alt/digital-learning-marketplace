@@ -158,6 +158,16 @@ test("Papi link status rejects a production shop even if all other fields match"
   assert.equal(validatePapiSandboxStatus(statusData({ linkStatus: "PAID", paymentStatus: "SUCCESS" }), attempt), true);
 });
 
+test("Papi official callback HMAC test vector matches the documented digest", async () => {
+  const vectorSecret = "pwhsec_5f1c2b7e9a0d4c3b8e6f1a2d9c7b4e0f3a6d8c1b5e9f2a7d4c0b3e6f9a1d8c2b";
+  const timestamp = 1757750400;
+  const raw = '{"paymentReference":"PAPI-TEST-0001","paymentStatus":"SUCCESS","amount":150000}';
+  const bytes = new TextEncoder().encode(raw);
+  const signature = "t=1757750400,v1=66c446f11f07c733a8ded2580681d7e0430cc490637479178506fd2a66595d53";
+  assert.equal(await verifyPapiSignature(bytes, signature, vectorSecret, timestamp), true);
+  assert.equal(await verifyPapiSignature(bytes, signature, vectorSecret, timestamp + 301), false);
+});
+
 test("Papi callback signature matches raw bytes, is constant-time checked and expires after five minutes", async () => {
   const rawBody = new TextEncoder().encode(JSON.stringify({ paymentStatus: "SUCCESS", amount: 12000 }));
   const timestamp = 1800000000;
