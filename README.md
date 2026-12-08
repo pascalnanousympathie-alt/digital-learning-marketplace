@@ -4,8 +4,8 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## État vérifié — 8 décembre 2026
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` HEAD = `71da7ede` (PR #79, documentation uniquement), dernier code d'éligibilité vendeur = PR #74 `7032f36`, tests SQL renforcés par PR #76. Branche `preview` = `8d935fd7`. Compare GitHub main → preview : ahead 11 / behind 0, aucun fichier différent.
-- GitHub Actions : main run #1125 et Preview run #1126 SUCCESS; **228/228 tests** chacun, vérification SQLite/ledger/media-scan, syntaxe JavaScript et build PASS.
+- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; dernier changement runtime vendeur PR #74 `7032f36`, tests du contrat profil PR #76 `e98d3ce`. PR #79/#81 sont documentaires. Branche stable Preview `8d935fd7`; le dernier compare de l'arbre applicatif (11:13 UTC) ne montrait aucun fichier de code différent.
+- GitHub Actions : main run #1135 et Preview run #1126 SUCCESS; **228/228 tests** chacun, vérification SQLite/ledger/media-scan, syntaxe JavaScript et build PASS.
 - Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `5c9aa862-95f2-4621-aeb2-001406a41d0b` sur commit `8d935fd7`, toutes les étapes Cloudflare SUCCESS. Les déploiements Production sont désactivés.
 - D1 Preview : 26 tables; migrations `0001`–`0013` enregistrées; migration asynchrone scanner 0013 appliquée le 8 décembre à 09:41:27 UTC. La migration 0009 de frais vendeur existe en Preview par historique, mais PR #5 n'est pas approuvée et ne doit pas être activée.
 - Audit D1 read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 produit/média approuvé, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction, 0 retrait, 1 referral code; `changed_db=false`, `rows_written=0`.
@@ -32,7 +32,7 @@ Les tests CI valident le code isolé; ils ne remplacent pas les vérifications e
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Validation CI actuelle (2026-12-08)** — Main run #1125 et Preview run #1126: SUCCESS; 228/228 tests sur chaque branche, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. Le compare main → preview indique 0 fichier différent. La CI ne prouve ni le cycle B2 réel, ni l'antivirus privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
+**Validation CI actuelle (2026-12-08)** — Main run #1135 et Preview run #1126: SUCCESS; 228/228 tests sur chaque branche, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. La CI ne prouve ni le cycle B2 réel, ni l'antivirus privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
 
 ## Lancer localement
 
