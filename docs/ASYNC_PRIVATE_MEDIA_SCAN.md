@@ -1,27 +1,33 @@
 # Asynchronous private-media scanning
 
-## Current state
+## État vérifié — 2026-12-08
 
-The application now has a fail-closed asynchronous scan-job API and an HMAC-authenticated callback contract. This is scaffolding only: the `MEDIA_SCAN_DISPATCH` service binding and `MEDIA_SCAN_CALLBACK_SECRET` are not configured, migration `0013_async_media_scan_jobs.sql` has not been applied to the remote Preview D1 database, and no real B2 object has been scanned through this workflow.
+Le code inclut une API de création de tâches de scan asynchrones réservée à l'admin, un callback HMAC à usage unique et les contraintes D1 qui lient chaque tâche au média, à la clé d'objet, à la taille, au nonce et au lease exacts.
 
-When the dispatch binding is absent, the admin scan-job endpoint returns HTTP 503 before reading or transmitting the private object. Pending/rejected files remain private and cannot be published without a complete clean attestation and separate admin approval.
+La migration `0013_async_media_scan_jobs.sql` a été appliquée au D1 Preview `digital-learning-marketplace-preview` le **2026-12-08 à 09:41:27 UTC** et apparaît dans `d1_migrations`. La table `media_scan_jobs` existe. L'audit D1 en lecture seule a trouvé **0 scan job** et **0 inspection**. Cette migration n'installe pas un moteur antivirus et ne signifie pas qu'un fichier a été scanné.
 
-## Required trusted scanner service
+Les bindings `MEDIA_SCANNER` et `MEDIA_SCAN_DISPATCH`, le secret Preview `MEDIA_SCAN_CALLBACK_SECRET` et une clé B2 dédiée lecture seule au scanner ne sont pas configurés. La présence des secrets B2 généraux de l'application ne prouve ni leur portée scanner ni leur droit de lecture seule. Sans le binding de dispatch, la route admin échoue fermée avant de lire/transmettre le média; pending/rejected restent privés et ne peuvent pas être approuvés.
 
-A future private scanner service must:
+## Service scanner de confiance requis
 
-1. Accept only the internal service-binding request; validate the job, object key, size, MIME type, nonce, lease and expiry.
-2. Fetch only the exact expected object from the private B2 bucket using a dedicated read-only credential scoped to that bucket. Do not reuse an account/master key.
-3. Stream the exact object through ClamAV and calculate SHA-256 and byte count from the same byte stream. Do not trust a browser-supplied digest or metadata-only result.
-4. Enforce the supported 2 GiB maximum and explicit time/memory limits. A timeout, incomplete stream, stale signatures, scanner error or exceeded limit must never produce `clean`.
-5. Return the result only through `POST /api/internal/media-scan-callback`, signed with HMAC-SHA256 using a secret shared with the Pages Preview environment. The callback validates the one-time nonce, lease digest, exact object identity, exact byte count, expiry and full-scan flags.
-6. Retain no user file after scanning; publish no artifact or copy. The admin's approval remains a separate decision after the attestation is recorded.
+1. Accepter exclusivement la requête interne liée au job; vérifier job, object key, taille, MIME, nonce, lease et expiration.
+2. Lire exactement l'objet attendu depuis le bucket B2 privé avec une **clé dédiée en lecture seule**, limitée au bucket et au préfixe requis. Ne jamais réutiliser le Master Application Key ni la clé d'upload de l'application.
+3. Passer le flux complet dans ClamAV et calculer SHA-256 ainsi que le nombre d'octets à partir du même flux. Ne jamais faire confiance à un hash fourni par le navigateur ou à de simples métadonnées.
+4. Respecter la limite maximale actuelle de 2 GiB ainsi que les limites explicites de temps et mémoire. Timeout, flux incomplet, signatures obsolètes, erreur scanner ou limite dépassée ne doivent jamais produire `clean`.
+5. Retourner le résultat exclusivement à `POST /api/internal/media-scan-callback`, signé HMAC-SHA256 avec le secret partagé Preview. Le callback vérifie le nonce à usage unique, le digest du lease, l'identité exacte de l'objet, la taille exacte, l'expiration et les indicateurs de scan complet.
+6. Ne conserver aucun fichier utilisateur après le scan, ne publier aucune copie et ne pas confondre attestation antivirus et décision de modération. L'approbation admin reste séparée.
 
-## Preview-only configuration still required
+## Configuration Preview encore nécessaire
 
-- `MEDIA_SCAN_DISPATCH`: internal Cloudflare Service Binding to the trusted scanner service.
-- `MEDIA_SCAN_CALLBACK_SECRET`: encrypted Preview secret, minimum 32 characters, shared with the scanner callback signer.
-- `B2_KEY_ID` and `B2_APPLICATION_KEY`: a dedicated least-privilege read-only B2 key, scoped to the private bucket and scanner service only.
-- Apply migration `0013_async_media_scan_jobs.sql` to Preview D1 only after the scanner service contract and configuration are ready.
+- `MEDIA_SCAN_DISPATCH` : Service Binding Cloudflare interne vers le scanner de confiance.
+- `MEDIA_SCAN_CALLBACK_SECRET` : secret chiffré Preview d'au moins 32 caractères, partagé avec le signataire du callback.
+- Clé B2 dédiée read-only limitée au bucket privé et au préfixe des médias; aucun secret Master.
+- Infrastructure scanner capable d'exécuter ClamAV de façon fiable dans les limites de taille/temps sans plan payant, transfert public ou sous-traitance non approuvée.
 
-Do not configure any of these in Production during development. Do not send private media to GitHub-hosted runners, public malware scanners or third-party services. The GitHub EICAR self-test, if used separately, tests only the runner's ClamAV installation and is not evidence that a B2 object was scanned.
+La migration 0013 est déjà appliquée; **ne pas la réexécuter**. Ne pas configurer ces éléments en Production pendant le développement.
+
+## Contraintes de confidentialité et de coût
+
+Ne pas envoyer de média privé aux runners GitHub, aux scanners publics ou à un tiers sans décision spécifique de confidentialité, de sous-traitance et de coût. Un test EICAR sur un runner vérifie uniquement son installation ClamAV; il ne prouve pas qu'un objet B2 privé a été inspecté. Ne pas utiliser hash seul, YARA seul, scan partiel ou découpage arbitraire d'une vidéo comme substitut à un scan complet.
+
+Tant qu'un scanner privé réel n'est pas raccordé et éprouvé, l'API doit rester fail-closed, aucune attestation `clean` ne doit être simulée et les médias pending/rejected doivent rester privés.

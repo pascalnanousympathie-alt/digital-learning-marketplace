@@ -2,20 +2,22 @@
 
 Prototype autonome, sans Replit Agent ni dependance de build externe.
 
-## État actuel vérifié — 7 décembre 2026
+## État vérifié — 8 décembre 2026
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`. La dernière révision applicative est `3c2f87801b541cf56126280d31d59ede3a53c53a` (PR #30), et la branche `preview` pointe sur ce commit. `main` contient aussi la mise à jour documentaire PR #31 (`21d5c069...`), sans changement du code applicatif : le code de `main` et de `preview` reste identique.
-- GitHub Actions main run #593 sur le code applicatif : **158/158 tests, 0 échec**, migrations SQL, contraintes media-scan, invariants financiers/refund, syntaxe JavaScript et build réussis. Les pushes main suivant PR #31 (run #600) et PR #32 (run #605) sont aussi SUCCESS avec 158/158 tests. CI PR #30 run #591, PR #31 run #598 et PR #32 run #604 sont SUCCESS.
-- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement vérifié #29e60e35-f573-4af5-bf09-2e7bfc2a8c99, URL https://29e60e35.academie-numerique-preview.pages.dev, commit `3c2f878`; toutes les étapes build/deploy sont SUCCESS et l'alias stable est attaché. Les déploiements Production restent désactivés.
-- D1 Preview `digital-learning-marketplace-preview` est migré jusqu'à `0012_complete_media_scan_attestation.sql`. Les colonnes `bytes_scanned`, `scan_complete`, `limits_exceeded` et les triggers insert/update de décision `clean` sont présents. Tests directs D1 Preview : absence d'attestation, taille non concordante, scan incomplet et limites dépassées sont rejetés; une attestation exacte est acceptée; son affaiblissement ultérieur est bloqué. Les enregistrements temporaires de test ont été supprimés.
-- D1 Preview contient 2 utilisateurs, 1 produit rejeté, 1 média rejeté, aucune inspection, aucun achat payé, aucune transaction wallet et aucun retrait. Aucun produit approuvé n'est publiquement disponible; le parcours vendeur/acheteur n'est donc pas encore vérifié de bout en bout.
-- Le login reste indisponible : `GOOGLE_CLIENT_ID` n'est pas configuré. Le socle Google OIDC et les contrôles RBAC restent présents, mais l'authentification retourne une erreur de configuration jusqu'à l'ajout d'un Web OAuth Client ID dédié à Académie Numérique. Aucun ID d'un autre projet ne doit être réutilisé.
-- Le scanner privé `MEDIA_SCANNER` n'est pas configuré. Les médias restent non publiables : le code échoue fermé et la migration 0012 renforce les preuves requises sans fournir elle-même un moteur antivirus.
-- Les bindings B2 sont présents, mais l'authentification réelle et le cycle B2 multipart→lecture/checksum→modération→téléchargement acheteur restent non démontrés. Aucun secret n'a été affiché; aucun fichier réel n'a été transmis à un scanner.
-- PR #5 reste OPEN/Draft et non approuvée : frais de stockage vendeur, débit automatique MGA et diversion de commission ne sont pas activés. BNB checkout, paiements réels, remboursements externes, mouvements wallet, retraits et payouts restent désactivés.
-- Le smoke HTTP/navigateur après le dernier déploiement n'a pas pu être terminé : le canal Desktop Commander était Offline, Opera Browser Connector a dépassé son délai de réponse et l'environnement shell n'a pas résolu le DNS du domaine Preview. Cela ne constitue pas une preuve de panne de l'application; Cloudflare confirme indépendamment le succès du build/deploy et l'alias stable. Aucune opération Production ou redémarrage noVNC n'a été effectué.
+- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` = `e1ff298`, branche `preview` = `2447bc2` après merge du PR #67.
+- GitHub Actions : main run #1065 et Preview run #1066 SUCCESS; **225/225 tests**, vérification SQL/ledger/media-scan, syntaxe navigateur et build PASS.
+- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `7bd15dc5-2b69-4b86-aaa3-bcbe1885fe83` et toutes les étapes Cloudflare SUCCESS. Production deployments désactivés.
+- D1 Preview : migrations `0001` à `0013` appliquées; migration asynchrone scanner 0013 appliquée le 8 décembre à 09:41:27 UTC. 26 tables.
+- D1 contient 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction et 0 retrait. Aucun produit approuvé n'est public. Audit SQL en lecture seule : `changed_db=false`, `rows_written=0`.
+- Google OIDC/RBAC, Client ID public et variables Turnstile sont configurés pour Preview, mais le login réel, le challenge Siteverify et la session authentifiée n'ont pas encore été confirmés.
+- Les secrets/variables B2 et le bucket privé sont configurés; le cycle réel d'upload multipart, lecture/checksum, modération et téléchargement acheteur depuis Pages reste à prouver. Aucun média n'a été envoyé ou supprimé pendant l'audit.
+- Le scanner antivirus reste **non configuré** : pas de binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, pas de secret callback, pas de clé B2 lecture seule dédiée. La migration 0013 fournit le schéma/jobs, pas un moteur de scan. Pending/rejected restent privés.
+- Les règles de commission, ledger double-écriture, reversal comptable et wallet multi-devises sont dans le code et couvertes par CI; aucun mouvement réel n'a été enregistré. Les remboursements sont comptables uniquement, sans transfert externe.
+- BNB checkout reste désactivé et protégé par une deuxième approbation; aucun paiement réel, payout, retrait ou déploiement Production n'a eu lieu. Les retraits requièrent des limites configurées et restent en hold/reject.
+- Seule PR #5 reste ouverte/Draft; les frais vendeur et prélèvements MGA automatiques ne sont pas approuvés. Ne pas l'activer.
+- Le smoke navigateur/API n'a pas pu être réalisé : Desktop Commander est Offline et Opera Browser Connector a expiré. Cela ne constitue pas une preuve de panne du Preview; Cloudflare confirme son déploiement réussi.
 
-Les tests CI valident le code isolé; ils ne remplacent pas les tests end-to-end sur un compte authentifié, un vrai scanner privé, un accès B2 validé et une transaction sandbox.
+Les tests CI valident le code isolé; ils ne remplacent pas les vérifications end-to-end d'authentification, stockage B2, antivirus privé et commande sandbox.
 
 ## Fonctionnalités implémentées
 
@@ -29,7 +31,7 @@ Les tests CI valident le code isolé; ils ne remplacent pas les tests end-to-end
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Validation CI actuelle (2026-12-07)** — GitHub Actions main run #593: SUCCESS, 158/158 tests; migrations 0001–0008 et 0010–0012, invariants SQLite/ledger/media, syntaxe JavaScript et build PASS. PR #30 est le dernier changement applicatif; PR #5 reste OPEN/Draft et non approuvée. La CI ne prouve ni le cycle B2 réel, ni le scan antivirus, ni Google Sign-In, ni la readiness Production.
+**Validation CI actuelle (2026-12-08)** — Preview run #1066: SUCCESS, 225/225 tests; migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. PR #67 synchronise Preview avec les correctifs main #63/#65. La CI ne prouve ni le cycle B2 réel, ni l'antivirus privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
 
 ## Lancer localement
 
