@@ -4,9 +4,9 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## État vérifié — 8 décembre 2026
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` HEAD = `19b46a5` (PR #68, documentation uniquement), dernier commit applicatif `e1ff298`, branche `preview` = `2447bc2` après merge du PR #67. Aucun code applicatif n'a changé dans PR #68.
-- GitHub Actions : main run #1072 sur le HEAD documentaire, main run #1065 sur le code applicatif et Preview run #1066 SUCCESS; **225/225 tests**, vérification SQL/ledger/media-scan, syntaxe navigateur et build PASS.
-- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `7bd15dc5-2b69-4b86-aaa3-bcbe1885fe83` et toutes les étapes Cloudflare SUCCESS. Production deployments désactivés.
+- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; dernier commit applicatif `main` = `e98d3ce`, branche `preview` = `4c748f4` après merge du PR #77. Les PR #74/#76 alignent le profil membre, l'API vendeur et les tests sur la même règle d'achat de formation approuvée avec vidéo approuvée.
+- GitHub Actions : main run #1110 et Preview run #1112 SUCCESS; **228/228 tests**, vérification SQL/ledger/media-scan, syntaxe navigateur et build PASS.
+- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `ca7989ec-6254-413c-aab6-cd70bdcbde80` sur commit `4c748f4`, toutes les étapes Cloudflare SUCCESS. Production deployments désactivés.
 - D1 Preview : migrations `0001` à `0013` appliquées; migration asynchrone scanner 0013 appliquée le 8 décembre à 09:41:27 UTC. 26 tables.
 - D1 contient 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction et 0 retrait. Aucun produit approuvé n'est public. Audit SQL en lecture seule : `changed_db=false`, `rows_written=0`.
 - Google OIDC/RBAC, Client ID public et variables Turnstile sont configurés pour Preview, mais le login réel, le challenge Siteverify et la session authentifiée n'ont pas encore été confirmés.
@@ -14,7 +14,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Le scanner antivirus reste **non configuré** : pas de binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, pas de secret callback, pas de clé B2 lecture seule dédiée. La migration 0013 fournit le schéma/jobs, pas un moteur de scan. Pending/rejected restent privés.
 - Les règles de commission, ledger double-écriture, reversal comptable et wallet multi-devises sont dans le code et couvertes par CI; aucun mouvement réel n'a été enregistré. Les remboursements sont comptables uniquement, sans transfert externe.
 - BNB checkout reste désactivé et protégé par une deuxième approbation; aucun paiement réel, payout, retrait ou déploiement Production n'a eu lieu. Les retraits requièrent des limites configurées et restent en hold/reject.
-- Seule PR #5 reste ouverte/Draft; les frais vendeur et prélèvements MGA automatiques ne sont pas approuvés. Ne pas l'activer.
+- Seule PR fonctionnelle encore ouverte : PR #5 reste Draft; les frais vendeur et prélèvements MGA automatiques ne sont pas approuvés. Ne pas l'activer.
 - Le smoke navigateur/API n'a pas pu être réalisé : Desktop Commander est Offline et Opera Browser Connector a expiré. Cela ne constitue pas une preuve de panne du Preview; Cloudflare confirme son déploiement réussi.
 
 Les tests CI valident le code isolé; ils ne remplacent pas les vérifications end-to-end d'authentification, stockage B2, antivirus privé et commande sandbox.
@@ -23,15 +23,15 @@ Les tests CI valident le code isolé; ils ne remplacent pas les vérifications e
 
 - Catalogue connecté à GET /api/products pour afficher les produits approuvés et leurs statistiques agrégées côté serveur (pagination par pages de 50, avec recherche et filtres côté serveur); mode de démonstration local explicitement signalé si Pages Functions/D1 ne répond pas.
 - Fiches produit avec statistiques calculees depuis les objets media.
-- Soumission vendeur via API D1, après au moins un achat payé vérifié côté serveur (nécessite Pages Functions + D1 configurés).
+- Soumission vendeur via API D1 et profil membre, après au moins un achat payé d'un produit approuvé comprenant une vidéo approuvée (nécessite Pages Functions + D1 configurés); un e-book/document seul ne suffit pas.
 - Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs); nécessite D1 Preview et la migration 0003. Le Preview courant utilise l’adaptateur S3 privé Backblaze B2; le binding R2 reste une compatibilité de code, mais R2 n'est pas activé sur le compte Cloudflare. Voir BACKBLAZE_B2_SETUP.md.
 - Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
-- Wallet MGA consultable en lecture seule via le ledger D1. Le catalogue, le stockage privé B2, le posting atomique des commissions et les inversions comptables refund/chargeback sont intégrés à main via les PR #2–#4; les PR #7–#25 apportent notamment le bootstrap admin, le cycle média fail-closed et les renforcements d'authentification. La CI main #593 sur la révision applicative 3c2f87801b541cf56126280d31d59ede3a53c53a est SUCCESS avec 158/158 tests; PR #30 ajoute les contraintes persistantes d'attestation complète. Les tests CI ne prouvent pas l'authentification B2 réelle, le scan antivirus, Google Sign-In ni un achat payé de bout en bout.
+- Wallet MGA consultable en lecture seule via le ledger D1. Le catalogue API, le stockage privé B2, le posting atomique des commissions et les inversions comptables refund/chargeback sont présents dans le code. PR #70 impose l'achat d'une formation approuvée avec vidéo approuvée avant la soumission vendeur; PR #74 applique la même règle au profil `GET /api/me`; PR #76 renforce les tests du contrat SQL. La CI actuelle main/Preview valide 228/228 tests, mais ne prouve pas l'authentification B2 réelle, le scan antivirus privé, Google Sign-In/Turnstile ni un achat payé de bout en bout.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Validation CI actuelle (2026-12-08)** — Main run #1072 (documentation #68) et Preview run #1066: SUCCESS; 225/225 tests, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. PR #67 synchronise Preview avec les correctifs main #63/#65. La CI ne prouve ni le cycle B2 réel, ni l'antivirus privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
+**Validation CI actuelle (2026-12-08)** — Main run #1110 et Preview run #1112: SUCCESS; 228/228 tests, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. PR #77 synchronise Preview avec le dernier calcul d'éligibilité profil/vendeur. La CI ne prouve ni le cycle B2 réel, ni l'antivirus privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
 
 ## Lancer localement
 
