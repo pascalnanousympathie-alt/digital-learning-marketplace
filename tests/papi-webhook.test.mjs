@@ -69,8 +69,15 @@ function makeDB({ purchaseStatus = "pending" } = {}) {
     async batch(statements) {
       state.batches.push(statements);
       state.statements.push(...statements);
-      state.attemptStatus = "paid";
-      state.purchaseStatus = "paid";
+      const batchSql = statements.map(statement => statement.sql).join("\\n");
+      if (batchSql.includes("UPDATE papi_payment_attempts") && batchSql.includes("SET status = 'paid'")) {
+        state.attemptStatus = "paid";
+      } else if (batchSql.includes("UPDATE papi_payment_attempts")) {
+        state.attemptStatus = "pending";
+      }
+      if (batchSql.includes("UPDATE purchases") && batchSql.includes("SET status = 'paid'")) {
+        state.purchaseStatus = "paid";
+      }
       return statements.map(() => ({ meta: { changes: 1 } }));
     }
   };
@@ -83,11 +90,12 @@ async function invoke({
   db = makeDB(),
   signed = true,
   timestamp = Math.floor(Date.now() / 1000),
-  statusData = {}
+  statusData = {},
+  contentType = "application/json"
 } = {}) {
   const rawBody = new TextEncoder().encode(JSON.stringify(payload));
   const headers = {
-    "content-type": "application/json",
+    "content-type": contentType,
     ...(signed ? { "x-papi-signature": signature(rawBody, timestamp) } : {})
   };
   const request = new Request("https://marketplace.test/api/webhooks/papi", {
@@ -135,9 +143,9 @@ test("Papi webhook rejects wrong content type and unsigned or stale requests bef
   const stale = await invoke({ timestamp: Math.floor(Date.now() / 1000) - 301 });
   assert.equal(stale.response.status, 401);
   assert.equal(stale.calls.length, 0);
-  const badContent = await invoke();
-  // A valid request is accepted; ensure JSON enforcement is covered by a separate request.
-  assert.equal(badContent.response.status, 200);
+  const badContent = await invoke({ contentType: "text/plain" });
+  assert.equal(badContent.response.status, 415);
+  assert.equal(badContent.calls.length, 0);
 });
 
 test("Papi webhook rejects malformed notification fields and oversized bodies", async () => {
@@ -173,8 +181,9 @@ test("Papi PENDING callback is recorded but never marks purchase paid", async ()
   assert.equal(response.status, 200);
   assert.equal(body.status, "pending");
   assert.equal(db.state.purchaseStatus, "pending");
-  assert.equal(db.state.attemptStatus, "paid"); // batch mock observes one status update; settlement does not post purchase commissions.
-  assert.equal(db.state.statements.some(statement => statement.sql.includes("SET status = 'paid'") && statement.sql.includes("purchases")), false);
+  assert.equal(db.state.attemptStatus, "pending");
+  assert.equal(db.state.purchaseStatus, "pending");
+  assert.equal(db.state.statements.some(statement => statement.sql.includes("UPDATE purchases")), false);
 });
 
 test("Papi SUCCESS callback requires successful read-back and posts purchase plus commissions atomically", async () => {
