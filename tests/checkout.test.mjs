@@ -101,7 +101,7 @@ test("disabled BSC checkout does not look up or reveal an existing pending attem
   const DB = makeDb({ existing: { purchaseId: "purchase-existing", productId: "11111111-1111-4111-8111-111111111111", chainId:56, tokenContract:"0x55d398326f99059fF775485246999027B3197955", amountUSDT:"2.4", recipient:"0x1111111111111111111111111111111111111111", status:"pending", expiresAt:new Date(Date.now()+60000).toISOString() } });
   const response = await run({ db: DB, checkoutEnabled: "false" });
   assert.equal(response.status, 503);
-  assert.deepEqual(await response.json(), { error: "Le checkout BNB est désactivé sur cet environnement." });
+  assert.deepEqual(await response.json(), { error: "Le checkout BNB est désactivé ou non autorisé sur cet environnement." });
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(DB.firstQueries.some(sql => sql.includes("FROM crypto_payment_attempts")), false);
