@@ -62,12 +62,6 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
     );
     const writes = await env.DB.batch([
       env.DB.prepare(`
-        INSERT INTO payment_events
-          (id, provider, provider_event_id, purchase_id, event_type,
-           payload_sha256, processing_status, processed_at)
-        VALUES (?, 'papi', ?, ?, 'SUCCESS', ?, 'processed', ?)
-      `).bind(crypto.randomUUID(), eventId, attempt.purchase_id, payloadHash, now),
-      env.DB.prepare(`
         UPDATE papi_payment_attempts
         SET status = 'paid', payment_status = 'SUCCESS',
             papi_payment_reference = ?, payment_method = ?,
@@ -98,6 +92,26 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
         attempt.amount_mga, attempt.id
       ),
       env.DB.prepare(`
+        INSERT INTO payment_events
+          (id, provider, provider_event_id, purchase_id, event_type,
+           payload_sha256, processing_status, processed_at)
+        SELECT ?, 'papi', ?, ?, 'SUCCESS', ?, 'processed', ?
+        WHERE EXISTS (
+          SELECT 1 FROM purchases
+          WHERE id = ? AND buyer_user_id = ? AND status = 'paid' AND paid_at = ?
+        )
+          AND EXISTS (
+            SELECT 1 FROM papi_payment_attempts
+            WHERE id = ? AND purchase_id = ? AND status = 'paid'
+              AND payment_status = 'SUCCESS' AND is_test_mode = 1
+              AND notification_token = ?
+          )
+      `).bind(
+        crypto.randomUUID(), eventId, attempt.purchase_id, payloadHash, now,
+        attempt.purchase_id, attempt.buyer_user_id, now,
+        attempt.id, attempt.purchase_id, attempt.notification_token
+      ),
+      env.DB.prepare(`
         INSERT INTO audit_log
           (id, actor_user_id, action, resource_type, resource_id, metadata_json)
         SELECT ?, ?, 'papi_sandbox_payment_confirmed', 'purchase', ?, ?
@@ -121,7 +135,8 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
     if (Number(writes?.[0]?.meta?.changes || 0) !== 1 ||
         Number(writes?.[1]?.meta?.changes || 0) !== 1 ||
         Number(writes?.[2]?.meta?.changes || 0) !== 1 ||
-        Number(writes?.[3]?.meta?.changes || 0) !== 1) {
+        Number(writes?.[3]?.meta?.changes || 0) !== 1 ||
+        Number(writes?.[4]?.meta?.changes || 0) !== 1) {
       throw new Error("papi_payment_commit_incomplete");
     }
     return { status: "paid", idempotent: false };
