@@ -107,7 +107,7 @@ test("seller submission requires a paid approved course with at least one approv
     assert.match(eligibilitySql, /m.review_status = 'approved'/);
     assert.match(eligibilitySql, /m.media_type = 'video'/);
     assert.match(eligibilitySql, /p.status = 'paid'/);
-    assert.match(eligibilitySql, /COUNT\\(DISTINCT p.id\\)/);
+    assert.ok(eligibilitySql.includes("COUNT(DISTINCT p.id)"));
   });
 });
 
