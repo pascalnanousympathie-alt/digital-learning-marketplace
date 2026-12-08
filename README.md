@@ -2,11 +2,11 @@
 
 Prototype autonome, sans Replit Agent ni dépendance de build externe.
 
-## État vérifié — 8 décembre 2026, après CI #1428
+## État vérifié — 8 décembre 2026, après CI #1446
 
 - Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`.
 - Main `f8ed9b95124e18bce8079fa5137863c9389cc9f8`; PR #114 Papi Hosted Checkout fusionnée le 8 décembre à 15:27:44 UTC.
-- CI main #1427 SUCCESS (tests, invariants SQLite/ledger/reversal, syntaxe JS navigateur, build). PR #114 #1425/#1426 : 296/296 tests PASS. PR #115 (main → preview) reste open, mergeable et CI #1428 SUCCESS; pas encore fusionnée.
+- CI main #1427 SUCCESS. PR #114 #1425/#1426 : 296/296 tests PASS. PR #115 (sync Preview) et PR #116 (docs) restent open/mergeable, CI #1428/#1438 SUCCESS. PR #117 (alignement upload/scan) reste open/mergeable; CI #1446 : **298/298 tests PASS**, invariants migration/ledger, syntaxe JS et build SUCCESS. Aucun PR n'est fusionné pour l'instant.
 - Branche preview : `01e4219a843567716b5fb0c50e15200d7ff77bd4`, encore en retard sur les changements Papi. Le dernier PR Preview Papi vérifié `fe72ac66-80ab-497a-b3bf-66e4ccc3b100` a toutes ses étapes de déploiement SUCCESS, mais le test HTTP direct n'a pas été confirmé.
 - Production deployments désactivés. Aucun déploiement ou configuration Production.
 - D1 Preview : migrations `0001`–`0014` appliquées; `0015`–`0017` testées en SQLite CI seulement, pas encore appliquées à D1. Comptes read-only : 2 users, 1 product, 1 media asset, 0 inspections/jobs/uploads/achats/wallet transactions/retraits, 1 referral code, 0 seller-storage invoices.
@@ -14,14 +14,14 @@ Prototype autonome, sans Replit Agent ni dépendance de build externe.
 - Refund/chargeback Papi : réconciliation admin sur preuves externes; pas de remboursement API ou de transfert automatique.
 - BNB désactivé (`BSC_CHECKOUT_ENABLED=false`); retrait/KYC/risk/payout non configurés; seller billing PR #5 Draft/non approuvée.
 - Bucket Preview `academie-numerique-private` précédemment listé `allPrivate`; secrets non lus. Aucune opération B2 sur objets pendant cette vérification.
-- Scanner média non opérationnel : code de scan job/callback existe et migration 0013 est appliquée, mais aucun service/binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, secret callback ni clé B2 read-only dédiée. 0 scan job/inspection. Capacité scan 2 GiB contre upload pouvant aller jusqu'à 600 GiB; hors capacité, les médias restent privés/non publiables.
+- Scanner média non opérationnel : le code scan job/callback HMAC et migration 0013 existent, mais aucun service/binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, secret callback ni clé B2 read-only dédiée. 0 scan job/inspection. `clamscan` ClamAV 1.5.5 a expiré sur le test EICAR standard 68B après 90 s (exit 124); `clamd` n'est pas démarré et sa config est plafonnée à 128 MiB. PR #117 aligne upload et scan à 2 GiB (298/298 CI PASS) mais n'est pas fusionnée.
 - Google OIDC/RBAC/Turnstile sont codés mais login réel, Siteverify et tests navigateur authentifiés ne sont pas prouvés.
-- Desktop Commander : appareil Pascal listé Online, mais les commandes distantes ont expiré; worktree local/branch/status non vérifiés. Opera Browser Connector n'a pas répondu. `PARALLEL_ORCHESTRATION_RUNBOOK.md` est absent du dépôt (404).
+- Desktop Commander Pascal est Online. Le worktree Termux `~/learning-marketplace` est sur `work/commission-ledger-bsc`, HEAD `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, propre et synchronisé avec son upstream local; il est toutefois distinct du `main` GitHub. La consommation mensuelle Desktop Commander est à 82 %. `PARALLEL_ORCHESTRATION_RUNBOOK.md` reste absent du dépôt (404).
 - Aucun mouvement financier, paiement réel, retrait, payout, seller billing, migration distante 0015–0017, changement Production ou secret affiché.
 
 ## Prochaines phases
 
-1. Scanner privé fiable + B2 read-only + callback signé; traiter le mismatch 600 GiB/2 GiB.
+1. Scanner privé fiable : clamd EICAR/exit code, limites 2 GiB, service persistent, B2 read-only key, dispatcher et callback HMAC.
 2. E2E Google Sign-In, Turnstile, `/api/me` et matrice RBAC.
 3. E2E multipart B2, scan complet, modération et accès acheteur.
 4. Application Papi Sandbox dédiée, secrets saisis directement dans Cloudflare Preview, merge/sync PR #115 puis migrations 0015–0017 et E2E sandbox.
