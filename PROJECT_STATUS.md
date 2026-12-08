@@ -850,3 +850,40 @@ No private media was transmitted to an external scanner. No database rows, objec
 - This `preview` branch is a snapshot of `main` at the commit above; after future application changes, fast-forward it from `main` and verify the Preview deployment before relying on the stable alias.
 - Main at checkpoint: `f9b0d0e504d839eb373e4204aa0830374e4111c3`; CI #506 SUCCESS, 157/157. Production remains disabled.
 - Remaining blockers are unchanged: no trusted private antivirus service, no dedicated OAuth Web client yet, no genuine paid Preview purchase, and unapproved seller storage billing. Keep payments, payouts and Production disabled.
+
+
+## 2026-12-08 — Preview infrastructure and Turnstile integration checkpoint (PR #42)
+
+### Verified Cloudflare Preview infrastructure
+- Pages project: `academie-numerique-preview`; Production deployments remain disabled.
+- Preview D1 binding `DB` still points to `digital-learning-marketplace-preview`; existing B2 environment-variable entries remain present. No D1 rows or B2 objects were modified.
+- Created managed Turnstile widget `academie-numerique-preview`, scoped to `academie-numerique-preview.pages.dev`.
+- Added Preview-only variables: `TURNSTILE_SITE_KEY` (public), `TURNSTILE_SECRET_KEY` (encrypted secret), and `TURNSTILE_ALLOWED_HOSTNAME`. Read-after-write verified their names/types and the public sitekey match. Secret value was never read or written to Git.
+- Created AI Gateway `academie-numerique-preview` with `collect_logs=false`, cache TTL 0 and authentication enabled. The gateway is not yet connected to the AI Router; no inference was sent through it.
+- Workers AI Pages binding `AI` remains absent. Agent Lee must configure the actual Workers AI binding in Pages Preview and verify the resulting deployment. Do not use the Pages API `ai_bindings` Constellation field as a substitute.
+- Current Preview metadata still lists a `COARENA_API_KEY` secret entry. Its value was not read; Coarena remains excluded from routing until retention/privacy is reviewed and the key is rotated through the provider's secure console.
+
+### Turnstile application implementation
+- Draft PR #42: `feat/turnstile-preview-integration-20261208`.
+- Added fail-closed Siteverify helper with token length bound, hostname allowlist, action validation and 403/503 behavior.
+- `GET /api/me` requires action `login`; `POST /api/products` requires action `seller_submission`. Other authenticated endpoints retain their existing behavior.
+- `GET /api/config` exposes only the public Turnstile sitekey; never exposes the secret.
+- Login and seller forms render separate Turnstile widgets. The challenge is not treated as authentication or RBAC.
+- CI run #830 (workflow run ID `47994602934`) SUCCESS on commit `9dd471f79f1a3f723a5454b37a694d42ce1d6adf`: 166/166 tests, SQLite migration/financial invariants, browser JavaScript syntax and build PASS.
+- Cloudflare Preview deployment `803e041f-d34a-45d2-9d1f-d02ed4bf9743` for the same commit completed queued, initialize, clone, build and deploy successfully: `https://803e041f.academie-numerique-preview.pages.dev`.
+- Runtime challenge interaction and real Google sign-in remain unverified because Opera Browser Connector timed out and the available Desktop Commander devices were offline. Do not declare Turnstile protection or authentication operational until browser verification succeeds.
+- PR #42 remains OPEN/Draft/unmerged. No Production deployment, payment, wallet movement, withdrawal, D1 data mutation, B2 object operation or paid service was performed.
+
+### Current PR coordination
+- PR #36 Google OAuth Preview: OPEN, not merged; current Pages Preview variable inventory does not show `GOOGLE_CLIENT_ID`, so live sign-in remains blocked pending verified configuration and runtime test.
+- PR #37 ClamAV/scanner work: OPEN/Draft; self-test is not a trusted scan of actual B2 media. Scanner service, read-only B2 key, dispatch binding, callback secret and remote migration remain prerequisites.
+- PR #39 free AI Router: OPEN/Draft; no Workers AI binding and no Groq/Gemini keys are configured in the Preview variable inventory. AI Gateway exists but is not wired into the router. Coarena remains disabled.
+- PR #40 API-only Pages routing: OPEN/Draft; runtime smoke remains separate from its CI/build evidence.
+- Main baseline at this checkpoint: `3dba2b9d137fa176200b96386d9702408f7da067`. No PR was merged.
+
+### Next actions
+1. Agent Lee: add the Preview Workers AI binding named `AI` using the Pages dashboard; do not modify Production. Verify binding metadata and redeploy Preview.
+2. GitHub: finish PR #42 runtime challenge verification; keep Draft until browser tests succeed.
+3. GitHub: complete trusted private media scanner dispatch and full-object digest/scan verification; keep all media private/pending.
+4. Verify OAuth, B2 lifecycle, seller moderation, buyer entitlements, affiliate attribution, double-entry ledger and sandbox payment in dependency order.
+5. Connect AI Gateway only after provider routing, privacy and quota controls are reviewed. Use Workers AI Free first; Groq/Gemini require provider-managed free-tier credentials; no paid fallback.
