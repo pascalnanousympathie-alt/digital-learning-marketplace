@@ -24,7 +24,7 @@ function token() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 
-function makeEnv({ role = "admin", groq = true, gemini = false, geminiApproved = false,
+function makeEnv({ role = "admin", groq = true, groqFreeOnly = false, gemini = false, geminiFreeOnly = false, geminiApproved = false,
   workersAI = false, workersAIFails = false, quotaExhausted = [] } = {}) {
   const state = { audit: [], providerCalls: [] };
   const DB = {
@@ -51,7 +51,9 @@ function makeEnv({ role = "admin", groq = true, gemini = false, geminiApproved =
   };
   const env = { DB, GOOGLE_CLIENT_ID: clientId, state };
   if (groq) env.GROQ_API_KEY = "test-groq-key";
+  if (groqFreeOnly) env.GROQ_FREE_ONLY_CONFIRMED = "true";
   if (gemini) env.GEMINI_API_KEY = "test-gemini-key";
+  if (geminiFreeOnly) env.GEMINI_FREE_ONLY_CONFIRMED = "true";
   if (geminiApproved) env.GEMINI_FREE_DATA_APPROVED = "true";
   if (workersAI) {
     env.AI = {
@@ -128,7 +130,7 @@ test("Groq coding route uses the allowlisted Qwen model and never audits prompt 
     usage: { total_tokens: 22 }
   }), { status: 200, headers: { "content-type": "application/json" } });
 }, async () => {
-  const env = makeEnv();
+  const env = makeEnv({ groqFreeOnly: true });
   const response = await onRequestPost({ request: makeRequest(validBody), env });
   const payload = await response.json();
   assert.equal(response.status, 200);
@@ -137,6 +139,26 @@ test("Groq coding route uses the allowlisted Qwen model and never audits prompt 
   assert.equal(payload.text, "Patch review result");
   assert.equal(env.state.audit.length, 1);
   assert.equal(JSON.stringify(env.state.audit).includes(validBody.messages[0].content), false);
+}));
+
+
+test("Groq is disabled unless the operator explicitly confirms a free-only account", async () => withFetch(async () => {
+  throw new Error("Groq must not be called without the free-only gate");
+}, async () => {
+  const env = makeEnv({ groq: true, groqFreeOnly: false, workersAI: false, gemini: false });
+  const response = await onRequestPost({ request: makeRequest(validBody), env });
+  assert.equal(response.status, 503);
+  assert.equal(env.state.providerCalls.length, 0);
+  assert.equal(env.state.audit.length, 0);
+}));
+
+test("Gemini is disabled unless both free-only and data-use gates are enabled", async () => withFetch(async () => {
+  throw new Error("Gemini must not be called without both gates");
+}, async () => {
+  const env = makeEnv({ groq: false, gemini: true, geminiFreeOnly: false, geminiApproved: true });
+  const response = await onRequestPost({ request: makeRequest(validBody), env });
+  assert.equal(response.status, 503);
+  assert.equal(env.state.audit.length, 0);
 }));
 
 test("router rejects recognizable API keys and private-key blocks before provider dispatch", async () => withFetch(async () => {
@@ -159,7 +181,7 @@ test("router rejects recognizable API keys and private-key blocks before provide
 test("Gemini is skipped unless its Free-tier data-use gate is explicitly enabled", async () => withFetch(async () => {
   throw new Error("no provider should be enabled");
 }, async () => {
-  const env = makeEnv({ groq: false, gemini: true, geminiApproved: false });
+  const env = makeEnv({ groq: false, gemini: true, geminiFreeOnly: true, geminiApproved: false });
   const response = await onRequestPost({ request: makeRequest(validBody), env });
   assert.equal(response.status, 503);
   assert.equal(env.state.audit.length, 0);
@@ -176,7 +198,7 @@ test("router fails over from unavailable Groq to approved Gemini Flash-Lite", as
     usageMetadata: { totalTokenCount: 18 }
   }), { status: 200, headers: { "content-type": "application/json" } });
 }, async () => {
-  const env = makeEnv({ groq: true, gemini: true, geminiApproved: true });
+  const env = makeEnv({ groq: true, groqFreeOnly: true, gemini: true, geminiFreeOnly: true, geminiApproved: true });
   const response = await onRequestPost({ request: makeRequest(validBody), env });
   const payload = await response.json();
   assert.equal(response.status, 200);
@@ -208,7 +230,7 @@ test("router falls back from unavailable Workers AI to Groq without any paid pro
     usage: { total_tokens: 20 }
   }), { status: 200, headers: { "content-type": "application/json" } });
 }, async () => {
-  const env = makeEnv({ groq: true, workersAI: true, workersAIFails: true });
+  const env = makeEnv({ groq: true, groqFreeOnly: true, workersAI: true, workersAIFails: true });
   const response = await onRequestPost({ request: makeRequest(validBody), env });
   const payload = await response.json();
   assert.equal(response.status, 200);
