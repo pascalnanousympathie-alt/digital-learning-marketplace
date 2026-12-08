@@ -45,7 +45,22 @@ async function contextFor({ request, env, productId }) {
   return { user, product, mediaBucket };
 }
 async function uploadRecord(env, uploadId, userId, productId) {
-  return env.DB.prepare(`SELECT id, product_id, owner_user_id, media_id, object_key, upload_id, original_filename, mime_type, total_size, part_size, uploaded_parts_json, status, last_activity_at, cleanup_state FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1`).bind(uploadId, userId, productId).first();
+  return env.DB.prepare(`SELECT id, product_id, owner_user_id, media_id, object_key, upload_id, original_filename, mime_type, total_size, part_size, uploaded_parts_json, status, last_activity_at, cleanup_state, completion_state, completion_token, completion_lease_until FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1`).bind(uploadId, userId, productId).first();
+}
+
+async function markCompletionRetry(env, record, completionToken, errorCode) {
+  try {
+    await env.DB.prepare(`
+      UPDATE media_multipart_uploads
+      SET completion_state = 'failed', completion_token = NULL,
+          completion_lease_until = NULL, cleanup_state = 'retry',
+          cleanup_lease_token = NULL, cleanup_lease_until = NULL,
+          cleanup_last_error = ?, last_activity_at = ?
+      WHERE id = ? AND completion_token = ? AND completion_state = 'claimed'
+    `).bind(errorCode, new Date().toISOString(), record.id, completionToken).run();
+  } catch {
+    // The completion lease expires if a D1 update cannot be recorded.
+  }
 }
 
 export async function onRequestPost({ request, env, params }) {
@@ -92,47 +107,132 @@ export async function onRequestPost({ request, env, params }) {
     return json({ uploadId: multipart.uploadId, mediaId, partSize, partCount });
   }
 
+
   if (body.action === "complete") {
     const uploadId = typeof body.uploadId === "string" ? body.uploadId : "";
     const record = await uploadRecord(env, uploadId, ctx.user.id, productId);
     if (!record || record.status !== "uploading") return json({ error: "Transfert introuvable ou expiré." }, 404);
     if (record.cleanup_state && record.cleanup_state !== "active") return json({ error: "Transfert en cours de réconciliation." }, 409);
+    if (record.completion_state !== "open") return json({ error: "Finalisation ou annulation déjà en cours." }, 409);
+
     let parts;
     try { parts = JSON.parse(record.uploaded_parts_json || "[]"); }
     catch { return json({ error: "État du transfert invalide." }, 409); }
     const expectedCount = Math.ceil(Number(record.total_size) / Number(record.part_size));
-    if (!Array.isArray(parts) || parts.length !== expectedCount || parts.some((part, index) => part.partNumber !== index + 1 || typeof part.etag !== "string")) {
+    if (!Array.isArray(parts) || parts.length !== expectedCount || parts.some((part, index) => part.partNumber !== index + 1 || typeof part.etag !== "string" || !part.etag)) {
       return json({ error: "Tous les blocs du fichier ne sont pas encore transférés." }, 409);
     }
+
+    const completionToken = crypto.randomUUID();
+    const claimedAt = new Date();
+    const claimedAtIso = claimedAt.toISOString();
+    const completionLeaseUntil = new Date(claimedAt.getTime() + 30 * 60 * 1000).toISOString();
+    let claim;
+    try {
+      claim = await env.DB.prepare(`
+        UPDATE media_multipart_uploads
+        SET completion_state = 'claimed', completion_token = ?,
+            completion_lease_until = ?, last_activity_at = ?
+        WHERE id = ? AND upload_id = ? AND owner_user_id = ? AND product_id = ?
+          AND status = 'uploading' AND cleanup_state = 'active'
+          AND completion_state = 'open'
+      `).bind(completionToken, completionLeaseUntil, claimedAtIso,
+        record.id, uploadId, ctx.user.id, productId).run();
+    } catch {
+      return json({ error: "Impossible de réserver la finalisation du transfert." }, 503);
+    }
+    if (Number(claim?.meta?.changes || 0) !== 1) {
+      return json({ error: "Une autre action traite déjà ce transfert." }, 409);
+    }
+
+    const type = supportedTypes[record.mime_type];
     try {
       const multipart = ctx.mediaBucket.resumeMultipartUpload(record.object_key, uploadId);
       await multipart.complete(parts);
-      const type = supportedTypes[record.mime_type];
-      await env.DB.batch([
+      const writes = await env.DB.batch([
         env.DB.prepare(`INSERT INTO media_assets (id, product_id, media_type, private_object_key, original_filename, mime_type, byte_size, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`).bind(record.media_id, productId, type.mediaType, record.object_key, record.original_filename, record.mime_type, record.total_size),
         env.DB.prepare(`INSERT INTO media_inspections (id, media_id, status) VALUES (?, ?, 'pending')`).bind(crypto.randomUUID(), record.media_id),
         env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_media_uploaded', 'media_asset', ?, ?)`).bind(crypto.randomUUID(), ctx.user.id, record.media_id, JSON.stringify({ productId, mimeType: record.mime_type, byteSize: record.total_size, multipart: true, inspection: 'pending' })),
-        env.DB.prepare("DELETE FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ?").bind(uploadId, ctx.user.id)
+        env.DB.prepare("DELETE FROM media_multipart_uploads WHERE id = ? AND upload_id = ? AND owner_user_id = ? AND completion_token = ? AND completion_state = 'claimed'").bind(record.id, uploadId, ctx.user.id, completionToken)
       ]);
+      if (Number(writes?.[0]?.meta?.changes || 0) !== 1 ||
+          Number(writes?.[1]?.meta?.changes || 0) !== 1 ||
+          Number(writes?.[3]?.meta?.changes || 0) !== 1) {
+        throw new Error("Multipart finalization did not commit all expected rows.");
+      }
     } catch {
+      // A lost D1 response must never make a completed object disappear if it
+      // already has a media row. Check the reference before aborting/deleting.
+      let referenced;
+      try {
+        referenced = await env.DB.prepare(`
+          SELECT id, product_id, media_type, original_filename, mime_type,
+                 byte_size, review_status
+          FROM media_assets WHERE private_object_key = ? LIMIT 1
+        `).bind(record.object_key).first();
+      } catch {
+        await markCompletionRetry(env, record, completionToken, "completion_reference_check_failed");
+        return json({ error: "Finalisation incertaine; la référence privée est conservée pour réconciliation." }, 503);
+      }
+
+      if (referenced) {
+        let inspection;
+        let object;
+        try {
+          inspection = await env.DB.prepare("SELECT id FROM media_inspections WHERE media_id = ? LIMIT 1").bind(referenced.id).first();
+          object = await ctx.mediaBucket.get(record.object_key);
+        } catch {
+          await markCompletionRetry(env, record, completionToken, "completion_reference_unverified");
+          return json({ error: "Média enregistré mais vérification finale indisponible; objet conservé." }, 503);
+        }
+        if (inspection && object) {
+          try {
+            await env.DB.prepare("DELETE FROM media_multipart_uploads WHERE id = ? AND completion_token = ? AND completion_state = 'claimed'").bind(record.id, completionToken).run();
+          } catch {
+            // The cleanup worker can remove the now-referenced multipart row safely.
+          }
+          return json({ media: {
+            id: referenced.id, productId: referenced.product_id,
+            mediaType: referenced.media_type, filename: referenced.original_filename,
+            byteSize: Number(referenced.byte_size), reviewStatus: referenced.review_status
+          } }, 201);
+        }
+        await markCompletionRetry(env, record, completionToken, "completion_reference_incomplete");
+        return json({ error: "La référence média existe mais son état reste à réconcilier; aucun objet n'a été supprimé." }, 503);
+      }
+
       let cleanupComplete = false;
       try {
         await ctx.mediaBucket.resumeMultipartUpload(record.object_key, uploadId).abort();
-        await ctx.mediaBucket.delete(record.object_key);
+        const object = await ctx.mediaBucket.get(record.object_key);
+        if (object) {
+          // Re-check ownership in D1 immediately before deleting an unreferenced object.
+          const latestReference = await env.DB.prepare(
+            "SELECT id FROM media_assets WHERE private_object_key = ? LIMIT 1"
+          ).bind(record.object_key).first();
+          if (latestReference) {
+            await markCompletionRetry(env, record, completionToken, "completed_object_became_referenced");
+            return json({ error: "Un objet final est référencé; il est conservé pour réconciliation." }, 503);
+          }
+          await ctx.mediaBucket.delete(record.object_key);
+        }
         cleanupComplete = true;
       } catch {
-        // Preserve the D1 reference when remote cleanup is incomplete so it can be reconciled.
+        cleanupComplete = false;
       }
+
       if (cleanupComplete) {
         try {
-          await env.DB.prepare("DELETE FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ?").bind(uploadId, ctx.user.id).run();
+          await env.DB.prepare("DELETE FROM media_multipart_uploads WHERE id = ? AND completion_token = ? AND completion_state = 'claimed'").bind(record.id, completionToken).run();
         } catch {
-          // Keep the row for a later reconciliation attempt if D1 cleanup fails.
+          await markCompletionRetry(env, record, completionToken, "completion_cleanup_row_failed");
         }
+      } else {
+        await markCompletionRetry(env, record, completionToken, "completion_cleanup_failed");
       }
       return json({ error: "Finalisation du média indisponible; le fichier n'a pas été publié." }, 503);
     }
-    return json({ media: { id: record.media_id, productId, mediaType: supportedTypes[record.mime_type].mediaType, filename: record.original_filename, byteSize: Number(record.total_size), reviewStatus: "pending" } }, 201);
+    return json({ media: { id: record.media_id, productId, mediaType: type.mediaType, filename: record.original_filename, byteSize: Number(record.total_size), reviewStatus: "pending" } }, 201);
   }
   return json({ error: "Action multipart inconnue." }, 400);
 }
@@ -149,6 +249,7 @@ export async function onRequestPut({ request, env, params }) {
   const record = await uploadRecord(env, uploadId, ctx.user.id, productId);
   if (!record || record.status !== "uploading") return json({ error: "Transfert introuvable ou expiré." }, 404);
   if (record.cleanup_state && record.cleanup_state !== "active") return json({ error: "Transfert en cours de réconciliation." }, 409);
+  if (record.completion_state !== "open") return json({ error: "Finalisation ou annulation déjà en cours." }, 409);
   const partCount = Math.ceil(Number(record.total_size) / Number(record.part_size));
   if (partNumber > partCount) return json({ error: "Numéro de bloc hors limites." }, 400);
   const expectedSize = Math.min(Number(record.part_size), Number(record.total_size) - (partNumber - 1) * Number(record.part_size));
@@ -166,7 +267,7 @@ export async function onRequestPut({ request, env, params }) {
     uploadedParts = uploadedParts.filter(item => item.partNumber !== partNumber);
     uploadedParts.push({ partNumber: part.partNumber, etag: part.etag });
     uploadedParts.sort((a, b) => a.partNumber - b.partNumber);
-    const updated = await env.DB.prepare("UPDATE media_multipart_uploads SET uploaded_parts_json = ?, last_activity_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE upload_id = ? AND owner_user_id = ? AND status = 'uploading' AND cleanup_state = 'active'").bind(JSON.stringify(uploadedParts), uploadId, ctx.user.id).run();
+    const updated = await env.DB.prepare("UPDATE media_multipart_uploads SET uploaded_parts_json = ?, last_activity_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE upload_id = ? AND owner_user_id = ? AND status = 'uploading' AND cleanup_state = 'active' AND completion_state = 'open'").bind(JSON.stringify(uploadedParts), uploadId, ctx.user.id).run();
     if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: "Transfert en cours de réconciliation; le bloc doit être renvoyé sur un nouveau transfert." }, 409);
     return json({ partNumber: part.partNumber, etag: part.etag });
   } catch { return json({ error: "Échec du transfert du bloc; vous pouvez le renvoyer." }, 503); }
@@ -186,6 +287,7 @@ export async function onRequestGet({ request, env, params }) {
   return json({ uploadId, mediaId: record.media_id, totalSize: Number(record.total_size), partSize: Number(record.part_size), partCount: Math.ceil(Number(record.total_size) / Number(record.part_size)), uploadedParts: parts.map(part => part.partNumber) });
 }
 
+
 export async function onRequestDelete({ request, env, params }) {
   const productId = params?.id || "";
   const ctx = await contextFor({ request, env, productId });
@@ -194,21 +296,54 @@ export async function onRequestDelete({ request, env, params }) {
   const record = await uploadRecord(env, uploadId, ctx.user.id, productId);
   if (!record) return json({ error: "Transfert introuvable." }, 404);
   if (record.cleanup_state && record.cleanup_state !== "active") return json({ error: "Transfert en cours de réconciliation." }, 409);
+  if (record.completion_state !== "open") return json({ error: "Finalisation ou annulation déjà en cours." }, 409);
+
+  const completionToken = crypto.randomUUID();
+  const now = new Date();
+  const leaseUntil = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
+  let claim;
+  try {
+    claim = await env.DB.prepare(`
+      UPDATE media_multipart_uploads
+      SET completion_state = 'claimed', completion_token = ?,
+          completion_lease_until = ?, last_activity_at = ?
+      WHERE id = ? AND upload_id = ? AND owner_user_id = ? AND product_id = ?
+        AND status = 'uploading' AND cleanup_state = 'active'
+        AND completion_state = 'open'
+    `).bind(completionToken, leaseUntil, now.toISOString(),
+      record.id, uploadId, ctx.user.id, productId).run();
+  } catch {
+    return json({ error: "Impossible de réserver l'annulation du transfert." }, 503);
+  }
+  if (Number(claim?.meta?.changes || 0) !== 1) return json({ error: "Une autre action traite déjà ce transfert." }, 409);
+
   try {
     await ctx.mediaBucket.resumeMultipartUpload(record.object_key, uploadId).abort();
     const object = await ctx.mediaBucket.get(record.object_key);
     if (object) {
-      const referenced = await env.DB.prepare("SELECT id FROM media_assets WHERE private_object_key = ? LIMIT 1").bind(record.object_key).first();
-      if (!referenced) {
-        await env.DB.prepare(`
-          UPDATE media_multipart_uploads
-          SET cleanup_state = 'orphan_review', cleanup_last_error = 'completed_object_unreferenced'
-          WHERE upload_id = ? AND owner_user_id = ? AND cleanup_state = 'active'
-        `).bind(uploadId, ctx.user.id).run();
-        return json({ error: "Un objet final existe sans référence média; il est conservé pour réconciliation admin." }, 409);
+      const referenced = await env.DB.prepare(
+        "SELECT id FROM media_assets WHERE private_object_key = ? LIMIT 1"
+      ).bind(record.object_key).first();
+      if (referenced) {
+        await env.DB.prepare(
+          "DELETE FROM media_multipart_uploads WHERE id = ? AND completion_token = ? AND completion_state = 'claimed'"
+        ).bind(record.id, completionToken).run();
+        return json({ aborted: false, retainedReferenced: true }, 409);
       }
+      await env.DB.prepare(`
+        UPDATE media_multipart_uploads
+        SET cleanup_state = 'orphan_review', cleanup_last_error = 'completed_object_unreferenced',
+            completion_state = 'failed', completion_token = NULL, completion_lease_until = NULL
+        WHERE id = ? AND completion_token = ? AND completion_state = 'claimed'
+      `).bind(record.id, completionToken).run();
+      return json({ error: "Un objet final existe sans référence média; il est conservé pour réconciliation admin." }, 409);
     }
-    await env.DB.prepare("DELETE FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ?").bind(uploadId, ctx.user.id).run();
-  } catch { return json({ error: "Impossible de confirmer l'annulation; la référence de transfert est conservée." }, 503); }
+    await env.DB.prepare(
+      "DELETE FROM media_multipart_uploads WHERE id = ? AND completion_token = ? AND completion_state = 'claimed'"
+    ).bind(record.id, completionToken).run();
+  } catch {
+    await markCompletionRetry(env, record, completionToken, "manual_abort_failed");
+    return json({ error: "Impossible de confirmer l'annulation; la référence de transfert est conservée." }, 503);
+  }
   return json({ aborted: true });
 }
