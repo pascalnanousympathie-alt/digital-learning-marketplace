@@ -25,7 +25,7 @@ function token() {
 }
 
 function makeEnv({ role = "admin", groq = true, gemini = false, geminiApproved = false,
-  workersAI = false, quotaExhausted = [] } = {}) {
+  workersAI = false, coarena = false, coarenaDataApproved = false, coarenaFreeOnly = false, quotaExhausted = [] } = {}) {
   const state = { audit: [], providerCalls: [] };
   const DB = {
     prepare(sql) {
@@ -53,6 +53,9 @@ function makeEnv({ role = "admin", groq = true, gemini = false, geminiApproved =
   if (groq) env.GROQ_API_KEY = "test-groq-key";
   if (gemini) env.GEMINI_API_KEY = "test-gemini-key";
   if (geminiApproved) env.GEMINI_FREE_DATA_APPROVED = "true";
+  if (coarena) env.COARENA_API_KEY = "test-coarena-key";
+  if (coarenaDataApproved) env.COARENA_DATA_STORAGE_APPROVED = "true";
+  if (coarenaFreeOnly) env.COARENA_FREE_ONLY_CONFIRMED = "true";
   if (workersAI) {
     env.AI = {
       async run(model, payload) {
@@ -213,4 +216,57 @@ test("router fails closed if persistent quota reservation cannot be recorded", a
   });
   const response = await onRequestPost({ request: makeRequest(validBody), env });
   assert.equal(response.status, 503);
+}));
+
+test("Coarena Claude provider stays disabled without storage and free-only opt-ins", async () => withFetch(async () => {
+  throw new Error("Coarena must not be called");
+}, async () => {
+  const env = makeEnv({ groq: false, workersAI: false, coarena: true,
+    coarenaDataApproved: false, coarenaFreeOnly: true });
+  const response = await onRequestPost({ request: makeRequest(validBody), env });
+  assert.equal(response.status, 503);
+  assert.equal(env.state.audit.length, 0);
+}));
+
+test("Coarena Claude fallback uses the live model catalogue and bounded OpenAI-compatible request", async () => withFetch(async (url, init = {}) => {
+  if (url === "https://coarena.ai/api/v1/models") {
+    assert.equal(init.headers?.Authorization, undefined);
+    return new Response(JSON.stringify({ data: [{ id: "claude-fable-5-2" }] }), {
+      status: 200, headers: { "content-type": "application/json" }
+    });
+  }
+  assert.equal(url, "https://coarena.ai/api/v1/chat/completions");
+  assert.equal(init.headers.Authorization, "Bearer test-coarena-key");
+  const payload = JSON.parse(init.body);
+  assert.equal(payload.model, "claude-fable-5-2");
+  assert.equal(payload.max_tokens, 1024);
+  assert.equal(payload.store, false);
+  return new Response(JSON.stringify({
+    choices: [{ message: { content: "Coarena Claude response" } }],
+    usage: { total_tokens: 25 }
+  }), { status: 200, headers: { "content-type": "application/json" } });
+}, async () => {
+  const env = makeEnv({ groq: false, gemini: false, workersAI: false,
+    coarena: true, coarenaDataApproved: true, coarenaFreeOnly: true });
+  const response = await onRequestPost({ request: makeRequest(validBody), env });
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.provider, "coarena");
+  assert.equal(payload.model, "claude-fable-5-2");
+  assert.equal(payload.text, "Coarena Claude response");
+  assert.equal(env.state.audit.length, 1);
+  assert.equal(JSON.stringify(env.state.audit).includes(validBody.messages[0].content), false);
+}));
+
+test("Coarena is skipped when Claude model is absent from its live model catalogue", async () => withFetch(async (url) => {
+  assert.equal(url, "https://coarena.ai/api/v1/models");
+  return new Response(JSON.stringify({ data: [{ id: "deepseek-v4-1-flash-1017" }] }), {
+    status: 200, headers: { "content-type": "application/json" }
+  });
+}, async () => {
+  const env = makeEnv({ groq: false, workersAI: false, coarena: true,
+    coarenaDataApproved: true, coarenaFreeOnly: true });
+  const response = await onRequestPost({ request: makeRequest(validBody), env });
+  assert.equal(response.status, 503);
+  assert.equal(env.state.audit.length, 1);
 }));
