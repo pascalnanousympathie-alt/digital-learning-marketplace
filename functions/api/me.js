@@ -17,12 +17,24 @@ export async function onRequestGet({ request, env }) {
   try {
     const user = await authenticateRequest(request, env, { requireTurnstile: true, turnstileAction: "login" });
     const referralCode = await referralCodeFor(env.DB, user.id);
-    const purchaseResult = await env.DB.prepare(
-      "SELECT COUNT(*) AS paid_count FROM purchases WHERE buyer_user_id = ? AND status = 'paid'"
-    ).bind(user.id).first();
-    const paidPurchaseCount = Math.max(0, Math.trunc(Number(purchaseResult?.paid_count) || 0));
-    const canSubmitFormation = user.role === "admin" || paidPurchaseCount >= 1;
-    return Response.json({ user: { ...user, referralCode, paidPurchaseCount, canSubmitFormation } }, {
+    const purchaseResult = await env.DB.prepare(`
+      SELECT
+        COUNT(DISTINCT p.id) AS paid_purchase_count,
+        COUNT(DISTINCT CASE
+          WHEN pr.status = 'approved'
+            AND m.review_status = 'approved'
+            AND m.media_type = 'video'
+          THEN p.id
+        END) AS paid_course_count
+      FROM purchases p
+      LEFT JOIN products pr ON pr.id = p.product_id
+      LEFT JOIN media_assets m ON m.product_id = pr.id
+      WHERE p.buyer_user_id = ? AND p.status = 'paid'
+    `).bind(user.id).first();
+    const paidPurchaseCount = Math.max(0, Math.trunc(Number(purchaseResult?.paid_purchase_count) || 0));
+    const paidCourseCount = Math.max(0, Math.trunc(Number(purchaseResult?.paid_course_count) || 0));
+    const canSubmitFormation = user.role === "admin" || paidCourseCount >= 1;
+    return Response.json({ user: { ...user, referralCode, paidPurchaseCount, paidCourseCount, canSubmitFormation } }, {
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
     });
   } catch (error) {

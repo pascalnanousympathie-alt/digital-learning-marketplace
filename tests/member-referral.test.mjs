@@ -17,7 +17,7 @@ function token() {
   });
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
-function makeDb(existingCode = null, role = "member", paidPurchaseCount = 0) {
+function makeDb(existingCode = null, role = "member", paidPurchaseCount = 0, paidCourseCount = paidPurchaseCount) {
   let savedCode = existingCode;
   const writes = [];
   return {
@@ -37,7 +37,7 @@ function makeDb(existingCode = null, role = "member", paidPurchaseCount = 0) {
         },
         async first() {
           if (sql.includes("FROM users")) return { id: "member-1", displayName: "Member", role, kycStatus: "not_started" };
-          if (sql.includes("paid_count")) return { paid_count: paidPurchaseCount };
+          if (sql.includes("paid_purchase_count")) return { paid_purchase_count: paidPurchaseCount, paid_course_count: paidCourseCount };
           if (sql.includes("FROM referral_codes")) return savedCode ? { code: savedCode } : null;
           return null;
         }
@@ -70,6 +70,7 @@ test("member endpoint provisions and returns a unique referral code", async () =
   const body = await response.json();
   assert.match(body.user.referralCode, /^[A-F0-9]{12}$/);
   assert.equal(body.user.paidPurchaseCount, 0);
+  assert.equal(body.user.paidCourseCount, 0);
   assert.equal(body.user.canSubmitFormation, false);
   assert.equal(DB.writes.length, 1);
 });
@@ -88,7 +89,17 @@ test("member becomes eligible to submit after one paid purchase recorded in D1",
   assert.equal(response.status, 200);
   const { user } = await response.json();
   assert.equal(user.paidPurchaseCount, 1);
+  assert.equal(user.paidCourseCount, 1);
   assert.equal(user.canSubmitFormation, true);
+});
+
+test("a paid ebook-only purchase does not unlock seller submission", async () => {
+  const response = await call(makeDb(null, "member", 1, 0));
+  assert.equal(response.status, 200);
+  const { user } = await response.json();
+  assert.equal(user.paidPurchaseCount, 1);
+  assert.equal(user.paidCourseCount, 0);
+  assert.equal(user.canSubmitFormation, false);
 });
 
 test("D1 admin may submit the first formation without a paid purchase", async () => {
