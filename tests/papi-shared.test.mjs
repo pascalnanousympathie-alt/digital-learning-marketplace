@@ -63,7 +63,6 @@ test("Papi payment-link creation uses fixed HTTPS API, exact Token header and no
       data: {
         amount: 12000,
         currency: "MGA",
-        isTestMode: true,
         paymentReference: reference,
         paymentLink,
         notificationToken: "notification-token-123456"
@@ -78,23 +77,25 @@ test("Papi payment-link creation uses fixed HTTPS API, exact Token header and no
   assert.equal(body.amount, 12000);
   assert.equal(body.currency, "MGA");
   assert.equal(body.provider, "MVOLA");
-  assert.equal(body.validDuration, 15);
-  assert.equal(response.isTestMode, true);
+  assert.equal(body.validDuration, 1);
+  assert.equal("isTestMode" in response, false);
   assert.equal(body.reference, reference);
   assert.equal(body.notificationUrl, "https://preview.academie-numerique-preview.pages.dev/api/webhooks/papi");
   assert.equal(Object.hasOwn(body, "isTestMode"), false);
   assert.equal(response.paymentLink, paymentLink);
 });
 
-test("Papi payment-link creation rejects a production application before exposing its link", async () => {
-  await assert.rejects(createPapiPaymentLink(env, {
+test("Papi create response does not claim environment mode; the GET read-back provides that proof", async () => {
+  const response = await createPapiPaymentLink(env, {
     amount: 12000, reference, clientName: "Client", description: "Order", provider: "MVOLA"
   }, async () => new Response(JSON.stringify({
     data: {
-      amount: 12000, currency: "MGA", isTestMode: false,
+      amount: 12000, currency: "MGA",
       paymentReference: reference, paymentLink, notificationToken: "notification-token-123456"
     }
-  }), { status: 200 })), /papi_live_shop_rejected/);
+  }), { status: 200 }));
+  assert.equal(response.paymentLink, paymentLink);
+  assert.equal("isTestMode" in response, false);
 });
 
 test("Papi payment link creation rejects invalid amounts, providers and untrusted URL hosts", async () => {
