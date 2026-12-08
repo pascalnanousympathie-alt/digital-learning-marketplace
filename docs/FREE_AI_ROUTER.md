@@ -36,7 +36,7 @@ No provider secret or AI binding is configured by this code change. After review
 1. Add `GROQ_API_KEY` as an encrypted secret if using Groq.
 2. Add `GEMINI_API_KEY` as an encrypted secret only if you accept Google's Gemini Free-tier data-use terms.
 3. Only after that privacy decision, set the non-secret Preview variable `GEMINI_FREE_DATA_APPROVED=true`. Without this exact value, Gemini is disabled even if its key exists.
-4. Add the Workers AI binding named `AI` in the Pages project's Preview Functions settings. Pages Functions AI bindings are configured in the dashboard. The route uses `@cf/zai-org/glm-4.7-flash`, a model documented as available on Workers Free. No inference occurs until the binding exists.
+4. The Preview-only Workers AI binding named `AI` is declared in `[env.preview.ai]` in `wrangler.toml`. Cloudflare Pages supports configuring Workers AI bindings through the Wrangler configuration or the Pages dashboard. The route uses `@cf/zai-org/glm-4.7-flash`. No Production binding is declared; inference remains unavailable until the Preview deployment applies this configuration.
 5. Do not set any of these on Production. Do not add keys to `wrangler.toml`, source files, GitHub, browser code or chat messages.
 
 Google states that content submitted through its unpaid Gemini API tier may be used to improve its products. Do not send confidential source code, private user data, customer uploads, secrets, or unreleased business information to Gemini Free. Keep the opt-in flag unset if this data handling is not acceptable. Groq and Cloudflare provider terms and current account-specific quotas must also be reviewed by the account owner before enabling them.
