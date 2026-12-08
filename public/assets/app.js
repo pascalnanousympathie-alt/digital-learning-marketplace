@@ -24,6 +24,10 @@ let pendingUploadFiles = [];
 let uploadedPendingFiles = new Set();
 let pendingMultipartIds = new Map();
 let sellerSubmissionBusy = false;
+let loginTurnstileWidgetId = null;
+let sellerTurnstileWidgetId = null;
+let loginTurnstileToken = "";
+let sellerTurnstileToken = "";
 let connectedWalletAddress = null;
 let activeProduct = null;
 let checkoutState = null;
@@ -51,16 +55,42 @@ function updateAuthUI() {
   profile.title = currentUser ? currentUser.displayName : "Profil non connecté";
   if (googleSignIn) googleSignIn.hidden = Boolean(currentUser);
 }
+function initializeTurnstile(siteKey) {
+  if (!siteKey) return;
+  const waitForTurnstile = () => {
+    if (!window.turnstile) return setTimeout(waitForTurnstile, 150);
+    if (loginTurnstileWidgetId === null) {
+      loginTurnstileWidgetId = window.turnstile.render("#turnstile-login", {
+        sitekey:siteKey, action:"login",
+        callback:token => { loginTurnstileToken = token; },
+        "expired-callback":() => { loginTurnstileToken = ""; },
+        "error-callback":() => { loginTurnstileToken = ""; }
+      });
+    }
+    if (sellerTurnstileWidgetId === null) {
+      sellerTurnstileWidgetId = window.turnstile.render("#turnstile-seller", {
+        sitekey:siteKey, action:"seller_submission",
+        callback:token => { sellerTurnstileToken = token; },
+        "expired-callback":() => { sellerTurnstileToken = ""; },
+        "error-callback":() => { sellerTurnstileToken = ""; }
+      });
+    }
+  };
+  waitForTurnstile();
+}
 async function initializeGoogleSignIn() {
   const target = document.querySelector("#google-signin");
   let clientId = "";
+  let turnstileSiteKey = "";
   try {
     const response = await fetch("/api/config", { headers: { Accept:"application/json" } });
     const config = await response.json().catch(() => ({}));
     if (response.ok && typeof config.googleClientId === "string") clientId = config.googleClientId;
+    if (response.ok && typeof config.turnstileSiteKey === "string") turnstileSiteKey = config.turnstileSiteKey;
   } catch {
     // Keep authentication unavailable rather than guessing or using a stale client ID.
   }
+  if (turnstileSiteKey) initializeTurnstile(turnstileSiteKey);
   if (!clientId) {
     target.textContent = "OAuth à configurer";
     return;
@@ -68,9 +98,13 @@ async function initializeGoogleSignIn() {
   const waitForGoogle = () => {
     if (!window.google?.accounts?.id) return setTimeout(waitForGoogle, 150);
     google.accounts.id.initialize({ client_id: clientId, callback: async ({ credential }) => {
+      if (!loginTurnstileToken) { notify("Validez la vérification anti-robot avant de vous connecter."); return; }
+      const turnstileToken = loginTurnstileToken;
+      loginTurnstileToken = "";
+      if (loginTurnstileWidgetId !== null) window.turnstile?.reset(loginTurnstileWidgetId);
       idToken = credential;
       try {
-        const result = await api("/api/me");
+        const result = await api("/api/me", { headers: { "X-Turnstile-Token":turnstileToken } });
         currentUser = result.user;
         member.name = currentUser.displayName || "Membre";
         member.referralCode = currentUser.referralCode || "";
@@ -800,7 +834,11 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
   submitButton.textContent = "Enregistrement et transfert…";
   try {
     if (!pendingUploadProductId) {
-      const created = await api("/api/products", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(product) });
+      if (!sellerTurnstileToken) throw new Error("Validez la vérification anti-robot avant la soumission.");
+      const turnstileToken = sellerTurnstileToken;
+      sellerTurnstileToken = "";
+      if (sellerTurnstileWidgetId !== null) window.turnstile?.reset(sellerTurnstileWidgetId);
+      const created = await api("/api/products", { method:"POST", headers:{ "Content-Type":"application/json", "X-Turnstile-Token":turnstileToken }, body:JSON.stringify(product) });
       if (!created.product?.id) throw new Error("Le serveur n'a pas retourné l'identifiant du dépôt.");
       pendingUploadProductId = created.product.id;
       pendingUploadFiles = selectedFiles;
