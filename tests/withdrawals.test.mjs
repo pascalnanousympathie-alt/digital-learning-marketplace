@@ -118,6 +118,22 @@ test("withdrawal intake is disabled until operator limits are configured", async
   assert.equal(env.state.batchCalls, 0);
 }));
 
+test("withdrawal history reports a boolean request gate without exposing configured limits", async () => withKeys(async () => {
+  const env = makeEnv({ limits: false });
+  const response = await getWithdrawals({
+    request: new Request("https://marketplace.test/api/me/withdrawals", {
+      headers: { authorization: "Bearer " + token() }
+    }),
+    env
+  });
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.requestEnabled, false);
+  assert.equal(typeof payload.disabledReason, "string");
+  assert.equal("dailyLimit" in payload, false);
+  assert.equal("maxRequests" in payload, false);
+}));
+
 test("withdrawal request is always held and never pays out", async () => withKeys(async () => {
   const env = makeEnv({ kycStatus: "not_started" });
   const response = await onRequestPost({ request: request(), env });

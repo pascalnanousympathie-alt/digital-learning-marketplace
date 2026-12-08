@@ -44,3 +44,10 @@
 .withdrawal-review-form label{display:flex;flex-direction:column;gap:7px;color:var(--muted);font-size:12px;font-weight:700}
 .withdrawal-review-form input{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--ink);background:#fff}
 @media(max-width:760px){.withdrawal-review-card{grid-template-columns:1fr}}
+
+.withdrawal-request-form{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.withdrawal-request-form label{display:flex;flex:1 1 220px;flex-direction:column;gap:7px;color:var(--muted);font-size:12px;font-weight:700}
+.withdrawal-request-form input{width:100%;border:1px solid var(--line);border-radius:9px;padding:11px 12px;color:var(--ink);background:#fff}
+.withdrawal-request-form button:disabled{opacity:.55;cursor:not-allowed}
+.withdrawal-history-item{align-items:flex-start}
+.withdrawal-history-item strong{max-width:70%;overflow-wrap:anywhere}
