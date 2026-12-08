@@ -80,7 +80,7 @@ test("accepts an exact late transfer and marks it for audit instead of losing th
 
 
 test("BSC confirmation requires a second explicit live-payment approval gate",async()=>{
-  const {response,DB}=await call({checkoutEnabled:"true",livePaymentsApproved:undefined});
+  const {response,DB}=await call({checkoutEnabled:"true",livePaymentsApproved:null});
   assert.equal(response.status,503);
   assert.equal(DB.statements.length,0);
   assert.equal(DB.updates.length,0);
