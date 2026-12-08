@@ -20,9 +20,12 @@ function token() {
 function makeDb(existingCode = null, role = "member", paidPurchaseCount = 0, eligibleCoursePurchaseCount = paidPurchaseCount) {
   let savedCode = existingCode;
   const writes = [];
+  const queries = [];
   return {
     writes,
+    queries,
     prepare(sql) {
+      queries.push(sql);
       return {
         args: [],
         bind(...args) { this.args = args; return this; },
@@ -85,21 +88,33 @@ test("member endpoint reuses an existing referral code without creating another"
 
 
 test("member becomes eligible after buying an approved course with an approved video", async () => {
-  const response = await call(makeDb(null, "member", 2, 1));
+  const DB = makeDb(null, "member", 2, 1);
+  const response = await call(DB);
   assert.equal(response.status, 200);
   const { user } = await response.json();
   assert.equal(user.paidPurchaseCount, 2);
   assert.equal(user.eligibleCoursePurchaseCount, 1);
   assert.equal(user.canSubmitFormation, true);
+  const eligibilitySql = DB.queries.find(sql => sql.includes("eligible_course_purchase_count"));
+  assert.match(eligibilitySql, /FROM purchases p/);
+  assert.match(eligibilitySql, /JOIN products pr/);
+  assert.match(eligibilitySql, /pr.status = 'approved'/);
+  assert.match(eligibilitySql, /JOIN media_assets m/);
+  assert.match(eligibilitySql, /m.review_status = 'approved'/);
+  assert.match(eligibilitySql, /m.media_type = 'video'/);
+  assert.match(eligibilitySql, /p.status = 'paid'/);
+  assert.ok(eligibilitySql.includes("COUNT(DISTINCT p.id)"));
 });
 
 test("paid ebook or document purchases alone do not grant seller eligibility", async () => {
-  const response = await call(makeDb(null, "member", 2, 0));
+  const DB = makeDb(null, "member", 2, 0);
+  const response = await call(DB);
   assert.equal(response.status, 200);
   const { user } = await response.json();
   assert.equal(user.paidPurchaseCount, 2);
   assert.equal(user.eligibleCoursePurchaseCount, 0);
   assert.equal(user.canSubmitFormation, false);
+  assert.ok(DB.queries.some(sql => sql.includes("m.media_type = 'video'")));
 });
 
 test("D1 admin may submit the first formation without a paid purchase", async () => {
