@@ -4,9 +4,9 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## État vérifié — 8 décembre 2026
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; dernier code applicatif main `dace20c`, B2 response bounds PR #83, BSC RPC hardening PR #86 et module partagé PR #88. Preview `287554d` synchronisée par PR #89.
-- GitHub Actions : main run #1170 et Preview run #1172 SUCCESS; **235/235 tests** chacun, vérification SQLite/ledger/media-scan, syntaxe JavaScript et build PASS.
-- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `6b43f60d-ef67-41b5-b91b-5cef78ee0394` sur commit `287554d`, toutes les étapes Cloudflare SUCCESS. Les déploiements Production sont désactivés.
+- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; dernier code applicatif main `dace20c` (PR #88, client BSC RPC partagé); Preview `258fb12` inclut le workflow smoke HTTP PR #91. PR #92/#93 sont documentaires.
+- GitHub Actions : main run #1192 et Preview Linux run #1182 SUCCESS; **235/235 tests** chacun. Preview HTTP Smoke run #1 SUCCESS, protections d'accès sans token vérifiées.
+- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `ed8d95bf-df49-4dbc-a054-802708117f31` sur commit `258fb12`, toutes les étapes Cloudflare SUCCESS. Les déploiements Production sont désactivés.
 - D1 Preview : 26 tables; migrations `0001`–`0013` enregistrées; migration asynchrone scanner 0013 appliquée le 8 décembre à 09:41:27 UTC. La migration 0009 de frais vendeur existe en Preview par historique, mais PR #5 n'est pas approuvée et ne doit pas être activée.
 - Audit D1 read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 produit/média approuvé, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction, 0 retrait, 1 referral code; `changed_db=false`, `rows_written=0`.
 - Éligibilité vendeur : achat `paid` d'un produit `approved` comprenant au moins une vidéo `approved` requis; un e-book/document seul ne suffit pas. `GET /api/me` et `POST /api/products` partagent la même règle; PR #70/#74/#76 fusionnées.
@@ -16,9 +16,9 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - BNB checkout exige deux gates et reste désactivé. Aucun paiement réel, payout, wallet movement ou déploiement Production.
 - AI router admin-only: Workers AI `@cf/zai-org/glm-4.7-flash` est le fournisseur principal dans le code, avec un quota applicatif de 10 tentatives par admin/jour. Aucune inférence authentifiée n'a été testée; Groq/Gemini restent gated par opt-ins Free/privacy.
 - Seule PR fonctionnelle ouverte : PR #5, Draft; frais vendeur et prélèvement MGA automatiques non approuvés. Ne pas l'activer.
-- Smoke HTTP/navigateur non réalisé : DNS/HTTP direct inaccessible dans l'environnement, Opera Browser Connector expiré, Desktop Commander Offline. Ce n'est pas une preuve de panne du Preview; le déploiement Cloudflare est confirmé SUCCESS.
+- Smoke public Preview vérifié manuellement et par le workflow `.github/workflows/preview-smoke.yml` run #1 SUCCESS. Homepage, health, config et catalogue 200; les routes membres/admin/checkout/crypto/withdrawals sans authentification renvoient 401. Aucun produit public, scanner non configuré, paiements désactivés. GET uniquement; aucun login, upload, wallet/payment ou changement de données. La configuration B2 est présente mais l'accès réel aux objets n'est pas encore prouvé.
 
-Les tests CI valident le code isolé; ils ne remplacent pas les vérifications end-to-end d'authentification, de stockage B2, du scanner antivirus privé et d'une commande sandbox.
+Les CI et le workflow Preview Smoke valident les contrats et les accès publics/protégés non authentifiés; ils ne remplacent pas une connexion Google réelle, un challenge Turnstile, le cycle d'objets B2 privés, le scanner antivirus privé et une commande sandbox.
 
 ## Fonctionnalités implémentées
 
