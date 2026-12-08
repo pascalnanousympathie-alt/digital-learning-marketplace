@@ -60,3 +60,14 @@
   .top-actions{width:100%;flex-wrap:wrap;justify-content:flex-end;gap:8px}
   #turnstile-login{max-width:100%;overflow:visible}
 }
+
+
+.product-detail-purchase{align-items:flex-start}
+.product-payment-methods{display:grid;gap:9px;min-width:min(100%,280px);flex:1 1 280px}
+.papi-sandbox-actions{display:grid;gap:7px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#f7faff}
+.papi-sandbox-actions label{font-size:11px;font-weight:800;color:var(--navy)}
+.papi-sandbox-actions select{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit}
+.papi-sandbox-actions small,.payment-unavailable{display:block;font-size:10px;line-height:1.55;color:var(--muted)}
+.papi-payment-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.papi-sandbox-actions button:disabled,.checkout-state button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:560px){.product-payment-methods{width:100%;min-width:0}.papi-payment-link{width:100%}}
