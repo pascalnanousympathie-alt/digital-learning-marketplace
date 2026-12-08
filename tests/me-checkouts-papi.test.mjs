@@ -22,7 +22,7 @@ function token() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 
-function makeDb() {
+function makeDb({ failPapiTable = false } = {}) {
   const queries = [];
   return {
     queries,
@@ -53,6 +53,7 @@ function makeDb() {
             }]};
           }
           if (sql.includes("FROM papi_payment_attempts")) {
+            if (failPapiTable) throw new Error("no such table: papi_payment_attempts");
             return { results: [
               {
                 purchaseId: papiPurchaseId1, productId, provider: "MVOLA",
@@ -115,6 +116,30 @@ test("member pending checkout recovery returns separate Papi provider attempts f
     assert.equal(DB.queries.filter(entry => entry.sql.includes("FROM papi_payment_attempts")).length, 1);
     assert.equal(DB.queries.filter(entry => entry.sql.includes("FROM crypto_payment_attempts")).length, 1);
     assert.equal(DB.queries.every(entry => entry.args[0] === "buyer-1"), true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("BSC pending checkout recovery remains available before the optional Papi migration is applied", async () => {
+  const DB = makeDb({ failPapiTable: true });
+  globalThis.fetch = async url => {
+    assert.equal(url, "https://www.googleapis.com/oauth2/v3/certs");
+    return new Response(JSON.stringify({ keys: [jwk] }), {
+      headers: { "cache-control": "public, max-age=300" }
+    });
+  };
+  try {
+    const request = new Request("https://marketplace.test/api/me/checkouts", {
+      headers: { authorization: "Bearer " + token() }
+    });
+    const response = await onRequestGet({ request, env: { DB, GOOGLE_CLIENT_ID: clientId } });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.items.length, 1);
+    assert.equal(payload.items[0].kind, "bsc");
+    assert.equal(payload.items[0].purchaseId, cryptoPurchaseId);
+    assert.deepEqual(payload.paymentSources, { bsc: true, papi: false });
   } finally {
     globalThis.fetch = originalFetch;
   }
