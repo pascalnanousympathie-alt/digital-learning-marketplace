@@ -4,19 +4,19 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## État vérifié — 8 décembre 2026
 
-- Repository privé : pascalnanousympathie-alt/digital-learning-marketplace; main HEAD e98d3ce (PR #76, tests de contrat), dernier code applicatif PR #74 7032f36. Branche preview 4c748f4; elle contient les mêmes fichiers applicatifs que main (seul PROJECT_STATUS.md diffère).
-- GitHub Actions : main run #48046265389 et PR #76 run #48046153065 SUCCESS; 228/228 tests, vérification SQL/ledger, syntaxe navigateur et build PASS.
-- Preview stable : https://preview.academie-numerique-preview.pages.dev/; déploiement de branche preview ca7989ec-6254-413c-aab6-cd70bdcbde80 (commit 4c748f4), Deploy SUCCESS. Les déploiements Production sont désactivés.
-- D1 Preview : 26 tables; migrations 0001–0013 enregistrées, dont migration asynchrone 0013 appliquée le 8 décembre à 09:41:27 UTC. La migration 0009 liée au stockage vendeur est présente dans Preview par historique, mais la politique de frais automatiques PR #5 n'est pas approuvée.
-- Audit D1 read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction, 0 retrait, 1 referral code et 0 produit approuvé public. SELECT : changed_db=false, rows_written=0.
-- Éligibilité vendeur : achat payé d'un produit approuvé contenant au moins une vidéo approuvée requis; e-book/document seul insuffisant. GET /api/me expose paidCourseCount; canSubmitFormation utilise ce compteur. PR #70, #74 et #76 fusionnées.
-- Google OIDC/RBAC et Turnstile Siteverify sont dans le code et les paramètres Preview existent; un challenge humain et une session Google réellement authentifiée restent à tester.
-- B2 est configuré par variables/secrets Preview, mais l'upload/read/modération/download réel n'a pas été éprouvé dans cette session. Le scanner antivirus privé reste non configuré; pending/rejected demeurent privés.
-- Wallet/commissions/reversals sont couverts par CI; aucun mouvement de fonds réel. Retraits désactivés sans limites configurées et, une fois ouverts, restent en conformité hold; admin hold/reject uniquement.
-- BNB checkout garde deux gates et reste désactivé. Aucun paiement, payout, wallet movement ou déploiement Production.
-- Workers AI GLM-4.7-Flash est configuré comme chemin principal, mais aucune inférence authentifiée n'a été testée. Les fournisseurs externes restent gated par consentements Free/privacy.
-- Opera Browser Connector n'a pas répondu lors de la dernière tentative; cela ne prouve pas une panne du Preview. Les tests navigateur/auth réels restent en attente.
-- Seule PR #5 reste ouverte/Draft; frais de stockage vendeur et prélèvement MGA automatiques non approuvés. Ne pas l'activer.
+- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` HEAD = `71da7ede` (PR #79, documentation uniquement), dernier code d'éligibilité vendeur = PR #74 `7032f36`, tests SQL renforcés par PR #76. Branche `preview` = `8d935fd7`. Compare GitHub main → preview : ahead 11 / behind 0, aucun fichier différent.
+- GitHub Actions : main run #1125 et Preview run #1126 SUCCESS; **228/228 tests** chacun, vérification SQLite/ledger/media-scan, syntaxe JavaScript et build PASS.
+- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `5c9aa862-95f2-4621-aeb2-001406a41d0b` sur commit `8d935fd7`, toutes les étapes Cloudflare SUCCESS. Les déploiements Production sont désactivés.
+- D1 Preview : 26 tables; migrations `0001`–`0013` enregistrées; migration asynchrone scanner 0013 appliquée le 8 décembre à 09:41:27 UTC. La migration 0009 de frais vendeur existe en Preview par historique, mais PR #5 n'est pas approuvée et ne doit pas être activée.
+- Audit D1 read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 produit/média approuvé, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction, 0 retrait, 1 referral code; `changed_db=false`, `rows_written=0`.
+- Éligibilité vendeur : achat `paid` d'un produit `approved` comprenant au moins une vidéo `approved` requis; un e-book/document seul ne suffit pas. `GET /api/me` et `POST /api/products` partagent la même règle; PR #70/#74/#76 fusionnées.
+- Google OIDC/RBAC et Turnstile Siteverify sont dans le code et les paramètres Preview existent; connexion Google, challenge humain et session authentifiée réelle restent à tester.
+- B2 privé est configuré par variables/secrets Preview; le cycle réel upload/read/checksum/modération/download acheteur n'a pas été éprouvé. Le scanner privé reste non configuré; pending/rejected demeurent privés.
+- Wallet/commissions/reversals sont couverts par CI; aucun mouvement de fonds réel. Retraits désactivés tant que les limites de sécurité ne sont pas configurées; aucun KYC/payout actif.
+- BNB checkout exige deux gates et reste désactivé. Aucun paiement réel, payout, wallet movement ou déploiement Production.
+- AI router admin-only: Workers AI `@cf/zai-org/glm-4.7-flash` est le fournisseur principal dans le code, avec un quota applicatif de 10 tentatives par admin/jour. Aucune inférence authentifiée n'a été testée; Groq/Gemini restent gated par opt-ins Free/privacy.
+- Seule PR fonctionnelle ouverte : PR #5, Draft; frais vendeur et prélèvement MGA automatiques non approuvés. Ne pas l'activer.
+- Smoke HTTP/navigateur non réalisé : DNS/HTTP direct inaccessible dans l'environnement, Opera Browser Connector expiré, Desktop Commander Offline. Ce n'est pas une preuve de panne du Preview; le déploiement Cloudflare est confirmé SUCCESS.
 
 Les tests CI valident le code isolé; ils ne remplacent pas les vérifications end-to-end d'authentification, de stockage B2, du scanner antivirus privé et d'une commande sandbox.
 
@@ -32,7 +32,7 @@ Les tests CI valident le code isolé; ils ne remplacent pas les vérifications e
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Validation CI actuelle (2026-12-08)** — Main run #1110 et Preview run #1112: SUCCESS; 228/228 tests, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. PR #77 synchronise Preview avec le dernier calcul d'éligibilité profil/vendeur. La CI ne prouve ni le cycle B2 réel, ni l'antivirus privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
+**Validation CI actuelle (2026-12-08)** — Main run #1125 et Preview run #1126: SUCCESS; 228/228 tests sur chaque branche, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. Le compare main → preview indique 0 fichier différent. La CI ne prouve ni le cycle B2 réel, ni l'antivirus privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
 
 ## Lancer localement
 
@@ -50,7 +50,7 @@ Le déploiement de Preview utilise Cloudflare Pages + Pages Functions + D1 + un 
 
 Ce projet n’est pas prêt pour la production. Le checkout BNB reste désactivé par défaut; aucun paiement réel, retrait, wallet movement, migration Production, billing activation ou publication Production n'est autorisé.
 
-Le cycle média est renforcé dans la branche PR #7 par la migration 0010 appliquée à D1 Preview uniquement, un nettoyage multipart admin borné avec leases/retry/orphan review, une file d'inspection durable et une purge admin explicitement confirmée des médias rejetés avec contrôle des achats et audit/retry. L'approbation des produits contenant des médias exige un état antivirus `clean` enregistré par un service interne de confiance. Les migrations 0010, 0011 et 0012 sont appliquées uniquement au D1 Preview. La migration 0012 conserve aussi bytes_scanned, scan_complete et limits_exceeded; les triggers D1 refusent la décision clean si le scan ne couvre pas exactement byte_size, n'est pas terminé ou a dépassé une limite, y compris lors d'une insertion directe ou d'une modification ultérieure. Le binding Cloudflare `MEDIA_SCANNER` n'est pas configuré : l'inspection retourne donc 503 et les médias restent privés/pending. `GET /api/health` expose désormais `mediaScanner: configured|not-configured` selon la présence du binding `fetch` uniquement; cela ne prouve ni la disponibilité du scanner ni l'analyse d'un média. Le contrat scanner exige aussi bytesScanned égal à la taille exacte de l'objet D1; toute attestation absente ou partielle échoue fermée. Le corps de réponse scanner est lu en streaming avec une limite stricte de 4 KiB et annulation sur dépassement. Aucun scanner réel n'est revendiqué et aucun objet B2 n'a été supprimé. Le nettoyage n'a pas été exécuté sur les objets réels.
+Le cycle média comprend un nettoyage multipart admin borné avec leases/retry/orphan review, une purge admin explicitement confirmée des médias rejetés avec contrôle des achats et audit/retry, et une inspection asynchrone fail-closed. Les migrations 0010–0013 sont appliquées uniquement au D1 Preview. La migration 0012 exige une attestation de scan complet (bytes_scanned égal à la taille exacte, scan_complete=true, limits_exceeded=false); la migration 0013 ajoute les jobs asynchrones immuables et le callback HMAC à usage unique. Les bindings `MEDIA_SCANNER` et `MEDIA_SCAN_DISPATCH`, le secret callback et une clé B2 dédiée read-only pour le scanner ne sont pas configurés. L'inspection échoue donc fermée et les médias restent privés/pending; la migration 0013 n'est pas un moteur antivirus. Aucun fichier réel n'a été soumis au scanner et aucune purge B2 réelle n'a été exécutée.
 
 Voir [MEDIA_SECURITY_OPERATIONS.md](MEDIA_SECURITY_OPERATIONS.md) et [PRIVATE_MEDIA_LIFECYCLE_PLAN.md](PRIVATE_MEDIA_LIFECYCLE_PLAN.md) avant toute ouverture des uploads vendeurs. Ne jamais stocker les mots de passe en clair, les seed phrases, les clés privées, les OTP ou les secrets.
 
