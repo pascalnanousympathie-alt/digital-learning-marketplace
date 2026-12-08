@@ -4,8 +4,14 @@ import {
   AuthTokenError,
   verifyGoogleIdToken
 } from "./google-auth.js";
+import {
+  TurnstileConfigurationError,
+  TurnstileProviderError,
+  TurnstileTokenError,
+  verifyTurnstile
+} from "./turnstile.js";
 
-export async function authenticateRequest(request, env) {
+export async function authenticateRequest(request, env, { requireTurnstile = false, turnstileAction } = {}) {
   if (!env?.DB || !env?.GOOGLE_CLIENT_ID) {
     throw new AuthConfigurationError("Authentication services are not configured.");
   }
@@ -19,6 +25,10 @@ export async function authenticateRequest(request, env) {
   const identity = await verifyGoogleIdToken(match[1], {
     clientId: env.GOOGLE_CLIENT_ID
   });
+  if (requireTurnstile) {
+    await verifyTurnstile(request, env, { expectedAction: turnstileAction });
+  }
+
   const displayName = (identity.name || identity.email || "Member").trim().slice(0, 80);
 
   // Create only a member account. Existing database roles are never taken from the token.
@@ -46,6 +56,18 @@ export function hasAnyRole(user, allowedRoles) {
 }
 
 export function authErrorResponse(error) {
+  if (error instanceof TurnstileTokenError) {
+    return Response.json({ error: "Vérification anti-robot requise ou invalide." }, {
+      status: 403,
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+    });
+  }
+  if (error instanceof TurnstileConfigurationError || error instanceof TurnstileProviderError) {
+    return Response.json({ error: "Service de vérification momentanément indisponible." }, {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+    });
+  }
   if (error instanceof AuthTokenError) {
     return Response.json({ error: "Authentification requise ou jeton invalide." }, {
       status: 401,
