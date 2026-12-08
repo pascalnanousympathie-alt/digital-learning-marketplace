@@ -4,6 +4,7 @@ import {
   forbiddenResponse,
   hasAnyRole
 } from "../../_shared/rbac.js";
+import { readBoundedJson } from "../../_shared/http.js";
 
 const REVIEW_ROLES = ["moderator", "admin"];
 
@@ -84,17 +85,9 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ error: "Content-Type application/json requis." }, { status: 415 });
   }
 
-  let rawBody;
-  let body;
-  try {
-    rawBody = await request.text();
-    if (rawBody.length > 8192) {
-      return Response.json({ error: "Requête trop volumineuse." }, { status: 413 });
-    }
-    body = JSON.parse(rawBody);
-  } catch {
-    return Response.json({ error: "Corps JSON invalide." }, { status: 400 });
-  }
+  const parsed = await readBoundedJson(request, 8192);
+  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: parsed.status });
+  const body = parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return Response.json({ error: "Objet de modération requis." }, { status: 400 });
   }

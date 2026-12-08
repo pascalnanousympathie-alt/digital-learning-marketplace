@@ -235,6 +235,34 @@ test("multipart completion preserves its D1 retry reference when remote cleanup 
   assert.equal(env.state.objects.size,0);
 }));
 
+test("multipart part cancels a chunked body larger than the exact expected part size", async () => withKeys(async () => {
+  const env = makeEnv();
+  const create = await onRequestPost({
+    request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}),
+    env,
+    params
+  });
+  assert.equal(create.status,200);
+  const { uploadId } = await create.json();
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(pdf.length + 1));
+      controller.close();
+    }
+  });
+  const oversizedPart = new Request("https://marketplace.test" + route +
+    "?action=part&uploadId=" + encodeURIComponent(uploadId) + "&partNumber=1", {
+      method:"PUT",
+      headers:{ Authorization:"Bearer " + token(), "Content-Type":"application/octet-stream" },
+      body,
+      duplex:"half"
+    });
+  const response = await onRequestPut({ request:oversizedPart, env, params });
+  assert.equal(response.status,413);
+  assert.equal(env.state.objects.get(uploadId).parts.size,0);
+  assert.equal(env.state.upload.uploaded_parts_json,"[]");
+}));
+
 test("multipart completion refuses missing parts and abort removes upload state", async () => withKeys(async () => {
   const env = makeEnv();
   const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });

@@ -1,4 +1,5 @@
 import { authenticateRequest, authErrorResponse } from "../_shared/rbac.js";
+import { readBoundedJson } from "../_shared/http.js";
 
 const allowedCategories = new Set(["Business","Numérique","Design","Développement"]);
 
@@ -18,16 +19,9 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ error: "Content-Type application/json requis." }, { status: 415 });
   }
 
-  let body;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 16_384) {
-      return Response.json({ error: "Requête trop volumineuse." }, { status: 413 });
-    }
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Corps JSON invalide." }, { status: 400 });
-  }
+  const parsed = await readBoundedJson(request, 16_384);
+  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: parsed.status });
+  const body = parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return Response.json({ error: "Objet produit requis." }, { status: 400 });
   }
