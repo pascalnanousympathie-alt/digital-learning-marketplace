@@ -34,6 +34,16 @@ export function formatDuration(seconds) {
   return minutes + " min";
 }
 
+export function formatWalletUnits(currency, amountMinor) {
+  const code = typeof currency === "string" ? currency : "";
+  const amount = Number(amountMinor);
+  if (!/^[A-Z0-9]{3,10}$/.test(code) || !Number.isSafeInteger(amount) || amount < 0) {
+    throw new TypeError("Montant ou devise du portefeuille invalide.");
+  }
+  const formatted = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(amount);
+  return code === "MGA" ? formatted + " Ar" : formatted + " unités mineures " + code;
+}
+
 export function netPaidAmount(grossAmount, discountAmount = 0) {
   const gross = Number(grossAmount);
   const discount = Number(discountAmount);
