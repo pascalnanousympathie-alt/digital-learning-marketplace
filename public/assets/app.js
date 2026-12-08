@@ -547,6 +547,7 @@ async function renderSpace() {
     return;
   }
   list.innerHTML = '<div class="empty-state">Chargement de vos achats confirmés…</div>';
+  renderWithdrawals();
   try {
     const [purchaseResult, checkoutResult] = await Promise.allSettled([
       api("/api/me/purchases"),
@@ -583,7 +584,6 @@ async function renderSpace() {
     }
     renderPendingCheckouts(pending);
     renderWallet();
-    renderWithdrawals();
     document.querySelector("#purchase-count").textContent = String(items.length);
     list.innerHTML = items.length ? items.map(item => `<article class="purchased-item"><div class="purchased-item-head"><div><span class="purchased-category">${escapeHtml(item.category)}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description || "")}</p></div><span class="paid-pill">PAYÉ · DÉBLOQUÉ</span></div><div class="purchased-files">${item.media.length ? item.media.map(file => `<div class="purchased-file"><span><strong>${file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : "Document"}</strong> · ${escapeHtml(file.filename)} · ${formatBytes(file.byteSize)}</span><div><button class="btn-small purchased-view" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-mime="${escapeHtml(file.mimeType)}" data-filename="${escapeHtml(file.filename)}">Consulter</button><button class="btn-small purchased-download" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-filename="${escapeHtml(file.filename)}">Télécharger</button></div></div>`).join("") : '<span class="moderation-meta">Votre achat est confirmé. Les fichiers seront disponibles dès validation du contenu.</span>'}</div></article>`).join("") : '<div class="empty-state">Aucun achat payé pour le moment. Vos contenus débloqués apparaîtront ici après confirmation du paiement.</div>';
     activity.innerHTML = [
@@ -1065,15 +1065,13 @@ document.querySelector("#withdrawal-request-form").addEventListener("submit", as
       },
       body: JSON.stringify({ amountMinor, currency: "MGA" })
     });
-    status.textContent = "Demande enregistrée en attente de conformité. Aucun paiement n’a été envoyé.";
     form.reset();
     await renderWithdrawals();
+    status.textContent = "Demande enregistrée en attente de conformité. Aucun paiement n’a été envoyé.";
     notify("Demande de retrait enregistrée en attente de contrôle.");
   } catch (error) {
-    status.textContent = error.message;
     await renderWithdrawals();
-  } finally {
-    submit.disabled = false;
+    status.textContent = error.message;
   }
 });
 
