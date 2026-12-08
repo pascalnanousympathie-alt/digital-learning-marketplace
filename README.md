@@ -4,9 +4,9 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## État vérifié — 8 décembre 2026
 
-- Repository privé : pascalnanousympathie-alt/digital-learning-marketplace; main HEAD e98d3ce (PR #76, tests de contrat), dernier code applicatif PR #74 7032f36. Branche preview 4c748f4; elle contient les mêmes fichiers applicatifs que main (seul PROJECT_STATUS.md diffère).
+- Repository privé : pascalnanousympathie-alt/digital-learning-marketplace; dernier code applicatif PR #74 7032f36; PR #76 ajoute les assertions SQL d'éligibilité profil. Branche preview 8d935fd (merge commit de synchronisation), construite depuis l'arbre applicatif courant.
 - GitHub Actions : main run #48046265389 et PR #76 run #48046153065 SUCCESS; 228/228 tests, vérification SQL/ledger, syntaxe navigateur et build PASS.
-- Preview stable : https://preview.academie-numerique-preview.pages.dev/; déploiement de branche preview ca7989ec-6254-413c-aab6-cd70bdcbde80 (commit 4c748f4), Deploy SUCCESS. Les déploiements Production sont désactivés.
+- Preview stable : https://preview.academie-numerique-preview.pages.dev/; déploiement de branche preview 5c9aa862-95f2-4621-aeb2-001406a41d0b (commit 8d935fd7), Deploy SUCCESS. Les déploiements Production sont désactivés.
 - D1 Preview : 26 tables; migrations 0001–0013 enregistrées, dont migration asynchrone 0013 appliquée le 8 décembre à 09:41:27 UTC. La migration 0009 liée au stockage vendeur est présente dans Preview par historique, mais la politique de frais automatiques PR #5 n'est pas approuvée.
 - Audit D1 read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction, 0 retrait, 1 referral code et 0 produit approuvé public. SELECT : changed_db=false, rows_written=0.
 - Éligibilité vendeur : achat payé d'un produit approuvé contenant au moins une vidéo approuvée requis; e-book/document seul insuffisant. GET /api/me expose paidCourseCount; canSubmitFormation utilise ce compteur. PR #70, #74 et #76 fusionnées.
