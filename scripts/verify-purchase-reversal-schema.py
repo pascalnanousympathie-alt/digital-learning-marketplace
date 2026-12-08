@@ -229,7 +229,34 @@ def moderation_gate(product_id: str) -> str:
         return "uninspected"
     return "eligible"
 
-assert moderation_gate("product-1") == "eligible"
+db.execute(
+    """INSERT INTO products
+       (id, owner_user_id, title, description, category, price_mga, currency, status)
+       VALUES ('product-moderation-eligible', 'seller-1', 'Eligible moderation product',
+               'A product whose private media has a complete clean scan',
+               'Numérique', 5000, 'MGA', 'pending')"""
+)
+db.execute(
+    """INSERT INTO media_assets
+       (id, product_id, media_type, private_object_key, original_filename,
+        mime_type, byte_size, review_status)
+       VALUES ('media-moderation-eligible', 'product-moderation-eligible', 'pdf',
+               'products/product-moderation-eligible/media.pdf',
+               'moderation.pdf', 'application/pdf', 8, 'pending')"""
+)
+db.execute(
+    """INSERT INTO media_inspections (id, media_id, status)
+       VALUES ('inspection-moderation-eligible', 'media-moderation-eligible', 'pending')"""
+)
+db.execute(
+    """UPDATE media_inspections SET status='clean',
+       scanner_name='ClamAV', scanner_version='1.4.0',
+       signature_database_version='test-db', sha256='""" + "a" * 64 + """',
+       scanned_at='2026-12-07T00:00:00.000Z', bytes_scanned=8,
+       scan_complete=1, limits_exceeded=0
+       WHERE id='inspection-moderation-eligible'"""
+)
+assert moderation_gate("product-moderation-eligible") == "eligible"
 db.execute(
     """INSERT INTO products
        (id, owner_user_id, title, description, category, price_mga, currency, status)
