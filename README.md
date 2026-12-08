@@ -14,7 +14,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 - Le scanner antivirus reste **non configuré** : pas de binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, pas de secret callback, pas de clé B2 lecture seule dédiée. La migration 0013 fournit le schéma/jobs, pas un moteur de scan. Pending/rejected restent privés.
 - Les règles de commission, ledger double-écriture, reversal comptable et wallet multi-devises sont dans le code et couvertes par CI; aucun mouvement réel n'a été enregistré. Les remboursements sont comptables uniquement, sans transfert externe.
 - BNB checkout reste désactivé et protégé par une deuxième approbation; aucun paiement réel, payout, retrait ou déploiement Production n'a eu lieu. Les retraits requièrent des limites configurées et restent en hold/reject.
-- Seule PR #5 reste ouverte/Draft; les frais vendeur et prélèvements MGA automatiques ne sont pas approuvés. Ne pas l'activer.
+- Seule PR fonctionnelle encore ouverte : PR #5 reste Draft; les frais vendeur et prélèvements MGA automatiques ne sont pas approuvés. Ne pas l'activer.
 - Le smoke navigateur/API n'a pas pu être réalisé : Desktop Commander est Offline et Opera Browser Connector a expiré. Cela ne constitue pas une preuve de panne du Preview; Cloudflare confirme son déploiement réussi.
 
 Les tests CI valident le code isolé; ils ne remplacent pas les vérifications end-to-end d'authentification, stockage B2, antivirus privé et commande sandbox.
