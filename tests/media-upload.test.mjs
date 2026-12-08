@@ -35,6 +35,7 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
           if (sql.includes("FROM users")) return { id:"seller-1", displayName:"Seller", role:"member", kycStatus:"not_started" };
           if (sql.includes("FROM products")) return owner ? { id:productId, status } : null;
           if (sql.includes("private_object_key")) return state.media.find(media => media.private_object_key === args[0]) || null;
+          if (sql.includes("FROM media_inspections")) return state.inspections.find(item => item.media_id === args[0]) || null;
           if (sql.includes("media_count")) return { media_count:mediaCount };
           if (sql.includes("upload_count")) return { upload_count:activeCount + (state.upload ? 1 : 0) };
           if (sql.includes("FROM media_multipart_uploads")) {
@@ -69,7 +70,7 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
               return { meta:{ changes:1 } };
             }
             if (sql.includes("SET completion_state = 'failed'")) {
-              if (!state.upload || state.upload.completion_token !== args[2]) return { meta:{ changes:0 } };
+              if (!state.upload || state.upload.completion_token !== args.at(-1)) return { meta:{ changes:0 } };
               state.upload.completion_state = "failed";
               state.upload.completion_token = null;
               state.upload.completion_lease_until = null;
@@ -210,6 +211,8 @@ test("multipart upload creates private upload state and records audit", async ()
   assert.equal(body.partSize,8*1024*1024);
   assert.equal(env.state.upload.status,"uploading");
   assert.equal(env.state.upload.cleanup_state,"active");
+  assert.equal(env.state.upload.completion_state,"open");
+  assert.equal(env.state.upload.completion_token,null);
   assert.equal(env.state.upload.last_activity_at,"created");
   assert.equal(env.state.audits[0].action,"seller_media_upload_started");
 }));
@@ -288,6 +291,40 @@ test("multipart completion writes pending media and audit without exposing objec
   assert.equal(env.state.upload,null);
 }));
 
+test("concurrent multipart completion requests are serialized and cannot delete the committed object", async () => withKeys(async () => {
+  const env = makeEnv();
+  const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
+  const { uploadId } = await create.json();
+  await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
+  let releaseReads;
+  env.state.uploadReadBarrier = new Promise(resolve => { releaseReads = resolve; });
+  env.state.releaseUploadReads = releaseReads;
+
+  const completeRequest = () => onRequestPost({
+    request:request("POST",route,JSON.stringify({action:"complete",uploadId}),{"Content-Type":"application/json"}),
+    env, params
+  });
+  const [first,second] = await Promise.all([completeRequest(),completeRequest()]);
+  assert.deepEqual([first.status,second.status].sort((a,b)=>a-b),[201,409]);
+  assert.equal(env.state.media.length,1);
+  assert.equal(env.state.inspections.length,1);
+  assert.equal(env.state.upload,null);
+  assert.equal(env.state.objects.has("products/" + productId + "/" + env.state.media[0].id + ".pdf"),true);
+}));
+
+test("a lost D1 completion response preserves the already referenced private object", async () => withKeys(async () => {
+  const env = makeEnv();
+  const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
+  const { uploadId } = await create.json();
+  await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
+  env.state.throwAfterCompleteBatch = true;
+  const response = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"complete",uploadId}),{"Content-Type":"application/json"}), env, params });
+  assert.equal(response.status,201);
+  assert.equal(env.state.media.length,1);
+  assert.equal(env.state.inspections.length,1);
+  assert.equal(env.state.objects.has("products/" + productId + "/" + env.state.media[0].id + ".pdf"),true);
+}));
+
 test("multipart completion failure aborts the incomplete storage upload and removes its D1 state", async () => withKeys(async () => {
   const env = makeEnv();
   const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
@@ -306,14 +343,16 @@ test("multipart completion preserves its D1 retry reference when remote cleanup 
   const { uploadId } = await create.json();
   await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
   env.state.failComplete = true;
-  env.state.failDelete = true;
+  env.state.failAbort = true;
   const complete = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"complete",uploadId}),{"Content-Type":"application/json"}), env, params });
   assert.equal(complete.status,503);
   assert.equal(env.state.upload.upload_id,uploadId);
   assert.equal(env.state.upload.status,"uploading");
-  assert.equal(env.state.upload.cleanup_state,"active");
-  assert.equal(env.state.upload.last_activity_at,"refreshed-after-success");
-  assert.equal(env.state.objects.size,0);
+  assert.equal(env.state.upload.cleanup_state,"retry");
+  assert.equal(env.state.upload.completion_state,"failed");
+  assert.equal(env.state.upload.completion_token,null);
+  assert.ok(env.state.upload.last_activity_at);
+  assert.equal(env.state.objects.size,1);
 }));
 
 test("multipart part cancels a chunked body larger than the exact expected part size", async () => withKeys(async () => {
@@ -364,6 +403,8 @@ test("manual abort retains a completed object that has no media reference", asyn
   assert.equal(aborted.status,409);
   assert.ok(env.state.objects.has(env.state.upload.object_key));
   assert.equal(env.state.upload.cleanup_state,"orphan_review");
+  assert.equal(env.state.upload.completion_state,"failed");
+  assert.equal(env.state.upload.completion_token,null);
 }));
 
 test("multipart upload enforces product ownership, product state and the 30-media quota", async () => withKeys(async () => {
