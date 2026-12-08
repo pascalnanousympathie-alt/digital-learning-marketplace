@@ -23,7 +23,7 @@ function token() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 
-function makeEnv({ role = "admin", reviewStatus = "rejected", productStatus = "rejected", purgedAt = null, paid = false, objectKeyValue = objectKey, insertChanges = 1 } = {}) {
+function makeEnv({ role = "admin", reviewStatus = "rejected", productStatus = "rejected", purgedAt = null, paid = false, objectKeyValue = objectKey, mimeType = "application/pdf", insertChanges = 1 } = {}) {
   const state = { batches: [], jobCreated: false, deleteCalls: 0 };
   const DB = {
     prepare(sql) {
@@ -36,7 +36,7 @@ function makeEnv({ role = "admin", reviewStatus = "rejected", productStatus = "r
             return { id: "admin-1", displayName: "Admin", role, kycStatus: "not_started" };
           }
           if (sql.includes("FROM media_assets m") && sql.includes("JOIN products")) {
-            return { id: mediaId, product_id: productId, private_object_key: objectKeyValue, review_status: reviewStatus, purged_at: purgedAt, product_status: productStatus };
+            return { id: mediaId, product_id: productId, private_object_key: objectKeyValue, mime_type: mimeType, review_status: reviewStatus, purged_at: purgedAt, product_status: productStatus };
           }
           if (sql.includes("FROM purchases")) return paid ? { id: "purchase-1" } : null;
           return null;
@@ -109,6 +109,13 @@ test("eligible rejected media creates a durable purge job but performs no deleti
   assert.equal(env.state.batches[0].length, 2);
   assert.match(env.state.batches[0][0].sql, /INSERT OR IGNORE INTO media_purge_jobs/);
   assert.match(env.state.batches[0][1].sql, /rejected_media_purge_requested/);
+}));
+
+test("purge request rejects an object key with another media ID even when its shape is valid", async () => withKeys(async () => {
+  const mismatched = makeEnv({ objectKeyValue: `products/${productId}/33333333-3333-4333-8333-333333333333.pdf` });
+  const response = await onRequestPost({ request: request(), env: mismatched, params: { id: mediaId } });
+  assert.equal(response.status, 409);
+  assert.equal(mismatched.state.jobCreated, false);
 }));
 
 test("unsafe object key and duplicate purge request fail closed", async () => withKeys(async () => {

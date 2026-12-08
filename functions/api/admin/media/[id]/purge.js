@@ -13,11 +13,14 @@ function json(data, status = 200) {
   });
 }
 
-function validObjectKey(value) {
-  return typeof value === "string" &&
-    /^products\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:pdf|mp4|webm)$/i.test(value);
-}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const EXTENSION_BY_MIME = Object.freeze({ "application/pdf": "pdf", "video/mp4": "mp4", "video/webm": "webm" });
 
+function validObjectKey(value, productId, mediaId, mimeType) {
+  const extension = EXTENSION_BY_MIME[mimeType];
+  return Boolean(extension && UUID.test(productId || "") && UUID.test(mediaId || "") &&
+    value === `products/${productId}/${mediaId}.${extension}`);
+}
 export async function onRequestPost({ request, env, params }) {
   let admin;
   try { admin = await authenticateRequest(request, env); }
@@ -45,7 +48,7 @@ export async function onRequestPost({ request, env, params }) {
   let media;
   try {
     media = await env.DB.prepare(`
-      SELECT m.id, m.product_id, m.private_object_key, m.review_status, m.purged_at,
+      SELECT m.id, m.product_id, m.private_object_key, m.mime_type, m.review_status, m.purged_at,
              p.status AS product_status
       FROM media_assets m
       JOIN products p ON p.id = m.product_id
@@ -59,7 +62,7 @@ export async function onRequestPost({ request, env, params }) {
   if (media.review_status !== "rejected" || media.product_status !== "rejected" || media.purged_at) {
     return json({ error: "Seuls les médias d'un produit rejeté, eux-mêmes rejetés et non purgés, sont éligibles." }, 409);
   }
-  if (!validObjectKey(media.private_object_key)) {
+  if (!validObjectKey(media.private_object_key, media.product_id, media.id, media.mime_type)) {
     return json({ error: "Référence d'objet privé invalide; aucune purge créée." }, 409);
   }
 
