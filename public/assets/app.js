@@ -455,6 +455,59 @@ async function renderWallet() {
   }
 }
 
+function withdrawalIdempotencyKey() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return "withdrawal-" + [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
+}
+
+async function renderWithdrawals() {
+  const form = document.querySelector("#withdrawal-request-form");
+  const submit = document.querySelector("#withdrawal-request-submit");
+  const status = document.querySelector("#withdrawal-request-status");
+  const list = document.querySelector("#withdrawal-request-list");
+  if (!form || !submit || !status || !list) return;
+  const amountInput = form.querySelector('[name="amountMinor"]');
+  if (!idToken || !currentUser) {
+    submit.disabled = true;
+    amountInput.disabled = true;
+    status.textContent = "Connectez-vous pour consulter vos demandes de retrait.";
+    list.innerHTML = '<div class="empty-state">Aucune demande affichée.</div>';
+    return;
+  }
+  submit.disabled = true;
+  amountInput.disabled = true;
+  status.textContent = "Vérification des conditions de retrait…";
+  list.innerHTML = '<div class="empty-state">Chargement de vos demandes…</div>';
+  try {
+    const payload = await api("/api/me/withdrawals");
+    const enabled = payload.requestEnabled === true;
+    submit.disabled = !enabled;
+    amountInput.disabled = !enabled;
+    status.textContent = enabled
+      ? "Toute demande est d’abord placée en attente de conformité. Aucun versement automatique n’est effectué."
+      : payload.disabledReason || "Les demandes de retrait sont actuellement désactivées.";
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    list.innerHTML = items.length ? items.map(item => {
+      const labels = {
+        pending: "En attente",
+        compliance_hold: "Bloquée — contrôle conformité/risque",
+        approved: "En attente de contrôles finaux",
+        rejected: "Refusée",
+        paid: "Payée",
+        cancelled: "Annulée"
+      };
+      return `<article class="activity-item withdrawal-history-item">
+        <strong>${escapeHtml(formatWalletUnits(String(item.currency || ""), Number(item.amountMinor)))} · ${escapeHtml(labels[item.status] || item.status || "Statut inconnu")}</strong>
+        <span>${escapeHtml(item.riskReason || "Aucun motif") } · ${escapeHtml(item.createdAt || "")}</span>
+      </article>`;
+    }).join("") : '<div class="empty-state">Aucune demande de retrait enregistrée.</div>';
+  } catch (error) {
+    status.textContent = error.message;
+    list.innerHTML = '<div class="empty-state">Historique des retraits indisponible.</div>';
+  }
+}
+
 function renderPendingCheckouts(items = []) {
   const list = document.querySelector("#pending-checkouts-list");
   if (!list) return;
@@ -488,6 +541,7 @@ async function renderSpace() {
     checkoutStatesByProduct.clear();
     renderPendingCheckouts([]);
     renderWallet();
+    renderWithdrawals();
     list.innerHTML = '<div class="empty-state">Connectez-vous pour accéder à votre bibliothèque personnelle.</div>';
     activity.innerHTML = '<div class="activity-item"><strong>Authentification Google</strong><span>En attente</span></div>';
     return;
@@ -529,6 +583,7 @@ async function renderSpace() {
     }
     renderPendingCheckouts(pending);
     renderWallet();
+    renderWithdrawals();
     document.querySelector("#purchase-count").textContent = String(items.length);
     list.innerHTML = items.length ? items.map(item => `<article class="purchased-item"><div class="purchased-item-head"><div><span class="purchased-category">${escapeHtml(item.category)}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description || "")}</p></div><span class="paid-pill">PAYÉ · DÉBLOQUÉ</span></div><div class="purchased-files">${item.media.length ? item.media.map(file => `<div class="purchased-file"><span><strong>${file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : "Document"}</strong> · ${escapeHtml(file.filename)} · ${formatBytes(file.byteSize)}</span><div><button class="btn-small purchased-view" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-mime="${escapeHtml(file.mimeType)}" data-filename="${escapeHtml(file.filename)}">Consulter</button><button class="btn-small purchased-download" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-filename="${escapeHtml(file.filename)}">Télécharger</button></div></div>`).join("") : '<span class="moderation-meta">Votre achat est confirmé. Les fichiers seront disponibles dès validation du contenu.</span>'}</div></article>`).join("") : '<div class="empty-state">Aucun achat payé pour le moment. Vos contenus débloqués apparaîtront ici après confirmation du paiement.</div>';
     activity.innerHTML = [
@@ -985,6 +1040,42 @@ async function openPurchasedMedia(button, download = false) {
   } catch (error) { notify(error.message); }
   finally { button.disabled = false; }
 }
+
+document.querySelector("#withdrawal-request-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = document.querySelector("#withdrawal-request-status");
+  const submit = document.querySelector("#withdrawal-request-submit");
+  const amountMinor = Number(form.elements.amountMinor.value);
+  if (!currentUser || !idToken) {
+    status.textContent = "Connexion requise.";
+    return;
+  }
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+    status.textContent = "Saisissez un montant entier positif en Ariary.";
+    return;
+  }
+  submit.disabled = true;
+  try {
+    await api("/api/me/withdrawals", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": withdrawalIdempotencyKey()
+      },
+      body: JSON.stringify({ amountMinor, currency: "MGA" })
+    });
+    status.textContent = "Demande enregistrée en attente de conformité. Aucun paiement n’a été envoyé.";
+    form.reset();
+    await renderWithdrawals();
+    notify("Demande de retrait enregistrée en attente de contrôle.");
+  } catch (error) {
+    status.textContent = error.message;
+    await renderWithdrawals();
+  } finally {
+    submit.disabled = false;
+  }
+});
 
 document.querySelector("#pending-checkouts-list").addEventListener("click", event => {
   const button = event.target.closest("[data-resume-checkout]");

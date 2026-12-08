@@ -41,6 +41,10 @@ export async function onRequestGet({ request, env }) {
       ORDER BY created_at DESC, id DESC
       LIMIT 50
     `).bind(user.id).all();
+    const requestEnabled = Boolean(
+      configuredLimit(env.WITHDRAWAL_DAILY_LIMIT_MGA) &&
+      configuredLimit(env.WITHDRAWAL_MAX_REQUESTS_PER_DAY, 100)
+    );
     return json({
       items: (result.results || []).map(row => ({
         id: row.id,
@@ -49,7 +53,9 @@ export async function onRequestGet({ request, env }) {
         status: row.status,
         riskReason: row.riskReason,
         createdAt: row.createdAt
-      }))
+      })),
+      requestEnabled,
+      disabledReason: requestEnabled ? null : "Les demandes de retrait sont désactivées tant que les limites quotidiennes de sécurité ne sont pas configurées."
     });
   } catch {
     return json({ error: "Historique des retraits indisponible." }, 503);
