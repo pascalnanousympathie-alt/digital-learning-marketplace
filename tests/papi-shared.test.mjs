@@ -1,0 +1,173 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createPapiPaymentLink,
+  papiSandboxEnabled,
+  PAPI_PROVIDERS,
+  readPapiCallbackBody,
+  readPapiPaymentLink,
+  validatePapiSandboxStatus,
+  verifyPapiSignature
+} from "../functions/_shared/papi.js";
+import { createHmac } from "node:crypto";
+
+const secret = "pwhsec_" + "a".repeat(64);
+const env = {
+  PAPI_SANDBOX_ONLY: "true",
+  PAPI_SANDBOX_API_KEY: "sandbox-api-key-only-for-tests",
+  PAPI_SANDBOX_SIGNING_SECRET: secret
+};
+const reference = "AN-11111111-1111-4111-8111-111111111111";
+const paymentLink = "https://payment-form.papi.mg/test-shop/payments/opaque-jwt";
+
+function statusData(overrides = {}) {
+  return {
+    merchantPaymentReference: reference,
+    notificationToken: "notification-token-123456",
+    amount: 12000,
+    currency: "MGA",
+    isTestMode: true,
+    linkStatus: "ACTIVE",
+    paymentStatus: null,
+    paymentMethod: null,
+    paymentLink,
+    linkExpirationDateTime: Date.now() + 60 * 60 * 1000,
+    ...overrides
+  };
+}
+
+test("Papi sandbox is disabled unless the separate sandbox app, key and signing secret exist", () => {
+  assert.equal(papiSandboxEnabled(env), true);
+  assert.equal(papiSandboxEnabled({ ...env, PAPI_SANDBOX_ONLY: "false" }), false);
+  assert.equal(papiSandboxEnabled({ ...env, PAPI_SANDBOX_API_KEY: "short" }), false);
+  assert.equal(papiSandboxEnabled({ ...env, PAPI_SANDBOX_SIGNING_SECRET: "not-a-secret" }), false);
+  assert.equal(papiSandboxEnabled({ ...env, PAPI_SANDBOX_SIGNING_SECRET: "pwhsec_" + "A".repeat(64) }), false);
+  assert.equal(papiSandboxEnabled({}), false);
+});
+
+test("Papi provider allow-list is limited to Hosted Checkout methods", () => {
+  assert.deepEqual([...PAPI_PROVIDERS].sort(), ["AIRTEL_MONEY", "BRED", "MVOLA", "ORANGE_MONEY"]);
+});
+
+test("Papi payment-link creation uses fixed HTTPS API, exact Token header and no isTestMode flag", async () => {
+  let captured;
+  const response = await createPapiPaymentLink(env, {
+    amount: 12000,
+    reference,
+    clientName: "Client Test",
+    description: "Académie Numérique — Formation",
+    provider: "MVOLA"
+  }, async (url, options) => {
+    captured = { url, options };
+    return new Response(JSON.stringify({
+      data: {
+        amount: 12000,
+        currency: "MGA",
+        paymentReference: reference,
+        paymentLink,
+        notificationToken: "notification-token-123456"
+      }
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  assert.equal(captured.url, "https://app.papi.mg/engine/api/payment-links");
+  assert.equal(captured.options.method, "POST");
+  assert.equal(captured.options.redirect, "error");
+  assert.equal(captured.options.headers.Token, env.PAPI_SANDBOX_API_KEY);
+  const body = JSON.parse(captured.options.body);
+  assert.equal(body.amount, 12000);
+  assert.equal(body.currency, "MGA");
+  assert.equal(body.provider, "MVOLA");
+  assert.equal(body.reference, reference);
+  assert.equal(body.notificationUrl, "https://preview.academie-numerique-preview.pages.dev/api/webhooks/papi");
+  assert.equal(Object.hasOwn(body, "isTestMode"), false);
+  assert.equal(response.paymentLink, paymentLink);
+});
+
+test("Papi payment link creation rejects invalid amounts, providers and untrusted URL hosts", async () => {
+  await assert.rejects(createPapiPaymentLink(env, {
+    amount: 299, reference, clientName: "Client", description: "Order", provider: "MVOLA"
+  }, async () => { throw new Error("must not call Papi"); }), /papi_checkout_fields_invalid/);
+  await assert.rejects(createPapiPaymentLink(env, {
+    amount: 300, reference, clientName: "Client", description: "Order", provider: "UNLISTED"
+  }, async () => { throw new Error("must not call Papi"); }), /papi_checkout_fields_invalid/);
+  await assert.rejects(createPapiPaymentLink(env, {
+    amount: 300, reference, clientName: "Client", description: "Order", provider: "MVOLA"
+  }, async () => new Response(JSON.stringify({
+    data: {
+      amount: 300, currency: "MGA", paymentReference: reference,
+      paymentLink: "https://evil.example/pay", notificationToken: "token"
+    }
+  }), { status: 200 })), /papi_payment_url_invalid/);
+});
+
+test("Papi status read-back uses the fixed endpoint and returns explicit sandbox state", async () => {
+  let call;
+  const data = statusData();
+  const response = await readPapiPaymentLink(env, reference, async (url, options) => {
+    call = { url, options };
+    return new Response(JSON.stringify({ data }), { status: 200 });
+  });
+  assert.equal(call.url, "https://app.papi.mg/engine/api/payment-links/" + encodeURIComponent(reference));
+  assert.equal(call.options.method, "GET");
+  assert.equal(response.isTestMode, true);
+  assert.equal(validatePapiSandboxStatus(response, {
+    merchant_reference: reference,
+    notification_token: "notification-token-123456",
+    amount_mga: 12000,
+    provider: "MVOLA"
+  }), true);
+});
+
+test("Papi status read-back rejects malformed references, non-JSON and oversized responses", async () => {
+  await assert.rejects(readPapiPaymentLink(env, "not-a-reference", async () => {
+    throw new Error("must not call Papi");
+  }), /papi_reference_invalid/);
+  await assert.rejects(readPapiPaymentLink(env, reference, async () =>
+    new Response("not-json", { status: 200 })), /papi_response_invalid_json/);
+  await assert.rejects(readPapiPaymentLink(env, reference, async () =>
+    new Response("x".repeat(17000), { status: 200 })), /papi_response_too_large/);
+});
+
+test("Papi link status rejects a production shop even if all other fields match", () => {
+  const attempt = {
+    merchant_reference: reference,
+    notification_token: "notification-token-123456",
+    amount_mga: 12000,
+    provider: "MVOLA"
+  };
+  assert.equal(validatePapiSandboxStatus(statusData({ isTestMode: false }), attempt), false);
+  assert.equal(validatePapiSandboxStatus(statusData({ linkStatus: "PAID", paymentStatus: "PENDING" }), attempt), false);
+  assert.equal(validatePapiSandboxStatus(statusData({ amount: 12001 }), attempt), false);
+  assert.equal(validatePapiSandboxStatus(statusData({ notificationToken: "other-token" }), attempt), false);
+  assert.equal(validatePapiSandboxStatus(statusData({ merchantPaymentReference: "AN-22222222-2222-4222-8222-222222222222" }), attempt), false);
+  assert.equal(validatePapiSandboxStatus(statusData({ linkStatus: "PAID", paymentStatus: "SUCCESS" }), attempt), true);
+});
+
+test("Papi callback signature matches raw bytes, is constant-time checked and expires after five minutes", async () => {
+  const rawBody = new TextEncoder().encode(JSON.stringify({ paymentStatus: "SUCCESS", amount: 12000 }));
+  const timestamp = 1800000000;
+  const digest = createHmac("sha256", secret).update(String(timestamp) + ".").update(rawBody).digest("hex");
+  const header = `t=${timestamp},v1=${digest}`;
+  assert.equal(await verifyPapiSignature(rawBody, header, secret, timestamp), true);
+  assert.equal(await verifyPapiSignature(rawBody, header, secret, timestamp + 301), false);
+  assert.equal(await verifyPapiSignature(rawBody, header, secret, secret.replace("a", "b"), timestamp), false);
+  assert.equal(await verifyPapiSignature(rawBody, "v1=" + digest, secret, timestamp), false);
+  assert.equal(await verifyPapiSignature(rawBody, `t=${timestamp},v1=${"0".repeat(64)}`, secret, timestamp), false);
+});
+
+test("Papi callback body reader enforces the streamed 8 KiB bound", async () => {
+  const small = new Request("https://marketplace.test/api/webhooks/papi", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ paymentStatus: "PENDING" })
+  });
+  const bytes = await readPapiCallbackBody(small);
+  assert.equal(JSON.parse(new TextDecoder().decode(bytes)).paymentStatus, "PENDING");
+
+  const large = new Request("https://marketplace.test/api/webhooks/papi", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "x".repeat(9000)
+  });
+  await assert.rejects(readPapiCallbackBody(large), /papi_response_too_large/);
+});
