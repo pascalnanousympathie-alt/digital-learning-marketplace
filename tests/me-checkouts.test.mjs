@@ -34,16 +34,20 @@ function makeDb() {
           return null;
         },
         async all(){
-          return {results:[{
-            purchaseId:"11111111-1111-4111-8111-111111111111",
-            productId:"22222222-2222-4222-8222-222222222222",
-            title:"Formation Web",description:"Description publique",category:"Développement",
-            priceMga:12000,chainId:56,tokenContract:"0x55d398326f99059fF775485246999027B3197955",
-            tokenSymbol:"BSC-USD",tokenDecimals:18,amountUSDT:"2.4",
-            recipient:"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",status:"pending",
-            transactionHash:"0x"+"c".repeat(64),senderAddress:"0x"+"a".repeat(40),
-            expiresAt:"2026-12-03T05:00:00.000Z"
-          }]};
+          if (sql.includes("FROM crypto_payment_attempts")) {
+            return {results:[{
+              purchaseId:"11111111-1111-4111-8111-111111111111",
+              productId:"22222222-2222-4222-8222-222222222222",
+              title:"Formation Web",description:"Description publique",category:"Développement",
+              priceMga:12000,chainId:56,tokenContract:"0x55d398326f99059fF775485246999027B3197955",
+              tokenSymbol:"BSC-USD",tokenDecimals:18,amountUSDT:"2.4",
+              recipient:"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",status:"pending",
+              transactionHash:"0x"+"c".repeat(64),senderAddress:"0x"+"a".repeat(40),
+              expiresAt:"2026-12-03T05:00:00.000Z",createdAt:"2026-12-02T00:00:00.000Z"
+            }]};
+          }
+          if (sql.includes("FROM papi_payment_attempts")) return {results:[]};
+          return {results:[]};
         }
       };
       queries.push(statement);

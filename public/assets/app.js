@@ -33,9 +33,15 @@ let turnstilePollActive = false;
 let connectedWalletAddress = null;
 let activeProduct = null;
 let checkoutState = null;
+let papiCheckoutState = null;
+let papiSandboxPaymentsEnabled = false;
+let bscCheckoutEnabled = false;
 const checkoutStatesByProduct = new Map();
+const papiCheckoutStatesByProduct = new Map();
+const pendingCheckoutStatesByPurchase = new Map();
 let productDetailRequestId = 0;
 const checkoutIdempotencyKeys = new Map();
+const papiCheckoutIdempotencyKeys = new Map();
 const referralCodeFromUrl = new URLSearchParams(location.search).get("ref") || "";
 const BSC_CHAIN_ID = "0x38";
 const BSC_USDT_CONTRACT = "0x55d398326f99059fF775485246999027B3197955";
@@ -104,6 +110,8 @@ async function initializeGoogleSignIn() {
     const config = await response.json().catch(() => ({}));
     if (response.ok && typeof config.googleClientId === "string") clientId = config.googleClientId;
     if (response.ok && typeof config.turnstileSiteKey === "string") turnstileSiteKey = config.turnstileSiteKey;
+    if (response.ok && typeof config.papiSandboxPaymentsEnabled === "boolean") papiSandboxPaymentsEnabled = config.papiSandboxPaymentsEnabled;
+    if (response.ok && typeof config.bscCheckoutEnabled === "boolean") bscCheckoutEnabled = config.bscCheckoutEnabled;
   } catch {
     // Keep authentication unavailable rather than guessing or using a stale client ID.
   }
@@ -185,7 +193,10 @@ function renderProducts() {
 }
 async function openProductDetail(product) {
   const requestId = ++productDetailRequestId;
-  if (activeProduct?.id !== product.id) checkoutState = checkoutStatesByProduct.get(product.id) || null;
+  if (activeProduct?.id !== product.id) {
+    checkoutState = checkoutStatesByProduct.get(product.id) || null;
+    papiCheckoutState = papiCheckoutStatesByProduct.get(product.id) || null;
+  }
   activeProduct = product;
   const dialog = document.querySelector("#product-detail-dialog");
   const content = dialog.querySelector(".product-detail-content");
@@ -211,15 +222,44 @@ async function openProductDetail(product) {
       '</span><strong>' + escapeHtml(file.filename || "Fichier") + '</strong><small>' + formatBytes(file.byteSize ?? file.bytes ?? 0) +
       (file.durationSeconds ? " · " + formatDuration(file.durationSeconds) : "") + '</small></li>'
     ).join("") : '<li class="detail-empty">Les fichiers seront affichés après validation de leur modération.</li>';
+    const paymentActions = [];
+    if (papiSandboxPaymentsEnabled && ["api","resume"].includes(product.source)) {
+      paymentActions.push(`
+        <div class="papi-sandbox-actions">
+          <label for="papi-provider">Moyen de paiement sandbox</label>
+          <select id="papi-provider">
+            <option value="MVOLA">MVola</option>
+            <option value="ORANGE_MONEY">Orange Money</option>
+            <option value="AIRTEL_MONEY">Airtel Money</option>
+            <option value="BRED">Carte bancaire (BRED)</option>
+          </select>
+          <button id="product-detail-papi-checkout" class="btn btn-primary" type="button">Continuer vers le paiement sécurisé</button>
+          <small>Environnement sandbox uniquement · aucun paiement réel.</small>
+        </div>`);
+    }
+    if (bscCheckoutEnabled && ["api","resume"].includes(product.source)) {
+      paymentActions.push('<button id="product-detail-checkout" class="btn btn-primary" type="button">Préparer le paiement BNB</button>');
+    }
+    if (!paymentActions.length) {
+      paymentActions.push('<small class="payment-unavailable">Aucun moyen de paiement n’est activé sur cet environnement de prévisualisation.</small>');
+    }
     content.innerHTML = `
       <div class="product-detail-meta"><span>${escapeHtml(detail.category || product.category)}</span><span>Par ${escapeHtml(detail.seller || product.seller)}</span></div>
       <p class="product-detail-description">${escapeHtml(detail.description || "Aucune description supplémentaire.")}</p>
       <div class="product-detail-stats"><span>${stats.videos} vidéos</span><span>${stats.documents} documents</span><span>${formatDuration(stats.durationSeconds)} au total</span><span>${formatBytes(stats.bytes)}</span></div>
       <h3>Contenu inclus</h3><ul class="product-detail-files">${mediaList}</ul>
-      <div class="product-detail-purchase"><div><small>Prix d’accès</small><strong>${money(detail.priceMga ?? detail.price)}</strong></div><button id="product-detail-checkout" class="btn btn-primary" type="button" ${["api","resume"].includes(product.source) ? "" : "disabled"}>Préparer le paiement BNB</button></div>
+      <div class="product-detail-purchase">
+        <div><small>Prix d’accès</small><strong>${money(detail.priceMga ?? detail.price)}</strong></div>
+        <div class="product-payment-methods">${paymentActions.join("")}</div>
+      </div>
       <div id="product-detail-checkout-panel"></div>
-      <p class="product-detail-notice">Le serveur bloque le checkout tant que le feature flag BNB n’est pas activé. Aucun transfert n’est envoyé sans clic explicite puis validation dans votre wallet.</p>
+      <p class="product-detail-notice">Un retour depuis la page du prestataire ne débloque jamais le contenu à lui seul. Le serveur vérifie le statut signé et l’état du paiement auprès du prestataire.</p>
     `;
+    const papiProviderSelect = content.querySelector("#papi-provider");
+    if (papiProviderSelect && papiCheckoutState?.productId === product.id &&
+        Object.hasOwn(PAPI_PROVIDER_LABELS, papiCheckoutState.provider)) {
+      papiProviderSelect.value = papiCheckoutState.provider;
+    }
     renderProductCheckoutPanel();
   } catch (error) {
     if (requestId !== productDetailRequestId) return;
@@ -230,6 +270,27 @@ async function openProductDetail(product) {
 function renderProductCheckoutPanel() {
   const panel = document.querySelector("#product-detail-checkout-panel");
   if (!panel) return;
+  if (papiCheckoutState) {
+    const state = papiCheckoutState;
+    if (state.status === "paid") {
+      panel.innerHTML = '<div class="checkout-state checkout-paid"><strong>Paiement sandbox confirmé · contenu débloqué</strong><button id="product-detail-library" class="btn-small" type="button">Voir ma bibliothèque</button></div>';
+      return;
+    }
+    const expires = state.expiresAt ? new Date(state.expiresAt).toLocaleString("fr-FR") : "—";
+    panel.innerHTML = `
+      <div class="checkout-state">
+        <strong>Paiement via Papi · sandbox</strong>
+        <div><span>Moyen choisi</span><b>${escapeHtml(state.providerLabel || state.provider || "")}</b></div>
+        <div><span>Montant</span><b>${money(state.amountMGA)} MGA</b></div>
+        <div><span>Expiration du lien</span><small>${escapeHtml(expires)}</small></div>
+        ${state.paymentLink
+          ? `<a class="btn btn-primary papi-payment-link" href="${escapeHtml(state.paymentLink)}" target="_blank" rel="noopener noreferrer">Ouvrir la page de paiement sécurisée</a>`
+          : '<small>Le lien de paiement est en cours de vérification par le serveur.</small>'}
+        <button id="product-detail-papi-status" class="btn-small" type="button">Vérifier le statut</button>
+        <small>${escapeHtml(state.message || "Le contenu reste verrouillé jusqu’à confirmation du callback signé.")}</small>
+      </div>`;
+    return;
+  }
   if (!checkoutState) { panel.innerHTML = ""; return; }
   const quote = checkoutState.quote;
   if (checkoutState.phase === "paid") {
@@ -265,8 +326,237 @@ function renderProductCheckoutPanel() {
     </div>`;
 }
 
+const PAPI_PROVIDER_LABELS = Object.freeze({
+  MVOLA: "MVola",
+  ORANGE_MONEY: "Orange Money",
+  AIRTEL_MONEY: "Airtel Money",
+  BRED: "Carte bancaire (BRED)"
+});
+
+async function resumeExistingPapiCheckout(state) {
+  const product = activeProduct;
+  if (!state?.purchaseId || !product || state.productId !== product.id) {
+    notify("Commande Papi introuvable pour ce produit.");
+    return;
+  }
+  const key = state.productId + ":" + state.provider;
+  const idempotencyKey = papiCheckoutIdempotencyKeys.get(key) || crypto.randomUUID();
+  papiCheckoutIdempotencyKeys.set(key, idempotencyKey);
+  const button = document.querySelector("#product-detail-papi-checkout");
+  if (button) button.disabled = true;
+  try {
+    const payload = await api("/api/papi/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ purchaseId: state.purchaseId })
+    });
+    if (payload.status === "paid") {
+      Object.assign(state, {
+        status: "paid",
+        paymentLink: null,
+        message: "Paiement sandbox confirmé."
+      });
+      papiCheckoutStatesByProduct.set(product.id, state);
+      papiCheckoutState = state;
+      renderProductCheckoutPanel();
+      renderSpace();
+      notify("Paiement sandbox confirmé.");
+      return;
+    }
+    if (payload.status === "confirming") {
+      Object.assign(state, {
+        status: "confirming",
+        paymentLink: null,
+        message: payload.message || "Confirmation du prestataire en attente."
+      });
+    } else {
+      const paymentLink = new URL(payload.paymentLink);
+      if (paymentLink.protocol !== "https:" ||
+          !["payment-form.papi.mg", "pay.papi.mg", "link.papi.mg"].includes(paymentLink.hostname) ||
+          payload.isTestMode !== true || payload.currency !== "MGA") {
+        throw new Error("Le serveur n'a pas retourné un lien sandbox Papi vérifié.");
+      }
+      Object.assign(state, {
+        status: "pending",
+        paymentLink: paymentLink.href,
+        amountMGA: Number(payload.amountMGA),
+        expiresAt: payload.expiresAt,
+        message: "Nouveau lien sandbox vérifié. Aucun fonds réel ne doit être transféré."
+      });
+    }
+    papiCheckoutStatesByProduct.set(product.id, state);
+    papiCheckoutState = state;
+    renderProductCheckoutPanel();
+    notify(state.status === "confirming"
+      ? "Paiement déjà signalé par Papi; rapprochement de la notification signé en attente."
+      : "Lien sandbox renouvelé pour la même commande.");
+  } catch (error) {
+    notify(error.message || "Reprise du paiement Papi impossible.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function preparePapiCheckout() {
+  const product = activeProduct;
+  checkoutState = null;
+  if (!product || !["api", "resume"].includes(product.source)) return;
+  if (!papiSandboxPaymentsEnabled) {
+    notify("Le paiement Papi sandbox n'est pas activé sur cet environnement.");
+    return;
+  }
+  if (!idToken || !currentUser) {
+    notify("Connectez-vous avec Google avant de préparer un achat.");
+    return;
+  }
+  const select = document.querySelector("#papi-provider");
+  const provider = select?.value || "";
+  if (!Object.prototype.hasOwnProperty.call(PAPI_PROVIDER_LABELS, provider)) {
+    notify("Choisissez un moyen de paiement valide.");
+    return;
+  }
+  const stateKey = product.id + ":" + provider;
+  const selectedState = papiCheckoutState?.productId === product.id &&
+    papiCheckoutState?.provider === provider
+      ? papiCheckoutState
+      : papiCheckoutStatesByProduct.get(product.id);
+  const existing = selectedState?.provider === provider ? selectedState : null;
+  if (existing?.status === "paid") {
+    papiCheckoutState = existing;
+    renderProductCheckoutPanel();
+    return;
+  }
+  if (existing?.status === "confirming") {
+    papiCheckoutState = existing;
+    renderProductCheckoutPanel();
+    await refreshPapiPaymentStatus();
+    return;
+  }
+  if (existing?.purchaseId) {
+    if (existing.status === "pending" && existing.paymentLink &&
+        (!existing.expiresAt || Date.parse(existing.expiresAt) > Date.now())) {
+      papiCheckoutState = existing;
+      renderProductCheckoutPanel();
+      return;
+    }
+    await resumeExistingPapiCheckout(existing);
+    return;
+  }
+  const button = document.querySelector("#product-detail-papi-checkout");
+  if (button) button.disabled = true;
+  try {
+    let key = papiCheckoutIdempotencyKeys.get(stateKey);
+    if (!key) {
+      key = crypto.randomUUID();
+      papiCheckoutIdempotencyKeys.set(stateKey, key);
+    }
+    const body = { productId: product.id, provider };
+    if (/^[A-Z0-9-]{4,32}$/i.test(referralCodeFromUrl)) body.referralCode = referralCodeFromUrl.toUpperCase();
+    const payload = await api("/api/papi/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify(body)
+    });
+    if (payload.status === "paid") {
+      papiCheckoutState = {
+        productId: product.id, purchaseId: payload.purchaseId,
+        provider, providerLabel: PAPI_PROVIDER_LABELS[provider],
+        status: "paid", amountMGA: Number(product.priceMga ?? product.price) || 0
+      };
+      papiCheckoutStatesByProduct.set(product.id, papiCheckoutState);
+      renderProductCheckoutPanel();
+      renderSpace();
+      notify("Paiement sandbox confirmé.");
+      return;
+    }
+    if (payload.status === "confirming") {
+      papiCheckoutState = {
+        productId: product.id, purchaseId: payload.purchaseId,
+        provider, providerLabel: PAPI_PROVIDER_LABELS[provider],
+        status: "confirming", amountMGA: Number(product.priceMga ?? product.price) || 0,
+        message: payload.message || "Confirmation du prestataire en attente."
+      };
+    } else {
+      const paymentLink = new URL(payload.paymentLink);
+      if (paymentLink.protocol !== "https:" ||
+          !["payment-form.papi.mg", "pay.papi.mg", "link.papi.mg"].includes(paymentLink.hostname) ||
+          payload.isTestMode !== true || payload.currency !== "MGA") {
+        throw new Error("Le serveur n'a pas retourné un lien sandbox Papi vérifié.");
+      }
+      papiCheckoutState = {
+        productId: product.id,
+        purchaseId: payload.purchaseId,
+        provider,
+        providerLabel: PAPI_PROVIDER_LABELS[provider],
+        status: payload.status || "pending",
+        paymentLink: paymentLink.href,
+        amountMGA: Number(payload.amountMGA),
+        expiresAt: payload.expiresAt,
+        message: "Sandbox vérifié. Aucun fonds réel ne doit être transféré."
+      };
+    }
+    papiCheckoutStatesByProduct.set(product.id, papiCheckoutState);
+    checkoutState = null;
+    if (activeProduct?.id === product.id) {
+      renderProductCheckoutPanel();
+      notify("Lien de paiement sandbox prêt. Vous serez redirigé vers la page sécurisée de Papi.");
+    }
+  } catch (error) {
+    if (/n'est plus active|expiré|désactivé/i.test(error.message || "")) {
+      papiCheckoutIdempotencyKeys.delete(stateKey);
+    }
+    notify(error.message || "Préparation du paiement Papi impossible.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function refreshPapiPaymentStatus() {
+  const state = papiCheckoutState;
+  if (!state?.purchaseId || !idToken || state.checking) return;
+  state.checking = true;
+  const button = document.querySelector("#product-detail-papi-status");
+  if (button) button.disabled = true;
+  try {
+    const payload = await api("/api/papi/status?purchaseId=" + encodeURIComponent(state.purchaseId), { headers: { Accept: "application/json" } });
+    state.status = payload.status || state.status;
+    if (payload.status === "paid") {
+      state.status = "paid";
+      state.message = "Paiement sandbox confirmé.";
+      papiCheckoutStatesByProduct.set(state.productId, state);
+      renderProductCheckoutPanel();
+      renderSpace();
+      notify("Paiement sandbox confirmé. Le contenu est accessible dans la bibliothèque.");
+      return;
+    }
+    if (payload.status === "expired" || payload.status === "disabled") {
+      state.status = payload.status;
+      state.message = "Lien expiré ou désactivé. Reprenez cette même commande pour générer un nouveau lien.";
+      state.paymentLink = null;
+    } else if (payload.status === "confirming") {
+      state.message = payload.message || "Paiement constaté; rapprochement du callback signé en attente.";
+    } else {
+      state.message = payload.paymentStatus === "FAILED"
+        ? "La dernière tentative a échoué. Le lien peut rester réutilisable jusqu'à son expiration."
+        : "Paiement en attente de confirmation du prestataire.";
+    }
+    state.expiresAt = payload.expiresAt || state.expiresAt;
+    papiCheckoutStatesByProduct.set(state.productId, state);
+    renderProductCheckoutPanel();
+  } catch (error) {
+    notify(error.message || "Statut Papi indisponible.");
+  } finally {
+    state.checking = false;
+    if (papiCheckoutState === state) {
+      const currentButton = document.querySelector("#product-detail-papi-status");
+      if (currentButton) currentButton.disabled = false;
+    }
+  }
+}
+
 async function prepareProductCheckout() {
   const product = activeProduct;
+  papiCheckoutState = null;
   if (!product || !["api", "resume"].includes(product.source)) return;
   if (!idToken || !currentUser) { notify("Connectez-vous avec Google avant de préparer un achat."); return; }
   const existingState = checkoutStatesByProduct.get(product.id);
@@ -575,16 +865,28 @@ function renderPendingCheckouts(items = []) {
     return;
   }
   list.innerHTML = items.map(item => {
-    const tx = item.transactionHash
-      ? '<small>Transaction enregistrée · <code>' + escapeHtml(item.transactionHash) + '</code></small>'
-      : '<small>Devis ' + (Date.parse(item.expiresAt) <= Date.now() ? "expiré" : "valide") + ' · transfert non enregistré</small>';
+    const isPapi = item.kind === "papi";
+    const tx = isPapi
+      ? '<small>' + escapeHtml(PAPI_PROVIDER_LABELS[item.provider] || item.provider) + ' · ' +
+        escapeHtml(String(item.amountMGA)) + ' MGA · ' +
+        (item.status === "initiating" ? "initialisation en cours"
+          : item.status === "expired" ? "lien expiré · reprise possible"
+          : item.status === "disabled" ? "lien désactivé · reprise possible"
+          : item.paymentStatus === "FAILED" ? "dernière tentative échouée · nouvel essai possible"
+          : "confirmation en attente") + '</small>'
+      : item.transactionHash
+        ? '<small>Transaction enregistrée · <code>' + escapeHtml(item.transactionHash) + '</code></small>'
+        : '<small>Devis ' + (Date.parse(item.expiresAt) <= Date.now() ? "expiré" : "valide") + ' · transfert non enregistré</small>';
+    const amount = isPapi
+      ? escapeHtml(String(item.amountMGA)) + ' MGA · Papi sandbox'
+      : escapeHtml(item.amountUSDT) + ' BSC-USD · BNB Smart Chain';
     return `<article class="purchased-item pending-checkout-item">
       <div class="purchased-item-head"><div>
         <span class="purchased-category">${escapeHtml(item.category || "Formation")}</span>
         <h3>${escapeHtml(item.title || "Contenu")}</h3>
-        <p>${escapeHtml(item.amountUSDT)} BSC-USD · BNB Smart Chain</p>
+        <p>${amount}</p>
         ${tx}
-      </div><button class="btn-small" type="button" data-resume-checkout="${escapeHtml(item.productId)}">Reprendre</button></div>
+      </div><button class="btn-small" type="button" data-resume-checkout="${escapeHtml(item.purchaseId)}">Reprendre</button></div>
     </article>`;
   }).join("");
 }
@@ -598,6 +900,10 @@ async function renderSpace() {
   if (!currentUser || !idToken) {
     document.querySelector("#purchase-count").textContent = "—";
     checkoutStatesByProduct.clear();
+    papiCheckoutStatesByProduct.clear();
+    pendingCheckoutStatesByPurchase.clear();
+    checkoutState = null;
+    papiCheckoutState = null;
     renderPendingCheckouts([]);
     renderWallet();
     renderWithdrawals();
@@ -616,7 +922,30 @@ async function renderSpace() {
     const { items = [] } = purchaseResult.value;
     const pending = checkoutResult.status === "fulfilled" ? checkoutResult.value.items || [] : [];
     checkoutStatesByProduct.clear();
+    papiCheckoutStatesByProduct.clear();
+    pendingCheckoutStatesByPurchase.clear();
     for (const item of pending) {
+      const product = {
+        id: item.productId, source:"resume", title:item.title,
+        seller:item.seller || "", category:item.category || "",
+        description:item.description || "", price:item.priceMga || 0, media:[]
+      };
+      if (item.kind === "papi") {
+        const state = {
+          productId:item.productId, product, purchaseId:item.purchaseId,
+          provider:item.provider, providerLabel:PAPI_PROVIDER_LABELS[item.provider] || item.provider,
+          status:item.status, paymentLink:item.paymentLink || null,
+          amountMGA:item.amountMGA, expiresAt:item.expiresAt,
+          message:item.paymentStatus === "FAILED"
+            ? "La dernière tentative a échoué; le lien peut rester réutilisable."
+            : "Paiement sandbox en attente de confirmation."
+        };
+        pendingCheckoutStatesByPurchase.set(item.purchaseId, { kind:"papi", state });
+        if (!papiCheckoutStatesByProduct.has(item.productId)) {
+          papiCheckoutStatesByProduct.set(item.productId, state);
+        }
+        continue;
+      }
       const quote = {
         purchaseId: item.purchaseId,
         chainId: item.chainId,
@@ -628,18 +957,17 @@ async function renderSpace() {
         status: item.status,
         expiresAt: item.expiresAt
       };
-      const product = {
-        id: item.productId, source:"resume", title:item.title,
-        seller:item.seller || "", category:item.category || "",
-        description:item.description || "", price:item.priceMga || 0, media:[]
-      };
-      checkoutStatesByProduct.set(item.productId, {
+      const state = {
         productId:item.productId, product, quote,
         phase:item.transactionHash ? "confirming" : "quoted",
         transactionHash:item.transactionHash || null,
         senderAddress:item.senderAddress || null,
         confirmations:0, sending:false, confirming:false
-      });
+      };
+      pendingCheckoutStatesByPurchase.set(item.purchaseId, { kind:"bsc", state });
+      if (!checkoutStatesByProduct.has(item.productId)) {
+        checkoutStatesByProduct.set(item.productId, state);
+      }
     }
     renderPendingCheckouts(pending);
     renderWallet();
@@ -648,7 +976,7 @@ async function renderSpace() {
     activity.innerHTML = [
       ["Authentification Google", "Connecté"],
       ["Bibliothèque personnelle", `${items.length} achat(s) payé(s)`],
-      ["Paiements BNB en attente", `${pending.length} commande(s) à reprendre`],
+      ["Paiements en attente", `${pending.length} commande(s) BNB/Papi à reprendre`],
       ["Wallet interne", "Consultation MGA · opérations désactivées"]
     ].map(item => `<div class="activity-item"><strong>${escapeHtml(item[0])}</strong><span>${escapeHtml(item[1])}</span></div>`).join("");
     if (checkoutResult.status !== "fulfilled") {
@@ -924,7 +1252,9 @@ document.querySelector("#product-grid").addEventListener("click", event => {
 document.querySelector("#product-detail-close").addEventListener("click", () => document.querySelector("#product-detail-dialog").close());
 document.querySelector("#product-detail-dialog").addEventListener("click", async event => {
   if (event.target === event.currentTarget) { event.currentTarget.close(); return; }
-  if (event.target.closest("#product-detail-checkout")) await prepareProductCheckout();
+  if (event.target.closest("#product-detail-papi-checkout")) await preparePapiCheckout();
+  else if (event.target.closest("#product-detail-papi-status")) await refreshPapiPaymentStatus();
+  else if (event.target.closest("#product-detail-checkout")) await prepareProductCheckout();
   else if (event.target.closest("#product-detail-connect-wallet")) { await connectBscWallet(); renderProductCheckoutPanel(); }
   else if (event.target.closest("#product-detail-pay")) await sendProductPayment();
   else if (event.target.closest("#product-detail-confirm")) await confirmProductPayment();
@@ -1145,10 +1475,12 @@ document.querySelector("#withdrawal-request-form").addEventListener("submit", as
 document.querySelector("#pending-checkouts-list").addEventListener("click", event => {
   const button = event.target.closest("[data-resume-checkout]");
   if (!button) return;
-  const state = checkoutStatesByProduct.get(button.dataset.resumeCheckout);
+  const selected = pendingCheckoutStatesByPurchase.get(button.dataset.resumeCheckout);
+  const state = selected?.state;
   if (!state?.product) { notify("Cette commande ne peut pas être reprise depuis le catalogue."); return; }
-  checkoutState = state;
-  activeProduct = null;
+  if (selected.kind === "papi") { papiCheckoutState = state; checkoutState = null; }
+  else { checkoutState = state; papiCheckoutState = null; }
+  activeProduct = state.product;
   openProductDetail(state.product);
 });
 

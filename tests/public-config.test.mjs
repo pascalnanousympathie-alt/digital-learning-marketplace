@@ -2,27 +2,69 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { onRequestGet } from "../functions/api/config.js";
 
-test("public config exposes only public OAuth and Turnstile identifiers", async () => {
+const sandboxSecret = "pwhsec_" + "a".repeat(64);
+
+test("public config exposes only public identifiers and disabled payment feature state", async () => {
   const response = await onRequestGet({
     env: {
       GOOGLE_CLIENT_ID: "1234567890-example.apps.googleusercontent.com",
       TURNSTILE_SITE_KEY: "0x-test-site-key",
       TURNSTILE_SECRET_KEY: "must-never-be-returned",
       GOOGLE_CLIENT_SECRET: "must-never-be-returned",
-      BSC_PAYMENT_WALLET: "0x1111111111111111111111111111111111111111"
+      BSC_PAYMENT_WALLET: "0x1111111111111111111111111111111111111111",
+      BSC_CHECKOUT_ENABLED: "false",
+      PAPI_SANDBOX_ONLY: "true",
+      PAPI_SANDBOX_API_KEY: "sandbox-key-that-is-never-returned",
+      PAPI_SANDBOX_SIGNING_SECRET: sandboxSecret
     }
   });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     googleClientId: "1234567890-example.apps.googleusercontent.com",
-    turnstileSiteKey: "0x-test-site-key"
+    turnstileSiteKey: "0x-test-site-key",
+    papiSandboxPaymentsEnabled: true,
+    bscCheckoutEnabled: false
   });
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
 });
 
-test("public config remains safe when Google OAuth is not configured", async () => {
+test("public config exposes Papi sandbox disabled when any required server gate is missing", async () => {
+  for (const env of [
+    {},
+    { PAPI_SANDBOX_ONLY: "true", PAPI_SANDBOX_API_KEY: "sandbox-key-that-is-never-returned" },
+    { PAPI_SANDBOX_ONLY: "false", PAPI_SANDBOX_API_KEY: "sandbox-key-that-is-never-returned", PAPI_SANDBOX_SIGNING_SECRET: sandboxSecret },
+    { PAPI_SANDBOX_ONLY: "true", PAPI_SANDBOX_API_KEY: "short", PAPI_SANDBOX_SIGNING_SECRET: sandboxSecret },
+    { PAPI_SANDBOX_ONLY: "true", PAPI_SANDBOX_API_KEY: "sandbox-key-that-is-never-returned", PAPI_SANDBOX_SIGNING_SECRET: "not-a-valid-secret" }
+  ]) {
+    const response = await onRequestGet({ env });
+    const payload = await response.json();
+    assert.equal(payload.papiSandboxPaymentsEnabled, false);
+    assert.equal(payload.bscCheckoutEnabled, false);
+  }
+});
+
+test("public config never returns sandbox API keys or signing secrets", async () => {
+  const apiKey = "sandbox-key-that-is-never-returned";
+  const response = await onRequestGet({
+    env: {
+      PAPI_SANDBOX_ONLY: "true",
+      PAPI_SANDBOX_API_KEY: apiKey,
+      PAPI_SANDBOX_SIGNING_SECRET: sandboxSecret
+    }
+  });
+  const text = JSON.stringify(await response.json());
+  assert.equal(text.includes(apiKey), false);
+  assert.equal(text.includes(sandboxSecret), false);
+});
+
+test("public config remains safe when OAuth and payment gateways are not configured", async () => {
   const response = await onRequestGet({ env: {} });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { googleClientId: "", turnstileSiteKey: "" });
+  assert.deepEqual(await response.json(), {
+    googleClientId: "",
+    turnstileSiteKey: "",
+    papiSandboxPaymentsEnabled: false,
+    bscCheckoutEnabled: false
+  });
 });
