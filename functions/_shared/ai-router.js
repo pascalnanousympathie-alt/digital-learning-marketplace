@@ -7,10 +7,9 @@ const SYSTEM_INSTRUCTION = [
 ].join(" ");
 
 export const AI_PROVIDER_LIMITS = Object.freeze({
-  groq: 25,
-  gemini: 20,
   workers_ai: 10,
-  coarena: 5
+  groq: 25,
+  gemini: 20
 });
 
 const MODELS = Object.freeze({
@@ -20,17 +19,16 @@ const MODELS = Object.freeze({
     quick: "openai/gpt-oss-20b",
     review: "openai/gpt-oss-120b"
   },
-  gemini: "gemini-3.5-flash-lite",
-  workers_ai: "@cf/qwen/qwen3.8-27b",
-  coarena: "claude-fable-5-2"
+  workers_ai: "@cf/zai-org/glm-4.7-flash",
+  gemini: "gemini-3.5-flash-lite"
 });
 
 export function providerOrder(task, env) {
   const order = {
-    reasoning: ["groq", "gemini", "workers_ai", "coarena"],
-    coding: ["groq", "gemini", "workers_ai", "coarena"],
-    quick: ["groq", "gemini", "workers_ai", "coarena"],
-    review: ["gemini", "groq", "workers_ai", "coarena"]
+    reasoning: ["workers_ai", "groq", "gemini"],
+    coding: ["workers_ai", "groq", "gemini"],
+    quick: ["workers_ai", "groq", "gemini"],
+    review: ["workers_ai", "groq", "gemini"]
   }[task] || [];
   return order.filter(provider => {
     if (provider === "groq") return Boolean(env?.GROQ_API_KEY);
@@ -38,7 +36,7 @@ export function providerOrder(task, env) {
       return Boolean(env?.GEMINI_API_KEY) && env?.GEMINI_FREE_DATA_APPROVED === "true";
     }
     if (provider === "workers_ai") return typeof env?.AI?.run === "function";
-    return Boolean(env?.COARENA_API_KEY) && env?.COARENA_DATA_STORAGE_APPROVED === "true" && env?.COARENA_FREE_ONLY_CONFIRMED === "true";
+    return false;
   });
 }
 
@@ -113,53 +111,6 @@ async function callGemini(env, model, messages) {
   return { text, usage: payload.usageMetadata || null };
 }
 
-async function callCoarena(env, model, messages) {
-  // Coarena retains prompts and replies regardless of store:false.
-  const creditsPayload = await fetchJson("https://coarena.ai/api/v1/credits", {
-    method: "GET",
-    headers: { Authorization: "Bearer " + env.COARENA_API_KEY, Accept: "application/json" }
-  });
-  const credits = creditsPayload?.data ?? creditsPayload?.result ?? creditsPayload?.credits ?? creditsPayload;
-  if (String(credits?.plan || "").toLowerCase() !== "free" || credits?.auto_recharge !== false) {
-    throw new Error("provider_free_plan_required");
-  }
-
-  const catalog = await fetchJson("https://coarena.ai/api/v1/models", {
-    method: "GET",
-    headers: { Accept: "application/json" }
-  });
-  const available = Array.isArray(catalog?.data) ? catalog.data
-    : Array.isArray(catalog?.models) ? catalog.models : [];
-  if (!available.some(item => item?.id === model)) {
-    throw new Error("provider_model_unavailable");
-  }
-
-  const response = await fetch("https://coarena.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + env.COARENA_API_KEY,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      model,
-      messages: messagesWithSystem(messages),
-      max_tokens: 1024,
-      temperature: 0.2,
-      store: false
-    }),
-    signal: AbortSignal.timeout(20000)
-  });
-  let payload;
-  try { payload = await response.json(); } catch { throw new Error("provider_invalid_response"); }
-  if (!response.ok) throw new Error("provider_http_" + response.status);
-
-  const text = payload?.choices?.[0]?.message?.content;
-  if (typeof text !== "string" || !text.trim()) throw new Error("provider_empty_response");
-  const requestId = payload?.id || response.headers.get("x-coarena-request-id") || null;
-  const answeredModel = payload?.model || response.headers.get("x-coarena-model") || model;
-  return { text, usage: payload.usage || null, requestId, model: answeredModel };
-}
-
 async function callWorkersAI(env, model, messages) {
   const payload = await env.AI.run(model, {
     messages: messagesWithSystem(messages),
@@ -175,7 +126,6 @@ export async function callProvider(env, provider, task, messages) {
   const model = modelFor(provider, task);
   if (provider === "groq") return { ...(await callGroq(env, model, messages)), model };
   if (provider === "gemini") return { ...(await callGemini(env, model, messages)), model };
-  if (provider === "coarena") return await callCoarena(env, model, messages);
   if (provider === "workers_ai") return { ...(await callWorkersAI(env, model, messages)), model };
   throw new Error("provider_not_supported");
 }
