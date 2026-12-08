@@ -574,6 +574,7 @@ function renderEligibility() {
   button.title = eligible ? "Envoyer la proposition pour modération" : "Soumission indisponible tant que les conditions ne sont pas remplies";
 }
 function renderModeration() {
+  renderWithdrawalReview();
   const list = document.querySelector("#moderation-list");
   const scannerWarning = document.querySelector("#moderation-scanner-warning");
   const scannerWarningText = document.querySelector("#moderation-scanner-warning-text");
@@ -627,6 +628,50 @@ function renderModeration() {
   }).catch(error => {
     document.querySelector("#pending-count").textContent = "—";
     list.innerHTML = '<div class="empty-state">' + escapeHtml(error.message) + '</div>';
+  });
+}
+function renderWithdrawalReview() {
+  const panel = document.querySelector("#withdrawal-review-panel");
+  const list = document.querySelector("#withdrawal-review-list");
+  if (!panel || !list) return;
+  if (!idToken || currentUser?.role !== "admin") {
+    panel.hidden = true;
+    list.innerHTML = "";
+    return;
+  }
+  panel.hidden = false;
+  list.innerHTML = '<div class="empty-state">Chargement de la file de conformité…</div>';
+  api("/api/admin/withdrawals").then(({ items = [] }) => {
+    list.innerHTML = items.length ? items.map(item => {
+      const actionable = ["pending", "compliance_hold"].includes(item.status);
+      const statusLabel = item.status === "pending" ? "En attente"
+        : item.status === "compliance_hold" ? "Bloqué — revue conformité"
+        : item.status === "approved" ? "Approbation antérieure — aucun versement disponible"
+        : String(item.status || "inconnu");
+      const amount = formatWalletUnits(String(item.currency || ""), Number(item.amountMinor));
+      const actions = actionable
+        ? `<form class="withdrawal-review-form" data-withdrawal-id="${escapeHtml(item.id)}">
+            <label>Motif obligatoire de revue
+              <input name="reason" type="text" minlength="5" maxlength="500" required placeholder="Décrivez le contrôle effectué">
+            </label>
+            <div class="moderation-actions">
+              <button class="btn-small" type="button" data-withdrawal-action="hold">Maintenir le blocage</button>
+              <button class="btn-small reject" type="button" data-withdrawal-action="reject">Refuser la demande</button>
+            </div>
+          </form>`
+        : '<p class="moderation-meta">Aucune action de versement n’est disponible dans cette interface.</p>';
+      return `<article class="moderation-card withdrawal-review-card">
+        <div>
+          <h3>${escapeHtml(item.displayName || "Membre")}</h3>
+          <p><strong>${escapeHtml(amount)}</strong> · ${escapeHtml(statusLabel)}</p>
+          <div class="moderation-meta">KYC : ${escapeHtml(item.kycStatus || "inconnu")} · Créée le ${escapeHtml(item.createdAt || "")}</div>
+          <p class="moderation-meta">Motif actuel : ${escapeHtml(item.riskReason || "Aucun motif enregistré")}</p>
+        </div>
+        ${actions}
+      </article>`;
+    }).join("") : '<div class="empty-state">Aucune demande de retrait à examiner.</div>';
+  }).catch(error => {
+    list.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
   });
 }
 function getVideoDuration(file) {
@@ -985,6 +1030,37 @@ document.querySelector("#moderation-list").addEventListener("click", async event
     await api("/api/admin/moderation", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ productId:button.dataset.approve || button.dataset.reject, decision:approve ? "approved" : "rejected", reason:reason || "" }) });
     renderModeration(); notify(approve ? "Contenu approuvé." : "Contenu refusé.");
   } catch (error) { notify(error.message); }
+});
+
+document.querySelector("#withdrawal-review-list").addEventListener("click", async event => {
+  const button = event.target.closest("[data-withdrawal-action]");
+  if (!button) return;
+  if (!idToken || currentUser?.role !== "admin") {
+    notify("Accès réservé à un administrateur authentifié.");
+    return;
+  }
+  const form = button.closest(".withdrawal-review-form");
+  const requestId = form?.dataset.withdrawalId || "";
+  const reason = form?.querySelector("[name=reason]")?.value.trim() || "";
+  if (!requestId || reason.length < 5 || reason.length > 500) {
+    notify("Un motif de revue de 5 à 500 caractères est obligatoire.");
+    return;
+  }
+  button.disabled = true;
+  try {
+    const action = button.dataset.withdrawalAction;
+    await api("/api/admin/withdrawals/" + encodeURIComponent(requestId) + "/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, reason })
+    });
+    notify(action === "hold" ? "Demande maintenue en attente de conformité." : "Demande de retrait refusée.");
+    renderWithdrawalReview();
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 document.querySelector("#ai-router-form").addEventListener("submit", async event => {
