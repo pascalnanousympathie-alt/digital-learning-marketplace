@@ -54,6 +54,10 @@ function makeDb({ productOwner = "seller-1", existing = null } = {}) {
         async first() {
           if (sql.includes("FROM users") && sql.includes("role = 'admin'")) return { id: "admin-1" };
           if (sql.includes("FROM users")) return { id: "buyer-1", displayName: "Buyer Sandbox", role: "member", kycStatus: "not_started" };
+          if (sql.includes("FROM papi_payment_attempts") && sql.includes("WHERE a.purchase_id = ? AND a.buyer_user_id = ?")) {
+            if (!state.attempt || state.attempt.purchase_id !== args[0] || state.attempt.buyer_user_id !== args[1]) return null;
+            return { ...state.attempt, productId: productId, purchaseStatus: state.purchaseStatus, netPaidMGA: state.attempt.amount_mga, client_name: "Buyer Sandbox", description: "Académie Numérique — Cours test" };
+          }
           if (sql.includes("FROM papi_payment_attempts")) {
             if (!state.attempt || state.attempt.buyer_user_id !== args[0] || state.attempt.idempotency_key !== args[1]) return null;
             return { ...state.attempt, productId: productId, purchaseStatus: state.purchaseStatus, netPaidMGA: state.attempt.amount_mga, client_name: "Buyer Sandbox", description: "Académie Numérique — Cours test" };
@@ -234,6 +238,114 @@ test("Papi checkout with a production shop read-back is blocked and never return
   assert.equal(Object.hasOwn(body, "paymentLink"), false);
   assert.equal(returned.state.attempt.status, "blocked");
   assert.equal(returned.state.attempt.is_test_mode, 0);
+});
+
+test("Papi checkout resumes an expired buyer-owned purchase with the same merchant reference after a Papi status check", async () => {
+  const DB = makeDb({
+    existing: {
+      id: attemptId,
+      purchase_id: purchaseId,
+      buyer_user_id: "buyer-1",
+      merchant_reference: reference,
+      idempotency_key: "papi-checkout-key-0001",
+      provider: "MVOLA",
+      amount_mga: 12000,
+      currency: "MGA",
+      status: "expired",
+      is_test_mode: 1,
+      payment_link: "https://payment-form.papi.mg/sandbox-shop/payments/old",
+      notification_token: "papi-notification-token-old"
+    }
+  });
+  const oldLink = DB.state.attempt.payment_link;
+  const newLink = "https://payment-form.papi.mg/sandbox-shop/payments/new";
+  let getCount = 0;
+  const { response, calls } = await invoke({
+    DB,
+    body: { purchaseId },
+    onPapiRequest: async (url, options) => {
+      if (options.method === "POST") {
+        const body = JSON.parse(options.body);
+        assert.equal(body.reference, reference);
+        return new Response(JSON.stringify({ data: {
+          amount: 12000, currency: "MGA", paymentReference: reference,
+          paymentLink: newLink, notificationToken: "papi-notification-token-new"
+        } }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      getCount += 1;
+      const first = getCount === 1;
+      return new Response(JSON.stringify({ data: {
+        merchantPaymentReference: reference,
+        notificationToken: first ? "papi-notification-token-old" : "papi-notification-token-new",
+        amount: 12000, currency: "MGA", isTestMode: true,
+        linkStatus: first ? "EXPIRED" : "ACTIVE",
+        paymentStatus: first ? "FAILED" : null,
+        paymentMethod: first ? "MVOLA" : null,
+        paymentLink: first ? oldLink : newLink,
+        linkExpirationDateTime: Date.now() + 60 * 60 * 1000
+      } }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  const body = await response.json();
+  assert.equal(response.status, 201, JSON.stringify(body));
+  assert.equal(body.purchaseId, purchaseId);
+  assert.equal(body.paymentLink, newLink);
+  assert.equal(body.isTestMode, true);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].options.method, "GET");
+  assert.equal(calls[1].options.method, "POST");
+  assert.equal(calls[2].options.method, "GET");
+  assert.equal(DB.state.attempt.purchase_id, purchaseId);
+  assert.equal(DB.state.attempt.merchant_reference, reference);
+  assert.equal(DB.state.attempt.status, "pending");
+  assert.equal(DB.state.attempt.payment_link, newLink);
+  assert.equal(DB.state.attempt.notification_token, "papi-notification-token-new");
+});
+
+test("Papi purchase-ID resume refuses a payment already marked paid by Papi without creating a second link", async () => {
+  const DB = makeDb({
+    existing: {
+      id: attemptId,
+      purchase_id: purchaseId,
+      buyer_user_id: "buyer-1",
+      merchant_reference: reference,
+      idempotency_key: "papi-checkout-key-0001",
+      provider: "MVOLA",
+      amount_mga: 12000,
+      currency: "MGA",
+      status: "expired",
+      is_test_mode: 1,
+      payment_link: "https://payment-form.papi.mg/sandbox-shop/payments/old",
+      notification_token: "papi-notification-token-old"
+    }
+  });
+  const { response, calls } = await invoke({
+    DB,
+    body: { purchaseId },
+    onPapiRequest: async () => new Response(JSON.stringify({ data: {
+      merchantPaymentReference: reference,
+      notificationToken: "papi-notification-token-old",
+      amount: 12000, currency: "MGA", isTestMode: true,
+      linkStatus: "PAID", paymentStatus: "SUCCESS",
+      paymentMethod: "MVOLA", papiPaymentReference: "papi-transaction-001",
+      paymentLink: DB.state.attempt.payment_link,
+      linkExpirationDateTime: Date.now() - 60000
+    } }), { status: 200, headers: { "content-type": "application/json" } })
+  });
+  const body = await response.json();
+  assert.equal(response.status, 202);
+  assert.equal(body.status, "confirming");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].options.method, "GET");
+  assert.equal(DB.state.batchCalls, 0);
+});
+
+test("Papi purchase-ID resume is restricted to the authenticated buyer", async () => {
+  const DB = makeDb();
+  const { response, calls } = await invoke({ DB, body: { purchaseId } });
+  assert.equal(response.status, 404);
+  assert.equal(calls.length, 0);
+  assert.equal(DB.state.batchCalls, 0);
 });
 
 test("Papi checkout is idempotent for the same buyer, product, provider and key", async () => {
