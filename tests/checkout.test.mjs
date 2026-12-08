@@ -141,7 +141,7 @@ test("checkout validates referral code format before database lookup", async () 
 
 test("BSC checkout requires a second explicit live-payment approval gate", async () => {
   const DB = makeDb();
-  const response = await run({ db: DB, checkoutEnabled: "true", livePaymentsApproved: undefined });
+  const response = await run({ db: DB, checkoutEnabled: "true", livePaymentsApproved: null });
   assert.equal(response.status, 503);
   assert.equal(DB.statements.length, 0);
   assert.equal(DB.firstQueries.some(sql => sql.includes("FROM crypto_payment_attempts")), false);
