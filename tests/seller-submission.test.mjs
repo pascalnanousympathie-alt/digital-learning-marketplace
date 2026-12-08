@@ -86,7 +86,7 @@ const validProduct = {
   priceMga: 15000
 };
 
-test("seller submission is persisted as pending and audit logged after a paid purchase", async () => {
+test("seller submission requires a paid approved course with at least one approved video", async () => {
   await withGoogleKeys(async () => {
     const DB = makeDb(1);
     const response = await onRequestPost({
@@ -99,7 +99,15 @@ test("seller submission is persisted as pending and audit logged after a paid pu
     assert.equal(DB.writes.length, 2);
     assert.match(DB.writes[0].sql, /INSERT INTO products/);
     assert.match(DB.writes[1].sql, /INSERT INTO audit_log/);
-    assert.match(DB.queries.find(sql => sql.includes("completed_count")), /status = 'paid'/);
+    const eligibilitySql = DB.queries.find(sql => sql.includes("completed_count"));
+    assert.match(eligibilitySql, /FROM purchases p/);
+    assert.match(eligibilitySql, /JOIN products pr/);
+    assert.match(eligibilitySql, /pr.status = 'approved'/);
+    assert.match(eligibilitySql, /JOIN media_assets m/);
+    assert.match(eligibilitySql, /m.review_status = 'approved'/);
+    assert.match(eligibilitySql, /m.media_type = 'video'/);
+    assert.match(eligibilitySql, /p.status = 'paid'/);
+    assert.match(eligibilitySql, /COUNT\\(DISTINCT p.id\\)/);
   });
 });
 
@@ -134,6 +142,21 @@ test("seller submission is rejected without a completed paid purchase", async ()
     });
     assert.equal(response.status, 403);
     assert.equal(DB.writes.length, 0);
+  });
+});
+
+test("a paid ebook/document pack without an approved course video does not grant seller eligibility", async () => {
+  await withGoogleKeys(async () => {
+    const DB = makeDb(0);
+    const response = await onRequestPost({
+      request: request(validProduct),
+      env: { DB, GOOGLE_CLIENT_ID: clientId, TURNSTILE_SECRET_KEY:"turnstile-test-secret", TURNSTILE_ALLOWED_HOSTNAME:"marketplace.test" }
+    });
+    assert.equal(response.status, 403);
+    assert.equal(DB.writes.length, 0);
+    const eligibilitySql = DB.queries.find(sql => sql.includes("completed_count"));
+    assert.match(eligibilitySql, /m.media_type = 'video'/);
+    assert.match(eligibilitySql, /m.review_status = 'approved'/);
   });
 });
 
