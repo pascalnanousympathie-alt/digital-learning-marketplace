@@ -869,7 +869,7 @@ No private media was transmitted to an external scanner. No database rows, objec
 ### GitHub mainline
 - Main HEAD before this PR: `26003cc8c89c11a82f662116588b555598dbd44b`.
 - Merged: PR #36 (Preview Google OAuth client ID), PR #40 (Pages API-only routing), PR #44 (admin-only AI router), PR #46 (free-only opt-in gates for Groq/Gemini), and PR #49 (Workers AI routed through the existing AI Gateway).
-- PR #47 Turnstile integration remains Draft. Its Preview deployment `a1ef9e54` completed successfully; `/api/config` returned the public Google Client ID and Turnstile sitekey. The widget container rendered in the browser. A real challenge token, Siteverify success, Google consent and authenticated `/api/me` session have not been verified.
+- PR #47 was closed as superseded by PR #53. PR #53 reapplies Turnstile to current mainline; CI 200/200 and Preview deployment `e8f8a739` succeeded. The public sitekey and widget are configured for Preview, but a real challenge token, Siteverify success, Google consent and authenticated `/api/me` session have not been verified.
 - PR #50 merged as `a34f9649df89fedcae30348c5d2ff2c255954fb6`; asynchronous scan-job/callback scaffolding and migration 0013 are now in main. Migration 0013 is NOT applied to remote Preview D1. No `MEDIA_SCAN_DISPATCH` service, callback secret or dedicated read-only B2 credential is configured; no real B2 object has been scanned.
 
 ### Cloudflare Preview
@@ -899,15 +899,9 @@ No private media was transmitted to an external scanner. No database rows, objec
 - No payout provider, KYC provider, automated risk engine, admin approval-to-payout action or external transfer is enabled. Requests cannot be paid by this endpoint.
 
 
-## Live-payment safety gate — implementation in progress (2026-12-08)
+## Additional verified updates — 2026-12-08
 
-- BNB checkout and on-chain confirmation now require both `BSC_CHECKOUT_ENABLED=true` and the separate explicit `BSC_LIVE_PAYMENTS_APPROVED=true` flag.
-- The Preview configuration keeps `BSC_CHECKOUT_ENABLED=false` and does not set the approval flag. Production deployments remain disabled.
-- This is a fail-closed guard only; no live payment was enabled, no wallet transfer occurred, and no provider credentials or payment configuration were changed.
-
-
-## Multi-currency wallet read API — implementation in progress (2026-12-08)
-
-- PR #55 extends `GET /api/me/wallet` to return each active currency account's native `balanceMinor`, `reservedMinor` and `availableMinor`, while preserving the existing MGA fields for compatibility.
-- History rows now include the native currency. No exchange rate or MGA equivalent is fabricated.
-- Pending commissions remain reported in MGA because the commission ledger is MGA-denominated. External wallet signing/connection is not implemented.
+- PR #51 merged as `fb9b32ac3e01fae54027b86727eec7c04847a3ea`: member withdrawal request/history API, admin compliance queue, and hold/reject-only review. Requests remain `compliance_hold`; the endpoint requires explicit daily limits and never initiates payout.
+- PR #52 merged as `53c1ed00dfb7297cab03f73b0a2f1f0ffb18f1a2`: BNB checkout and confirmation require both `BSC_CHECKOUT_ENABLED=true` and `BSC_LIVE_PAYMENTS_APPROVED=true`. Preview keeps checkout false and has no live approval flag.
+- PR #53 Turnstile integration is Draft; CI run #970 passed 200/200 and its Preview deployment completed successfully. The widget container and public sitekey are present; real Siteverify challenge success and Google consent remain unverified.
+- The first intermediate Pages build for PR #53 failed because the `rbac.js` commit was deployed before the new `turnstile.js` file existed. The final complete commit deployment `e8f8a739` succeeded; this was commit-order timing, not a remaining source build failure.
