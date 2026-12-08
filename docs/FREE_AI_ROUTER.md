@@ -33,17 +33,17 @@ Provider requests use fixed model allowlists. A failed provider is skipped and t
 
 No provider secret or AI binding is configured by this code change. After reviewing and approving the PR, configure these items manually in the Cloudflare Pages **Preview** environment only:
 
-1. Add `GROQ_API_KEY` as an encrypted secret if using Groq.
-2. Add `GEMINI_API_KEY` as an encrypted secret only if you accept Google's Gemini Free-tier data-use terms.
-3. Only after that privacy decision, set the non-secret Preview variable `GEMINI_FREE_DATA_APPROVED=true`. Without this exact value, Gemini is disabled even if its key exists.
-4. The Preview-only Workers AI binding named `AI` is declared in `[env.preview.ai]` in `wrangler.toml`. Cloudflare Pages supports configuring Workers AI bindings through the Wrangler configuration or the Pages dashboard. The route uses `@cf/zai-org/glm-4.7-flash`. No Production binding is declared; inference remains unavailable until the Preview deployment applies this configuration.
+1. Groq is disabled by default. Only add `GROQ_API_KEY` as an encrypted secret **and** set `GROQ_FREE_ONLY_CONFIRMED=true` after verifying that the account has no paid billing, credits, or auto-recharge. The flag is an operator assertion, not a provider-enforced billing lock; leave it unset if free-only status cannot be proved.
+2. Add `GEMINI_API_KEY` as an encrypted secret only if you accept Google's Gemini Free-tier data-use terms and have verified the project is on the Free tier with no billing attached; set `GEMINI_FREE_ONLY_CONFIRMED=true` only after that check.
+3. Only after the privacy decision, set `GEMINI_FREE_DATA_APPROVED=true`. Gemini requires both free-only and data-use flags; without either exact value, it is disabled even if its key exists.
+4. Add the Workers AI binding named `AI` in the Pages project's Preview Functions settings. Pages Functions AI bindings are configured in the dashboard. The route uses `@cf/zai-org/glm-4.7-flash`, a model documented as available on Workers Free. No inference occurs until the binding exists.
 5. Do not set any of these on Production. Do not add keys to `wrangler.toml`, source files, GitHub, browser code or chat messages.
 
 Google states that content submitted through its unpaid Gemini API tier may be used to improve its products. Do not send confidential source code, private user data, customer uploads, secrets, or unreleased business information to Gemini Free. Keep the opt-in flag unset if this data handling is not acceptable. Groq and Cloudflare provider terms and current account-specific quotas must also be reviewed by the account owner before enabling them.
 
 ## Free-tier caveats
 
-- Groq rate limits vary by model, account and plan; this app-level cap does not guarantee provider availability.
+- Groq models may be billed per token. The app does not query billing status; its free-only flag is a manual assertion, not a hard guarantee. Keep Groq disabled unless the account is verified as free with no billing or auto-recharge. Rate limits vary by model/account.
 - Workers AI includes 10,000 Neurons/day on the Cloudflare Free Workers plan. The 10-attempt application cap is not a promise that 10 model calls fit inside that allocation; actual neuron usage depends on input/output. Check current model pricing and account usage. No paid fallback is implemented.
 - Gemini Free tier limits and model access vary by project and may change. The configured model is `gemini-3.5-flash-lite`; verify that the user's AI Studio project currently offers it on the Free tier.
 - Routing order is Workers AI Free → Groq (if configured) → Gemini (only after explicit data-use opt-in). Coarena (excluded) is excluded because its documented prompt/reply retention is incompatible with the current privacy policy. A provider returning 429, 5xx, invalid output or a timeout is treated as unavailable. If every configured provider fails or is out of quota, the route returns HTTP 503.
