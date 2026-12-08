@@ -38,7 +38,7 @@ export async function onRequestGet({ request, env }) {
     if (attempt.status === "paid" || attempt.purchaseStatus === "paid") {
       return json({ status: "paid", purchaseId, isTestMode: true });
     }
-    if (!["initiating", "pending"].includes(attempt.status) ||
+    if (!["initiating", "pending", "expired", "disabled"].includes(attempt.status) ||
         !attempt.payment_link || !attempt.notification_token) {
       return json({ status: attempt.status, purchaseId }, 409);
     }
@@ -49,7 +49,7 @@ export async function onRequestGet({ request, env }) {
         UPDATE papi_payment_attempts
         SET status = 'blocked', is_test_mode = 0,
             last_error_code = 'papi_status_not_sandbox', updated_at = ?
-        WHERE id = ? AND status IN ('initiating','pending')
+        WHERE id = ? AND status IN ('initiating','pending','expired','disabled')
       `).bind(new Date().toISOString(), attempt.id).run();
       return json({ error: "Lecture Papi non conforme à l'application sandbox; aucun contenu n'est débloqué." }, 503);
     }
