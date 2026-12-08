@@ -74,3 +74,21 @@ Send a valid Google ID token in the `Authorization: Bearer ...` header. Never pl
 The moderation view includes a small assistant panel visible only when the current server-authenticated user has role `admin`. It sends one manually entered prompt to the route and renders the response as text (not HTML). The UI blocks several recognizable private-key/API-token formats before submission and warns against sending secrets or confidential data. This client-side check is only a convenience; it is not a substitute for secret hygiene. The endpoint remains the authoritative authentication/RBAC boundary.
 
 The panel does not upload files, attach repository content, persist chat history, or offer tools/actions. Model output is advisory and must be reviewed before any code change.
+
+
+## Coarena — Claude-compatible optional provider
+
+Coarena is an optional last-resort provider. The integration uses the OpenAI-compatible API at `https://coarena.ai/api/v1` and the fixed model ID `claude-fable-5-2`. Before sending a prompt, the server reads the public `GET /api/v1/models` catalogue without credentials and skips Coarena if that exact model is absent. A 402/429 or any other provider failure is treated as unavailable and the router continues to the next provider only if one remains.
+
+**Privacy gate:** Coarena's current official API documentation says every request and response is stored regardless of the client's `store` setting. The request includes `store:false` as defense-in-depth, but this does not prevent retention. Coarena is disabled unless all three Preview settings are present: encrypted secret `COARENA_API_KEY`, non-secret variable `COARENA_DATA_STORAGE_APPROVED=true` (explicit acceptance of prompt/response retention), and `COARENA_FREE_ONLY_CONFIRMED=true` (operator confirms the account has not purchased credits and has no auto-recharge). Do not send confidential code, private uploads, customer data, personal data or secrets. The data-retention opt-in is separate from the free-only confirmation.
+
+The app caps Coarena at 5 attempts per administrator per UTC day. This is an application cap, not a provider guarantee. Coarena's published service limit is 30 requests/minute and 2 concurrent calls; actual free-model allowance is unspecified and may change. The selected Claude model may not be included in the account's free allowance; if Coarena returns 402, it is skipped and no paid fallback is attempted. Never buy credits, request higher limits or enable auto-recharge for this integration. If the account has any purchased credits, do not enable the provider: the application cannot independently prove the account's billing state before a model call.
+
+Coarena's official pages list Claude model IDs but its model catalogue can change. The integration checks the public live catalogue on each attempt; catalogue presence alone does not prove free-tier eligibility or that the model is actually routed to Anthropic. Treat the returned provider/model label as the service's declaration, not independent proof of model provenance.
+
+Preview setup only:
+1. Create a Coarena API key with the required inference scope, without purchasing credits.
+2. Add it as encrypted Preview secret `COARENA_API_KEY`.
+3. Only if you accept permanent request/response retention, set `COARENA_DATA_STORAGE_APPROVED=true`.
+4. Only if the account has no purchased credits and no auto-recharge, set `COARENA_FREE_ONLY_CONFIRMED=true`.
+5. Leave Production unconfigured. Never paste the key into chat, source, GitHub, browser code or Wrangler files.
