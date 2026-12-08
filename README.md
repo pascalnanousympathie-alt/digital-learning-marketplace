@@ -20,7 +20,7 @@ Prototype autonome, sans Replit Agent ni dépendance de build externe.
 - Commissions/ledger : 50/50 et 50/25/25 sur net après remise, frais prestataire séparés, double-entry/idempotence/refund reversals couverts par tests; aucun mouvement financier réel.
 - Paiement BNB : checkout reste désactivé; `BSC_CHECKOUT_ENABLED=false` en Preview et confirmation exige aussi `BSC_LIVE_PAYMENTS_APPROVED=true`. Aucun transfert wallet.
 - Wallet/retraits : wallet ledger multi-devises implémenté; retraits désactivés, sans KYC/risk provider ni payout provider.
-- AI router : Workers AI, Groq et Gemini uniquement; opt-ins Free/privacy/quota; pas d'inférence authentifiée validée. Le secret Preview inutilisé `COARENA_API_KEY` a été retiré sans lire ny sandany; ny autres variables Preview sy Production dia voatahiry araka ny state voamarina.
+- AI router : Workers AI, Groq et Gemini uniquement; opt-ins Free/privacy/quota; pas d'inférence authentifiée validée. Le secret Preview inutilisé `COARENA_API_KEY` a été retiré sans lire sa valeur; les autres variables Preview ont été conservées et aucune configuration Production n'a été modifiée.
 - PR fonctionnelle encore ouverte : PR #5 Draft (frais vendeur + prélèvement MGA automatique), non approuvée et non activée.
 - Workspace Termux non vérifié (Desktop Commander Offline); Opera Browser Connector indisponible; `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent du dépôt.
 
