@@ -46,14 +46,19 @@ function makeDb(existingCode = null, role = "member", paidPurchaseCount = 0) {
   };
 }
 async function call(DB) {
-  globalThis.fetch = async url => {
-    assert.equal(url, "https://www.googleapis.com/oauth2/v3/certs");
-    return new Response(JSON.stringify({ keys: [jwk] }), { headers: { "cache-control": "public, max-age=300" } });
+  globalThis.fetch = async (url, options = {}) => {
+    if (url === "https://www.googleapis.com/oauth2/v3/certs") {
+      return new Response(JSON.stringify({ keys: [jwk] }), { headers: { "cache-control": "public, max-age=300" } });
+    }
+    assert.equal(url, "https://challenges.cloudflare.com/turnstile/v0/siteverify");
+    assert.equal(new URLSearchParams(options.body).get("secret"), "turnstile-test-secret");
+    assert.equal(new URLSearchParams(options.body).get("response"), "turnstile-test-token");
+    return new Response(JSON.stringify({ success:true, hostname:"marketplace.test", action:"login" }));
   };
   try {
     return await onRequestGet({
-      request: new Request("https://marketplace.test/api/me", { headers: { authorization: "Bearer " + token() } }),
-      env: { DB, GOOGLE_CLIENT_ID: clientId }
+      request: new Request("https://marketplace.test/api/me", { headers: { authorization: "Bearer " + token(), "x-turnstile-token":"turnstile-test-token" } }),
+      env: { DB, GOOGLE_CLIENT_ID: clientId, TURNSTILE_SECRET_KEY:"turnstile-test-secret", TURNSTILE_ALLOWED_HOSTNAME:"marketplace.test" }
     });
   } finally { globalThis.fetch = originalFetch; }
 }
