@@ -150,7 +150,7 @@ export async function onRequestPost({ request, env }) {
     let claimed;
     try {
       claimed = await env.DB.prepare(`
-        SELECT id, product_id, media_id, object_key, upload_id, cleanup_attempts
+        SELECT id, product_id, media_id, object_key, upload_id, mime_type, cleanup_attempts
         FROM media_multipart_uploads
         WHERE id = ? AND cleanup_lease_token = ? AND cleanup_state = 'claimed'
         LIMIT 1
