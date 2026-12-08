@@ -16,6 +16,8 @@ B2_S3_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
 BSC_CHECKOUT_ENABLED = "false"
 # Public OAuth Web Client ID, scoped to Preview only.
 GOOGLE_CLIENT_ID = "831223867098-a8u2143uop23711vvjlegh364570imvj.apps.googleusercontent.com"
+TURNSTILE_SITE_KEY = "0x4AAAAAAGlhUveFR7rb5Vxj"
+TURNSTILE_ALLOWED_HOSTNAME = "academie-numerique-preview.pages.dev"
 NODE_VERSION = "24"
 AI_GATEWAY_ID = "academie-numerique-preview"
 
