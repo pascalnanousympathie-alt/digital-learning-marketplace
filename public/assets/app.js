@@ -869,7 +869,11 @@ function renderPendingCheckouts(items = []) {
     const tx = isPapi
       ? '<small>' + escapeHtml(PAPI_PROVIDER_LABELS[item.provider] || item.provider) + ' · ' +
         escapeHtml(String(item.amountMGA)) + ' MGA · ' +
-        (item.paymentStatus === "FAILED" ? "dernière tentative échouée" : "confirmation en attente") + '</small>'
+        (item.status === "initiating" ? "initialisation en cours"
+          : item.status === "expired" ? "lien expiré · reprise possible"
+          : item.status === "disabled" ? "lien désactivé · reprise possible"
+          : item.paymentStatus === "FAILED" ? "dernière tentative échouée · nouvel essai possible"
+          : "confirmation en attente") + '</small>'
       : item.transactionHash
         ? '<small>Transaction enregistrée · <code>' + escapeHtml(item.transactionHash) + '</code></small>'
         : '<small>Devis ' + (Date.parse(item.expiresAt) <= Date.now() ? "expiré" : "valide") + ' · transfert non enregistré</small>';
