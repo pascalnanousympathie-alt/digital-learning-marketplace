@@ -22,11 +22,14 @@ function json(data, status = 200) {
   });
 }
 
-function validObjectKey(value) {
-  return typeof value === "string" &&
-    /^products\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:pdf|mp4|webm)$/i.test(value);
-}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const EXTENSION_BY_MIME = Object.freeze({ "application/pdf": "pdf", "video/mp4": "mp4", "video/webm": "webm" });
 
+function validObjectKey(value, productId, mediaId, mimeType) {
+  const extension = EXTENSION_BY_MIME[mimeType];
+  return Boolean(extension && UUID.test(productId || "") && UUID.test(mediaId || "") &&
+    value === `products/${productId}/${mediaId}.${extension}`);
+}
 async function removeClaimedUpload(env, actorId, action, upload, leaseToken) {
   const results = await env.DB.batch([
     env.DB.prepare(`
@@ -99,7 +102,7 @@ export async function onRequestPost({ request, env }) {
   let candidates;
   try {
     const result = await env.DB.prepare(`
-      SELECT id, product_id, media_id, object_key, upload_id, cleanup_attempts
+      SELECT id, product_id, media_id, object_key, upload_id, mime_type, cleanup_attempts
       FROM media_multipart_uploads
       WHERE status = 'uploading'
         AND cleanup_state IN ('active','retry','claimed')
@@ -156,9 +159,7 @@ export async function onRequestPost({ request, env }) {
       summary.retry++;
       continue;
     }
-    if (!claimed || !validObjectKey(claimed.object_key) ||
-        !/^[0-9a-f-]{36}$/i.test(claimed.product_id || "") ||
-        !/^[0-9a-f-]{36}$/i.test(claimed.media_id || "") ||
+    if (!claimed || !validObjectKey(claimed.object_key, claimed.product_id, claimed.media_id, claimed.mime_type) ||
         typeof claimed.upload_id !== "string" || !claimed.upload_id) {
       try {
         await env.DB.prepare(`
