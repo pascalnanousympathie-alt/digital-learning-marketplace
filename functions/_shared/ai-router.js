@@ -116,7 +116,7 @@ async function callWorkersAI(env, model, messages) {
     messages: messagesWithSystem(messages),
     max_completion_tokens: 2048,
     temperature: 0.2
-  });
+  }, env.AI_GATEWAY_ID ? { gateway: { id: env.AI_GATEWAY_ID } } : undefined);
   const text = payload?.response || payload?.choices?.[0]?.message?.content;
   if (typeof text !== "string" || !text.trim()) throw new Error("provider_empty_response");
   return { text, usage: payload?.usage || null };
