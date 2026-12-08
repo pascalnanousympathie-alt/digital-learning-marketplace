@@ -73,6 +73,16 @@ function makeEnv({ role = "member", kycStatus = "not_started", limits = true, al
   return env;
 }
 
+async function expectedRequestId(userId, key) {
+  const bytes = new Uint8Array(await crypto.subtle.digest(
+    "SHA-256", new TextEncoder().encode(userId + "\\u0000" + key)
+  )).slice(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
+  return hex.slice(0,8) + "-" + hex.slice(8,12) + "-" + hex.slice(12,16) + "-" + hex.slice(16,20) + "-" + hex.slice(20);
+}
+
 async function withKeys(fn) {
   globalThis.fetch = async url => {
     assert.equal(String(url), "https://www.googleapis.com/oauth2/v3/certs");
@@ -132,7 +142,8 @@ test("withdrawal request fails closed when available funds or daily limits fail"
 
 test("withdrawal idempotency reuses the same request without a second ledger reservation", async () => withKeys(async () => {
   const env = makeEnv({ existing: {
-    id: "existing-id", amountMinor: 5000, currency: "MGA",
+    id: await expectedRequestId("user-1", "withdrawal-test-001"),
+    amountMinor: 5000, currency: "MGA",
     status: "compliance_hold", riskReason: "manual_risk_review_required"
   } });
   const response = await onRequestPost({ request: request(), env });
