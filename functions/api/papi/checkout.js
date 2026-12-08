@@ -26,9 +26,13 @@ function providerValue(value) {
 async function findAttempt(DB, userId, key) {
   return DB.prepare(`
     SELECT a.*, p.product_id AS productId,
-      p.status AS purchaseStatus, p.net_paid_mga AS netPaidMGA
+      p.status AS purchaseStatus, p.net_paid_mga AS netPaidMGA,
+      buyer.display_name AS client_name,
+      ('Académie Numérique — ' || pr.title) AS description
     FROM papi_payment_attempts a
     JOIN purchases p ON p.id = a.purchase_id
+    JOIN products pr ON pr.id = p.product_id
+    JOIN users buyer ON buyer.id = a.buyer_user_id
     WHERE a.buyer_user_id = ? AND a.idempotency_key = ?
     LIMIT 1
   `).bind(userId, key).first();
