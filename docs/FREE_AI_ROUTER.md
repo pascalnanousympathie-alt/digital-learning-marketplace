@@ -12,17 +12,17 @@ The route requires the existing Google ID-token authentication and the D1 `admin
 
 | Task | Primary | Fallback order |
 |---|---|---|
-| `reasoning` | Groq `openai/gpt-oss-120b` | Gemini Flash-Lite → Workers AI Qwen |
-| `coding` | Groq `qwen/qwen3.8-27b` | Gemini Flash-Lite → Workers AI Qwen |
-| `quick` | Groq `openai/gpt-oss-20b` | Gemini Flash-Lite → Workers AI Qwen |
-| `review` | Gemini Flash-Lite (only after explicit Free-tier data-use opt-in) | Groq GPT-OSS-120B → Workers AI Qwen |
+| `reasoning` | Workers AI `@cf/zai-org/glm-4.7-flash` | Groq GPT-OSS-120B → Gemini Flash-Lite |
+| `coding` | Workers AI `@cf/zai-org/glm-4.7-flash` | Groq Qwen3.8-27B → Gemini Flash-Lite |
+| `quick` | Workers AI `@cf/zai-org/glm-4.7-flash` | Groq GPT-OSS-20B → Gemini Flash-Lite |
+| `review` | Workers AI `@cf/zai-org/glm-4.7-flash` | Groq GPT-OSS-120B → Gemini Flash-Lite |
 
 Provider requests use fixed model allowlists. A failed provider is skipped and the next configured provider is tried. There is no paid fallback.
 
 ## Quota and request limits
 
 - D1 `audit_log` records one provider-attempt event with only the task and model; prompt text, response text and credentials are not written.
-- Per administrator, UTC-day app-level caps are: Groq 25 attempts, Gemini 20 attempts, Workers AI 10 attempts. These are conservative local caps, not provider guarantees.
+- Per administrator, UTC-day app-level caps are: Workers AI 10 attempts, Groq 25 attempts, Gemini 20 attempts. These are conservative local caps, not provider guarantees.
 - A quota reservation is written before calling a provider. Failed attempts still count, preventing retry loops and quota races.
 - The server rejects recognizable private-key PEM blocks and common API-token formats before provider dispatch. This pattern check is defense-in-depth, not a guarantee that arbitrary passwords or secrets can be detected; never paste secrets.
 - Request body maximum: 24 KiB; up to 12 messages; each message at most 12,000 characters; total message text at most 20,000 characters; output is capped at 2,048 tokens.
@@ -36,7 +36,7 @@ No provider secret or AI binding is configured by this code change. After review
 1. Add `GROQ_API_KEY` as an encrypted secret if using Groq.
 2. Add `GEMINI_API_KEY` as an encrypted secret only if you accept Google's Gemini Free-tier data-use terms.
 3. Only after that privacy decision, set the non-secret Preview variable `GEMINI_FREE_DATA_APPROVED=true`. Without this exact value, Gemini is disabled even if its key exists.
-4. Add the Workers AI binding named `AI` in the Pages project's Preview Functions settings. Pages Functions AI bindings are configured in the dashboard. The route uses `@cf/qwen/qwen3.8-27b`.
+4. Add the Workers AI binding named `AI` in the Pages project's Preview Functions settings. Pages Functions AI bindings are configured in the dashboard. The route uses `@cf/zai-org/glm-4.7-flash`, a model documented as available on Workers Free. No inference occurs until the binding exists.
 5. Do not set any of these on Production. Do not add keys to `wrangler.toml`, source files, GitHub, browser code or chat messages.
 
 Google states that content submitted through its unpaid Gemini API tier may be used to improve its products. Do not send confidential source code, private user data, customer uploads, secrets, or unreleased business information to Gemini Free. Keep the opt-in flag unset if this data handling is not acceptable. Groq and Cloudflare provider terms and current account-specific quotas must also be reviewed by the account owner before enabling them.
@@ -44,9 +44,9 @@ Google states that content submitted through its unpaid Gemini API tier may be u
 ## Free-tier caveats
 
 - Groq rate limits vary by model, account and plan; this app-level cap does not guarantee provider availability.
-- Workers AI includes 10,000 Neurons/day on the Cloudflare Free Workers plan. The 10-attempt application cap is not a promise that 10 model calls fit inside that allocation: Qwen 3.8 27B is token-priced and actual neuron usage depends on input/output. Check the current model pricing and account usage before enabling it. No paid fallback is implemented.
+- Workers AI includes 10,000 Neurons/day on the Cloudflare Free Workers plan. The 10-attempt application cap is not a promise that 10 model calls fit inside that allocation; actual neuron usage depends on input/output. Check current model pricing and account usage. No paid fallback is implemented.
 - Gemini Free tier limits and model access vary by project and may change. The configured model is `gemini-3.5-flash-lite`; verify that the user's AI Studio project currently offers it on the Free tier.
-- A provider returning 429, 5xx, invalid output or a timeout is treated as unavailable. If every configured provider fails or is out of quota, the route returns HTTP 503.
+- Routing order is Workers AI Free → Groq (if configured) → Gemini (only after explicit data-use opt-in). Coarena is excluded because its documented prompt/reply retention is incompatible with the current privacy policy. A provider returning 429, 5xx, invalid output or a timeout is treated as unavailable. If every configured provider fails or is out of quota, the route returns HTTP 503.
 
 ## API example
 
