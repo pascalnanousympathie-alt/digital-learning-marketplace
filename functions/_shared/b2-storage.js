@@ -1,6 +1,61 @@
 const encoder = new TextEncoder();
 const EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
+const MAX_B2_ERROR_RESPONSE_BYTES = 4096;
+const MAX_B2_XML_RESPONSE_BYTES = 16 * 1024;
+
+async function readBoundedResponseText(response, maxBytes) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
+    throw new Error("Invalid B2 response size limit.");
+  }
+
+  const declared = response.headers.get("content-length");
+  if (declared !== null) {
+    if (!/^\d+$/.test(declared) || !Number.isSafeInteger(Number(declared))) {
+      try { await response.body?.cancel(); } catch { /* Reject malformed response length. */ }
+      throw new Error("Backblaze B2 response length is invalid.");
+    }
+    if (Number(declared) > maxBytes) {
+      try { await response.body?.cancel(); } catch { /* Reject oversized response. */ }
+      throw new Error("Backblaze B2 response exceeded the configured size limit.");
+    }
+  }
+
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.byteLength > maxBytes - totalBytes) {
+        try { await reader.cancel(); } catch { /* Reject oversized response. */ }
+        throw new Error("Backblaze B2 response exceeded the configured size limit.");
+      }
+      totalBytes += value.byteLength;
+      chunks.push(value);
+    }
+  } catch (error) {
+    if (String(error?.message || "").includes("configured size limit")) throw error;
+    throw new Error("Backblaze B2 response could not be read.");
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("Backblaze B2 response is not valid UTF-8.");
+  }
+}
+
 function awsEncode(value) {
   return encodeURIComponent(String(value)).replace(/[!'()*]/g, char => "%" + char.charCodeAt(0).toString(16).toUpperCase());
 }
@@ -101,7 +156,12 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
     const response = await fetchImpl(url, { method, headers: requestHeaders, ...(body === undefined ? {} : { body }) });
     if (allowNotFound && response.status === 404) return response;
     if (!response.ok) {
-      const detail = (await response.text().catch(() => "")).slice(0, 300);
+      let detail = "";
+      try {
+        detail = (await readBoundedResponseText(response, MAX_B2_ERROR_RESPONSE_BYTES)).slice(0, 300);
+      } catch {
+        throw new Error("Backblaze B2 S3 request failed (" + response.status + "; response invalid or too large).");
+      }
       throw new Error("Backblaze B2 S3 request failed (" + response.status + ")" + (detail ? ": " + detail.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : ""));
     }
     return response;
@@ -136,7 +196,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
           headers: { "content-type": "application/xml" },
           body: xml
         });
-        const text = await response.text();
+        const text = await readBoundedResponseText(response, MAX_B2_XML_RESPONSE_BYTES);
         if (/<Error>/.test(text)) throw new Error("Backblaze B2 rejected multipart completion.");
         return { httpEtag: xmlValue(text, "ETag") };
       },
@@ -146,7 +206,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
           allowNotFound: true
         });
         if (response.status === 404) {
-          const code = xmlValue(await response.text(), "Code");
+          const code = xmlValue(await readBoundedResponseText(response, MAX_B2_ERROR_RESPONSE_BYTES), "Code");
           if (code === "NoSuchUpload") return;
           throw new Error("Backblaze B2 could not confirm multipart upload cleanup.");
         }
@@ -165,7 +225,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
         headers["x-amz-meta-" + name.toLowerCase()] = value;
       }
       const response = await request("POST", key, { query: [["uploads", "null"]], headers });
-      const uploadId = xmlValue(await response.text(), "UploadId");
+      const uploadId = xmlValue(await readBoundedResponseText(response, MAX_B2_XML_RESPONSE_BYTES), "UploadId");
       if (!uploadId) throw new Error("Backblaze B2 did not return a multipart upload ID.");
       const multipart = resumeMultipartUpload(key, uploadId);
       return { key, uploadId, abort: multipart.abort };
@@ -187,7 +247,7 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
     async delete(key) {
       const response = await request("DELETE", key, { allowNotFound: true });
       if (response.status === 404) {
-        const code = xmlValue(await response.text(), "Code");
+        const code = xmlValue(await readBoundedResponseText(response, MAX_B2_ERROR_RESPONSE_BYTES), "Code");
         if (code === "NoSuchKey" || code === "NotFound") return;
         throw new Error("Backblaze B2 could not confirm private object deletion.");
       }
