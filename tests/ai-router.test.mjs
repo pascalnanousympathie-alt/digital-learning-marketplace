@@ -202,7 +202,7 @@ test("Workers AI Free is the primary provider when the Preview AI binding exists
 
 test("router falls back from unavailable Workers AI to Groq without any paid provider", async () => withFetch(async (url, init) => {
   assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
-  assert.equal(JSON.parse(init.body).model, "openai/gpt-oss-120b");
+  assert.equal(JSON.parse(init.body).model, "qwen/qwen3.8-27b");
   return new Response(JSON.stringify({
     choices: [{ message: { content: "Groq fallback response" } }],
     usage: { total_tokens: 20 }
