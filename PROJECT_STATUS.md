@@ -930,3 +930,28 @@ No private media was transmitted to an external scanner. No database rows, objec
 - État D1 connu avant cette synchronisation : migrations 0001–0012 appliquées, 0013 async scan non appliquée; scanner privé non configuré. Les contenus restent en attente/privés sans attestation de scan.
 - OAuth Client ID est une configuration publique Preview; aucun login/consentement utilisateur n'a été effectué. Les tests authentifiés restent à faire.
 - Production, paiements réels, wallet movement, retraits et seller billing restent désactivés.
+
+
+## 2026-12-08 — Turnstile Preview, migration 0013 et revue des phases
+
+### Main / CI
+- PR #62 « feat: integrate fail-closed Turnstile on current mainline » est fusionnée dans main (`73ca6dd8fc2395cbcc0adb7d0b4c66a347f99eed`).
+- CI Linux sur le HEAD du PR (`bbc7e9e452784c98801d322a2a6e15fee1f73d4b`) : 213/213 tests, 0 échec; migration/schema/financial invariants, syntaxe JS et build PASS (run #48032226545).
+- Preview branch deployment PR #62 : `https://f3ada50b-73c9-44ef-989d-cec2857bd161` / `https://f3ada50b.academie-numerique-preview.pages.dev` ; Deploy success. La vraie interaction humaine Turnstile, Siteverify token réel et connexion Google authentifiée ne sont pas encore vérifiés.
+
+### Turnstile
+- `POST /api/me` et `POST /api/products` demandent désormais Siteverify avant de créer/charger une session membre ou d'enregistrer une nouvelle soumission vendeur.
+- Vérifications serveur : secret Preview requis, token limité à 2 048 caractères, action attendue (`login` ou `seller_submission`), hostname lié au sous-domaine Pages configuré; token absent, invalide, réutilisé, mauvaise action/hostname ou provider indisponible échoue fermé.
+- L'interface ne rend le widget vendeur que lorsque la vue vendeur est visible. Le sitekey est public dans la configuration Preview; le nom du secret `TURNSTILE_SECRET_KEY` existe dans le store Preview, mais sa valeur n'a pas été lue. Aucun secret ajouté à Git.
+
+### D1 Preview — migration 0013
+- Migration `0013_async_media_scan_jobs.sql` appliquée au D1 Preview `digital-learning-marketplace-preview` le 2026-12-08; l'entrée est présente dans `d1_migrations`.
+- Vérification read-only : table `media_scan_jobs`, index `media_scan_jobs_due` et les 6 triggers (binding, immutabilité, callback unique, completion/audit, no-delete) existent. Nombre de jobs = 0; requêtes de vérification ont `changed_db=false` et `rows_written=0`.
+- Le scanner antivirus, dispatch service, callback secret et credential B2 read-only restent non configurés. Aucun fichier privé n'a été scanné ou marqué clean; garder les fichiers privés/en attente.
+
+### État global / garde-fous
+- PR #51 demandes de retrait à `compliance_hold` et revue admin `hold/reject` only; PR #56 streaming JSON limité à 2 KiB; PR #58 affichage des soldes natifs multi-devises; PR #59 revue admin; PR #60 formulaire de retrait membre; tous fusionnés.
+- Le solde multi-devises est présenté en unités mineures natives sauf MGA; pas de conversion FX sans métadonnées de précision/taux vérifiés.
+- `BSC_CHECKOUT_ENABLED=false`; l'approbation live BNB séparée est requise. Aucun paiement, remboursement live, wallet movement, versement, KYC fournisseur ou seller billing n'a été activé.
+- Production deployment reste désactivé; pas de déploiement Production, changement secret Production ou action destructive.
+- L'authentification Google et les parcours authentifiés (upload B2, modération, achat positif, AI admin) exigent encore une session réelle. Cela ne bloque pas les phases techniques indépendantes.
