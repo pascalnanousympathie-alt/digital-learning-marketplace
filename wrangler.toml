@@ -19,4 +19,8 @@ GOOGLE_CLIENT_ID = "831223867098-a8u2143uop23711vvjlegh364570imvj.apps.googleuse
 NODE_VERSION = "24"
 
 # Add the MEDIA_BUCKET R2 binding here only after the private bucket exists.
+# Workers AI binding is enabled for Preview only; no Production binding is configured.
+[env.preview.ai]
+binding = "AI"
+
 # No secrets or account credentials belong in this file.
