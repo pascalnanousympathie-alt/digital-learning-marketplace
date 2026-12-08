@@ -6,6 +6,7 @@ import {
 } from "../../_shared/rbac.js";
 import {
   callProvider,
+  modelFor,
   providerOrder,
   reserveProviderAttempt
 } from "../../_shared/ai-router.js";
@@ -100,10 +101,7 @@ export async function onRequestPost({ request, env }) {
 
   const attempted = [];
   for (const provider of providers) {
-    const model = provider === "groq"
-      ? ({ reasoning: "openai/gpt-oss-120b", coding: "qwen/qwen3.8-27b",
-          quick: "openai/gpt-oss-20b", review: "openai/gpt-oss-120b" })[input.task]
-      : provider === "gemini" ? "gemini-3.5-flash-lite" : "@cf/qwen/qwen3.8-27b";
+    const model = modelFor(provider, input.task);
 
     let reserved;
     try {
