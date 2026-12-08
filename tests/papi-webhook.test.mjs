@@ -197,6 +197,10 @@ test("Papi SUCCESS callback requires successful read-back and posts purchase plu
   const sql = db.state.statements.map(statement => statement.sql).join("\n");
   assert.match(sql, /UPDATE papi_payment_attempts/);
   assert.match(sql, /UPDATE purchases/);
+  assert.match(sql, /INSERT INTO payment_events/);
+  assert.match(sql, /SELECT \\?, 'papi', \\?, \\?, 'SUCCESS'/);
+  assert.match(sql, /status = 'paid' AND paid_at = \\?/);
+  assert.match(sql, /notification_token = \\?/);
   assert.match(sql, /purchase_commission/);
   assert.match(sql, /papi_sandbox_payment_confirmed/);
 });
