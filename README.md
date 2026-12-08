@@ -4,21 +4,21 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## État vérifié — 8 décembre 2026
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; dernier code applicatif main `dace20c` (PR #88, client BSC RPC partagé); Preview `258fb12` inclut le workflow smoke HTTP PR #91. PR #92/#93 sont documentaires.
-- GitHub Actions : main run #1192 et Preview Linux run #1182 SUCCESS; **235/235 tests** chacun. Preview HTTP Smoke run #1 SUCCESS, protections d'accès sans token vérifiées.
-- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `ed8d95bf-df49-4dbc-a054-802708117f31` sur commit `258fb12`, toutes les étapes Cloudflare SUCCESS. Les déploiements Production sont désactivés.
-- D1 Preview : 26 tables; migrations `0001`–`0013` enregistrées; migration asynchrone scanner 0013 appliquée le 8 décembre à 09:41:27 UTC. La migration 0009 de frais vendeur existe en Preview par historique, mais PR #5 n'est pas approuvée et ne doit pas être activée.
-- Audit D1 read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 produit/média approuvé, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction, 0 retrait, 1 referral code; `changed_db=false`, `rows_written=0`.
-- Éligibilité vendeur : achat `paid` d'un produit `approved` comprenant au moins une vidéo `approved` requis; un e-book/document seul ne suffit pas. `GET /api/me` et `POST /api/products` partagent la même règle; PR #70/#74/#76 fusionnées.
-- Google OIDC/RBAC et Turnstile Siteverify sont dans le code et les paramètres Preview existent; connexion Google, challenge humain et session authentifiée réelle restent à tester.
-- B2 privé est configuré par variables/secrets Preview; le cycle réel upload/read/checksum/modération/download acheteur n'a pas été éprouvé. Le scanner privé reste non configuré; pending/rejected demeurent privés.
-- Wallet/commissions/reversals sont couverts par CI; aucun mouvement de fonds réel. Retraits désactivés tant que les limites de sécurité ne sont pas configurées; aucun KYC/payout actif.
-- BNB checkout exige deux gates et reste désactivé. Aucun paiement réel, payout, wallet movement ou déploiement Production.
-- AI router admin-only: Workers AI `@cf/zai-org/glm-4.7-flash` est le fournisseur principal dans le code, avec un quota applicatif de 10 tentatives par admin/jour. Aucune inférence authentifiée n'a été testée; Groq/Gemini restent gated par opt-ins Free/privacy.
-- Seule PR fonctionnelle ouverte : PR #5, Draft; frais vendeur et prélèvement MGA automatiques non approuvés. Ne pas l'activer.
-- Smoke public Preview vérifié manuellement et par le workflow `.github/workflows/preview-smoke.yml` run #1 SUCCESS. Homepage, health, config et catalogue 200; les routes membres/admin/checkout/crypto/withdrawals sans authentification renvoient 401. Aucun produit public, scanner non configuré, paiements désactivés. GET uniquement; aucun login, upload, wallet/payment ou changement de données. La configuration B2 est présente mais l'accès réel aux objets n'est pas encore prouvé.
+- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; main `12d8188` (PR #95, contrôle média avant approbation); Preview `cb0adf9` synchronisée par PR #96.
+- GitHub Actions : main run #1202 et Preview Linux run #1204 SUCCESS; **236/236 tests** chacun. Preview HTTP Smoke run #2 SUCCESS; tests migrations/ledger, syntaxe JS et build PASS.
+- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Deployment `6b92bee4-371c-4517-988c-e28048cc877e` sur `cb0adf9`, toutes les étapes Cloudflare SUCCESS. Le dernier record Production est `is_skipped=true`, donc aucun déploiement Production.
+- D1 Preview : 26 tables, migrations `0001`–`0013`; 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 produit/média approuvé, 0 inspection/scan job/achat/wallet transaction/retrait, 1 referral code. Requêtes D1 en lecture seule uniquement.
+- Le contrôle de modération PR #95 interdit désormais d'approuver un produit sans fichier; chaque média doit encore avoir une attestation de scan complète et clean.
+- Éligibilité vendeur : achat `paid` d'un produit `approved` comprenant au moins une vidéo approuvée; ebook/document seul insuffisant.
+- Google OIDC/RBAC et Turnstile Siteverify sont codés/configurés en Preview, mais login Google et challenge humain réels restent non vérifiés.
+- B2 privé configuré mais cycle réel upload/read/checksum/modération/download non prouvé. Scanner privé absent; l'upload admet jusqu'à 600 GiB mais le scan-job est borné à 2 GiB. Les médias restent privés tant qu'ils ne sont pas scannés.
+- Commissions/ledger/reversals couverts par tests; aucun mouvement de fonds réel. Retraits désactivés faute de limites et KYC/risk provider. BNB checkout désactivé par les deux gates.
+- AI router admin-only codé; pas de test d'inférence authentifiée. Groq/Gemini gated par opt-ins Free/privacy.
+- Seule PR fonctionnelle non fusionnée : PR #5 Draft (frais vendeur/automatic MGA debit non approuvés).
+- Preview Smoke vérifie les routes publiques 200 et les routes membres/admin sans authentification 401. Aucun upload, login, paiement ou changement de données.
+- Termux local non inspecté (Desktop Commander Offline); Opera connector indisponible. `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent du dépôt.
 
-Les CI et le workflow Preview Smoke valident les contrats et les accès publics/protégés non authentifiés; ils ne remplacent pas une connexion Google réelle, un challenge Turnstile, le cycle d'objets B2 privés, le scanner antivirus privé et une commande sandbox.
+Les CI et le workflow Preview Smoke ne remplacent pas une connexion Google réelle, un challenge Turnstile, le cycle d'objets B2 privés, un scanner antivirus privé ni une commande sandbox positive.
 
 ## Fonctionnalités implémentées
 
@@ -32,7 +32,7 @@ Les CI et le workflow Preview Smoke valident les contrats et les accès publics/
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Validation CI actuelle (2026-12-08)** — Main run #1170 et Preview run #1172: SUCCESS; 235/235 tests sur chaque branche, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. Les tests B2/RPC utilisent des réponses mockées; ils ne prouvent pas l'accès réel au bucket ni une transaction on-chain. La CI ne prouve ni le scanner privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
+**Validation CI actuelle (2026-12-08)** — Main run #1202 et Preview run #1204: SUCCESS; 236/236 tests sur chaque branche, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. Preview HTTP Smoke run #2 SUCCESS. Les tests B2/RPC utilisent des réponses mockées; ils ne prouvent pas l'accès réel au bucket ni une transaction on-chain. La CI ne prouve ni le scanner privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
 
 ## Lancer localement
 
