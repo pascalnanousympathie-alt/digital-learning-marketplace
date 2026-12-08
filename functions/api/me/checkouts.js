@@ -7,7 +7,7 @@ export async function onRequestGet({ request, env }) {
 
   try {
     const now = new Date().toISOString();
-    const [cryptoResult, papiResult] = await Promise.all([
+    const [cryptoResult, papiState] = await Promise.all([
       env.DB.prepare(`
         SELECT c.purchase_id AS purchaseId, p.product_id AS productId,
           c.chain_id AS chainId, c.token_contract AS tokenContract,
@@ -49,9 +49,13 @@ export async function onRequestGet({ request, env }) {
           AND (a.expires_at IS NULL OR a.expires_at > ?)
         ORDER BY a.created_at DESC
         LIMIT 25
-      `).bind(user.id, now).all()
+      `).bind(user.id, now).all().then(
+        result => ({ result, available: true }),
+        () => ({ result: { results: [] }, available: false })
+      )
     ]);
 
+    const papiResult = papiState.result;
     const cryptoItems = (cryptoResult.results || []).map(row => ({
       kind: "bsc",
       purchaseId: row.purchaseId,
@@ -96,7 +100,7 @@ export async function onRequestGet({ request, env }) {
     const items = [...cryptoItems, ...papiItems]
       .sort((left, right) => Date.parse(right.createdAt || 0) - Date.parse(left.createdAt || 0))
       .slice(0, 25);
-    return Response.json({ items }, {
+    return Response.json({ items, paymentSources: { bsc: true, papi: papiState.available } }, {
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
     });
   } catch {
