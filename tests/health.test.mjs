@@ -63,3 +63,15 @@ test("health reports media scanner binding presence without exposing service det
   assert.equal(serialized.includes("MEDIA_SCANNER"), false);
   assert.equal(serialized.includes("fetch"), false);
 });
+
+test("health reports async media scan dispatch binding presence without exposing service details", async () => {
+  const absent = await readHealth({});
+  assert.equal(absent.mediaScanDispatch, "not-configured");
+
+  const dispatch = { fetch() {} };
+  const present = await readHealth({ MEDIA_SCAN_DISPATCH: dispatch });
+  assert.equal(present.mediaScanDispatch, "configured");
+  const serialized = JSON.stringify(present);
+  assert.equal(serialized.includes("MEDIA_SCAN_DISPATCH"), false);
+  assert.equal(serialized.includes("fetch"), false);
+});

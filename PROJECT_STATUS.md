@@ -862,3 +862,30 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Added `public/_routes.json` with `include: ["/api/*"]`, so static files are served without invoking Pages Functions. Added a regression test that checks the routing manifest and ensures all Pages route handlers remain under `functions/api/`. The build script copies `public/` to `dist/`, so the manifest is included in the Pages build output.
 - Free-tier product guidance: D1 and Pages Functions are already the core backend. Turnstile is a good next security layer for login/upload forms after the Preview hostname and server-side Siteverify secret are configured. Queues are suitable for asynchronous media scan/cleanup after a trusted scanner exists. Workflows can orchestrate upload→scan→moderation but have Free-plan step/storage limits. R2 could replace B2 only after explicit choice and account activation; it is not unlimited free. AI Gateway is optional and must not log/store private prompts by default. Do not enable paid plans, billing, R2 overages, Stream, Images or paid add-ons.
 - This audit used read-only Cloudflare API calls; no database rows, objects, secret values, Production deployment settings, billing settings or payment resources were changed.
+
+
+## Latest verified checkpoint — 2026-12-08 (mainline continuation)
+
+### GitHub mainline
+- Main HEAD before this PR: `26003cc8c89c11a82f662116588b555598dbd44b`.
+- Merged: PR #36 (Preview Google OAuth client ID), PR #40 (Pages API-only routing), PR #44 (admin-only AI router), PR #46 (free-only opt-in gates for Groq/Gemini), and PR #49 (Workers AI routed through the existing AI Gateway).
+- PR #47 Turnstile integration remains Draft. Its Preview deployment `a1ef9e54` completed successfully; `/api/config` returned the public Google Client ID and Turnstile sitekey. The widget container rendered in the browser. A real challenge token, Siteverify success, Google consent and authenticated `/api/me` session have not been verified.
+- PR #50 adds asynchronous media-scan job/callback scaffolding and migration 0013. It remains Draft until a trusted scanner service is provisioned and tested. Do not apply migration 0013 remotely yet.
+
+### Cloudflare Preview
+- Pages project `academie-numerique-preview`; Production deployments remain disabled.
+- Stable Preview `/api/health` returned HTTP 200 with D1 configured, B2 storage configured, media scanner not configured, and payments disabled.
+- Stable Preview `/api/config` returned only the public Google OAuth Client ID. The Turnstile public sitekey is currently available on PR #47's deployment, not the stable Preview alias until that PR is safely integrated.
+- Preview D1 `digital-learning-marketplace-preview` remains bound. Migration 0012 is applied; migration 0013 from PR #50 is not applied.
+- Backblaze B2 remains private. No actual ClamAV scan of a B2 object has been performed.
+
+### AI integration
+- Mainline contains the admin-only `POST /api/admin/ai-router`, fixed model allowlists, bounded text-only requests, D1 quota audit and secret-pattern rejection.
+- Workers AI binding `AI` and `AI_GATEWAY_ID=academie-numerique-preview` are declared for Preview only. The existing AI Gateway was read-only verified with request logging disabled, cache TTL 0 and authentication enabled.
+- Workers AI model `@cf/zai-org/glm-4.7-flash` is documented by Cloudflare. No authenticated inference test has yet been completed.
+- Groq remains disabled unless `GROQ_FREE_ONLY_CONFIRMED=true` and its encrypted key is configured. Gemini remains disabled unless its encrypted key, Free-only confirmation and data-use approval are all configured. No paid fallback; no Coarena routing.
+
+### Safety and remaining verification
+- No Production deployment, Production configuration change, real payment, withdrawal, wallet movement, seller billing, or B2 object operation was performed during this continuation.
+- OAuth consent, real Turnstile Siteverify, trusted private scanner service, B2 end-to-end upload/review/download, paid sandbox purchase, refund reversal, withdrawal compliance and authenticated AI inference remain unverified.
+- Keep pending/rejected media private. Do not mark a file clean based on the GitHub EICAR self-test or an unsigned callback.

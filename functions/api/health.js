@@ -6,6 +6,8 @@ export async function onRequestGet({ env }) {
   const storage = mediaBucket ? (env?.MEDIA_BUCKET ? "r2" : "b2") : null;
   // This reports binding presence only; it does not claim the scanner is healthy or has scanned media.
   const mediaScanner = typeof env?.MEDIA_SCANNER?.fetch === "function" ? "configured" : "not-configured";
+  // This reports the asynchronous dispatch binding's presence only, not scanner health.
+  const mediaScanDispatch = typeof env?.MEDIA_SCAN_DISPATCH?.fetch === "function" ? "configured" : "not-configured";
 
   return Response.json({
     ok: true,
@@ -13,6 +15,7 @@ export async function onRequestGet({ env }) {
     mode: "application",
     database: typeof env?.DB?.prepare === "function" ? "configured" : "not-configured",
     mediaScanner,
+    mediaScanDispatch,
     payments: "disabled",
     storage: mediaBucket ? "configured" : "not-configured",
     storageProvider: storage,
