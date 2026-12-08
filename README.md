@@ -4,8 +4,8 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## État vérifié — 8 décembre 2026
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` HEAD `8d57ac8` (PR #92 documentation), dernier code applicatif `dace20c`; Preview `258fb12` inclut le workflow smoke HTTP PR #91.
-- GitHub Actions : main run #1187 et Preview Linux run #1182 SUCCESS; **235/235 tests** chacun. Preview HTTP Smoke run #1 SUCCESS, protections d'accès sans token vérifiées.
+- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; dernier code applicatif main `dace20c` (PR #88, client BSC RPC partagé); Preview `258fb12` inclut le workflow smoke HTTP PR #91. PR #92/#93 sont documentaires.
+- GitHub Actions : main run #1192 et Preview Linux run #1182 SUCCESS; **235/235 tests** chacun. Preview HTTP Smoke run #1 SUCCESS, protections d'accès sans token vérifiées.
 - Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `ed8d95bf-df49-4dbc-a054-802708117f31` sur commit `258fb12`, toutes les étapes Cloudflare SUCCESS. Les déploiements Production sont désactivés.
 - D1 Preview : 26 tables; migrations `0001`–`0013` enregistrées; migration asynchrone scanner 0013 appliquée le 8 décembre à 09:41:27 UTC. La migration 0009 de frais vendeur existe en Preview par historique, mais PR #5 n'est pas approuvée et ne doit pas être activée.
 - Audit D1 read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 produit/média approuvé, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction, 0 retrait, 1 referral code; `changed_db=false`, `rows_written=0`.
