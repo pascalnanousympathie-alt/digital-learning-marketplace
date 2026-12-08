@@ -206,7 +206,8 @@ test("Papi checkout creates one pending order and returns only a verified sandbo
   const body = await response.json();
   assert.equal(response.status, 201, JSON.stringify(body));
   assert.equal(body.status, "pending");
-  assert.equal(body.purchaseId, purchaseId);
+  assert.equal(body.purchaseId, DB.state.attempt.purchase_id);
+  assert.match(body.purchaseId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   assert.equal(body.paymentLink, paymentLink);
   assert.equal(body.isTestMode, true);
   assert.equal(body.amountMGA, 12000);
