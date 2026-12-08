@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { onRequestPost, onRequestPut, onRequestGet, onRequestDelete } from "../functions/api/products/[id]/media.js";
+import { MAX_SCANNABLE_MEDIA_BYTES } from "../functions/_shared/media-limits.js";
 
 const clientId = "marketplace-test.apps.googleusercontent.com";
 const productId = "11111111-1111-4111-8111-111111111111";
@@ -224,16 +225,25 @@ test("multipart upload accepts a file larger than the former 25 MiB application 
   assert.equal((await res.json()).partCount,4);
 }));
 
-test("large multipart files receive adaptive chunks and platform-sized requests", async () => withKeys(async () => {
+test("multipart uploads at the complete-scan ceiling use bounded adaptive parts", async () => withKeys(async () => {
   const env = makeEnv();
-  const totalSize = 600 * 1024 * 1024 * 1024;
-  const res = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"archive.pdf",mimeType:"application/pdf",totalSize}),{"Content-Type":"application/json"}), env, params });
+  const totalSize = MAX_SCANNABLE_MEDIA_BYTES;
+  const res = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"large-lesson.pdf",mimeType:"application/pdf",totalSize}),{"Content-Type":"application/json"}), env, params });
   assert.equal(res.status,200);
   const body = await res.json();
-  assert.ok(body.partSize > 8 * 1024 * 1024);
-  assert.ok(body.partSize <= 64 * 1024 * 1024);
-  assert.ok(body.partCount <= 10_000);
+  assert.equal(body.partSize,8 * 1024 * 1024);
+  assert.equal(body.partCount,256);
   assert.equal(env.state.upload.part_size,body.partSize);
+}));
+
+test("multipart uploads larger than the complete-scan ceiling are rejected before storage allocation", async () => withKeys(async () => {
+  const env = makeEnv();
+  const totalSize = MAX_SCANNABLE_MEDIA_BYTES + 1;
+  const res = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"unscannable.pdf",mimeType:"application/pdf",totalSize}),{"Content-Type":"application/json"}), env, params });
+  assert.equal(res.status,413);
+  assert.match((await res.json()).error,/inspection antivirus complète/);
+  assert.equal(env.state.objects.size,0);
+  assert.equal(env.state.upload,null);
 }));
 
 test("multipart part is authenticated, signature checked and resumable", async () => withKeys(async () => {

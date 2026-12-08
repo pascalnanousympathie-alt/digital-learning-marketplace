@@ -4,8 +4,8 @@ import {
   forbiddenResponse,
   hasAnyRole
 } from "../../../../_shared/rbac.js";
+import { MAX_SCANNABLE_MEDIA_BYTES } from "../../../../_shared/media-limits.js";
 
-const MAX_SCAN_BYTES = 2 * 1024 * 1024 * 1024;
 const JOB_TTL_MS = 30 * 60 * 1000;
 const MAX_ADMIN_JOBS_PER_WINDOW = 10;
 const RATE_WINDOW_MINUTES = 15;
@@ -102,7 +102,7 @@ export async function onRequestPost({ request, env, params }) {
   const validObjectKey = typeof media.private_object_key === "string" &&
     /^products\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:pdf|mp4|webm)$/i.test(media.private_object_key) &&
     media.private_object_key.toLowerCase().endsWith("." + expectedExtension);
-  if (!Number.isSafeInteger(objectSize) || objectSize <= 0 || objectSize > MAX_SCAN_BYTES ||
+  if (!Number.isSafeInteger(objectSize) || objectSize <= 0 || objectSize > MAX_SCANNABLE_MEDIA_BYTES ||
       !ALLOWED_MIME_TYPES.has(media.mime_type) || !validObjectKey) {
     return json({ error: "Format ou taille hors de l'enveloppe de scan intégral prise en charge." }, 422);
   }
