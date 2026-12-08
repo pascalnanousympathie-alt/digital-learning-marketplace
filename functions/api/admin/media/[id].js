@@ -8,6 +8,8 @@ import { getMediaBucket } from "../../../_shared/b2-storage.js";
 
 const REVIEW_ROLES = ["moderator", "admin"];
 const SAFE_TYPES = new Set(["application/pdf", "video/mp4", "video/webm"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const EXTENSION_BY_MIME = Object.freeze({ "application/pdf": "pdf", "video/mp4": "mp4", "video/webm": "webm" });
 
 export async function onRequestGet({ request, env, params }) {
   let reviewer;
@@ -34,7 +36,8 @@ export async function onRequestGet({ request, env, params }) {
 
   try {
     const media = await env.DB.prepare(`
-      SELECT id, private_object_key AS objectKey, mime_type AS mimeType
+      SELECT id, product_id AS productId, private_object_key AS objectKey,
+             mime_type AS mimeType, byte_size AS byteSize
       FROM media_assets
       WHERE id = ? AND review_status = 'pending'
       LIMIT 1
@@ -44,9 +47,20 @@ export async function onRequestGet({ request, env, params }) {
         status: 404, headers: { "Cache-Control": "no-store" }
       });
     }
-    if (!SAFE_TYPES.has(media.mimeType) || typeof media.objectKey !== "string" || !media.objectKey.startsWith("products/")) {
-      return Response.json({ error: "Métadonnées du média non autorisées." }, {
+    const extension = EXTENSION_BY_MIME[media.mimeType];
+    const expectedObjectKey = UUID.test(media.productId || "") && extension
+      ? `products/${media.productId}/${mediaId}.${extension}`
+      : "";
+    if (!SAFE_TYPES.has(media.mimeType) || !expectedObjectKey ||
+        media.objectKey !== expectedObjectKey || !UUID.test(media.id || "")) {
+      return Response.json({ error: "Métadonnées ou référence de stockage non autorisées." }, {
         status: 415, headers: { "Cache-Control": "no-store" }
+      });
+    }
+    const expectedSize = Number(media.byteSize);
+    if (!Number.isSafeInteger(expectedSize) || expectedSize <= 0) {
+      return Response.json({ error: "Taille de média invalide." }, {
+        status: 409, headers: { "Cache-Control": "no-store" }
       });
     }
 
@@ -56,8 +70,12 @@ export async function onRequestGet({ request, env, params }) {
         status: 404, headers: { "Cache-Control": "no-store" }
       });
     }
-
-    const extension = media.mimeType === "application/pdf" ? "pdf" : media.mimeType === "video/mp4" ? "mp4" : "webm";
+    if (!Number.isSafeInteger(object.size) || object.size !== expectedSize) {
+      try { await object.body?.cancel(); } catch { /* Ne pas diffuser un objet de taille incohérente. */ }
+      return Response.json({ error: "La taille de l'objet privé ne correspond pas aux métadonnées du média." }, {
+        status: 409, headers: { "Cache-Control": "no-store" }
+      });
+    }
     const headers = new Headers({
       "Content-Type": media.mimeType,
       "Content-Disposition": `inline; filename="review-${mediaId}.${extension}"`,
@@ -66,7 +84,7 @@ export async function onRequestGet({ request, env, params }) {
       "Referrer-Policy": "no-referrer",
       "Content-Security-Policy": "default-src 'none'; sandbox"
     });
-    if (object.size !== undefined) headers.set("Content-Length", String(object.size));
+    headers.set("Content-Length", String(object.size));
     return new Response(object.body, { status: 200, headers });
   } catch {
     return Response.json({ error: "Lecture sécurisée du média indisponible." }, {
