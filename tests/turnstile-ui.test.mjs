@@ -20,5 +20,5 @@ test("login and seller create use distinct one-time Turnstile tokens", () => {
 });
 
 test("public page loads the Turnstile client", () => {
-  assert.match(html, /challenges\\.cloudflare\\.com\\/turnstile\\/v0\\/api\\.js/);
+  assert.ok(html.includes("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"));
 });
