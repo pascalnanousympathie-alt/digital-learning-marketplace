@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { onRequestGet } from "../functions/api/config.js";
 
-test("public config exposes only the Google OAuth web client ID", async () => {
+test("public config exposes only public OAuth and Turnstile identifiers", async () => {
   const response = await onRequestGet({
     env: {
       GOOGLE_CLIENT_ID: "1234567890-example.apps.googleusercontent.com",
