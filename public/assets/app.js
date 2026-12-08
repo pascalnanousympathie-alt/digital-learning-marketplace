@@ -391,7 +391,7 @@ async function preparePapiCheckout() {
     } else {
       const paymentLink = new URL(payload.paymentLink);
       if (paymentLink.protocol !== "https:" ||
-          !["payment-form.papi.mg", "link.papi.mg"].includes(paymentLink.hostname) ||
+          !["payment-form.papi.mg", "pay.papi.mg", "link.papi.mg"].includes(paymentLink.hostname) ||
           payload.isTestMode !== true || payload.currency !== "MGA") {
         throw new Error("Le serveur n'a pas retourné un lien sandbox Papi vérifié.");
       }
