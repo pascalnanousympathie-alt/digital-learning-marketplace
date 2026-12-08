@@ -8,6 +8,10 @@ import { onRequestPost as sellerSubmit } from "../functions/api/products.js";
 import { onRequestPost as moderation } from "../functions/api/admin/moderation.js";
 import { onRequestPost as purchaseReverse } from "../functions/api/admin/purchases/[id]/reverse.js";
 import { onRequestPost as mediaMultipart } from "../functions/api/products/[id]/media.js";
+import { onRequestPost as mediaPurge } from "../functions/api/admin/media/[id]/purge.js";
+import { onRequestPost as mediaCleanup } from "../functions/api/admin/media/cleanup.js";
+import { onRequestPost as mediaPurgeProcess } from "../functions/api/admin/media/purge/process.js";
+import { readBoundedJson } from "../functions/_shared/http.js";
 
 const clientId = "bounded-json-test.apps.googleusercontent.com";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -166,4 +170,45 @@ test("multipart upload metadata cancels oversized chunked JSON before storage or
   assert.equal(response.status, 413);
   assert.equal(DB.state.batches.length, 0);
   assert.equal(DB.state.businessWrites.length, 0);
+});
+
+test("rejected-media purge cancels oversized streamed JSON before checking or enqueueing a deletion", async () => withProviders(async () => {
+  const DB = makeDb("admin");
+  const response = await mediaPurge({
+    request:oversizedRequest("https://marketplace.test/api/admin/media/" + productId + "/purge", 4096, "admin"),
+    env:{ DB, GOOGLE_CLIENT_ID:clientId },
+    params:{ id:productId }
+  });
+  assert.equal(response.status, 413);
+  assert.equal(DB.state.batches.length, 0);
+  assert.equal(DB.state.businessWrites.length, 0);
+}));
+
+test("multipart cleanup cancels oversized streamed JSON before storage reconciliation", async () => withProviders(async () => {
+  const DB = makeDb("admin");
+  const response = await mediaCleanup({
+    request:oversizedRequest("https://marketplace.test/api/admin/media/cleanup", 2048, "admin"),
+    env:{ DB, GOOGLE_CLIENT_ID:clientId, MEDIA_BUCKET:{} }
+  });
+  assert.equal(response.status, 413);
+  assert.equal(DB.state.batches.length, 0);
+  assert.equal(DB.state.businessWrites.length, 0);
+}));
+
+test("rejected-media purge processing cancels oversized streamed JSON before object deletion", async () => withProviders(async () => {
+  const DB = makeDb("admin");
+  const response = await mediaPurgeProcess({
+    request:oversizedRequest("https://marketplace.test/api/admin/media/purge/process", 2048, "admin"),
+    env:{ DB, GOOGLE_CLIENT_ID:clientId, MEDIA_BUCKET:{} }
+  });
+  assert.equal(response.status, 413);
+  assert.equal(DB.state.batches.length, 0);
+  assert.equal(DB.state.businessWrites.length, 0);
+}));
+
+test("bounded JSON reader preserves an allowed empty-body default", async () => {
+  const response = new Request("https://marketplace.test/api/admin/media/cleanup", { method:"POST" });
+  const result = await readBoundedJson(response, 2048, { allowEmpty:true, emptyValue:{} });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.value, {});
 });
