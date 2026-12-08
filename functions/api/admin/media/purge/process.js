@@ -17,11 +17,14 @@ function json(data, status = 200) {
   });
 }
 
-function validObjectKey(value) {
-  return typeof value === "string" &&
-    /^products\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:pdf|mp4|webm)$/i.test(value);
-}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const EXTENSION_BY_MIME = Object.freeze({ "application/pdf": "pdf", "video/mp4": "mp4", "video/webm": "webm" });
 
+function validObjectKey(value, productId, mediaId, mimeType) {
+  const extension = EXTENSION_BY_MIME[mimeType];
+  return Boolean(extension && UUID.test(productId || "") && UUID.test(mediaId || "") &&
+    value === `products/${productId}/${mediaId}.${extension}`);
+}
 async function markJob(env, job, token, status, code, actorId) {
   const action = status === "orphan_review" ? "rejected_media_purge_held" : "rejected_media_purge_retry";
   return env.DB.batch([
@@ -113,7 +116,7 @@ export async function onRequestPost({ request, env }) {
       summary.retry++;
       continue;
     }
-    if (!job || !validObjectKey(job.object_key)) {
+    if (!job || !UUID.test(job.product_id || "") || !UUID.test(job.media_id || "")) {
       try { await markJob(env, job || candidate, leaseToken, "orphan_review", "invalid_private_reference", admin.id); } catch { /* lease expiry allows manual reconciliation */ }
       summary.held++;
       continue;
@@ -122,7 +125,7 @@ export async function onRequestPost({ request, env }) {
     let eligibility;
     try {
       eligibility = await env.DB.prepare(`
-        SELECT m.id
+        SELECT m.id, m.mime_type
         FROM media_assets m
         JOIN products p ON p.id = m.product_id
         WHERE m.id = ? AND m.product_id = ?
@@ -141,8 +144,8 @@ export async function onRequestPost({ request, env }) {
       summary.retry++;
       continue;
     }
-    if (!eligibility) {
-      try { await markJob(env, job, leaseToken, "orphan_review", "media_no_longer_eligible", admin.id); } catch { /* lease expiry allows manual review */ }
+    if (!eligibility || !validObjectKey(job.object_key, job.product_id, job.media_id, eligibility.mime_type)) {
+      try { await markJob(env, job, leaseToken, "orphan_review", eligibility ? "private_reference_mismatch" : "media_no_longer_eligible", admin.id); } catch { /* lease expiry allows manual review */ }
       summary.held++;
       continue;
     }
