@@ -30,14 +30,14 @@ function makeDb({ existing = null, ownerId = "seller-1", referrerId = "affiliate
     async batch(items) { statements.push(...items); return items.map(() => ({ meta: { changes: 1 } })); }
   };
 }
-async function run({ db = makeDb(), body = { productId: "11111111-1111-4111-8111-111111111111" }, key = "checkout-key-0001", checkoutEnabled = "true" } = {}) {
+async function run({ db = makeDb(), body = { productId: "11111111-1111-4111-8111-111111111111" }, key = "checkout-key-0001", checkoutEnabled = "true", livePaymentsApproved = "true" } = {}) {
   globalThis.fetch = async url => {
     assert.equal(url, "https://www.googleapis.com/oauth2/v3/certs");
     return new Response(JSON.stringify({ keys: [jwk] }), { headers: { "cache-control": "public, max-age=300" } });
   };
   try {
     const request = new Request("https://marketplace.test/api/checkout", { method: "POST", headers: { authorization: `Bearer ${token()}`, "content-type": "application/json", "idempotency-key": key }, body: JSON.stringify(body) });
-    return await onRequestPost({ request, env: { DB: db, GOOGLE_CLIENT_ID: clientId, MGA_PER_USDT: "5000", BSC_PAYMENT_WALLET: "0x1111111111111111111111111111111111111111", BSC_CHECKOUT_ENABLED: checkoutEnabled } });
+    return await onRequestPost({ request, env: { DB: db, GOOGLE_CLIENT_ID: clientId, MGA_PER_USDT: "5000", BSC_PAYMENT_WALLET: "0x1111111111111111111111111111111111111111", BSC_CHECKOUT_ENABLED: checkoutEnabled, BSC_LIVE_PAYMENTS_APPROVED: livePaymentsApproved } });
   } finally { globalThis.fetch = originalFetch; }
 }
 
@@ -136,4 +136,13 @@ test("checkout validates referral code format before database lookup", async () 
   const response = await run({ db: DB, body: { productId: "11111111-1111-4111-8111-111111111111", referralCode: "x" } });
   assert.equal(response.status, 400);
   assert.equal(DB.statements.length, 0);
+});
+
+
+test("BSC checkout requires a second explicit live-payment approval gate", async () => {
+  const DB = makeDb();
+  const response = await run({ db: DB, checkoutEnabled: "true", livePaymentsApproved: undefined });
+  assert.equal(response.status, 503);
+  assert.equal(DB.statements.length, 0);
+  assert.equal(DB.firstQueries.some(sql => sql.includes("FROM crypto_payment_attempts")), false);
 });
