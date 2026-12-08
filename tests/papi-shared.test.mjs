@@ -150,7 +150,7 @@ test("Papi callback signature matches raw bytes, is constant-time checked and ex
   const header = `t=${timestamp},v1=${digest}`;
   assert.equal(await verifyPapiSignature(rawBody, header, secret, timestamp), true);
   assert.equal(await verifyPapiSignature(rawBody, header, secret, timestamp + 301), false);
-  assert.equal(await verifyPapiSignature(rawBody, header, secret, secret.replace("a", "b"), timestamp), false);
+  assert.equal(await verifyPapiSignature(rawBody, header, secret.replace("a", "b"), timestamp), false);
   assert.equal(await verifyPapiSignature(rawBody, "v1=" + digest, secret, timestamp), false);
   assert.equal(await verifyPapiSignature(rawBody, `t=${timestamp},v1=${"0".repeat(64)}`, secret, timestamp), false);
 });
