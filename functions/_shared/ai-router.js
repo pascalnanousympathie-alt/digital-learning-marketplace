@@ -9,7 +9,8 @@ const SYSTEM_INSTRUCTION = [
 export const AI_PROVIDER_LIMITS = Object.freeze({
   groq: 25,
   gemini: 20,
-  workers_ai: 10
+  workers_ai: 10,
+  coarena: 5
 });
 
 const MODELS = Object.freeze({
@@ -20,7 +21,8 @@ const MODELS = Object.freeze({
     review: "openai/gpt-oss-120b"
   },
   gemini: "gemini-3.5-flash-lite",
-  workers_ai: "@cf/qwen/qwen3.8-27b"
+  workers_ai: "@cf/qwen/qwen3.8-27b",
+  coarena: "claude-fable-5-2"
 });
 
 export function providerOrder(task, env) {
@@ -35,7 +37,8 @@ export function providerOrder(task, env) {
     if (provider === "gemini") {
       return Boolean(env?.GEMINI_API_KEY) && env?.GEMINI_FREE_DATA_APPROVED === "true";
     }
-    return typeof env?.AI?.run === "function";
+    if (provider === "workers_ai") return typeof env?.AI?.run === "function";
+    return Boolean(env?.COARENA_API_KEY) && env?.COARENA_DATA_STORAGE_APPROVED === "true" && env?.COARENA_FREE_ONLY_CONFIRMED === "true";
   });
 }
 
@@ -110,6 +113,37 @@ async function callGemini(env, model, messages) {
   return { text, usage: payload.usageMetadata || null };
 }
 
+async function callCoarena(env, model, messages) {
+  // Coarena stores every prompt and response even when store:false is supplied.
+  // The provider is therefore disabled unless the administrator explicitly opts in.
+  const catalog = await fetchJson("https://coarena.ai/api/v1/models", {
+    method: "GET",
+    headers: { Accept: "application/json" }
+  });
+  const available = Array.isArray(catalog?.data) ? catalog.data
+    : Array.isArray(catalog?.models) ? catalog.models : [];
+  if (!available.some(item => item?.id === model)) {
+    throw new Error("provider_model_unavailable");
+  }
+  const payload = await fetchJson("https://coarena.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + env.COARENA_API_KEY,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model,
+      messages: messagesWithSystem(messages),
+      max_tokens: 1024,
+      temperature: 0.2,
+      store: false
+    })
+  });
+  const text = payload?.choices?.[0]?.message?.content;
+  if (typeof text !== "string" || !text.trim()) throw new Error("provider_empty_response");
+  return { text, usage: payload.usage || null };
+}
+
 async function callWorkersAI(env, model, messages) {
   const payload = await env.AI.run(model, {
     messages: messagesWithSystem(messages),
@@ -125,6 +159,7 @@ export async function callProvider(env, provider, task, messages) {
   const model = modelFor(provider, task);
   if (provider === "groq") return { ...(await callGroq(env, model, messages)), model };
   if (provider === "gemini") return { ...(await callGemini(env, model, messages)), model };
+  if (provider === "coarena") return { ...(await callCoarena(env, model, messages)), model };
   if (provider === "workers_ai") return { ...(await callWorkersAI(env, model, messages)), model };
   throw new Error("provider_not_supported");
 }
