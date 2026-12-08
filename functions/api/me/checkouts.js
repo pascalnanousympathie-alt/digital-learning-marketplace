@@ -43,13 +43,12 @@ export async function onRequestGet({ request, env }) {
         LEFT JOIN products pr ON pr.id = p.product_id
         LEFT JOIN users u ON u.id = pr.owner_user_id
         WHERE a.buyer_user_id = ?
-          AND a.status = 'pending'
-          AND a.is_test_mode = 1
+          AND a.status IN ('initiating','pending','expired','disabled')
+          AND (a.is_test_mode = 1 OR a.status = 'initiating')
           AND p.status = 'pending'
-          AND (a.expires_at IS NULL OR a.expires_at > ?)
         ORDER BY a.created_at DESC
         LIMIT 25
-      `).bind(user.id, now).all().then(
+      `).bind(user.id).all().then(
         result => ({ result, available: true }),
         () => ({ result: { results: [] }, available: false })
       )
