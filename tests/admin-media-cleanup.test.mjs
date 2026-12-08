@@ -23,9 +23,9 @@ function token() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 
-function makeEnv({ role = "admin", objectExists = false, referenced = false, abortFails = false, claimChanges = 1 } = {}) {
+function makeEnv({ role = "admin", objectExists = false, referenced = false, abortFails = false, claimChanges = 1, objectKeyValue = objectKey, mimeType = "application/pdf" } = {}) {
   const state = {
-    upload: { id: "upload-row", product_id: productId, media_id: mediaId, object_key: objectKey, upload_id: "multipart-id", cleanup_attempts: 0 },
+    upload: { id: "upload-row", product_id: productId, media_id: mediaId, object_key: objectKeyValue, mime_type: mimeType, upload_id: "multipart-id", cleanup_attempts: 0 },
     actions: [], deleted: false, cleanupState: null, leaseToken: null, aborts: 0
   };
   const DB = {
@@ -68,7 +68,7 @@ function makeEnv({ role = "admin", objectExists = false, referenced = false, abo
             return { id: "admin-1", displayName: "Admin", role, kycStatus: "not_started" };
           }
           if (sql.includes("FROM media_assets")) return referenced ? { id: mediaId } : null;
-          if (sql.includes("SELECT id, product_id, media_id, object_key, upload_id, cleanup_attempts")) {
+          if (sql.includes("SELECT id, product_id, media_id, object_key, upload_id, mime_type, cleanup_attempts")) {
             return state.cleanupState === "claimed" && args[1] === state.leaseToken ? state.upload : null;
           }
           if (sql.includes("FROM media_assets")) return referenced ? { id: mediaId } : null;
@@ -185,6 +185,16 @@ test("a concurrent cleanup claim skips the row without touching storage", async 
   assert.equal(response.status, 200);
   assert.equal((await response.json()).skipped, 1);
   assert.equal(env.state.aborts, 0);
+}));
+
+test("cleanup holds a multipart reference whose key is bound to a different media ID", async () => withKeys(async () => {
+  const mismatched = makeEnv({ objectKeyValue: `products/${productId}/33333333-3333-4333-8333-333333333333.pdf` });
+  const response = await onRequestPost({ request: request(), env: mismatched });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).orphanReview, 1);
+  assert.equal(mismatched.state.aborts, 0);
+  assert.equal(mismatched.state.deleted, false);
+  assert.equal(mismatched.state.cleanupState, "orphan_review");
 }));
 
 test("cleanup fails closed when the migration or private storage is unavailable", async () => withKeys(async () => {
