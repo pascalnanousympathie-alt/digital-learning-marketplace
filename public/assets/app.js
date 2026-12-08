@@ -1004,12 +1004,44 @@ document.querySelector("#ai-router-form").addEventListener("submit", async event
     document.querySelector("#ai-router-result-meta").textContent =
       response.provider + " · " + response.model + (response.fallback ? " · fallback utilisé" : "");
     document.querySelector("#ai-router-result-text").textContent = response.text || "";
+    const feedback = document.querySelector("#ai-router-feedback");
+    feedback.dataset.requestId = response.provider === "coarena" ? (response.requestId || "") : "";
+    feedback.hidden = response.provider !== "coarena" || !response.requestId;
+    document.querySelector("#ai-router-feedback-status").textContent = "";
     result.hidden = false;
     status.textContent = "Réponse reçue. Vérifiez toujours les propositions et exécutez les tests avant toute modification.";
   } catch (error) {
     status.textContent = error.message;
   } finally {
     submit.disabled = false;
+  }
+});
+
+document.querySelector("#ai-router-feedback").addEventListener("click", async event => {
+  const button = event.target.closest("[data-ai-feedback]");
+  if (!button) return;
+  const feedback = event.currentTarget;
+  const requestId = feedback.dataset.requestId || "";
+  const rating = button.dataset.aiFeedback;
+  const status = document.querySelector("#ai-router-feedback-status");
+  if (!currentUser || currentUser.role !== "admin" || !idToken ||
+      !/^[A-Za-z0-9_-]{8,160}$/.test(requestId) || !["up", "down"].includes(rating)) {
+    status.textContent = "Évaluation indisponible pour cette réponse.";
+    return;
+  }
+  feedback.querySelectorAll("button").forEach(item => { item.disabled = true; });
+  status.textContent = "Envoi de l’évaluation…";
+  try {
+    await api("/api/admin/ai-router-feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ request_id: requestId, rating })
+    });
+    status.textContent = "Merci. Votre évaluation a été transmise à Coarena.";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    feedback.querySelectorAll("button").forEach(item => { item.disabled = false; });
   }
 });
 
