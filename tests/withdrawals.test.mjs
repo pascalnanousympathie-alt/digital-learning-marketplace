@@ -223,6 +223,37 @@ test("admin can only hold or reject a withdrawal; member cannot review", async (
   assert.equal(adminEnv.state.review[0], "rejected");
 }));
 
+test("withdrawal intake and admin review bound streamed JSON before database writes", async () => withKeys(async () => {
+  const makeOversizedRequest = (url, headers = {}) => new Request(url, {
+    method: "POST",
+    headers: { authorization: "Bearer " + token(), "content-type": "application/json", ...headers },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(2049));
+        controller.close();
+      }
+    }),
+    duplex: "half"
+  });
+
+  const memberEnv = makeEnv();
+  const intake = await onRequestPost({
+    request: makeOversizedRequest("https://marketplace.test/api/me/withdrawals", { "idempotency-key": "withdrawal-test-002" }),
+    env: memberEnv
+  });
+  assert.equal(intake.status, 413);
+  assert.equal(memberEnv.state.batchCalls, 0);
+
+  const adminEnv = makeEnv({ role: "admin" });
+  const review = await reviewWithdrawal({
+    request: makeOversizedRequest("https://marketplace.test/api/admin/withdrawals/11111111-1111-4111-8111-111111111111/review"),
+    env: adminEnv,
+    params: { id: "11111111-1111-4111-8111-111111111111" }
+  });
+  assert.equal(review.status, 413);
+  assert.equal(adminEnv.state.batchCalls, 0);
+}));
+
 test("withdrawal review never accepts approve or paid actions", async () => withKeys(async () => {
   const env = makeEnv({ role: "admin" });
   const response = await reviewWithdrawal({

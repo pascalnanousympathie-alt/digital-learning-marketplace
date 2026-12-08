@@ -4,6 +4,7 @@ import {
   forbiddenResponse,
   hasAnyRole
 } from "../../../../_shared/rbac.js";
+import { readBoundedJson } from "../../../../_shared/http.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -26,14 +27,9 @@ export async function onRequestPost({ request, env, params }) {
     return json({ error: "Content-Type application/json requis." }, 415);
   }
 
-  let body;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 2048) return json({ error: "Requête trop volumineuse." }, 413);
-    body = JSON.parse(raw);
-  } catch {
-    return json({ error: "Corps JSON invalide." }, 400);
-  }
+  const parsed = await readBoundedJson(request, 2048);
+  if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
+  const body = parsed.value;
 
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       Object.keys(body).some(field => field !== "action" && field !== "reason") ||
