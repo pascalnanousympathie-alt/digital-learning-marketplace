@@ -56,6 +56,8 @@ BEGIN
     OR NEW.payment_status != 'SUCCESS'
     OR NEW.papi_payment_reference IS NULL
     OR NEW.payment_method IS NULL
+    OR NEW.payment_link IS NULL
+    OR NEW.notification_token IS NULL
     OR NEW.provider_fee_mga < 0
     THEN RAISE(ABORT, 'Papi attempt cannot be paid without verified sandbox success')
   END;
