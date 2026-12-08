@@ -4,9 +4,9 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## État vérifié — 8 décembre 2026
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; dernier hardening applicatif B2 PR #83 `e26794b`, éligibilité vendeur PR #74 `7032f36`, tests profil PR #76 `e98d3ce`. Branche stable Preview `55d2d2d` synchronisée par PR #84.
-- GitHub Actions : main run #1149 et Preview run #1152 SUCCESS; **231/231 tests** chacun, vérification SQLite/ledger/media-scan, syntaxe JavaScript et build PASS.
-- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `2c7664fe-05b2-4080-9763-db089aff3975` sur commit `55d2d2d`, toutes les étapes Cloudflare SUCCESS. Les déploiements Production sont désactivés.
+- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; dernier code applicatif main `dace20c`, B2 response bounds PR #83, BSC RPC hardening PR #86 et module partagé PR #88. Preview `287554d` synchronisée par PR #89.
+- GitHub Actions : main run #1170 et Preview run #1172 SUCCESS; **235/235 tests** chacun, vérification SQLite/ledger/media-scan, syntaxe JavaScript et build PASS.
+- Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `6b43f60d-ef67-41b5-b91b-5cef78ee0394` sur commit `287554d`, toutes les étapes Cloudflare SUCCESS. Les déploiements Production sont désactivés.
 - D1 Preview : 26 tables; migrations `0001`–`0013` enregistrées; migration asynchrone scanner 0013 appliquée le 8 décembre à 09:41:27 UTC. La migration 0009 de frais vendeur existe en Preview par historique, mais PR #5 n'est pas approuvée et ne doit pas être activée.
 - Audit D1 read-only : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 produit/média approuvé, 0 inspection, 0 scan job, 0 achat, 0 wallet transaction, 0 retrait, 1 referral code; `changed_db=false`, `rows_written=0`.
 - Éligibilité vendeur : achat `paid` d'un produit `approved` comprenant au moins une vidéo `approved` requis; un e-book/document seul ne suffit pas. `GET /api/me` et `POST /api/products` partagent la même règle; PR #70/#74/#76 fusionnées.
@@ -28,11 +28,11 @@ Les tests CI valident le code isolé; ils ne remplacent pas les vérifications e
 - Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs); nécessite D1 Preview et la migration 0003. Le Preview courant utilise l’adaptateur S3 privé Backblaze B2; le binding R2 reste une compatibilité de code, mais R2 n'est pas activé sur le compte Cloudflare. Voir BACKBLAZE_B2_SETUP.md.
 - Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
-- Wallet MGA consultable en lecture seule via le ledger D1. Le catalogue API, le stockage privé B2, le posting atomique des commissions et les inversions comptables refund/chargeback sont présents dans le code. PR #70 impose l'achat d'une formation approuvée avec vidéo approuvée avant la soumission vendeur; PR #74 applique la même règle au profil `GET /api/me`; PR #76 renforce les tests du contrat SQL. La CI actuelle main/Preview valide 228/228 tests, mais ne prouve pas l'authentification B2 réelle, le scan antivirus privé, Google Sign-In/Turnstile ni un achat payé de bout en bout.
+- Wallet MGA consultable en lecture seule via le ledger D1. Le catalogue API, le stockage privé B2, le posting atomique des commissions et les inversions comptables refund/chargeback sont présents dans le code. PR #70 impose l'achat d'une formation approuvée avec vidéo approuvée avant la soumission vendeur; PR #74 applique la même règle au profil `GET /api/me`; PR #76 renforce les tests du contrat SQL. PR #83 borne les réponses S3; PR #86/#88 ajoutent un client BSC RPC HTTPS-only, timeout 10 s et lecture JSON-RPC streaming ≤256 KiB. La CI actuelle main/Preview valide 235/235 tests, mais ne prouve pas l'authentification B2 réelle, le scan antivirus privé, Google Sign-In/Turnstile ni un achat payé de bout en bout.
 - Paiements reels, retraits, KYC et custody desactives.
 - Schéma D1 et Pages Functions pour Google OIDC, catalogue public, soumissions vendeur et modération.
 
-**Validation CI actuelle (2026-12-08)** — Main run #1149 et Preview run #1152: SUCCESS; 231/231 tests sur chaque branche, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. Les tests B2 vérifient des réponses mockées, pas l'accès réel au bucket. La CI ne prouve ni le scanner privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
+**Validation CI actuelle (2026-12-08)** — Main run #1170 et Preview run #1172: SUCCESS; 235/235 tests sur chaque branche, migrations 0001–0013, invariants SQLite/ledger/media-scan, syntaxe JavaScript et build PASS. Les tests B2/RPC utilisent des réponses mockées; ils ne prouvent pas l'accès réel au bucket ni une transaction on-chain. La CI ne prouve ni le scanner privé, ni Google Sign-In/Turnstile, ni une commande acheteur sandbox, ni la readiness Production.
 
 ## Lancer localement
 
@@ -48,7 +48,7 @@ Le déploiement de Preview utilise Cloudflare Pages + Pages Functions + D1 + un 
 
 ## Sécurité
 
-Ce projet n’est pas prêt pour la production. Le checkout BNB reste désactivé par défaut; aucun paiement réel, retrait, wallet movement, migration Production, billing activation ou publication Production n'est autorisé.
+Ce projet n’est pas prêt pour la production. Le checkout BNB reste désactivé par défaut. Sa confirmation RPC exige HTTPS, timeout 10 s, réponses JSON bornées à 256 KiB et validation JSON-RPC stricte; les gates `BSC_CHECKOUT_ENABLED` et `BSC_LIVE_PAYMENTS_APPROVED` restent obligatoires. Aucun paiement réel, retrait, wallet movement, migration Production, billing activation ou publication Production n'est autorisé.
 
 Le cycle média comprend un nettoyage multipart admin borné avec leases/retry/orphan review, une purge admin explicitement confirmée des médias rejetés avec contrôle des achats et audit/retry, et une inspection asynchrone fail-closed. Les migrations 0010–0013 sont appliquées uniquement au D1 Preview. La migration 0012 exige une attestation de scan complet (bytes_scanned égal à la taille exacte, scan_complete=true, limits_exceeded=false); la migration 0013 ajoute les jobs asynchrones immuables et le callback HMAC à usage unique. Les bindings `MEDIA_SCANNER` et `MEDIA_SCAN_DISPATCH`, le secret callback et une clé B2 dédiée read-only pour le scanner ne sont pas configurés. L'inspection échoue donc fermée et les médias restent privés/pending; la migration 0013 n'est pas un moteur antivirus. Aucun fichier réel n'a été soumis au scanner et aucune purge B2 réelle n'a été exécutée.
 
