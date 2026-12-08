@@ -10,6 +10,7 @@ import {
   providerOrder,
   reserveProviderAttempt
 } from "../../_shared/ai-router.js";
+import { readBoundedJson } from "../../_shared/http.js";
 
 const MAX_BODY_BYTES = 24 * 1024;
 const MAX_MESSAGES = 12;
@@ -69,23 +70,9 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Content-Type application/json requis." }, 415);
   }
 
-  const declaredLength = request.headers.get("content-length");
-  if (declaredLength !== null &&
-      (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES)) {
-    return json({ error: "Requête trop volumineuse ou Content-Length invalide." }, 413);
-  }
-
-  let rawBody;
-  let body;
-  try {
-    rawBody = await request.text();
-    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
-      return json({ error: "Requête trop volumineuse." }, 413);
-    }
-    body = JSON.parse(rawBody);
-  } catch {
-    return json({ error: "Corps JSON invalide." }, 400);
-  }
+  const parsed = await readBoundedJson(request, MAX_BODY_BYTES);
+  if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
+  const body = parsed.value;
 
   const input = validatePayload(body);
   if (!input) return json({

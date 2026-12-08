@@ -1,4 +1,5 @@
 import { authenticateRequest, authErrorResponse } from "../_shared/rbac.js";
+import { readBoundedJson } from "../_shared/http.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOKEN_CONTRACT = "0x55d398326f99059fF775485246999027B3197955";
@@ -31,12 +32,9 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ error: "En-tête Idempotency-Key invalide ou absent." }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) return Response.json({ error: "Content-Type application/json requis." }, { status: 415 });
-  let body;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 4096) return Response.json({ error: "Requête trop volumineuse." }, { status: 413 });
-    body = JSON.parse(raw);
-  } catch { return Response.json({ error: "Corps JSON invalide." }, { status: 400 }); }
+  const parsed = await readBoundedJson(request, 4096);
+  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: parsed.status, headers: { "Cache-Control": "no-store" } });
+  const body = parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body) || !UUID.test(body.productId || "")) return Response.json({ error: "Produit invalide." }, { status: 400 });
   const referralCode = body.referralCode === undefined || body.referralCode === null || body.referralCode === ""
     ? ""

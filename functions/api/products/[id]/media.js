@@ -1,5 +1,6 @@
 import { authenticateRequest, authErrorResponse } from "../../../_shared/rbac.js";
 import { getMediaBucket } from "../../../_shared/b2-storage.js";
+import { readBoundedJson } from "../../../_shared/http.js";
 
 const MAX_MEDIA_PER_PRODUCT = 30;
 const MIN_PART_SIZE = 8 * 1024 * 1024;
@@ -51,9 +52,9 @@ export async function onRequestPost({ request, env, params }) {
   const productId = params?.id || "";
   const ctx = await contextFor({ request, env, productId });
   if (ctx.response) return ctx.response;
-  let body;
-  try { body = await request.json(); }
-  catch { return json({ error: "Corps JSON invalide." }, 400); }
+  const parsed = await readBoundedJson(request, 4096);
+  if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
+  const body = parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Objet JSON requis." }, 400);
 
   if (body.action === "create") {

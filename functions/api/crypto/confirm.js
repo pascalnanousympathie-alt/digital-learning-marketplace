@@ -1,5 +1,6 @@
 import { prepareCommissionPosting } from "../../_shared/commission-posting.js";
 import { authenticateRequest, authErrorResponse } from "../../_shared/rbac.js";
+import { readBoundedJson } from "../../_shared/http.js";
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -24,9 +25,9 @@ export async function onRequestPost({ request, env }) {
     });
   }
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) return Response.json({error:"Content-Type application/json requis."},{status:415});
-  let body;
-  try { const raw=await request.text(); if(new TextEncoder().encode(raw).byteLength>4096)return Response.json({error:"Requête trop volumineuse."},{status:413}); body=JSON.parse(raw); }
-  catch { return Response.json({error:"Corps JSON invalide."},{status:400}); }
+  const parsed = await readBoundedJson(request, 4096);
+  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: parsed.status, headers: { "Cache-Control": "no-store" } });
+  const body = parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body) || !UUID.test(body.purchaseId || "") || !TX_HASH.test(body.transactionHash||"") || !ADDRESS.test(body.walletAddress||"")) return Response.json({error:"Identifiants de paiement invalides."},{status:400});
   try {
     const attempt=await env.DB.prepare(`SELECT c.id,c.purchase_id AS purchaseId,c.expected_amount_units AS expectedAmount,c.recipient_address AS recipient,c.token_contract AS tokenContract,c.status,c.transaction_hash AS transactionHash,c.sender_wallet_address AS senderWalletAddress,c.expires_at AS expiresAt,p.status AS purchaseStatus FROM crypto_payment_attempts c JOIN purchases p ON p.id=c.purchase_id WHERE c.purchase_id=? AND c.buyer_user_id=? LIMIT 1`).bind(body.purchaseId,user.id).first();
