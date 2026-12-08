@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { onRequestGet as getWithdrawals, onRequestPost } from "../functions/api/me/withdrawals.js";
 import { onRequestGet as getAdminQueue } from "../functions/api/admin/withdrawals.js";
+import { onRequestPost as reviewWithdrawal } from "../functions/api/admin/withdrawals/[id]/review.js";
 
 const clientId = "withdrawals-test.apps.googleusercontent.com";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -22,7 +23,7 @@ function token() {
 }
 
 function makeEnv({ role = "member", kycStatus = "not_started", limits = true, allowInsert = true, existing = null } = {}) {
-  const state = { user: { id: "user-1", displayName: "Member", role, kycStatus }, existing, created: null, batchCalls: 0, audit: [], allowInsert };
+  const state = { user: { id: "user-1", displayName: "Member", role, kycStatus }, existing, created: null, batchCalls: 0, audit: [], allowInsert, review: null };
   const DB = {
     prepare(sql) {
       let args = [];
@@ -50,6 +51,11 @@ function makeEnv({ role = "member", kycStatus = "not_started", limits = true, al
     },
     async batch(statements) {
       state.batchCalls++;
+      const reviewStatement = statements.find(item => item.sql.includes("UPDATE withdrawal_requests"));
+      if (reviewStatement) {
+        state.review = reviewStatement.args;
+        return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
+      }
       const requestStatement = statements.find(item => item.sql.includes("INSERT INTO withdrawal_requests"));
       const auditStatement = statements.find(item => item.sql.includes("INSERT INTO audit_log"));
       if (state.allowInsert && requestStatement) {
@@ -184,4 +190,50 @@ test("admin queue rejects members and allows administrators", async () => withKe
     env: adminEnv
   });
   assert.equal(allowed.status, 200);
+}));
+
+
+test("admin can only hold or reject a withdrawal; member cannot review", async () => withKeys(async () => {
+  const memberEnv = makeEnv({ role: "member" });
+  const denied = await reviewWithdrawal({
+    request: new Request("https://marketplace.test/api/admin/withdrawals/11111111-1111-4111-8111-111111111111/review", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token(), "content-type": "application/json" },
+      body: JSON.stringify({ action: "reject", reason: "Risk review failed" })
+    }),
+    env: memberEnv,
+    params: { id: "11111111-1111-4111-8111-111111111111" }
+  });
+  assert.equal(denied.status, 403);
+
+  const adminEnv = makeEnv({ role: "admin" });
+  const rejected = await reviewWithdrawal({
+    request: new Request("https://marketplace.test/api/admin/withdrawals/11111111-1111-4111-8111-111111111111/review", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token(), "content-type": "application/json" },
+      body: JSON.stringify({ action: "reject", reason: "Risk review failed" })
+    }),
+    env: adminEnv,
+    params: { id: "11111111-1111-4111-8111-111111111111" }
+  });
+  const payload = await rejected.json();
+  assert.equal(rejected.status, 200);
+  assert.equal(payload.status, "rejected");
+  assert.equal(payload.payout, "disabled");
+  assert.equal(adminEnv.state.review[0], "rejected");
+}));
+
+test("withdrawal review never accepts approve or paid actions", async () => withKeys(async () => {
+  const env = makeEnv({ role: "admin" });
+  const response = await reviewWithdrawal({
+    request: new Request("https://marketplace.test/api/admin/withdrawals/11111111-1111-4111-8111-111111111111/review", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token(), "content-type": "application/json" },
+      body: JSON.stringify({ action: "approve", reason: "Looks good" })
+    }),
+    env,
+    params: { id: "11111111-1111-4111-8111-111111111111" }
+  });
+  assert.equal(response.status, 400);
+  assert.equal(env.state.batchCalls, 0);
 }));
