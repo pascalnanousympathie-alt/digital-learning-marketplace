@@ -129,7 +129,7 @@ export async function createPapiPaymentLink(env, {
   let url;
   try { url = new URL(data.paymentLink); } catch { throw new Error("papi_payment_url_invalid"); }
   if (url.protocol !== "https:" || url.username || url.password ||
-      !["payment-form.papi.mg", "link.papi.mg"].includes(url.hostname) ||
+      !["payment-form.papi.mg", "pay.papi.mg", "link.papi.mg"].includes(url.hostname) ||
       url.search || url.hash) {
     throw new Error("papi_payment_url_invalid");
   }
