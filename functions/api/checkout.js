@@ -45,8 +45,8 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ error: "Code de parrainage invalide." }, { status: 400 });
   }
 
-  if (env.BSC_CHECKOUT_ENABLED !== "true") {
-    return Response.json({ error: "Le checkout BNB est désactivé sur cet environnement." }, {
+  if (env.BSC_CHECKOUT_ENABLED !== "true" || env.BSC_LIVE_PAYMENTS_APPROVED !== "true") {
+    return Response.json({ error: "Le checkout BNB est désactivé ou non autorisé sur cet environnement." }, {
       status: 503,
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
     });

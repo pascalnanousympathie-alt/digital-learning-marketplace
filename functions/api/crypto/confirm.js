@@ -17,8 +17,8 @@ function topicAddress(topic) { return typeof topic === "string" && /^0x[0-9a-f]{
 export async function onRequestPost({ request, env }) {
   let user;
   try { user = await authenticateRequest(request, env); } catch (error) { return authErrorResponse(error); }
-  if (env.BSC_CHECKOUT_ENABLED !== "true") {
-    return Response.json({ error: "La confirmation des paiements BNB est désactivée sur cet environnement." }, {
+  if (env.BSC_CHECKOUT_ENABLED !== "true" || env.BSC_LIVE_PAYMENTS_APPROVED !== "true") {
+    return Response.json({ error: "La confirmation des paiements BNB est désactivée ou non autorisée sur cet environnement." }, {
       status: 503,
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
     });
