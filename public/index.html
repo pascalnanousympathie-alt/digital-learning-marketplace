@@ -84,13 +84,13 @@
             <option value="coding">Coding et debugging</option>
             <option value="reasoning">Architecture et raisonnement</option>
             <option value="quick">Analyse rapide</option>
-            <option value="review">Revue indépendante (Gemini peut être utilisé)</option>
+            <option value="review">Revue indépendante (selon les fournisseurs activés)</option>
           </select>
         </label>
         <label for="ai-router-prompt">Votre demande
           <textarea id="ai-router-prompt" name="prompt" rows="5" maxlength="12000" required placeholder="Décrivez le problème ou collez un extrait de code non confidentiel…"></textarea>
         </label>
-        <div class="ai-router-privacy">Ne transmettez jamais de mot de passe, OTP, clé API, secret, clé privée, seed phrase, fichier .env, donnée personnelle, contenu client ou code confidentiel. Coarena conserve durablement les prompts, réponses et données de raisonnement, même avec store=false, et peut les utiliser dans des jeux de données licenciés. Ces envois ne peuvent pas être retirés. Réservé aux comptes autorisés à utiliser ce service et âgés de 18 ans ou plus.</div>
+        <div class="ai-router-privacy">Ne transmettez jamais de mot de passe, OTP, clé API, secret, clé privée, seed phrase, fichier .env, donnée personnelle, contenu client, fichier privé ou code confidentiel. Les requêtes sont envoyées uniquement aux fournisseurs activés dans l'environnement Preview. Gemini Free peut utiliser les contenus envoyés pour améliorer ses produits ; il reste désactivé sans opt-in explicite.</div>
         <button id="ai-router-submit" class="btn btn-primary" type="submit">Envoyer à l'assistant IA <span>→</span></button>
         <p id="ai-router-status" class="form-message" role="status" aria-live="polite"></p>
       </form>
