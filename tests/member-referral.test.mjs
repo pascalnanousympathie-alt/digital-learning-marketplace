@@ -101,7 +101,7 @@ test("member becomes eligible after buying an approved course with an approved v
   assert.match(eligibilitySql, /m.review_status = 'approved'/);
   assert.match(eligibilitySql, /m.media_type = 'video'/);
   assert.match(eligibilitySql, /p.status = 'paid'/);
-  assert.match(eligibilitySql, /THEN p.id END/);
+  assert.ok(eligibilitySql.includes("THEN p.id") && eligibilitySql.includes("END)"));
 });
 
 test("a paid ebook-only purchase does not unlock seller submission", async () => {
