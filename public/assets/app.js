@@ -677,11 +677,11 @@ function renderEligibility() {
     status.textContent = "Administrateur — première formation autorisée";
     if (detail) detail.textContent = "Votre proposition restera en attente jusqu'à sa validation par modération.";
   } else if (eligible) {
-    status.textContent = "Membre actif — achat payé confirmé";
-    if (detail) detail.textContent = `${currentUser.paidPurchaseCount} achat(s) payé(s) confirmé(s) par le serveur.`;
+    status.textContent = "Membre actif — formation payée confirmée";
+    if (detail) detail.textContent = `${currentUser.paidCourseCount || 0} formation(s) vidéo payée(s) confirmée(s) par le serveur.`;
   } else {
-    status.textContent = "Achat payé requis avant soumission";
-    if (detail) detail.textContent = "Aucun achat payé n'est associé à ce compte. Le serveur refusera toute proposition.";
+    status.textContent = "Formation payée requise avant soumission";
+    if (detail) detail.textContent = "Aucune formation payée avec vidéo approuvée n'est associée à ce compte. Un achat d'ebook ou de documents seul ne suffit pas.";
   }
 
   button.disabled = !eligible;
