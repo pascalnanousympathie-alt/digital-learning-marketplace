@@ -185,9 +185,33 @@ export async function onRequestPost({ request, env }) {
   if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
   const body = parsed.value;
   if (!body || typeof body !== "object" || Array.isArray(body) ||
-      Object.keys(body).some(field => !["productId", "provider", "referralCode"].includes(field)) ||
-      !UUID.test(body.productId || "")) {
+      Object.keys(body).some(field => !["productId", "provider", "referralCode", "purchaseId"].includes(field))) {
     return json({ error: "Données de checkout invalides." }, 400);
+  }
+
+  if (body.purchaseId !== undefined) {
+    if (Object.keys(body).length !== 1 || !UUID.test(body.purchaseId || "")) {
+      return json({ error: "Identifiant de commande de reprise invalide." }, 400);
+    }
+    const existingPurchase = await env.DB.prepare(`
+      SELECT a.*, p.product_id AS productId, p.status AS purchaseStatus,
+        p.net_paid_mga AS netPaidMGA,
+        buyer.display_name AS client_name,
+        ('Académie Numérique — ' || pr.title) AS description
+      FROM papi_payment_attempts a
+      JOIN purchases p ON p.id = a.purchase_id
+      JOIN products pr ON pr.id = p.product_id
+      JOIN users buyer ON buyer.id = a.buyer_user_id
+      WHERE a.purchase_id = ? AND a.buyer_user_id = ?
+      LIMIT 1
+    `).bind(body.purchaseId, user.id).first();
+    if (!existingPurchase) return json({ error: "Commande Papi introuvable." }, 404);
+    return await resumeAttempt(env, existingPurchase, existingPurchase.provider);
+  }
+
+  if (!UUID.test(body.productId || "") ||
+      !["productId", "provider", "referralCode"].every(field => Object.hasOwn(body, field) || field === "referralCode")) {
+    return json({ error: "Identifiants de commande invalides." }, 400);
   }
   const provider = providerValue(body.provider);
   if (!PAPI_PROVIDERS.includes(provider)) {
