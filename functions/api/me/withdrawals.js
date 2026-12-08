@@ -164,7 +164,7 @@ export async function onRequestPost({ request, env }) {
       )
     ]);
 
-    if (Number(writes?.[0]?.meta?.changes || 0) !== 1) {
+    if (Number(writes?.[0]?.meta?.changes || 0) !== 1 || Number(writes?.[1]?.meta?.changes || 0) !== 1) {
       return json({ error: "Solde disponible insuffisant ou limite quotidienne atteinte." }, 409);
     }
     const created = await env.DB.prepare(`
