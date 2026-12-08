@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { onRequestPost } from "../functions/api/admin/ai-router.js";
-import { onRequestPost as onRequestPostFeedback } from "../functions/api/admin/ai-router-feedback.js";
 
 const clientId = "marketplace-test.apps.googleusercontent.com";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -26,7 +25,7 @@ function token() {
 }
 
 function makeEnv({ role = "admin", groq = true, gemini = false, geminiApproved = false,
-  workersAI = false, coarena = false, coarenaDataApproved = false, coarenaFreeOnly = false, quotaExhausted = [] } = {}) {
+  workersAI = false, workersAIFails = false, quotaExhausted = [] } = {}) {
   const state = { audit: [], providerCalls: [] };
   const DB = {
     prepare(sql) {
@@ -54,13 +53,11 @@ function makeEnv({ role = "admin", groq = true, gemini = false, geminiApproved =
   if (groq) env.GROQ_API_KEY = "test-groq-key";
   if (gemini) env.GEMINI_API_KEY = "test-gemini-key";
   if (geminiApproved) env.GEMINI_FREE_DATA_APPROVED = "true";
-  if (coarena) env.COARENA_API_KEY = "test-coarena-key";
-  if (coarenaDataApproved) env.COARENA_DATA_STORAGE_APPROVED = "true";
-  if (coarenaFreeOnly) env.COARENA_FREE_ONLY_CONFIRMED = "true";
   if (workersAI) {
     env.AI = {
       async run(model, payload) {
         state.providerCalls.push({ provider: "workers_ai", model, payload });
+        if (workersAIFails) throw new Error("Workers AI unavailable");
         return { response: "Cloudflare response", usage: { total_tokens: 12 } };
       }
     };
@@ -190,19 +187,36 @@ test("router fails over from unavailable Groq to approved Gemini Flash-Lite", as
   assert.equal(env.state.audit.length, 2);
 }));
 
-test("router falls back to Workers AI when Groq has exhausted its app-level daily quota", async () => withFetch(async () => {
-  throw new Error("Groq should be skipped by quota reservation");
+test("Workers AI Free is the primary provider when the Preview AI binding exists", async () => withFetch(async () => {
+  throw new Error("Groq must not be called while Workers AI succeeds");
 }, async () => {
-  const env = makeEnv({ groq: true, workersAI: true, quotaExhausted: ["groq"] });
+  const env = makeEnv({ groq: true, workersAI: true });
   const response = await onRequestPost({ request: makeRequest(validBody), env });
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(payload.provider, "workers_ai");
-  assert.equal(payload.model, "@cf/qwen/qwen3.8-27b");
-  assert.equal(payload.fallback, true);
-  assert.equal(payload.attemptedProviders[0].status, "daily_limit");
+  assert.equal(payload.model, "@cf/zai-org/glm-4.7-flash");
+  assert.equal(payload.fallback, false);
+  assert.deepEqual(env.state.providerCalls.map(call => call.provider), ["workers_ai"]);
 }));
 
+test("router falls back from unavailable Workers AI to Groq without any paid provider", async () => withFetch(async (url, init) => {
+  assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(JSON.parse(init.body).model, "openai/gpt-oss-120b");
+  return new Response(JSON.stringify({
+    choices: [{ message: { content: "Groq fallback response" } }],
+    usage: { total_tokens: 20 }
+  }), { status: 200, headers: { "content-type": "application/json" } });
+}, async () => {
+  const env = makeEnv({ groq: true, workersAI: true, workersAIFails: true });
+  const response = await onRequestPost({ request: makeRequest(validBody), env });
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.provider, "groq");
+  assert.equal(payload.fallback, true);
+  assert.equal(payload.attemptedProviders[0].provider, "workers_ai");
+  assert.equal(payload.text, "Groq fallback response");
+}));
 test("router fails closed if persistent quota reservation cannot be recorded", async () => withFetch(async () => {
   throw new Error("provider must not be called");
 }, async () => {
@@ -217,116 +231,4 @@ test("router fails closed if persistent quota reservation cannot be recorded", a
   });
   const response = await onRequestPost({ request: makeRequest(validBody), env });
   assert.equal(response.status, 503);
-}));
-
-test("Coarena Claude provider stays disabled without storage and free-only opt-ins", async () => withFetch(async () => {
-  throw new Error("Coarena must not be called");
-}, async () => {
-  const env = makeEnv({ groq: false, workersAI: false, coarena: true,
-    coarenaDataApproved: false, coarenaFreeOnly: true });
-  const response = await onRequestPost({ request: makeRequest(validBody), env });
-  assert.equal(response.status, 503);
-  assert.equal(env.state.audit.length, 0);
-}));
-
-test("Coarena Claude fallback uses the live model catalogue and bounded OpenAI-compatible request", async () => withFetch(async (url, init = {}) => {
-  if (url === "https://coarena.ai/api/v1/credits") {
-    assert.equal(init.headers.Authorization, "Bearer test-coarena-key");
-    return new Response(JSON.stringify({ plan: "free", auto_recharge: false }), {
-      status: 200, headers: { "content-type": "application/json" }
-    });
-  }
-  if (url === "https://coarena.ai/api/v1/models") {
-    assert.equal(init.headers?.Authorization, undefined);
-    return new Response(JSON.stringify({ data: [{ id: "claude-fable-5-2" }] }), {
-      status: 200, headers: { "content-type": "application/json" }
-    });
-  }
-  assert.equal(url, "https://coarena.ai/api/v1/chat/completions");
-  assert.equal(init.headers.Authorization, "Bearer test-coarena-key");
-  const payload = JSON.parse(init.body);
-  assert.equal(payload.model, "claude-fable-5-2");
-  assert.equal(payload.max_tokens, 1024);
-  assert.equal(payload.store, false);
-  return new Response(JSON.stringify({
-    choices: [{ message: { content: "Coarena Claude response" } }],
-    usage: { total_tokens: 25 }
-  }), { status: 200, headers: { "content-type": "application/json", "x-coarena-request-id": "chatcmpl-test-coarena-123" } });
-}, async () => {
-  const env = makeEnv({ groq: false, gemini: false, workersAI: false,
-    coarena: true, coarenaDataApproved: true, coarenaFreeOnly: true });
-  const response = await onRequestPost({ request: makeRequest(validBody), env });
-  const payload = await response.json();
-  assert.equal(response.status, 200);
-  assert.equal(payload.provider, "coarena");
-  assert.equal(payload.model, "claude-fable-5-2");
-  assert.equal(payload.text, "Coarena Claude response");
-  assert.equal(payload.requestId, "chatcmpl-test-coarena-123");
-  assert.equal(env.state.audit.length, 1);
-  assert.equal(JSON.stringify(env.state.audit).includes(validBody.messages[0].content), false);
-}));
-
-test("Coarena is skipped when Claude model is absent from its live model catalogue", async () => withFetch(async (url, init = {}) => {
-  if (url === "https://coarena.ai/api/v1/credits") {
-    return new Response(JSON.stringify({ plan: "free", auto_recharge: false }), {
-      status: 200, headers: { "content-type": "application/json" }
-    });
-  }
-  assert.equal(url, "https://coarena.ai/api/v1/models");
-  return new Response(JSON.stringify({ data: [{ id: "deepseek-v4-1-flash-1017" }] }), {
-    status: 200, headers: { "content-type": "application/json" }
-  });
-}, async () => {
-  const env = makeEnv({ groq: false, workersAI: false, coarena: true,
-    coarenaDataApproved: true, coarenaFreeOnly: true });
-  const response = await onRequestPost({ request: makeRequest(validBody), env });
-  assert.equal(response.status, 503);
-  assert.equal(env.state.audit.length, 1);
-}));
-
-
-test("Coarena refuses any account that is not on the free plan or has auto-recharge enabled", async () => withFetch(async (url) => {
-  if (url !== "https://coarena.ai/api/v1/credits") throw new Error("models/inference must not be called");
-  return new Response(JSON.stringify({ plan: "credits", auto_recharge: true }), {
-    status: 200, headers: { "content-type": "application/json" }
-  });
-}, async () => {
-  const env = makeEnv({ groq: false, workersAI: false, coarena: true,
-    coarenaDataApproved: true, coarenaFreeOnly: true });
-  const response = await onRequestPost({ request: makeRequest(validBody), env });
-  assert.equal(response.status, 503);
-  assert.equal(env.state.audit.length, 1);
-}));
-
-test("Coarena reply feedback is admin-only and forwards only the rating and request id", async () => withFetch(async (url, init = {}) => {
-  if (url !== "https://coarena.ai/api/v1/feedback") throw new Error("unexpected external request");
-  assert.equal(init.method, "POST");
-  assert.equal(init.headers.Authorization, "Bearer test-coarena-key");
-  assert.deepEqual(JSON.parse(init.body), { request_id: "chatcmpl-test-coarena-123", rating: "up" });
-  return new Response(JSON.stringify({ ok: true }), {
-    status: 200, headers: { "content-type": "application/json" }
-  });
-}, async () => {
-  const env = makeEnv({ coarena: true, coarenaDataApproved: true, coarenaFreeOnly: true });
-  const response = await onRequestPostFeedback({
-    request: makeRequest({ request_id: "chatcmpl-test-coarena-123", rating: "up" }), env
-  });
-  const payload = await response.json();
-  assert.equal(response.status, 200);
-  assert.equal(payload.ok, true);
-}));
-
-test("Coarena reply feedback rejects non-admin accounts and malformed ratings", async () => withFetch(async () => {
-  throw new Error("feedback provider must not be called");
-}, async () => {
-  const memberEnv = makeEnv({ role: "member", coarena: true, coarenaDataApproved: true, coarenaFreeOnly: true });
-  const denied = await onRequestPostFeedback({
-    request: makeRequest({ request_id: "chatcmpl-test-coarena-123", rating: "up" }), env: memberEnv
-  });
-  assert.equal(denied.status, 403);
-  const adminEnv = makeEnv({ coarena: true, coarenaDataApproved: true, coarenaFreeOnly: true });
-  const invalid = await onRequestPostFeedback({
-    request: makeRequest({ request_id: "bad", rating: "excellent" }), env: adminEnv
-  });
-  assert.equal(invalid.status, 400);
 }));
