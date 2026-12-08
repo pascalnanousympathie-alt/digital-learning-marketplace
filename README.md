@@ -4,7 +4,7 @@ Prototype autonome, sans Replit Agent ni dependance de build externe.
 
 ## État vérifié — 8 décembre 2026
 
-- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; dernier changement runtime vendeur PR #74 `7032f36`, tests du contrat profil PR #76 `e98d3ce`. PR #79/#81 sont documentaires. Branche stable Preview `8d935fd7`; le dernier compare de l'arbre applicatif (11:13 UTC) ne montrait aucun fichier de code différent.
+- Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; dernier changement runtime vendeur PR #74 `7032f36`, tests du contrat profil PR #76 `e98d3ce`. PR #79/#81 et cette mise à jour sont documentaires; aucun fichier runtime n'a changé après la synchronisation Preview par PR #77. Branche stable Preview `8d935fd7`.
 - GitHub Actions : main run #1135 et Preview run #1126 SUCCESS; **228/228 tests** chacun, vérification SQLite/ledger/media-scan, syntaxe JavaScript et build PASS.
 - Preview stable : https://preview.academie-numerique-preview.pages.dev/. Déploiement `5c9aa862-95f2-4621-aeb2-001406a41d0b` sur commit `8d935fd7`, toutes les étapes Cloudflare SUCCESS. Les déploiements Production sont désactivés.
 - D1 Preview : 26 tables; migrations `0001`–`0013` enregistrées; migration asynchrone scanner 0013 appliquée le 8 décembre à 09:41:27 UTC. La migration 0009 de frais vendeur existe en Preview par historique, mais PR #5 n'est pas approuvée et ne doit pas être activée.
