@@ -904,3 +904,10 @@ No private media was transmitted to an external scanner. No database rows, objec
 - BNB checkout and on-chain confirmation now require both `BSC_CHECKOUT_ENABLED=true` and the separate explicit `BSC_LIVE_PAYMENTS_APPROVED=true` flag.
 - The Preview configuration keeps `BSC_CHECKOUT_ENABLED=false` and does not set the approval flag. Production deployments remain disabled.
 - This is a fail-closed guard only; no live payment was enabled, no wallet transfer occurred, and no provider credentials or payment configuration were changed.
+
+
+## Multi-currency wallet read API — implementation in progress (2026-12-08)
+
+- PR #55 extends `GET /api/me/wallet` to return each active currency account's native `balanceMinor`, `reservedMinor` and `availableMinor`, while preserving the existing MGA fields for compatibility.
+- History rows now include the native currency. No exchange rate or MGA equivalent is fabricated.
+- Pending commissions remain reported in MGA because the commission ledger is MGA-denominated. External wallet signing/connection is not implemented.
