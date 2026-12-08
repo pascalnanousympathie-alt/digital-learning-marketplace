@@ -2,30 +2,31 @@
 
 Prototype autonome, sans Replit Agent ni dépendance de build externe.
 
-## État vérifié — 8 décembre 2026, 13:26 UTC
+## État vérifié — 8 décembre 2026, 13:38 UTC
 
 - Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`.
-- Main applicatif : `678375895c108eb74856d9a447a52c844dad23e5` (PR #102, lease multipart); HEAD main actuel `6b8d068c3f5a30d7bc8fdb2d5fe52f8e4b607b36` (PR #104, documentation).
-- Preview : `8053a175eb20c924d8959f947b2c89c841ef1738` (PR #103), alias https://preview.academie-numerique-preview.pages.dev/.
-- GitHub Actions : Main CI #1251 SUCCESS et Preview CI #1244 SUCCESS, **238/238 tests PASS**. PR #102 CI #1241, PR #103 CI #1243 et PR #104 CI #1250 SUCCESS. SQLite migrations/FK/ledger/media-scan/multipart, JS syntax et build PASS.
-- Preview HTTP Smoke #4 SUCCESS : homepage, health, config et catalogue 200; routes membre/admin/checkout/crypto-confirm/retrait sans authentification 401. `/api/health` signale D1/B2 configurés et paiements/scanner fail-closed.
-- Cloudflare Pages Preview deployment `feb1c006-142c-4c88-a24e-725e1558ebb0`, cinq étapes SUCCESS. `production_deployments_enabled=false`; Production sans DB/B2/AI/env/secrets et aucun déploiement effectué.
-- D1 Preview : 26 tables applicatives + `d1_migrations`, migrations 0001–0014. Lecture seule : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 approuvé, 0 inspection/scan job/multipart upload/achat/transaction wallet/retrait, 1 code de parrainage. Aucune donnée applicative ni aucun objet B2 n'a été modifié; seule l'entrée d'historique de migration 0014 a été ajoutée.
-- Upload multipart : PR #102 corrige un risque de suppression d'objet lors de deux `complete` concurrents. Lease/token D1 atomique, protection PUT/progress/abort/complete, cleanup admin qui respecte les leases, et vérification des références média/inspection/objet avant suppression. Tests concurrents et perte de réponse D1 : PASS.
-- Modération : l'approbation exige un média et une attestation scanner complète : scanner name/version, base de signatures, SHA-256 hex valide, timestamp, couverture positive et exacte, scan complet, aucune limite dépassée. Les médias pending/rejected restent privés.
-- Stockage B2 : adaptateur multipart S3-compatible privé et configuration Preview présents; aucun cycle réel upload→GET/checksum→scan→modération→download acheteur démontré.
-- Scanner Cloudflare Free : bindings `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH` absents. Workers Free : 10 ms CPU et 128 MiB RAM; Containers n'a pas de plan Free. Un scanner ClamAV fiable pour les gros fichiers ne peut pas être validé sur cette plateforme Free seule. L'upload multipart accepte jusqu'à 600 GiB, alors que le job de scan reste limité à 2 GiB; la publication reste bloquée tant que ce décalage n'est pas résolu par un scanner streaming vérifié.
-- Piste scanner Android : le dépôt officiel Termux contient un package ClamAV 1.5.5; Termux prend en charge Android ≥7 et build aarch64. ClamAV recommande 3 GiB RAM et 5 GiB d'espace libre. Le service Termux n'est pas installé/testé ici : Desktop Commander Offline, RAM/espace disponible inconnus, persistance après reboot/non-kill non vérifiée. Il s'agit d'une piste, pas d'un scanner opérationnel.
-- Render Free non adapté à ClamAV : service Web Free 512 MiB RAM, filesystem éphémère et spin-down après 15 minutes d'inactivité; ClamAV recommande 3 GiB+. Aucun nouveau service n'a été créé.
-- Auth : Google OIDC/RBAC, OAuth Client ID public et Turnstile Preview config présents; login réel, Siteverify et session `/api/me` restent non testés. Opera Browser Connector a expiré deux fois après 30 s.
-- Commissions/ledger : 50/50, 50/25/25, net après remise, frais prestataire séparés, double-entry, idempotence et inversions refund/chargeback code/tests PASS; aucun mouvement réel.
-- Paiement BNB : Preview checkout désactivé; `BSC_CHECKOUT_ENABLED=false` et `BSC_LIVE_PAYMENTS_APPROVED` absent. Aucun transfert wallet ou paiement on-chain.
-- Wallet/retraits : ledger multi-devises implémenté; retraits désactivés sans limites, KYC/risk provider et payout provider.
-- AI router : Workers AI/Groq/Gemini seulement, quotas/opt-ins Free/privacy; aucun test d'inférence authentifiée. Secret Preview inutilisé `COARENA_API_KEY` supprimé sans lire sa valeur.
-- PR functional encore ouverte : PR #5 Draft, frais de stockage vendeur + prélèvement MGA automatique, non approuvés/non activés.
-- `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent du repo. Workspace Termux non inspecté.
+- Main applicatif : `f8d5a799ae2367ff76979769629cad7d308c3e21` (PR #108). Preview : `04ef348ee935bd3f32cf9658d9a30bff373d0804` (PR #109).
+- GitHub Actions : Main CI #1280 et Preview CI #1282 SUCCESS, **244/244 tests PASS**. PR #108 CI #1277/#1278 et PR #109 CI #1281 SUCCESS. Migrations SQLite/FK, ledger, media-scan et multipart invariants, syntaxe JavaScript et build PASS.
+- Preview HTTP Smoke #6 SUCCESS : homepage, health, config et catalogue répondent HTTP 200; les routes membre/admin/checkout/crypto-confirm/retrait sans authentification répondent 401. Le catalogue public retourne actuellement 0 produit approuvé.
+- Cloudflare Pages Preview : deployment `a34692a7-7e16-4453-b7a4-a31943db2a2f`, commit `04ef348`, cinq étapes SUCCESS, alias stable https://preview.academie-numerique-preview.pages.dev/.
+- Cloudflare Production : `production_deployments_enabled=false`; aucun D1/B2/AI ni variables/secrets Production configurés. Aucun déploiement Production actif.
+- D1 Preview : 26 tables applicatives + `d1_migrations`; migrations 0001–0014 appliquées. Audit SELECT : 2 utilisateurs, 1 produit rejeté, 1 média rejeté, 0 produit/média approuvé, 0 inspection, 0 scan job, 0 multipart upload, 0 achat, 0 wallet transaction, 0 retrait, 1 code de parrainage. Aucune ligne métier ni objet B2 modifié lors de cette phase; migration 0014 avait ajouté uniquement colonnes/index et son entrée d'historique.
+- PR #102 — finalisation multipart : lease/token D1 atomique, blocage des actions concurrentes, cleanup respectant les leases et protection contre la suppression d'un objet référencé après une réponse D1 ambiguë. Tests couvrent deux `complete` concurrents (201/409) et perte de réponse après commit.
+- PR #106 — lecture de médias : l'object key doit correspondre exactement au `product_id`, `media_id` et à l'extension dérivée du MIME; la taille réelle de B2 doit égaler `media_assets.byte_size` avant de streamer admin-preview ou achat payé.
+- PR #108 — purge/cleanup : validation exacte de l'object key par product ID, media ID et MIME avant purge d'un média rejeté ou abort/réconciliation multipart. Les références incohérentes sont mises en `orphan_review`, sans opération B2. Régressions incluses.
+- Modération : approbation exige au moins un média et une attestation de scan complète (scanner name/version, base de signatures, SHA-256 hex, timestamp, octets strictement positifs et identiques à la taille objet, scan complet et aucune limite dépassée). Pending/rejected restent privés.
+- Stockage privé B2 : adaptateur multipart S3-compatible et config Preview présents; le cycle réel upload → GET/checksum → inspection → modération → download acheteur n'a pas été démontré.
+- Scanner : `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH` absents; aucun scanner privé de confiance, secret callback ou clé B2 read-only dédiée. Upload multipart max 600 GiB alors que le job de scan est limité à 2 GiB. La publication reste bloquée tant qu'un scanner streaming vérifié ne couvre pas la taille autorisée.
+- Cloudflare Free : Workers limités à 10 ms CPU et 128 MiB RAM; Containers ne fournit pas d'instance gratuite. Termux ClamAV 1.5.5 est une piste possible (source officielle Android/aarch64), mais ClamAV recommande 3 GiB RAM et 5 GiB disque; le service n'est pas installé/testé, car Desktop Commander est Offline et les ressources disponibles du téléphone ne sont pas mesurées. Render Free (512 MiB RAM, stockage éphémère, spin-down) ne convient pas à ClamAV.
+- Auth : Google OIDC/RBAC, OAuth Client ID public et Turnstile Preview config présents, mais login Google réel, Siteverify réel et session authentifiée `/api/me` restent non vérifiés. Opera Browser Connector a expiré après deux tentatives de 30 secondes.
+- Commissions/ledger : splits 50/50 et 50/25/25 sur net après remise, frais prestataire séparés, double-entry, idempotence et reversal couverts par tests. Aucun mouvement financier réel.
+- Paiements BNB : checkout Preview désactivé par `BSC_CHECKOUT_ENABLED=false` et le deuxième live-approval gate absent. Aucun paiement on-chain ni transfert wallet.
+- Wallet/retraits : ledger multi-devises implémenté; retraits désactivés faute de limites, KYC/compliance/risk provider et payout provider.
+- AI router : Workers AI, Groq et Gemini uniquement; opt-ins Free/privacy/quota; inférence authentifiée non testée. Le secret Preview inutilisé `COARENA_API_KEY` a été retiré sans lire sa valeur.
+- PR fonctionnelle encore ouverte : PR #5 Draft (frais de stockage vendeur et prélèvement MGA automatique), non approuvée/non fusionnée/non activée.
+- `PARALLEL_ORCHESTRATION_RUNBOOK.md` absent du dépôt; workspace Termux local non inspecté.
 
-Les tests CI et HTTP smoke ne prouvent pas le login Google, Turnstile réel, B2 E2E, scan antivirus réel, achat sandbox de bout en bout ni la readiness Production.
+Les tests CI et HTTP Smoke ne prouvent pas le login réel, le scan antivirus, l'accès B2 end-to-end, un achat sandbox de bout en bout ni la readiness Production.
 
 ## Fonctionnalités implémentées
 
