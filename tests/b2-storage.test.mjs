@@ -166,7 +166,7 @@ test("B2 rejects and cancels an oversized streamed S3 error response", async () 
   const body = new ReadableStream({
     start(controller) {
       controller.enqueue(new Uint8Array(4097));
-      controller.close();
+      // Keep the stream open so the reader's overflow path must cancel it.
     },
     cancel() { cancelled = true; }
   });
