@@ -1,3 +1,20 @@
+## Correction de l'état Production — vérification read-only du 9 décembre 2026, 18:36 UTC
+
+**Important :** le contrôle détaillé de Cloudflare révèle qu'un déploiement Pages marqué `environment=production` existe déjà. Il avait été créé en mode `ad_hoc` le 8 décembre 2026 à 05:46 UTC, depuis la branche `main`, commit `3dba2b9d137fa176200b96386d9702408f7da067` (`docs: record live Preview browser and API smoke`). URL : `https://da1f1528.academie-numerique-preview.pages.dev`. Les cinq étapes de création avaient réussi.
+
+### État réel de ce déploiement Production-labelled
+- GET `/` : HTTP 200, titre Académie Numérique.
+- GET `/api/health` : HTTP 200 mais `database=not-configured`, `storage=not-configured`, `mediaScanner=not-configured`, `payments=disabled`.
+- GET `/api/products` : HTTP 503, erreur D1 binding `DB` non configuré.
+- GET `/api/me`, `/api/admin/moderation`, `/api/me/wallet` : HTTP 503, service d'authentification non configuré.
+- Le projet Cloudflare indique toujours `production_deployments_enabled=false`; ce réglage empêche les nouveaux déploiements automatiques depuis main mais **ne supprime pas** ce déploiement ad_hoc déjà créé.
+- Cette URL est donc un déploiement historique portant l'étiquette Production, mais son backend n'est pas configuré et il n'est pas prêt à la production. Ne pas le présenter comme une mise en production fonctionnelle.
+- Aucun changement, suppression, correction, secret, binding, DNS ou déploiement n'a été effectué sur cet environnement pendant l'audit. Le statut ci-dessus provient uniquement de GET read-only.
+
+Cette correction remplace toute phrase historique qui affirmerait qu'aucun déploiement Production n'existe. Garder l'environnement intact et demander une décision explicite du propriétaire avant de retirer, modifier ou remplacer ce déploiement.
+
+---
+
 ## État opérationnel vérifié — 9 décembre 2026, 18:30 UTC
 
 > Ce checkpoint est prioritaire sur tous les instantanés historiques ci-dessous. Il a été relu depuis GitHub, l'API Cloudflare Preview, D1 en SELECT-only et le smoke HTTP depuis Termux. Aucune écriture D1 n'a été effectuée.
@@ -29,7 +46,7 @@
 - **Papi Sandbox E2E BLOCKED** : le code/les tests synthétiques couvrent signature, read-back, idempotence, règlement, commissions et reversals; les variables d'environnement Papi Sandbox n'existent pas dans la configuration Preview relue. Aucun checkout fournisseur E2E.
 - **Retraits BLOCKED** : KYC des deux comptes non commencé; limites opérationnelles, règles de conformité et payout sandbox non configurés. Admin hold/reject uniquement; aucun approve/paid/payout disponible.
 - **Catalogue vide** : 0 produit approuvé; contenu vendeur autorisé, upload et inspection réels requis avant publication.
-- Aucun secret lu/affiché, aucun contenu privé transféré à GitHub Actions ou scanner public, aucun paiement, wallet movement, retrait, payout, plan payant ou déploiement Production effectué.
+- Aucun secret lu/affiché, aucun contenu privé transféré à GitHub Actions ou scanner public, aucun paiement, wallet movement, retrait, payout, plan payant ni changement Production effectué durant cette session. Le déploiement Production-labelled historique décrit dans la correction ci-dessus existe déjà et reste non configuré.
 
 ### Prochaines actions
 1. Fournir le prompt du document `docs/CLOUDFLARE_AGENT_PROMPT.md` à Cloudflare Agent pour le diagnostic Preview et l'analyse du scanner privé gratuit; aucune création payante ou modification Production.
