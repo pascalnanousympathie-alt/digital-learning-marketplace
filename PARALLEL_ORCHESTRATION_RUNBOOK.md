@@ -1,0 +1,97 @@
+# PARALLEL_ORCHESTRATION_RUNBOOK — Académie Numérique
+
+**Établi le 9 décembre 2026.** Ce document est le runbook opérationnel du dépôt; il ne remplace ni `PROJECT_STATUS.md` (état vérifié) ni les contrats de sécurité du code.
+
+## 1. Source de vérité et périmètre
+
+- Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace` (privé).
+- Branche de référence : `main`. Vérifier son HEAD GitHub avant chaque nouvelle série de changements.
+- Le code et les migrations versionnés sont la source de vérité. `PROJECT_STATUS.md` décrit les états réellement vérifiés; les anciens snapshots restent historiques.
+- Périmètre exclusif : marketplace Académie Numérique. Ne pas réutiliser les branches, ressources, comptes, bases de données, fichiers ou secrets d'autres projets.
+- La branche Termux `work/commission-ledger-bsc` a déjà été observée comme un ancien checkout distinct de GitHub `main`. Ne jamais supposer qu'elle est alignée; inspecter son état avant toute opération, et ne pas la changer pour synchroniser automatiquement.
+
+## 2. Séquence obligatoire avant intervention
+
+1. Lire `README.md`, le snapshot supérieur de `PROJECT_STATUS.md`, l'historique Git récent et les PR/commits/Actions concernés.
+2. Lire ce runbook et les documents du sous-système concerné : scanner, B2, Papi, wallet, modération ou sécurité.
+3. Contrôler repository, branch, HEAD, upstream et `git status`. Si un worktree est dirty ou d'un autre projet, ne pas le reset, clean, stash, rebase, pull, switch ou écraser.
+4. Reproduire le diagnostic avec le premier failing step, les annotations et logs. Un runner vide ou un ancien état de CI n'est pas une root cause.
+5. Définir le plus petit patch possible sur une branche dédiée depuis le bon commit; écrire un test de régression ciblé avant de modifier plusieurs sous-systèmes.
+6. Sauvegarder, relire les fichiers modifiés et leurs diff, lancer les tests ciblés puis la suite requise.
+7. Vérifier le commit sur GitHub, le CI correspondant au SHA exact, les tests/build logs et le Preview de la même branche lorsqu'il est disponible.
+8. Mettre à jour `PROJECT_STATUS.md` et, si nécessaire, le README dans une PR de documentation séparée. Ne jamais présenter un état ancien comme actuel.
+
+## 3. Branches et orchestration de PR
+
+- Une PR applicative backend doit normalement partir de `main` et rester indépendante de la UI.
+- Une PR qui dépend explicitement d'une autre PR peut être empilée; indiquer clairement la base, le SHA du parent et l'ordre de fusion attendu.
+- PR #118 porte la couche UI premium; PR #120 est empilée dessus pour logo/manifest PWA. Elles ne sont pas dans `main` tant qu'elles ne sont pas fusionnées.
+- PR #121 porte la récupération des jobs de scan expirés et cible directement `main`.
+- PR #119 porte la documentation et cible `main`.
+- Vérifier les bases/HEADs et les comparaisons avant d'ajouter une modification. Éviter deux PR qui modifient le même fichier sur des branches parentes incompatibles.
+- Ne pas fusionner, activer l'auto-merge, rebaser ou publier en Production sans autorisation explicite.
+
+## 4. Tests et critères de preuve
+
+Sur toute PR applicative :
+- `npm test` — tous les tests Node doivent réussir.
+- `python3 scripts/verify-purchase-reversal-schema.py` — vérifier migrations SQLite et invariants de reversal/ledger.
+- `node --check public/assets/app.js` — syntaxe du JavaScript navigateur.
+- `npm run build` — production assets doivent être générés sans erreur.
+- Lire le log CI et vérifier le nombre exact de tests, pass/fail et le SHA testé.
+- Pour les API Preview, vérifier HTTP status et réponse sans exposer tokens/secrets; tester aussi les refus sans session.
+- Après chaque modification visuelle, inspecter un screenshot desktop et mobile/tablette, pas seulement les tests de chaînes CSS.
+- PASS ne signifie pas E2E, scan réel, paiement réel ou Production readiness si ces flows n'ont pas été exécutés.
+
+## 5. D1 et migrations
+
+- D1 Preview actuel : `digital-learning-marketplace-preview`. Migrations `0001`–`0017` étaient toutes enregistrées au checkpoint du 9 décembre 2026.
+- Vérifier `d1_migrations` avant toute application; ne jamais réexécuter une migration déjà enregistrée.
+- Les SELECT sont la méthode de diagnostic par défaut. Confirmer `changed_db=false` et `rows_written=0` pour une session strictement read-only.
+- Une nouvelle migration doit être testée sur une base SQLite isolée, revue pour rollback/compatibilité, et appliquée seulement à Preview après confirmation du schéma/HEAD.
+- Production D1 et les données réelles restent intouchées. Aucune restauration, suppression de données, migration Production ou requête destructive sans approbation distincte.
+
+## 6. B2, médias privés et modération
+
+- Garder le bucket B2 privé. Ne jamais activer une ACL publique ou exposer une object key, une clé d'accès, une URL signée ou le corps d'un fichier dans les logs.
+- Les clés B2 générales de l'application ne prouvent pas qu'une clé scanner dédiée est read-only. Le scanner doit avoir sa propre Application Key limitée au bucket/préfixe et strictement en lecture seule.
+- Contrôles de type/signature, taille, ownership, métadonnées et multipart ne sont pas un scan antivirus.
+- Limite d'upload et de scan complet actuellement alignée à **2 GiB**; les fichiers au-delà sont refusés avant création d'un multipart B2.
+- Un média reste `pending` et privé jusqu'à une attestation serveur complète et une décision de modération distincte. Un résultat `clean` exige identité/version du scanner, version de signatures, SHA-256 calculé sur le flux complet, nombre exact d'octets, `scanComplete=true` et `limitsExceeded=false`.
+- Tout timeout, erreur, signature obsolète, flux incomplet ou limite dépassée doit échouer fermé. Ne jamais remplacer le scan par SHA-256 seul, YARA seul, inspection partielle ou service antivirus public non approuvé.
+- Les jobs asynchrones utilisent nonce/lease/HMAC et TTL 30 minutes. Une reprise ne peut expirer que des jobs non consommés dont le TTL est atteint; un lease actif doit rester protégé. Les jobs terminaux sont immuables.
+- Aucune purge d'objet B2 sans demande admin explicite, statut rejeté, absence d'entitlement/achat payé, tâche durable et audit.
+
+## 7. Authentification et autorisations
+
+- Google OIDC vérifie l'ID token et l'audience; les rôles sont lus depuis D1, jamais depuis les claims client.
+- Turnstile doit être vérifié côté serveur par Siteverify, avec contrôle hostname/action et fail-closed.
+- Les tests sans session doivent refuser les routes protégées. Les tests authentifiés Admin/Moderator/Member doivent couvrir permissions permises et interdites.
+- Un login Google, challenge humain, consentement ou test d'identité réel nécessite une interaction du propriétaire; ne jamais demander ni manipuler son mot de passe, OTP ou secret.
+- Ne jamais loguer bearer tokens, cookies, ID tokens ou valeurs de secrets.
+
+## 8. Paiements, ledger et retraits
+
+- Papi Hosted Checkout est du code d'intégration; un test de code n'est pas un checkout sandbox E2E.
+- Utiliser uniquement une application Papi Sandbox dédiée et ses secrets Preview saisis directement par le propriétaire. Ne jamais utiliser une boutique Production en mode test comme substitut.
+- BNB reste désactivé tant que les gates de paiement n'ont pas été explicitement approuvées.
+- Tester commissions sur net payé, frais provider séparés, split 50/50 et 50/25/25, double-entry, idempotence et reversals uniquement avec des données/transactions sandbox.
+- Les retraits requièrent éligibilité, limites, KYC/compliance, fraude/risque, revue et payout sandbox. Aucun payout automatique/réel n'est autorisé dans les phases de développement.
+
+## 9. Coût, secrets et Production
+
+- Conserver le budget à zéro lorsque possible; vérifier tarifs/quotas actuels avant de choisir un service. Ne pas activer plan payant, auto-recharge ou abonnement.
+- Ne jamais afficher, committer, copier dans le chat, lire à des fins de diagnostic ou demander un mot de passe, OTP, seed phrase, private key, API key ou secret.
+- Les secrets doivent être saisis directement dans le gestionnaire Cloudflare Preview par le propriétaire, jamais dans Git ni un fichier de configuration.
+- Les deployments Production restent désactivés. Pas de publish, DNS, paiements, wallet custody, transfert, retrait ou configuration Production sans autorisation explicite séparée.
+- Un blocage dépendant d'une identité, d'un consentement, d'une décision métier/légale ou d'une clé de fournisseur doit être marqué **BLOCKED**, avec preuve et action précise requise; poursuivre les tâches indépendantes.
+
+## 10. Rapport de session
+
+Chaque checkpoint doit résumer :
+- VITA : changements concrets et fichiers.
+- TESTS : commandes, compte exact PASS/FAIL et CI/sha vérifiés.
+- GIT : repository, branche, HEAD, statut et PR.
+- PREVIEW : URL et statut du déploiement/HTTP réellement contrôlé.
+- BLOCKED : root cause, diagnostic et action qui dépend du propriétaire.
+- NEXT : prochaine étape utile, sans répéter les travaux déjà résolus.
