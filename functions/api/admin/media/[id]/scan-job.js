@@ -10,7 +10,6 @@ import { isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../../_shared
 const JOB_TTL_MS = 30 * 60 * 1000;
 const MAX_ADMIN_JOBS_PER_WINDOW = 10;
 const RATE_WINDOW_MINUTES = 15;
-const ALLOWED_MIME_TYPES = new Set(["application/pdf", "video/mp4", "video/webm"]);
 
 function json(data, status = 200) {
   return Response.json(data, {
