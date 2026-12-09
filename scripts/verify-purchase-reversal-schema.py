@@ -594,8 +594,14 @@ db.execute(
        WHERE id='inspection-video-duration'"""
 )
 assert moderation_gate("product-video-duration") == "uninspected"
+expect_media_integrity_error(
+    "UPDATE media_assets SET review_status='approved' WHERE id='media-video-duration'",
+    "video media approved without scanner-verified duration",
+)
 db.execute("UPDATE media_assets SET duration_seconds=125 WHERE id='media-video-duration'")
 assert moderation_gate("product-video-duration") == "eligible"
+db.execute("UPDATE media_assets SET review_status='approved' WHERE id='media-video-duration'")
+assert db.execute("SELECT review_status FROM media_assets WHERE id='media-video-duration'").fetchone()[0] == "approved"
 db.execute(
     """INSERT INTO products
        (id, owner_user_id, title, description, category, price_mga, currency, status)
