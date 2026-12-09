@@ -2,9 +2,11 @@
 
 ## État vérifié — 9 décembre 2026
 
-- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` = `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`. PR #117 (plafond upload/scan) et PR #115 (sync Preview) sont merged.
-- PR #118 (UI premium) et #120 (logo/manifest PWA) restent ouvertes, non fusionnées. PR #121 (reprise des jobs de scan expirés) est ouverte et mergeable, branchée directement sur main.
-- CI PR #121 #1507/#1508 et #1510/#1512 : **301/301 tests PASS**, 0 échec; contrôles SQLite/ledger, syntaxe JS et build PASS. HEAD actuel après documentation : `5a684520c37698e147f3e744410cabc859c4a8a3`. Preview isolé du commit de code : `https://492269ad.academie-numerique-preview.pages.dev/`, déploiement SUCCESS.
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` = `6c2ef5523b7716b130662c8c52693670ea4271d2`. PR #117 et PR #121 sont merged; PR #118 (UI premium) et #119 (documentation) restent ouvertes; PR #120 (logo/manifest PWA) est empilée sur #118.
+- PR #121 : CI préalable **301/301 tests PASS**; check-run post-merge #48330405862 `completed/success` avec suite, invariants SQLite/ledger, syntaxe JS et build terminés avec succès.
+- D1 Preview migrations 0001–0017; lecture seule : users=2, product=1 rejeté, media=1 rejeté, purchases=0, wallet transactions=0, withdrawals=0, Papi attempts=0, scan jobs=0. Les deux utilisateurs ont KYC `not_started`.
+- Preview : Google Client ID et Turnstile sitekey configurés par métadonnées; aucun `PAPI_*` ni limite de retrait configurés. Aucun service binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`; le secret callback est présent par nom/type, valeur non lue; clé B2 scanner read-only dédiée absente.
+- Opera Browser Connector : list_tabs, navigation et history ont expiré après 30 s. Les outils disponibles ne permettent pas click/type/upload. Les tests d'authentification interactive et d'upload B2 restent donc non vérifiés.
 - D1 Preview : migrations distantes **0001–0017 appliquées**. Lecture seule : 2 users, 1 product, 1 media_asset, 0 media_inspections, 0 media_scan_jobs, 0 purchases, 0 Papi payment attempts, 0 wallet transactions, 0 withdrawal requests. L'unique produit et son PDF (695 octets) sont rejetés.
 - Health Preview : D1/B2 configurés; scanner/dispatch antivirus non configurés; paiements désactivés. Aucun média n'a été scanné; le téléphone Android ne dispose pas des ressources nécessaires à un scanner ClamAV fiable.
 - Bloquants : scanner privé avec clé B2 read-only + service binding + secret HMAC; tests login Google/Turnstile/RBAC réels; Papi Sandbox dédié; scénarios commissions/reversals; gates KYC/compliance/risk/limites; décision de prix/quota pour PR #5; approbation finale du nom/logo.
