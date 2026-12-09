@@ -1,5 +1,5 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SAFE_TYPES = new Set(["application/pdf", "video/mp4", "video/webm"]);
+import { isStoredMediaMimeType } from "../../_shared/media-types.js";
 
 function json(data, status = 200) {
   return Response.json(data, {
@@ -37,7 +37,7 @@ export async function onRequestGet({ env, params }) {
     `).bind(productId).all();
 
     const media = (result.results || []).filter(item =>
-      SAFE_TYPES.has(item.mimeType) &&
+      isStoredMediaMimeType(item.mimeType) &&
       typeof item.filename === "string" &&
       Number.isSafeInteger(Number(item.byteSize)) &&
       Number(item.byteSize) >= 0

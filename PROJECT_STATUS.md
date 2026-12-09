@@ -1,3 +1,99 @@
+## Checkpoint opérationnel vérifié — 9 décembre 2026, 18:05 UTC
+
+### Git et CI
+- Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` reste `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
+- PR #134 : branche `verify/final-media-dispatch-20261209`, HEAD `30c1cf5974f4a534050d57ad420a98fc46600e92`, ouverte, mergeable, non fusionnée; comparaison précédente : 73 commits ahead, 0 behind. Aucun merge ni changement dans `main`.
+- Commit `7b75ee62b06d68fdb0d54b5742ee13632e9ea520` ajoute `docs/SCANNER_FREE_TIER_FEASIBILITY.md`; fichier rouvert et contenu vérifié.
+- Commit `30c1cf5974f4a534050d57ad420a98fc46600e92` met à jour le checkpoint documentaire.
+- CI #1710 (push, run `48366454429`) et #1711 (pull_request, run `48366471119`) sur le SHA `30c1cf5974f4a534050d57ad420a98fc46600e92` : SUCCESS. Les deux logs indiquent **322 tests, 322 pass, 0 fail**, migrations SQLite et invariants financiers PASS, syntaxe JS et build PASS.
+
+### Cloudflare Preview
+- Projet `academie-numerique-preview`, previews activés et production deployments désactivés.
+- Déploiement le plus récent observé : `https://1b4a06d2.academie-numerique-preview.pages.dev`, commit `30c1cf5974f4a534050d57ad420a98fc46600e92`; stages queued/initialize/clone_repo/build/deploy SUCCESS.
+- Le smoke HTTP externe n'a pas été validé : le Cloudflare API connector refuse les requêtes vers le domaine Preview hors de sa base API; tentative navigateur Opera a expiré après 30 s deux fois; l'outil web ne pouvait pas ouvrir cette URL. Il ne faut donc pas annoncer le contenu de la page ou les endpoints comme testés.
+- Pages Preview n'a pas de binding `MEDIA_SCAN_DISPATCH`; Papi Sandbox env vars absentes; BNB checkout reste désactivé. Aucune valeur secrète n'a été lue.
+
+### État des fonctionnalités et limites
+- Scanner : upload privé, contrat dispatch/callback HMAC, nonce/lease, métadonnées vidéo et migrations 0018/0019 présents. L'étude gratuite explique que Workers Free (10 ms CPU, 128 MB) ne fournit pas un environnement ClamAV/FFprobe complet pour des fichiers jusqu'à 2 Gio; Containers nécessite Workers Paid. Aucun hôte scanner privé gratuit et durable n'est actuellement configuré. Aucun objet vendeur B2 réel n'a été lu ni transmis; médias non inspectés restent privés/pending.
+- Auth : tests unitaires OIDC/Turnstile PASS; aucun login réel, OAuth consentement ou challenge humain E2E n'a été vérifié. Opera Browser Connector indisponible par timeout.
+- Paiements : Papi Sandbox adapter/read-back/webhook signé/idempotence/settlement/commissions/reversal couverts par tests synthétiques; aucun compte ou credentials Papi Sandbox configuré, aucun checkout fournisseur E2E.
+- Retraits : intake idempotent, contrôle solde et limites quotidiennes; KYC non vérifié => compliance hold, KYC vérifié => manual risk review; admin peut hold/reject seulement. Tests confirment qu'aucun approve/paid ni payout n'est permis. KYC/compliance et payout sandbox réels non configurés.
+- Les 322 tests et les stages Cloudflare ne prouvent pas un scan privé réel, une session OAuth, un paiement externe sandbox, ni un payout.
+
+### Sécurité et changements
+- Aucun secret lu/affiché, aucun fichier vendeur réel analysé, aucun objet B2 modifié, aucun paiement/wallet/retrait/payout effectué.
+- Aucun service payant activé, aucun merge, aucun déploiement Production.
+- GitHub connector provides remote repository metadata; no local worktree/status/HEAD was inspected in this session.
+
+---
+
+## Checkpoint opérationnel vérifié — 9 décembre 2026, 17:50 UTC
+
+### Références Git et CI
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche `main` relue via GitHub refs : `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
+- PR #134 : branche `verify/final-media-dispatch-20261209`, HEAD `7b75ee62b06d68fdb0d54b5742ee13632e9ea520`; ouverte, mergeable, non fusionnée. Comparaison GitHub : 72 commits ahead, 0 behind; aucun changement dans main.
+- CI PR #1708 (push, run `48366177697`) et #1709 (pull_request, run `48366194559`) sur le SHA exact `7b75ee62b06d68fdb0d54b5742ee13632e9ea520` : SUCCESS. Chaque log : **322 tests, 322 pass, 0 fail**; migrations SQLite, foreign keys, invariants commissions/reversals, attestation média, syntaxe JS et build PASS.
+- Le document `docs/SCANNER_FREE_TIER_FEASIBILITY.md` a été créé, rouvert et vérifié sur cette branche.
+
+### Cloudflare Pages Preview — relecture API
+- Projet `academie-numerique-preview` : source GitHub correcte; `production_deployments_enabled=false`; previews activés.
+- Déploiement Preview le plus récent : `https://f06ebbf2.academie-numerique-preview.pages.dev`, ID `f06ebbf2-ad4e-49df-bc44-6f434f371752`, branche `verify/final-media-dispatch-20261209`, SHA `7b75ee62b06d68fdb0d54b5742ee13632e9ea520`; queued/initialize/clone_repo/build/deploy SUCCESS.
+- Preview conserve D1 `digital-learning-marketplace-preview` et Workers AI `AI`. Les noms des variables/secrets Google, Turnstile, B2 et callback HMAC sont visibles dans les métadonnées; aucune valeur secrète n'a été lue. Google Web Client ID et Turnstile Site Key sont configurés en texte public.
+- Aucun binding de service `MEDIA_SCAN_DISPATCH` n'apparaît dans la configuration Pages Preview. Le secret `MEDIA_SCAN_CALLBACK_SECRET` est de type `secret_text`; cela ne crée pas le scanner.
+- Les variables Papi Sandbox dédiées ne figurent pas dans la configuration Preview relue. BNB checkout reste `false`. Production demeure désactivée.
+- Tentative récente Opera Browser Connector `list_tabs` : timeout 30 secondes, aucun résultat navigateur exploitable. Aucun login/consentement/challenge E2E n'est revendiqué.
+
+### État réel des sous-systèmes
+- Scanner : contrat de dispatch/callback HMAC, nonce/lease, métadonnées vidéo et migrations 0018/0019 présents et testés. Étude de faisabilité confirme que Workers Free (10 ms CPU, 128 MB) ne fournit pas l'environnement requis pour ClamAV/FFprobe sur 2 Gio; Containers n'a pas d'allocation Free et nécessite Workers Paid. Aucun service scanner privé/ClamAV/ffprobe ni binding dispatch raccordé; aucun objet B2 privé n'a été lu ni envoyé à un tiers. Les médias non inspectés restent privés/pending.
+- Auth : Google OIDC, validation d'audience/signature/exp/issuer et Turnstile Siteverify sont couverts par tests unitaires; Google Client ID et Turnstile Site Key figurent dans Preview. Aucun login réel, consentement OAuth ou challenge humain E2E n'est revendiqué.
+- Paiements : Papi Sandbox adapter, read-back, webhook signé, idempotence, settlement, frais prestataire, commissions et reversal sont couverts par tests synthétiques. Aucun compte/credential Papi Sandbox configuré, donc aucun checkout fournisseur E2E. Aucun paiement réel.
+- Retraits : demandes idempotentes, contrôle solde/limites, KYC non vérifié => compliance_hold, KYC vérifié => manual_risk_review_required, admin hold/reject seulement; endpoint et tests confirment qu'aucune action approve/paid ni payout n'est permise. Limites opérationnelles et KYC/compliance réels non configurés.
+- CI/tests ne prouvent pas un scan privé réel, une session OAuth réelle, un paiement Papi réel/sandbox externe, ni un payout.
+
+### Confidentialité et périmètre
+- Aucun secret n'a été lu, copié ou affiché. Aucun fichier vendeur réel, objet B2, paiement, wallet, retrait ou payout n'a été modifié.
+- Aucun merge, changement Production, activation paiement ou service payant effectué.
+- L'état de ce checkpoint vient des métadonnées GitHub Actions et Cloudflare lues en lecture seule, pas d'un `git status` local; aucun worktree local n'a été inspecté dans cette session.
+
+---
+
+## État vérifié — 9 décembre 2026 — médias universels et contrat scanner
+
+### GitHub et CI
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` reste au SHA `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
+- PR #134 : branche `verify/final-media-dispatch-20261209`, commit applicatif `0fa6a20861b5e489a9fdd53c0d25201d5743953d`; la tête documentaire testée juste avant ce checkpoint était `305fa1d75febf32d218d265b81a2f5a6a3b8abe1`. PR ouverte, mergeable et non fusionnée; aucun changement dans `main`.
+- CI #1695 (commit applicatif), #1701 (checkpoint précédent), #1702 (push) et #1703 (pull_request) : chacun a terminé SUCCESS avec **322 tests, 322 pass, 0 fail**. Vérification SQLite/migrations et invariants financiers PASS; syntaxe JS et build PASS.
+- Aucun commentaire ni review de PR n'est enregistré au dernier contrôle. PR #5 seller-storage billing reste Draft/non activée.
+
+### Cloudflare Pages Preview
+- Projet `academie-numerique-preview`; build `npm run build`, sortie `dist`; déploiements Production désactivés.
+- Preview applicatif : https://cd7670cc.academie-numerique-preview.pages.dev/ — cinq stages SUCCESS.
+- Dernier Preview documentaire vérifié : https://db2b0216.academie-numerique-preview.pages.dev/ — commit `305fa1d75febf32d218d265b81a2f5a6a3b8abe1`, queued/initialize/clone_repo/build/deploy SUCCESS.
+- Le smoke HTTP direct n'a pas pu être confirmé avec l'outil Web; les preuves disponibles sont les stages Cloudflare SUCCESS. Ne pas présenter cela comme un test HTTP/E2E.
+
+### Médias et migrations
+- Upload multipart universel jusqu'à 2 Gio; MIME détecté côté serveur depuis les signatures; inconnus/exécutables classés `application/octet-stream`; objets privés sous des clés UUID sans extension client.
+- Prévisualisation inline limitée à PDF/MP4/WebM. Les autres formats sont transmis comme pièces jointes opaques avec `nosniff`; accès admin de revue et téléchargement acheteur restent protégés par rôle/achat/statut.
+- Le callback HMAC reçoit `detectedMediaType` et `durationSeconds`, avec nonce/lease/objet/taille liés au job. Une vidéo propre exige une durée positive; la modération et le trigger DB bloquent l'approbation sans durée vérifiée.
+- Migrations 0018 et 0019 appliquées au D1 Preview. Vérification lecture seule : migrations 0001–0019 présentes (0009 provient de PR #5 Draft et n'existe pas dans main); trigger `media_video_approval_requires_duration` présent; 4 index multipart; 0 upload multipart; `PRAGMA foreign_key_check` vide. Aucun enregistrement métier modifié.
+- Le CI vérifie les migrations et les invariants en SQLite mémoire; cela ne constitue pas un scan antivirus réel.
+
+### Scanner et sécurité — BLOQUÉ
+- `MEDIA_SCAN_DISPATCH`, service scanner privé/ffprobe et clé B2 dédiée `listFiles/readFiles` restent absents. Le callback HMAC est configuré par nom côté Preview, mais aucun scanner n'y est connecté.
+- Aucun fichier vendeur réel n'a été envoyé à GitHub Actions ou à un tiers ni analysé; conformément à la consigne, les scans réels sont différés au lancement Production. Aucun objet B2 n'a été lu, écrit, supprimé ou transféré pendant cette livraison.
+- Le test EICAR antérieur sur Termux a détecté la signature, mais l'exécution n'a pas fourni de preuve de service scanner complet et persistant; le téléphone Android n'est pas retenu comme hôte de scan de production.
+- D1 Preview : users=2, products=1 (0 approved), media_assets=1 (0 approved), inspections=0, scan_jobs=0, multipart uploads=0, purchases=0, wallet_transactions=0, withdrawal_requests=0. Aucun secret n'a été lu.
+
+### Autres gates non résolus
+- Google OAuth/Turnstile : configuration présente par métadonnées, mais consentement humain, challenge réel et sessions E2E Admin/Moderator/Member non vérifiés.
+- Papi Sandbox : application/credentials absentes; aucun checkout sandbox E2E. BNB reste désactivé.
+- Retraits : KYC non commencé, limites et payout sandbox non configurés; retrait/payout désactivés.
+- Catalogue : aucun produit approuvé/public; contenu autorisé et inspection complète requis.
+- Production : aucun déploiement, paiement, wallet movement, retrait, payout ou activation de facturation n'a été réalisé.
+
+
+---
+
 ## État vérifié — 9 décembre 2026, après fusion UI #122 et PWA #125
 
 - `main` = `886600cd5cebe018494c7e69d0d95ece915bf9f4`. PR #119 (documentation), #121 (lease recovery), #122 (UI premium) et #125 (PWA + responsive header) sont fusionnées. PR #118 et #120 sont fermées comme remplacées. PR #123 est le présent checkpoint documentaire; PR #5 seller-storage billing reste Draft.

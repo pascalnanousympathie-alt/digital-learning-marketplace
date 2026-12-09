@@ -2,6 +2,10 @@
 
 **État : proposition technique uniquement — aucun nettoyage automatique ni suppression d'objet n'est activé.**
 
+### Métadonnées vidéo vérifiées
+
+Le callback HMAC doit retourner `detectedMediaType` et `durationSeconds` extraits du contenu par le scanner (ffprobe/outil équivalent). Il met à jour `media_assets.media_type` et `duration_seconds` dans le même batch que l’attestation de scan. Une vidéo avec durée nulle reste non approuvable. Les durées reçues du navigateur ne constituent qu’un aperçu local et ne sont jamais la source publique.
+
 ## 1. État observé dans le code actuel
 
 - `media_multipart_uploads` contient `created_at`, mais aucun `last_activity_at`.
@@ -37,14 +41,14 @@ Ne jamais déduire l'abandon de `created_at` seul.
 
 - Action explicite réservée au rôle `admin` D1; exiger un motif et une confirmation explicite côté interface.
 - Vérifier dans D1 que le média et le produit sont `rejected`, que le média n'est pas approuvé et qu'aucun achat/entitlement ne dépend de ce contenu.
-- Ne jamais accepter une clé d'objet fournie par le navigateur. Résoudre la clé depuis D1 et vérifier son format serveur `products/{productId}/{mediaId}.{pdf|mp4|webm}`.
+- Ne jamais accepter une clé d'objet fournie par le navigateur. Résoudre la clé depuis D1 et vérifier son format serveur `products/{productId}/{mediaId}` sans extension client; les anciennes clés PDF/MP4/WebM restent acceptées uniquement si leur extension correspond au MIME enregistré.
 - Créer une tâche durable de purge/audit avant l'appel fournisseur. La tâche doit survivre à une panne B2.
 - DELETE distant idempotent : un objet déjà absent est considéré comme supprimé; une erreur réseau/5xx conserve la tâche et la ligne média pour retry.
 - Marquer l'objet purgé et supprimer/archiver les métadonnées uniquement après confirmation distante. Ne jamais supprimer un objet `pending` ou `approved` par ce workflow.
 
 ## 4. Inspection antivirus et contenu
 
-- Les signatures PDF/MP4/WebM actuelles valident seulement le format déclaré; elles ne constituent pas une analyse antivirus.
+- Le serveur détecte les signatures courantes (PDF, MP4/WebM, archives, images, audio et vidéo); les formats non reconnus deviennent `application/octet-stream`. Cette détection n’est pas une analyse antivirus et ne permet jamais à elle seule de publier un média.
 - Une barrière fail-closed est maintenant ajoutée à l'endpoint de modération : toute approbation est bloquée si un média du produit ne possède pas un événement d'audit `media_content_inspected_clean`; l'indisponibilité de la requête d'audit retourne également 503 et n'écrit aucune décision.
 - Aucun scanner n'est encore connecté et aucun endpoint public ne peut créer cet événement. En conséquence, les produits avec médias ne peuvent pas être approuvés tant qu'un scanner interne fiable n'a pas enregistré un résultat propre; les médias restent privés et `pending`.
 - La prochaine étape est un état d'inspection durable distinct (`pending`, `clean`, `infected`, `error`) et un scanner/quarantaine qui émet l'événement uniquement après inspection complète. En cas d'indisponibilité ou de timeout, conserver privé et non publiable.

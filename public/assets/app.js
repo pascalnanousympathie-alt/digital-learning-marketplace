@@ -972,7 +972,7 @@ async function renderSpace() {
     renderPendingCheckouts(pending);
     renderWallet();
     document.querySelector("#purchase-count").textContent = String(items.length);
-    list.innerHTML = items.length ? items.map(item => `<article class="purchased-item"><div class="purchased-item-head"><div><span class="purchased-category">${escapeHtml(item.category)}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description || "")}</p></div><span class="paid-pill">PAYÉ · DÉBLOQUÉ</span></div><div class="purchased-files">${item.media.length ? item.media.map(file => `<div class="purchased-file"><span><strong>${file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : "Document"}</strong> · ${escapeHtml(file.filename)} · ${formatBytes(file.byteSize)}</span><div><button class="btn-small purchased-view" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-mime="${escapeHtml(file.mimeType)}" data-filename="${escapeHtml(file.filename)}">Consulter</button><button class="btn-small purchased-download" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-filename="${escapeHtml(file.filename)}">Télécharger</button></div></div>`).join("") : '<span class="moderation-meta">Votre achat est confirmé. Les fichiers seront disponibles dès validation du contenu.</span>'}</div></article>`).join("") : '<div class="empty-state">Aucun achat payé pour le moment. Vos contenus débloqués apparaîtront ici après confirmation du paiement.</div>';
+    list.innerHTML = items.length ? items.map(item => `<article class="purchased-item"><div class="purchased-item-head"><div><span class="purchased-category">${escapeHtml(item.category)}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description || "")}</p></div><span class="paid-pill">PAYÉ · DÉBLOQUÉ</span></div><div class="purchased-files">${item.media.length ? item.media.map(file => `<div class="purchased-file"><span><strong>${file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : "Document"}</strong> · ${escapeHtml(file.filename)} · ${formatBytes(file.byteSize)}</span><div>${["application/pdf", "video/mp4", "video/webm"].includes(file.mimeType) ? `<button class="btn-small purchased-view" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-mime="${escapeHtml(file.mimeType)}" data-filename="${escapeHtml(file.filename)}">Consulter</button>` : ""}<button class="btn-small purchased-download" data-purchase="${escapeHtml(item.purchaseId)}" data-media="${escapeHtml(file.id)}" data-filename="${escapeHtml(file.filename)}">Télécharger</button></div></div>`).join("") : '<span class="moderation-meta">Votre achat est confirmé. Les fichiers seront disponibles dès validation du contenu.</span>'}</div></article>`).join("") : '<div class="empty-state">Aucun achat payé pour le moment. Vos contenus débloqués apparaîtront ici après confirmation du paiement.</div>';
     activity.innerHTML = [
       ["Authentification Google", "Connecté"],
       ["Bibliothèque personnelle", `${items.length} achat(s) payé(s)`],
@@ -1053,8 +1053,8 @@ function renderModeration() {
         const filename = escapeHtml(file.filename || "Fichier sans nom");
         const size = formatBytes(Number(file.byteSize) || 0);
         const action = safe
-          ? '<button class="btn-small media-preview" data-media-id="' + escapeHtml(file.id) + '" data-media-type="' + escapeHtml(file.mimeType) + '">Voir le fichier</button>'
-          : '<span class="moderation-meta">' + escapeHtml(file.reviewStatus || "inconnu") + '</span>';
+          ? '<button class="btn-small media-preview" data-media-preview="1" data-media-id="' + escapeHtml(file.id) + '" data-media-type="' + escapeHtml(file.mimeType) + '">Voir le fichier</button>'
+          : '<button class="btn-small" data-media-download="1" data-media-id="' + escapeHtml(file.id) + '" data-filename="' + filename + '">Télécharger pour examen</button>';
         return '<div class="review-media"><span><strong>' + escapeHtml(label) + '</strong> · ' + filename + ' · ' + size + '</span>' + action + '</div>';
       }).join("");
       const approvalTitle = canApprove
@@ -1127,15 +1127,14 @@ function getVideoDuration(file) {
   });
 }
 function uploadMime(file) {
-  const name = file.name.toLowerCase();
-  const byExtension = name.endsWith(".pdf") ? "application/pdf" : name.endsWith(".mp4") ? "video/mp4" : name.endsWith(".webm") ? "video/webm" : "";
-  if (!byExtension) throw new Error(`${file.name}: seuls les fichiers PDF, MP4 et WebM sont acceptés.`);
-  if (file.type && file.type !== byExtension) throw new Error(`${file.name}: le type MIME ne correspond pas à son extension.`);
   if (file.size <= 0) throw new Error(`${file.name}: le fichier est vide.`);
-  return byExtension;
+  const declared = typeof file.type === "string" ? file.type.toLowerCase() : "";
+  return /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(declared) && declared.length <= 120
+    ? declared : "application/octet-stream";
 }
 function classify(file) {
-  return uploadMime(file) === "application/pdf" ? "pdf" : "video";
+  const mimeType = uploadMime(file);
+  return mimeType === "application/pdf" ? "pdf" : mimeType.startsWith("video/") ? "video" : "document";
 }
 function fileSignature(file) { return `${file.name}\u0000${file.size}\u0000${file.lastModified}\u0000${file.type}`; }
 async function multipartRequest(productId, method, body, query = "") {
@@ -1390,6 +1389,27 @@ async function previewModerationMedia(button) {
   } catch (error) { notify(error.message); }
   finally { button.disabled = false; }
 }
+async function downloadModerationMedia(button) {
+  const mediaId = button.dataset.mediaId;
+  if (!mediaId) return;
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/admin/media/${encodeURIComponent(mediaId)}`, { headers: authHeaders() });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.error || `Téléchargement refusé (${response.status}).`);
+    }
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = button.dataset.filename || "media-a-examiner";
+    document.body.append(anchor); anchor.click(); anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    notify("Téléchargement sécurisé préparé.");
+  } catch (error) { notify(error.message); }
+  finally { button.disabled = false; }
+}
 function closeMediaPreview() {
   const dialog = document.querySelector("#media-preview-dialog");
   if (dialog.open) dialog.close();
@@ -1506,7 +1526,9 @@ document.querySelector("#media-preview-dialog").addEventListener("close", () => 
 });
 
 document.querySelector("#moderation-list").addEventListener("click", async event => {
-  const preview = event.target.closest("[data-media-id]");
+  const download = event.target.closest("[data-media-download]");
+  if (download) { await downloadModerationMedia(download); return; }
+  const preview = event.target.closest("[data-media-preview]");
   if (preview) { await previewModerationMedia(preview); return; }
   const approve = event.target.closest("[data-approve]");
   const reject = event.target.closest("[data-reject]");

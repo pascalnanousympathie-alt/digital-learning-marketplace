@@ -97,7 +97,7 @@ function canonicalQuery(entries) {
 }
 
 function safeObjectKey(key) {
-  return typeof key === "string" && /^products\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:pdf|mp4|webm)$/i.test(key);
+  return typeof key === "string" && /^products\/[0-9a-f-]{36}\/[0-9a-f-]{36}(?:\.(?:pdf|mp4|webm))?$/i.test(key);
 }
 
 function safeEndpoint(value) {

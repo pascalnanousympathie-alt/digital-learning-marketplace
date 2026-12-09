@@ -50,11 +50,19 @@ test("moderator can stream pending private PDF without receiving its object key"
   assert.equal(response.headers.get("content-type"), "application/pdf");
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
-  assert.match(response.headers.get("content-disposition"), /review-.*\.pdf/);
+  assert.match(response.headers.get("content-disposition"), /review-.*/);
   assert.equal(await response.text(), "%PDF-1.7 test");
   assert.ok(env.reads.includes(privateObjectKey));
 }));
 
+test("moderator can download unknown private formats only as opaque attachments", async () => withKeys(async () => {
+  const key = `products/${productId}/${mediaId}`;
+  const env = makeEnv({ media:{ id:mediaId, productId, objectKey:key, mimeType:"application/zip", byteSize:13 } });
+  const response = await onRequestGet({ request:makeRequest(), env, params:{ id:mediaId } });
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get("content-type"),"application/octet-stream");
+  assert.match(response.headers.get("content-disposition"),/^attachment;/);
+}));
 test("media access requires authentication", async () => withKeys(async () => {
   const response = await onRequestGet({ request: makeRequest(""), env: makeEnv(), params: { id: mediaId } });
   assert.equal(response.status, 401);

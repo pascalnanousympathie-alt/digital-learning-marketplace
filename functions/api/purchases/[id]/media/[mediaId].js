@@ -1,9 +1,8 @@
 import { authenticateRequest, authErrorResponse } from "../../../../_shared/rbac.js";
 import { getMediaBucket } from "../../../../_shared/b2-storage.js";
+import { isSafeInlineMediaType, isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../../_shared/media-types.js";
 
-const SAFE_TYPES = new Set(["application/pdf", "video/mp4", "video/webm"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const EXTENSION_BY_MIME = Object.freeze({ "application/pdf": "pdf", "video/mp4": "mp4", "video/webm": "webm" });
 
 function errorResponse(payload, status) {
   return Response.json(payload, {
@@ -40,11 +39,8 @@ export async function onRequestGet({ request, env, params }) {
     if (!mediaBucket) {
       return errorResponse({ error: "Stockage privé non configuré." }, 503);
     }
-    const extension = EXTENSION_BY_MIME[media.mimeType];
-    const expectedObjectKey = UUID.test(media.productId || "") && extension
-      ? `products/${media.productId}/${mediaId}.${extension}`
-      : "";
-    if (!SAFE_TYPES.has(media.mimeType) || !expectedObjectKey || media.objectKey !== expectedObjectKey) {
+    if (!isStoredMediaMimeType(media.mimeType) ||
+        !isSafeMediaObjectKey(media.productId, mediaId, media.objectKey, media.mimeType)) {
       return errorResponse({ error: "Type ou référence de fichier non autorisé." }, 415);
     }
     const expectedSize = Number(media.byteSize);
@@ -57,13 +53,14 @@ export async function onRequestGet({ request, env, params }) {
       try { await object.body?.cancel(); } catch { /* Ne pas diffuser un objet de taille incohérente. */ }
       return errorResponse({ error: "La taille de l'objet privé ne correspond pas aux métadonnées du média." }, 409);
     }
-    const fallback = media.mimeType === "application/pdf" ? "document.pdf" : media.mimeType === "video/mp4" ? "video.mp4" : "video.webm";
+    const fallback = "contenu";
     const filename = String(media.filename || fallback).replace(/[\\"\r\n]/g, "_").slice(0, 160) || fallback;
-    const disposition = new URL(request.url).searchParams.get("download") === "1" ? "attachment" : "inline";
+    const inline = isSafeInlineMediaType(media.mimeType);
+    const disposition = new URL(request.url).searchParams.get("download") === "1" || !inline ? "attachment" : "inline";
     const asciiFilename = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
     const encodedFilename = encodeURIComponent(filename).replace(/[\'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
     const headers = new Headers({
-      "Content-Type": media.mimeType,
+      "Content-Type": inline ? media.mimeType : "application/octet-stream",
       "Content-Disposition": `${disposition}; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "Cache-Control": "private, no-store",

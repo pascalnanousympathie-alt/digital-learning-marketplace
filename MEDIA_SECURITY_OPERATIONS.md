@@ -1,5 +1,18 @@
 # Sécurité et cycle de vie des médias privés
 
+## Mise à jour — formats universels (2026-12-09)
+
+- Les uploads vendeur acceptent tous les formats binaires jusqu’au plafond de 2 Gio. Les contrôles d’ownership, le stockage privé, le statut `pending` et la modération restent obligatoires.
+- Le MIME est déduit côté serveur depuis les signatures binaires courantes; les formats inconnus sont stockés comme `application/octet-stream`. Le MIME navigateur n’est jamais une preuve de type.
+- Les nouveaux objets utilisent `products/{productId}/{mediaId}` sans extension client. Les anciennes clés PDF/MP4/WebM sont tolérées uniquement si l’extension correspond au MIME enregistré.
+- La migration `0018_universal_media_mime_types.sql` a été appliquée au D1 Preview le 2026-12-09. La table conserve ses index/leases; vérification : migration 0018 enregistrée, CHECK MIME étendu, 0 ligne multipart active, `PRAGMA foreign_key_check` vide. Production n’a pas été modifiée.
+- PDF/MP4/WebM uniquement sont prévisualisables inline. Les archives, images/audio, HTML/SVG, exécutables et formats inconnus sont délivrés en pièce jointe opaque (`application/octet-stream`, `nosniff`).
+- Le callback HMAC du scanner doit fournir `detectedMediaType` et `durationSeconds` issus de l’analyse du fichier. Un média vidéo ne peut pas être approuvé sans durée positive; le callback persiste ces valeurs dans `media_assets`, et la requête de modération bloque toute vidéo dont `duration_seconds` vaut 0.
+- La migration `0019_video_duration_approval_guard.sql` ajoute un trigger SQLite qui refuse toute mise à jour `review_status='approved'` pour une vidéo sans durée positive. Elle a été appliquée au D1 Preview le 2026-12-09 et vérifiée dans `sqlite_master`; Production n’a pas été modifiée.
+- Le CI a validé les tests de signatures et de disposition sûre. Cela ne constitue pas une analyse antivirus des fichiers réels.
+- Le scan de vrais fichiers vendeur est différé au lancement Production. Tant que le scanner privé complet n’est pas relié, les médias non inspectés restent privés/pending et ne peuvent pas être approuvés.
+
+
 ## État de cette livraison
 
 - La migration 0010_private_media_lifecycle.sql ajoute l'activité multipart, les leases de nettoyage et l'état durable d'inspection.
@@ -56,7 +69,7 @@ Blocage actuel : aucun service ClamAV/antivirus interne n'est déployé ou lié 
 ## Avant toute ouverture des uploads vendeurs
 
 1. FAIT : migrations 0010 et 0011 appliquées à D1 Preview après confirmation des migrations précédentes; vérifier à nouveau le schéma après chaque évolution.
-2. Déployer un scanner interne réel derrière MEDIA_SCANNER et vérifier les cas EICAR, PDF/MP4/WebM valides, fichier tronqué, signature inconnue, timeout et réponse falsifiée.
+2. Déployer un scanner interne réel derrière MEDIA_SCANNER et vérifier les cas EICAR, documents, archives (y compris chiffrées), images/audio/vidéo, fichiers tronqués, signatures inconnues, limites de décompression, timeout et réponses falsifiées.
 3. Tester les téléchargements privés de bout en bout, l'autorisation admin et l'isolation des objets.
 4. Ajouter une purge séparée, explicitement approuvée, pour les objets rejected après contrôle des achats/entitlements et avec audit/retry durable.
 5. Ajouter un ordonnanceur seulement après validation des quotas gratuits, des leases et de l'observabilité.

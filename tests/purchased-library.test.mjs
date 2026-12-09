@@ -75,6 +75,15 @@ test("paid buyer can request attachment download", () => withKeys(async () => {
   assert.match(response.headers.get("content-disposition"), /^attachment;/);
 }));
 
+test("paid buyer receives unknown approved formats only as octet-stream attachments", () => withKeys(async () => {
+  const key = `products/${productId}/${mediaId}`;
+  const DB = makeDb({ media: { productId, objectKey:key, filename:"archive.zip", mimeType:"application/zip", byteSize:4 } });
+  const MEDIA_BUCKET = { async get(value) { assert.equal(value,key); return { body:new Response("PK\\x03\\x04").body, size:4 }; } };
+  const response = await readPurchasedMedia({ request:request(`/api/purchases/${purchaseId}/media/${mediaId}`), env:{ DB, MEDIA_BUCKET, GOOGLE_CLIENT_ID:clientId }, params:{ id:purchaseId, mediaId } });
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get("content-type"),"application/octet-stream");
+  assert.match(response.headers.get("content-disposition"),/^attachment;/);
+}));
 test("buyer download rejects an object key not bound to product and media IDs", () => withKeys(async () => {
   const DB = makeDb({ media: { productId, objectKey: "products/another-product/another-media.pdf", filename: "cours.pdf", mimeType: "application/pdf", byteSize: 13 } });
   const MEDIA_BUCKET = { async get() { assert.fail("mismatched object key must not be fetched"); } };

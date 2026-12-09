@@ -1,3 +1,28 @@
+# Académie Numérique — état opérationnel le plus récent (9 décembre 2026)
+
+> Ce checkpoint prévaut sur les anciens instantanés historiques conservés plus bas dans ce README.
+
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche de livraison `verify/final-media-dispatch-20261209`; PR #134 ouverte, mergeable et non fusionnée. `main` n'a pas été modifiée; SHA main vérifié : `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
+- Dernier checkpoint avant cette mise à jour : `5577d65442ebbba3d649b74e8795fc495086cd51`; PR #134 était 74 commits ahead / 0 behind.
+- CI #1712 (push) et #1713 (pull_request) : **322/322 tests PASS, 0 échec**; migrations SQLite/invariants financiers, syntaxe JS et build PASS.
+- Preview Cloudflare : `https://c6bfa07f.academie-numerique-preview.pages.dev`; déploiement du commit `5577d65442ebbba3d649b74e8795fc495086cd51`; cinq étapes Cloudflare SUCCESS. Le smoke HTTP direct n'est pas encore vérifié.
+- Upload universel privé, MIME par signature, clés objet sans extension client, accès modération/acheteur et callback scanner HMAC sont implémentés et couverts par CI. Les migrations D1 Preview 0018/0019 ont été appliquées et vérifiées.
+- **Scanner réel BLOCKED** : aucun binding `MEDIA_SCAN_DISPATCH`, aucun service privé ClamAV/FFprobe, ni clé B2 dédiée read-only. L'étude `docs/SCANNER_FREE_TIER_FEASIBILITY.md` confirme que Workers Free ne peut pas garantir le scan complet 2 Gio; Containers nécessite un plan payant. Les médias non inspectés restent privés/pending.
+- **Auth E2E BLOCKED** : les tests unitaires OIDC/Turnstile passent, mais aucun login OAuth réel ni challenge humain n'a été vérifié; le navigateur connecté a expiré.
+- **Paiement E2E BLOCKED** : l'adaptateur Papi Sandbox et les contrôles read-back/webhook/ledger sont testés synthétiquement, mais aucun compte/credential Sandbox n'est configuré. BNB checkout reste désactivé.
+- **Retraits** : demande idempotente, contrôle de solde et limites; KYC non vérifié => compliance hold; KYC vérifié => manual risk review. Admin peut hold/reject uniquement; aucun approve/payout automatique n'est disponible.
+- Aucun secret lu/affiché, aucun fichier vendeur réel envoyé à un tiers, aucun paiement/retrait/payout réel, aucun service payant, aucun merge ni déploiement Production.
+
+## Travaux encore ouverts
+
+1. Fournir un hôte privé contrôlé et suffisamment dimensionné pour ClamAV + FFprobe, puis raccorder le binding et la clé B2 read-only dédiée; les tests synthétiques seuls ne valident pas le scan réel.
+2. Reprendre le test OAuth/Turnstile interactif lorsque le navigateur est joignable.
+3. Configurer un compte Papi Sandbox dédié, puis exécuter checkout/read-back/webhook E2E en test seulement.
+4. Définir KYC/compliance et limites opérationnelles avant tout déblocage de retrait; conserver payout désactivé tant que les gates ne sont pas satisfaits.
+5. Effectuer les tests HTTP/UX Preview après rétablissement du navigateur. Ne pas merger ni déployer Production sans autorisation distincte.
+
+---
+
 ## État vérifié — 9 décembre 2026, après fusion UI #122 et PWA #125
 
 - `main` = `886600cd5cebe018494c7e69d0d95ece915bf9f4`. PR #119 (documentation), #121 (lease recovery), #122 (UI premium) et #125 (PWA + responsive header) sont fusionnées. PR #118 et #120 sont fermées comme remplacées. PR #123 est le présent checkpoint documentaire; PR #5 seller-storage billing reste Draft.
@@ -67,7 +92,7 @@ Prototype autonome, sans Replit Agent ni dépendance de build externe.
 - Catalogue connecté à GET /api/products pour afficher les produits approuvés et leurs statistiques agrégées côté serveur (pagination par pages de 50, avec recherche et filtres côté serveur); mode de démonstration local explicitement signalé si Pages Functions/D1 ne répond pas.
 - Fiches produit avec statistiques calculees depuis les objets media.
 - Soumission vendeur via API D1 et profil membre, après au moins un achat payé d'un produit approuvé comprenant une vidéo approuvée (nécessite Pages Functions + D1 configurés); un e-book/document seul ne suffit pas.
-- Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart PDF/MP4/WebM (blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs); nécessite D1 Preview et la migration 0003. Le Preview courant utilise l’adaptateur S3 privé Backblaze B2; le binding R2 reste une compatibilité de code, mais R2 n'est pas activé sur le compte Cloudflare. Voir BACKBLAZE_B2_SETUP.md.
+- Modération via API protégée, rôles attribués depuis D1. Formulaire vendeur relié à la création de proposition et à l’upload privé multipart de tous formats (blocs adaptatifs 8–64 MiB, jusqu’à 10 000 blocs, plafond de 2 Gio); le serveur déduit le MIME des signatures binaires, et les formats inconnus sont stockés comme `application/octet-stream`. Les nouveaux objets utilisent des clés UUID sans extension fournie par le client; nécessite D1 Preview et les migrations 0003/0018/0019. Le Preview courant utilise l’adaptateur S3 privé Backblaze B2; le binding R2 reste une compatibilité de code, mais R2 n'est pas activé sur le compte Cloudflare. Voir BACKBLAZE_B2_SETUP.md.
 - Un code de parrainage unique créé côté serveur par membre; les codes valides sont associés à une commande crypto au moment du checkout, avec rejet du code inconnu ou de l'auto-parrainage.
 - Calcul des commissions sur le net apres remise; frais du prestataire separes.
 - Wallet MGA consultable en lecture seule via le ledger D1. Les commissions 50/50 et 50/25/25 sont calculées sur le net payé, les frais prestataire restent séparés et les reversals BSC/Papi sont audités. Le support Papi sandbox est en Draft PR #114; il reste désactivé sans credentials d'une application sandbox et sans migrations 0015–0017 appliquées à Preview. La dernière CI du PR valide 296/296 tests, mais ne prouve pas une transaction sandbox réelle, un scan privé B2, Google Sign-In ou la readiness Production.
@@ -108,16 +133,16 @@ Un premier socle Google OpenID Connect est présent dans les Pages Functions. Il
 Les nouveaux comptes commencent avec le rôle `member`. Les promotions `moderator`/`admin` doivent être faites uniquement par un opérateur autorisé directement dans D1, jamais depuis une requête web. Le rôle admin provient de D1 après validation du jeton Google; les claims du navigateur ne peuvent pas accorder ce rôle. Le Client ID OAuth est public, tandis que l'ID token reste en mémoire et doit être renouvelé après un rechargement. `npm run dev` sert uniquement les fichiers statiques et ne démarre pas les Pages Functions.
 
 La consultation privée est implémentée côté API et interface. Le Preview dispose du binding D1 `DB` et de secrets B2 chiffrés; leur authentification réelle et le cycle upload→lecture→modération→téléchargement restent à valider. Le Client ID OAuth Web public et la configuration Turnstile sont présents en Preview. Le login Google réel, le challenge Turnstile réellement validé et la session authentifiée restent toutefois non testés; leur présence en configuration ne prouve pas leur fonctionnement. Ne jamais présenter ce socle comme une authentification de production, et ne jamais stocker de jeton, mot de passe, seed phrase ou clé privée dans `localStorage`.
-- `GET /api/admin/media/:id` permet uniquement aux rôles `moderator` et `admin` de lire en flux un média encore `pending` depuis le stockage privé B2 S3-compatible du Preview. Le serveur vérifie le type autorisé (PDF/MP4/WebM), ne renvoie jamais la clé de l'objet privé et applique `private, no-store`, `nosniff` et une politique CSP restrictive.
-- L’interface de modération affiche désormais chaque média en attente avec un bouton de prévisualisation PDF/vidéo. Le navigateur utilise `fetch` avec le jeton Google en mémoire, affiche le Blob dans une boîte de dialogue et révoque l’URL locale à la fermeture. Le bouton n’est disponible que pour les médias `pending` dont le MIME est autorisé.
-- Le formulaire vendeur crée d’abord la proposition puis transfère les fichiers un par un vers `POST /api/products/:id/media`. Les formats acceptés sont PDF, MP4 et WebM, sans plafond de taille défini par l’application. Les échecs conservent l’identifiant du dépôt et la progression en mémoire pour reprendre sans créer de proposition doublon; le navigateur n’enregistre ni jeton ni fichier dans le stockage persistant.
+- `GET /api/admin/media/:id` permet uniquement aux rôles `moderator` et `admin` de lire en flux un média encore `pending` depuis le stockage privé B2 S3-compatible du Preview. Le serveur ne renvoie jamais la clé de l’objet privé; PDF/MP4/WebM peuvent être prévisualisés, les autres formats sont servis comme pièces jointes `application/octet-stream` avec `nosniff` et une politique CSP restrictive.
+- L’interface de modération affiche chaque média en attente avec une prévisualisation réservée aux PDF/vidéos sûrs et un téléchargement protégé pour les autres formats. Le navigateur utilise `fetch` avec le jeton Google en mémoire, affiche le Blob dans une boîte de dialogue et révoque l’URL locale à la fermeture. Le bouton n’est disponible que pour les médias `pending` dont le MIME est autorisé.
+- Le formulaire vendeur crée d’abord la proposition puis transfère les fichiers un par un vers `POST /api/products/:id/media`. Tous les formats sont acceptés jusqu’à 2 Gio; le MIME déclaré par le navigateur n’est jamais considéré comme fiable. Les échecs conservent l’identifiant du dépôt et la progression en mémoire pour reprendre sans créer de proposition doublon; le navigateur n’enregistre ni jeton ni fichier dans le stockage persistant.
 
 ### Bibliothèque des achats
 
 - `GET /api/me/wallet` fournit au membre connecté le solde MGA calculé depuis le ledger double-écriture `posted`, les commissions encore `pending`, les retraits réservés et les 20 derniers mouvements comptabilisés. Les chiffres simulés du tableau de bord ont été supprimés. Cette API est en lecture seule hors création d’identité par le middleware d’authentification; elle ne crédite aucun fonds et n’active ni dépôt, ni transfert, ni retrait.
 - `GET /api/me/purchases` renvoie uniquement les achats `paid` du membre connecté, pour les produits approuvés et leurs médias approuvés.
 - `GET /api/purchases/:purchaseId/media/:mediaId` vérifie côté serveur le propriétaire, l'état payé de l'achat, l'approbation du produit et du média avant de lire le fichier dans le bucket privé B2 S3-compatible du Preview. `?download=1` demande une réponse en pièce jointe.
-- L'espace membre affiche les contenus débloqués avec consultation PDF/vidéo et téléchargement des fichiers autorisés. Les fichiers restent privés; aucune clé d'objet privé ou URL publique n'est exposée.
+- L’espace membre affiche les contenus débloqués avec consultation PDF/vidéo et téléchargement en pièce jointe des autres formats approuvés. Les fichiers restent privés; aucune clé d'objet privé ou URL publique n'est exposée.
 - Le déblocage dépend de `purchases.status = 'paid'`. Le endpoint BNB `POST /api/crypto/confirm` vérifie le reçu on-chain et utilise les migrations `0005`/`0006` pour la comptabilisation atomique des commissions dans le ledger MGA. Ces migrations sont appliquées au D1 Preview uniquement; elles ne sont pas appliquées à Production. Les routes restent bloquées tant que `BSC_CHECKOUT_ENABLED` n'est pas exactement `true`; aucun paiement live ni migration Production n'a été effectué. Un client ne peut pas marquer son achat payé depuis le navigateur.
 
 

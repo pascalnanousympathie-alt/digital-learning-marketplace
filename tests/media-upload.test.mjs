@@ -92,6 +92,7 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
             if (sql.includes("uploaded_parts_json")) {
               if (!state.upload || state.upload.completion_state !== "open") return { meta:{ changes:0 } };
               state.upload.uploaded_parts_json = args[0];
+              state.upload.mime_type = args[1];
               state.upload.last_activity_at = "refreshed-after-success";
               return { meta:{ changes:1 } };
             }
@@ -251,7 +252,8 @@ test("multipart part is authenticated, signature checked and resumable", async (
   const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
   const { uploadId } = await create.json();
   const bad = await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",Uint8Array.from([1,2,3,4,5,6,7,8])), env, params });
-  assert.equal(bad.status,415, await bad.text());
+  assert.equal(bad.status,200, await bad.text());
+  assert.equal(env.state.upload.mime_type,"application/octet-stream");
   const good = await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
   assert.equal(good.status,200);
   const status = await onRequestGet({ request:request("GET",route + "?uploadId=" + uploadId), env, params });
@@ -279,8 +281,9 @@ test("multipart first-part signatures accept valid MP4/WebM and reject mismatche
     assert.equal(create.status,200);
     const { uploadId } = await create.json();
     const invalid = await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
-    assert.equal(invalid.status,415, sample.mimeType + " must reject PDF bytes");
-    assert.equal(JSON.parse(env.state.upload.uploaded_parts_json).length,0);
+    assert.equal(invalid.status,200, sample.mimeType + " filename must not override detected bytes");
+    assert.equal(env.state.upload.mime_type,"application/pdf");
+    assert.equal(JSON.parse(env.state.upload.uploaded_parts_json).length,1);
   }
 }));
 
@@ -319,7 +322,7 @@ test("concurrent multipart completion requests are serialized and cannot delete 
   assert.equal(env.state.media.length,1);
   assert.equal(env.state.inspections.length,1);
   assert.equal(env.state.upload,null);
-  assert.equal(env.state.objects.has("products/" + productId + "/" + env.state.media[0].id + ".pdf"),true);
+  assert.equal(env.state.objects.has("products/" + productId + "/" + env.state.media[0].id),true);
 }));
 
 test("a lost D1 completion response preserves the already referenced private object", async () => withKeys(async () => {
@@ -332,7 +335,7 @@ test("a lost D1 completion response preserves the already referenced private obj
   assert.equal(response.status,201);
   assert.equal(env.state.media.length,1);
   assert.equal(env.state.inspections.length,1);
-  assert.equal(env.state.objects.has("products/" + productId + "/" + env.state.media[0].id + ".pdf"),true);
+  assert.equal(env.state.objects.has("products/" + productId + "/" + env.state.media[0].id),true);
 }));
 
 test("multipart completion failure aborts the incomplete storage upload and removes its D1 state", async () => withKeys(async () => {
@@ -427,13 +430,15 @@ test("multipart upload enforces product ownership, product state and the 30-medi
   assert.equal((await onRequestPost({request:req(),env:full,params})).status,409);
 }));
 
-test("multipart upload rejects unauthenticated requests and unsupported MIME types", async () => withKeys(async () => {
+test("multipart upload rejects unauthenticated requests and accepts arbitrary declared MIME types", async () => withKeys(async () => {
   const env = makeEnv();
   const unauthenticated = new Request("https://marketplace.test" + route, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}) });
   assert.equal((await onRequestPost({request:unauthenticated,env,params})).status,401);
   const invalid = request("POST",route,JSON.stringify({action:"create",filename:"lesson.zip",mimeType:"application/zip",totalSize:pdf.length}),{"Content-Type":"application/json"});
-  assert.equal((await onRequestPost({request:invalid,env,params})).status,415);
-  assert.equal(env.state.objects.size,0);
+  const accepted = await onRequestPost({request:invalid,env,params});
+  assert.equal(accepted.status,200);
+  assert.equal(env.state.objects.size,1);
+  assert.equal(env.state.upload.mime_type,"application/octet-stream");
 }));
 
 test("multipart create aborts the R2 upload when the D1 transaction fails", async () => withKeys(async () => {
