@@ -143,6 +143,16 @@ test("existing Cloudflare R2 binding remains the preferred compatible storage bi
   assert.equal(getMediaBucket({ MEDIA_BUCKET: r2, ...config }), r2);
 });
 
+test("B2 adapter accepts extensionless UUID-bound media object keys", async () => {
+  const key = "products/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222";
+  const storage = createBackblazeB2Storage(config, async (_url, init) => {
+    if (init.method === "POST") return response("<InitiateMultipartUploadResult><UploadId>extensionless-upload</UploadId></InitiateMultipartUploadResult>");
+    return response("", 204);
+  });
+  const upload = await storage.createMultipartUpload(key);
+  assert.equal(upload.uploadId, "extensionless-upload");
+  await storage.delete(key);
+});
 test("B2 adapter refuses non-product object keys and invalid multipart manifests", async () => {
   const storage = createBackblazeB2Storage(config, async () => response("<InitiateMultipartUploadResult><UploadId>x</UploadId></InitiateMultipartUploadResult>"));
   await assert.rejects(storage.createMultipartUpload("../public/file.pdf"), /Invalid private object key/);
