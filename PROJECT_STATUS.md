@@ -2,14 +2,14 @@
 
 ### Git et CI
 - Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace`; branche principale `main` inchangée à `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
-- La branche de fonctionnalité `feat/universal-media-upload-verify-20261209` (commit applicatif `454f0b337f25e03d443e950e1e474f0f5863db92`) implémente l’upload de tous les formats et les réponses privées sûres. La branche documentaire actuelle ajoute les mises à jour README, sécurité média et cycle de vie.
+- La branche de fonctionnalité `feat/verified-media-duration-20261209` (commit applicatif `0768055cba24d1e88eb9252f94e268896caa23f3`) implémente l’upload universel, le callback de métadonnées vidéo et les gardes d’approbation. La branche PR `verify/verified-media-duration-20261209` porte le même code avec les documents synchronisés.
 - CI #1683 sur le commit applicatif : **322/322 tests PASS**, 0 échec; vérification SQLite/migrations et invariants financiers PASS; syntaxe JavaScript navigateur PASS; build de production PASS.
 - Les changements restent sur des branches/PR de revue; aucun merge vers `main` n’a été effectué. PR #128 a été fermée comme doublon de la branche de vérification; aucun déploiement Production n’a eu lieu.
 - PR #127 : job ClamAV de fixtures synthétiques #1594 SUCCESS. Ce test n’analyse aucun fichier vendeur réel et ne prouve pas qu’un service scanner est déployé.
 
 ### Cloudflare Preview
 - Projet `academie-numerique-preview`; build `npm run build`, sortie `dist`; déploiement Preview de la branche applicative : `https://9eb4abea.academie-numerique-preview.pages.dev/`, deployment `9eb4abea-9eed-4df8-9faa-606e0d211bfa`.
-- Stages `queued`, `initialize`, `clone_repo`, `build`, `deploy` : **SUCCESS**. SHA déployé : `454f0b337f25e03d443e950e1e474f0f5863db92`. Le déploiement est Preview uniquement; les déploiements Production restent désactivés.
+- Stages `queued`, `initialize`, `clone_repo`, `build`, `deploy` : **SUCCESS**. SHA déployé : `0768055cba24d1e88eb9252f94e268896caa23f3`. Les commits documentaires suivants ont une nouvelle Preview en file d’attente; le code applicatif n’a pas changé. Le déploiement est Preview uniquement; les déploiements Production restent désactivés.
 - Le smoke HTTP externe du domaine Preview n’a pas pu être confirmé depuis l’outil Web; l’API Cloudflare confirme uniquement les cinq stages de déploiement SUCCESS.
 
 ### Upload et sécurité des médias
