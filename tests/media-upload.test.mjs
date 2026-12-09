@@ -430,13 +430,15 @@ test("multipart upload enforces product ownership, product state and the 30-medi
   assert.equal((await onRequestPost({request:req(),env:full,params})).status,409);
 }));
 
-test("multipart upload rejects unauthenticated requests and unsupported MIME types", async () => withKeys(async () => {
+test("multipart upload rejects unauthenticated requests and accepts arbitrary declared MIME types", async () => withKeys(async () => {
   const env = makeEnv();
   const unauthenticated = new Request("https://marketplace.test" + route, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}) });
   assert.equal((await onRequestPost({request:unauthenticated,env,params})).status,401);
   const invalid = request("POST",route,JSON.stringify({action:"create",filename:"lesson.zip",mimeType:"application/zip",totalSize:pdf.length}),{"Content-Type":"application/json"});
-  assert.equal((await onRequestPost({request:invalid,env,params})).status,415);
-  assert.equal(env.state.objects.size,0);
+  const accepted = await onRequestPost({request:invalid,env,params});
+  assert.equal(accepted.status,200);
+  assert.equal(env.state.objects.size,1);
+  assert.equal(env.state.upload.mime_type,"application/octet-stream");
 }));
 
 test("multipart create aborts the R2 upload when the D1 transaction fails", async () => withKeys(async () => {
