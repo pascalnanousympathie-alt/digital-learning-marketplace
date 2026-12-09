@@ -1,3 +1,38 @@
+## Checkpoint opérationnel vérifié — 9 décembre 2026, 18:12 UTC
+
+### Git, merge et CI
+- Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace`.
+- PR #134 (`verify/final-media-dispatch-20261209`) fusionnée le 2026-12-09 à 18:11:59 UTC.
+- Commit de merge / HEAD `main` : `b16f8e53b587ac3baedb13f07fdc96681d6e61c3`; arbre identique au HEAD PR `42d5c5d42c61fe125d10f0b360fc7e70bdb99141`.
+- CI #1714 push et #1715 pull_request sur le HEAD PR : SUCCESS, **322 tests, 322 pass, 0 fail**; migration SQLite, invariants commissions/reversals, attestation média, syntaxe JS et build PASS. Aucun run post-merge n'était encore visible au moment du checkpoint.
+- Aucun worktree local n'a été ouvert; état Git constaté via GitHub refs/PR, pas via `git status` local.
+
+### Cloudflare et D1 Preview
+- Pages project `academie-numerique-preview`, source GitHub correcte, previews activés et `production_deployments_enabled=false`.
+- Dernier déploiement Preview observé : `https://62e5b883.academie-numerique-preview.pages.dev`, branche `verify/final-media-dispatch-20261209`, SHA `42d5c5d42c61fe125d10f0b360fc7e70bdb99141`; queued/initialize/clone_repo/build/deploy SUCCESS.
+- D1 Preview `digital-learning-marketplace-preview` (ID `8ff2703d-da67-41ff-8b3d-a933c74fe809)); migrations 0018 et 0019 appliquées, 19 migrations au total.
+- Lecture seule D1 : 2 users, 1 product, 1 media_asset, 0 media_inspections, 0 media_scan_jobs, 0 purchases, 0 papi_payment_attempts, 0 wallet_transactions, 0 withdrawal_requests. Aucun fichier vendeur réel scanné.
+- La configuration Preview expose les noms des variables B2 et secrets, mais aucune valeur secrète n'a été lue. Aucun binding `MEDIA_SCAN_DISPATCH` n'apparaît dans la configuration Preview. Les variables Papi Sandbox ne sont pas configurées dans la liste relue.
+- Le smoke HTTP/UX n'est pas validé : web.open refuse l'URL Preview et Opera Browser Connector a expiré après 30 secondes. Ne pas revendiquer de test navigateur.
+
+### État fonctionnel et gates
+- Upload universel privé, MIME par signature, objet sans extension client, contrôle d'accès admin/acheteur, callback HMAC, nonce/lease, métadonnées vidéo et migrations 0018/0019 : intégrés dans main via PR #134 et CI PASS.
+- Scanner réel : **BLOCKED** par absence d'hôte privé ClamAV/FFprobe durable et de binding. Workers Free (10 ms CPU, 128 MB) ne garantit pas le scan complet 2 Gio; Containers nécessite Workers Paid. Garder les médias non inspectés privés/pending.
+- Auth : tests unitaires OIDC/Turnstile PASS; login OAuth réel et challenge humain E2E non vérifiés.
+- Paiements : adaptateur Papi Sandbox et read-back/webhook/idempotence/settlement/fees/commissions/reversal couverts par tests synthétiques; compte/credentials Sandbox et checkout externe E2E absents.
+- Retraits : demandes idempotentes, vérification solde/limites, compliance hold si KYC non vérifié, manual risk review si KYC vérifié; admin hold/reject seulement. Aucun approve/paid/payout n'est permis.
+- BNB checkout désactivé; aucun paiement réel, wallet movement, retrait ou payout.
+- Aucun secret affiché, aucun média privé envoyé à GitHub Actions ou à un scanner tiers, aucun service payant, aucun déploiement Production.
+
+### Prochaines actions
+1. Agent Cloudflare : smoke HTTP/UX Preview, vérifier le mapping des bindings et proposer une architecture scanner privée gratuite; ne pas créer de ressource payante.
+2. Scanner : ne raccorder le binding qu'après qu'un hôte privé contrôlé et sa clé B2 read-only aient été vérifiés.
+3. Auth E2E : navigateur fonctionnel + consentement/challenge humain rehefa takian'ny fournisseur.
+4. Paiement E2E : compte Papi Sandbox et secrets injectés par l'utilisateur via l'interface sécurisée, sans les afficher dans le chat.
+5. Retraits : KYC/compliance/risk policy et sandbox, payout maintenu désactivé jusqu'à validation.
+
+---
+
 ## Checkpoint opérationnel vérifié — 9 décembre 2026, 18:05 UTC
 
 ### Git et CI
