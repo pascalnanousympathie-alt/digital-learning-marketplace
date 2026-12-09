@@ -1,16 +1,16 @@
 ## État vérifié — 9 décembre 2026 — médias universels et contrat scanner
 
-### GitHub
-- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche principale `main` inchangée à `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
-- PR #134 : `verify/final-media-dispatch-20261209`, HEAD documentaire `cc372f1157e50ec32de98293673a5128801b6f65`; commit applicatif testé `0fa6a20861b5e489a9fdd53c0d25201d5743953d`. PR ouverte, mergeable, non fusionnée; aucun changement dans `main`.
-- CI #1695 sur le commit applicatif : 322/322 tests PASS. CI #1701 sur le HEAD PR #134 `cc372f1` : job Linux completed/success; les logs confirment 322 tests PASS, vérification SQLite/ledger/migrations PASS, syntaxe JS et build PASS.
+### GitHub et CI
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` reste au SHA `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
+- PR #134 : branche `verify/final-media-dispatch-20261209`, commit applicatif `0fa6a20861b5e489a9fdd53c0d25201d5743953d`; la tête documentaire testée juste avant ce checkpoint était `305fa1d75febf32d218d265b81a2f5a6a3b8abe1`. PR ouverte, mergeable et non fusionnée; aucun changement dans `main`.
+- CI #1695 (commit applicatif), #1701 (checkpoint précédent), #1702 (push) et #1703 (pull_request) : chacun a terminé SUCCESS avec **322 tests, 322 pass, 0 fail**. Vérification SQLite/migrations et invariants financiers PASS; syntaxe JS et build PASS.
 - Aucun commentaire ni review de PR n'est enregistré au dernier contrôle. PR #5 seller-storage billing reste Draft/non activée.
 
 ### Cloudflare Pages Preview
 - Projet `academie-numerique-preview`; build `npm run build`, sortie `dist`; déploiements Production désactivés.
-- Preview applicatif du commit `0fa6a208` : https://cd7670cc.academie-numerique-preview.pages.dev/ — cinq stages SUCCESS.
-- Preview documentaire le plus récent du HEAD `cc372f1` : https://d2af82c0.academie-numerique-preview.pages.dev/ — queued, initialize, clone_repo, build et deploy SUCCESS.
-- Le smoke HTTP direct de ces URLs n'a pas pu être confirmé avec l'outil Web; les preuves disponibles sont les stages Cloudflare SUCCESS. Ne pas présenter cela comme un test HTTP/E2E.
+- Preview applicatif : https://cd7670cc.academie-numerique-preview.pages.dev/ — cinq stages SUCCESS.
+- Dernier Preview documentaire vérifié : https://db2b0216.academie-numerique-preview.pages.dev/ — commit `305fa1d75febf32d218d265b81a2f5a6a3b8abe1`, queued/initialize/clone_repo/build/deploy SUCCESS.
+- Le smoke HTTP direct n'a pas pu être confirmé avec l'outil Web; les preuves disponibles sont les stages Cloudflare SUCCESS. Ne pas présenter cela comme un test HTTP/E2E.
 
 ### Médias et migrations
 - Upload multipart universel jusqu'à 2 Gio; MIME détecté côté serveur depuis les signatures; inconnus/exécutables classés `application/octet-stream`; objets privés sous des clés UUID sans extension client.
