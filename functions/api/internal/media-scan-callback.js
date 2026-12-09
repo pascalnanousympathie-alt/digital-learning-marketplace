@@ -137,7 +137,7 @@ export async function onRequestPost({ request, env }) {
       !Number.isSafeInteger(bytesScanned) || bytesScanned <= 0 ||
       !MEDIA_TYPES.has(detectedMediaType) || !Number.isSafeInteger(durationSeconds) ||
       durationSeconds < 0 || durationSeconds > MAX_MEDIA_DURATION_SECONDS ||
-      (detectedMediaType === "video" ? durationSeconds <= 0 : durationSeconds !== 0) ||
+      (status === "clean" && detectedMediaType === "video" ? durationSeconds <= 0 : detectedMediaType !== "video" && durationSeconds !== 0) ||
       scanComplete !== true || limitsExceeded !== false) {
     return json({ error: "Attestation antivirus incomplète." }, 422);
   }
