@@ -3,7 +3,7 @@
 ### Git et CI
 - Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace`; branche principale `main` inchangée à `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
 - La branche de fonctionnalité `feat/universal-media-upload-verify-20261209` (commit applicatif `454f0b337f25e03d443e950e1e474f0f5863db92`) implémente l’upload de tous les formats et les réponses privées sûres. La branche documentaire actuelle ajoute les mises à jour README, sécurité média et cycle de vie.
-- CI #1631 sur le commit applicatif : **318/318 tests PASS**, 0 échec; vérification SQLite/migrations et invariants financiers PASS; syntaxe JavaScript navigateur PASS; build de production PASS.
+- CI #1683 sur le commit applicatif : **322/322 tests PASS**, 0 échec; vérification SQLite/migrations et invariants financiers PASS; syntaxe JavaScript navigateur PASS; build de production PASS.
 - Les changements restent sur des branches/PR de revue; aucun merge vers `main` n’a été effectué. PR #128 a été fermée comme doublon de la branche de vérification; aucun déploiement Production n’a eu lieu.
 - PR #127 : job ClamAV de fixtures synthétiques #1594 SUCCESS. Ce test n’analyse aucun fichier vendeur réel et ne prouve pas qu’un service scanner est déployé.
 
@@ -19,16 +19,16 @@
 - Prévisualisation inline réservée à PDF/MP4/WebM. Les autres formats sont délivrés comme pièces jointes opaques `application/octet-stream`, avec `nosniff`; l’interface admin peut télécharger les médias privés en attente pour revue.
 - Catalogue et bibliothèque acheteur incluent les formats non prévisualisables approuvés; l’accès acheteur exige toujours achat payé, produit approuvé et média approuvé.
 - Le callback HMAC exige désormais `detectedMediaType` et `durationSeconds` issus du scanner et les persiste dans `media_assets`. La modération bloque une vidéo dont la durée vérifiée est nulle. Le scanner privé/ffprobe n’étant pas encore configuré, aucune vidéo réelle ne peut être approuvée et aucun compteur de durée public ne doit être présenté comme final.
-- Migration `0019_video_duration_approval_guard.sql` ajoutée à la branche pour imposer la durée positive au niveau SQLite lors de l’approbation; à appliquer au D1 Preview après CI. La migration 0018 est déjà appliquée; 0019 n’est pas encore appliquée.
+- Migration `0019_video_duration_approval_guard.sql` appliquée au D1 Preview le 2026-12-09 après CI. Vérification lecture seule : migration 0019 enregistrée et trigger `media_video_approval_requires_duration` présent. Aucune donnée métier n’a été modifiée.
 - Tests ajoutés : détection de signatures, binaires inconnus/exécutables, classification, clés UUID, upload multipart générique, catalogue, scan-job, modération admin et téléchargement acheteur.
 
 ### Scanner et données réelles — non activés
 - Conformément à la consigne du propriétaire, aucun fichier vendeur réel n’a été transmis ni analysé pendant cette livraison. Les scans de vrais médias sont réservés au lancement Production.
 - Le binding `MEDIA_SCAN_DISPATCH`, le service scanner privé et une clé B2 dédiée `listFiles/readFiles` restent non configurés. Le callback HMAC et les contrôles de lease/nonce restent fail-closed; aucun média ne peut être déclaré `clean` sans attestation complète.
-- Aucun objet B2 n’a été lu, écrit, supprimé ou transféré. Aucune valeur secrète n’a été lue. Aucun changement D1 n’a été effectué.
+- Aucun objet B2 n’a été lu, écrit, supprimé ou transféré. Aucune valeur secrète n’a été lue. D1 Preview : seuls les schémas 0018/0019 et les entrées `d1_migrations` ont changé; aucune ligne métier n’a été modifiée.
 - D1 Preview : users=2, products=1 (0 approved), media_assets=1 (0 approved), inspections=0, scan_jobs=0, multipart uploads=0, purchases=0, wallet_transactions=0, withdrawal_requests=0. Les requêtes de vérification ont `rows_written=0` et `changed_db=false`.
-- Historique D1 Preview : 0001–0008, `0009_seller_storage_billing.sql` (migration présente dans D1 mais absente de `main`, issue de PR #5 Draft), puis 0010–0018. Le script CI local applique les migrations versionnées dans le repo (0001–0008 et 0010–0018); la migration 0009 séparée ajoute uniquement les tables/fonctions de facturation stockage, sans toucher `media_multipart_uploads`. Ne pas réappliquer 0009 ni activer la facturation sans approbation de politique.
-- Migration `0018_universal_media_mime_types.sql` appliquée au D1 Preview le 2026-12-09. Vérification lecture seule : `d1_migrations` contient 0001–0018, le CHECK MIME inclut les formats reconnus et `application/octet-stream`, `media_multipart_uploads` contient 0 ligne, `PRAGMA foreign_key_check` ne retourne aucune ligne. Aucune migration Production n’a été appliquée.
+- Historique D1 Preview : 0001–0008, `0009_seller_storage_billing.sql` (migration présente dans D1 mais absente de `main`, issue de PR #5 Draft), puis 0010–0019. Le script CI local applique les migrations versionnées dans le repo (0001–0008 et 0010–0018); la migration 0009 séparée ajoute uniquement les tables/fonctions de facturation stockage, sans toucher `media_multipart_uploads`. Ne pas réappliquer 0009 ni activer la facturation sans approbation de politique.
+- Migrations `0018_universal_media_mime_types.sql` et `0019_video_duration_approval_guard.sql` appliquées au D1 Preview le 2026-12-09. Vérification lecture seule : `d1_migrations` contient 0001–0018, le CHECK MIME inclut les formats reconnus et `application/octet-stream`, `media_multipart_uploads` contient 0 ligne, `PRAGMA foreign_key_check` ne retourne aucune ligne. Aucune migration Production n’a été appliquée.
 
 ### Autres gates non résolus
 - Google OAuth/Turnstile : configuration par métadonnées présente, mais consentement humain, challenge réel et sessions E2E Admin/Moderator/Member non vérifiés.
