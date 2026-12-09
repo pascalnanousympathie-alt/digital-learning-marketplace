@@ -50,6 +50,56 @@ async function failDispatchedJob(env, jobId, inspectionId, code) {
   ]);
 }
 
+async function expireStaleScanState(env, adminId, media, nowIso) {
+  const expiredCode = "scanner_job_expired";
+  await env.DB.batch([
+    env.DB.prepare(`
+      UPDATE media_scan_jobs
+      SET status = 'expired', error_code = ?, updated_at = ?
+      WHERE inspection_id = ? AND media_id = ? AND object_key = ? AND object_size = ?
+        AND status IN ('pending','running') AND callback_received_at IS NULL
+        AND julianday(expires_at) <= julianday(?)
+    `).bind(
+      expiredCode, nowIso, media.inspection_id, media.id,
+      media.private_object_key, Number(media.byte_size), nowIso
+    ),
+    env.DB.prepare(`
+      UPDATE media_inspections
+      SET status = 'error', lease_token = NULL, lease_until = NULL,
+          last_error_code = CASE
+            WHEN EXISTS (
+              SELECT 1 FROM media_scan_jobs
+              WHERE inspection_id = ? AND status = 'expired'
+                AND error_code = ? AND updated_at = ?
+            ) THEN ?
+            ELSE 'scanner_lease_expired'
+          END,
+          updated_at = ?
+      WHERE id = ? AND media_id = ? AND status IN ('pending','error')
+        AND lease_until IS NOT NULL
+        AND julianday(lease_until) <= julianday(?)
+        AND NOT EXISTS (
+          SELECT 1 FROM media_scan_jobs
+          WHERE inspection_id = ? AND status IN ('pending','running')
+        )
+    `).bind(
+      media.inspection_id, expiredCode, nowIso, expiredCode,
+      nowIso, media.inspection_id, media.id, nowIso, media.inspection_id
+    ),
+    env.DB.prepare(`
+      INSERT INTO audit_log (
+        id, actor_user_id, action, resource_type, resource_id, metadata_json
+      )
+      SELECT lower(hex(randomblob(16))), ?, 'media_scan_job_expired',
+             'media_scan_job', j.id,
+             json_object('mediaId', j.media_id, 'attempt', j.attempt, 'expiresAt', j.expires_at)
+      FROM media_scan_jobs j
+      WHERE j.inspection_id = ? AND j.media_id = ?
+        AND j.status = 'expired' AND j.error_code = ? AND j.updated_at = ?
+    `).bind(adminId, media.inspection_id, media.id, expiredCode, nowIso)
+  ]);
+}
+
 export async function onRequestPost({ request, env, params }) {
   let admin;
   try {
@@ -127,6 +177,11 @@ export async function onRequestPost({ request, env, params }) {
 
   const now = new Date();
   const nowIso = now.toISOString();
+  try {
+    await expireStaleScanState(env, admin.id, media, nowIso);
+  } catch {
+    return json({ error: "Réconciliation d'un scan expiré indisponible; le média reste privé." }, 503);
+  }
   const expiresAt = new Date(now.getTime() + JOB_TTL_MS).toISOString();
   const jobId = crypto.randomUUID();
   const nonce = randomToken();
