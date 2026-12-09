@@ -7,11 +7,6 @@
 - D1 Preview migrations 0001–0017; lecture seule : users=2, product=1 rejeté, media=1 rejeté, purchases=0, wallet transactions=0, withdrawals=0, Papi attempts=0, scan jobs=0. Les deux utilisateurs ont KYC `not_started`.
 - Preview : Google Client ID et Turnstile sitekey configurés par métadonnées; aucun `PAPI_*` ni limite de retrait configurés. Aucun service binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`; le secret callback est présent par nom/type, valeur non lue; clé B2 scanner read-only dédiée absente.
 - Opera Browser Connector : list_tabs, navigation et history ont expiré après 30 s. Les outils disponibles ne permettent pas click/type/upload. Les tests d'authentification interactive et d'upload B2 restent donc non vérifiés.
-- D1 Preview : migrations distantes **0001–0017 appliquées**. Lecture seule : 2 users, 1 product, 1 media_asset, 0 media_inspections, 0 media_scan_jobs, 0 purchases, 0 Papi payment attempts, 0 wallet transactions, 0 withdrawal requests. L'unique produit et son PDF (695 octets) sont rejetés.
-- Health Preview : D1/B2 configurés; scanner/dispatch antivirus non configurés; paiements désactivés. Aucun média n'a été scanné; le téléphone Android ne dispose pas des ressources nécessaires à un scanner ClamAV fiable.
-- Bloquants : scanner privé avec clé B2 read-only + service binding + secret HMAC; tests login Google/Turnstile/RBAC réels; Papi Sandbox dédié; scénarios commissions/reversals; gates KYC/compliance/risk/limites; décision de prix/quota pour PR #5; approbation finale du nom/logo.
-- Le runbook d'orchestration parallèle a été ajouté dans la branche de documentation PR #119; il n'est pas encore dans `main`.
-- Aucun paiement réel, payout, mouvement wallet, changement Production, merge UI ni déploiement Production. Production demeure désactivée.
 
 > Ce résumé vérifié du 9 décembre prévaut sur les snapshots historiques conservés plus bas.
 
