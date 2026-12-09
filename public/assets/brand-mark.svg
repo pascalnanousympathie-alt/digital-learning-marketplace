@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Académie Numérique</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7782ff"/>
+      <stop offset=".52" stop-color="#5158e8"/>
+      <stop offset="1" stop-color="#202b78"/>
+    </linearGradient>
+    <linearGradient id="pageLeft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dfe6ff"/>
+    </linearGradient>
+    <linearGradient id="pageRight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#cbd6ff"/>
+    </linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="12"/>
+      <feOffset dy="13"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#background)"/>
+  <circle cx="404" cy="106" r="130" fill="#a8b0ff" opacity=".12"/>
+  <circle cx="94" cy="418" r="155" fill="#1a245e" opacity=".16"/>
+  <g filter="url(#shadow)">
+    <path d="M92 177c55-25 111-18 164 22v185c-51-37-107-45-164-20z" fill="url(#pageLeft)"/>
+    <path d="M420 177c-55-25-111-18-164 22v185c51-37 107-45 164-20z" fill="url(#pageRight)"/>
+    <path d="M256 199v185" fill="none" stroke="#5158e8" stroke-width="10" stroke-linecap="round"/>
+    <path d="M128 226c36-11 72-8 105 8M128 267c36-11 72-8 105 8M128 308c36-11 72-8 105 8" fill="none" stroke="#7d8be8" stroke-width="9" stroke-linecap="round" opacity=".72"/>
+    <path d="M384 226c-36-11-72-8-105 8M384 267c-36-11-72-8-105 8M384 308c-36-11-72-8-105 8" fill="none" stroke="#7d8be8" stroke-width="9" stroke-linecap="round" opacity=".58"/>
+  </g>
+  <path d="M350 94l13 29 29 13-29 13-13 29-13-29-29-13 29-13z" fill="#ffbf77"/>
+  <circle cx="122" cy="117" r="10" fill="#53ddcc"/>
+</svg>
