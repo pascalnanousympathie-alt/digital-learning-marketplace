@@ -22,17 +22,7 @@ function safeFilename(value) {
   return cleaned || "file";
 }
 function validDeclaredMimeType(value) {
-  return typeof value === "string" && value.length <= 120 && /^[a-z0-9!#function validSignature(bytes, mimeType) {
-  if (mimeType === "application/pdf") return bytes.length >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d;
-  if (mimeType === "video/mp4") return bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
-  if (mimeType === "video/webm") return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
-  return false;
-}^_.+-]+\/[a-z0-9!#function validSignature(bytes, mimeType) {
-  if (mimeType === "application/pdf") return bytes.length >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d;
-  if (mimeType === "video/mp4") return bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
-  if (mimeType === "video/webm") return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
-  return false;
-}^_.+-]+$/i.test(value);
+  return typeof value === "string" && value.length <= 120 && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(value);
 }
 async function contextFor({ request, env, productId }) {
   let user;
