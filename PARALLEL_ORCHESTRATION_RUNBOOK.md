@@ -27,7 +27,7 @@
 - Une PR qui dépend explicitement d'une autre PR peut être empilée; indiquer clairement la base, le SHA du parent et l'ordre de fusion attendu.
 - PR #118 porte la couche UI premium; PR #120 est empilée dessus pour logo/manifest PWA. Elles ne sont pas dans `main` tant qu'elles ne sont pas fusionnées.
 - PR #121 (récupération des jobs de scan expirés) a été fusionnée dans `main` au commit `6c2ef5523b7716b130662c8c52693670ea4271d2`.
-- PR #119 porte la documentation et cible `main`.
+- PR #119 (documentation et runbook) a été fusionnée dans `main` au commit `f041d24d8fc5e63b72a64a48e503b40c4936422e`.
 - Vérifier les bases/HEADs et les comparaisons avant d'ajouter une modification. Éviter deux PR qui modifient le même fichier sur des branches parentes incompatibles.
 - Ne pas fusionner, activer l'auto-merge, rebaser ou publier en Production sans autorisation explicite.
 
