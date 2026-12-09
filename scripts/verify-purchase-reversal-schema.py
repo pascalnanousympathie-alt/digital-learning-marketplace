@@ -569,6 +569,36 @@ assert moderation_gate("product-moderation-eligible") == "eligible"
 db.execute(
     """INSERT INTO products
        (id, owner_user_id, title, description, category, price_mga, currency, status)
+       VALUES ('product-video-duration', 'seller-1', 'Video duration gate',
+               'A video product requiring scanner-derived duration metadata',
+               'Numérique', 5000, 'MGA', 'pending')"""
+)
+db.execute(
+    """INSERT INTO media_assets
+       (id, product_id, media_type, private_object_key, original_filename,
+        mime_type, byte_size, review_status)
+       VALUES ('media-video-duration', 'product-video-duration', 'video',
+               'products/product-video-duration/video.mp4',
+               'video.mp4', 'video/mp4', 8, 'pending')"""
+)
+db.execute(
+    """INSERT INTO media_inspections (id, media_id, status)
+       VALUES ('inspection-video-duration', 'media-video-duration', 'pending')"""
+)
+db.execute(
+    """UPDATE media_inspections SET status='clean',
+       scanner_name='ClamAV', scanner_version='1.4.0',
+       signature_database_version='test-db', sha256='""" + "b" * 64 + """',
+       scanned_at='2026-12-09T00:00:00.000Z', bytes_scanned=8,
+       scan_complete=1, limits_exceeded=0
+       WHERE id='inspection-video-duration'"""
+)
+assert moderation_gate("product-video-duration") == "uninspected"
+db.execute("UPDATE media_assets SET duration_seconds=125 WHERE id='media-video-duration'")
+assert moderation_gate("product-video-duration") == "eligible"
+db.execute(
+    """INSERT INTO products
+       (id, owner_user_id, title, description, category, price_mga, currency, status)
        VALUES ('product-no-media', 'seller-1', 'No media product',
                'A product deliberately created without uploaded files',
                'Numérique', 5000, 'MGA', 'pending')"""
