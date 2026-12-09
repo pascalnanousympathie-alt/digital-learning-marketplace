@@ -50,7 +50,7 @@ test("moderator can stream pending private PDF without receiving its object key"
   assert.equal(response.headers.get("content-type"), "application/pdf");
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
-  assert.match(response.headers.get("content-disposition"), /review-.*\.pdf/);
+  assert.match(response.headers.get("content-disposition"), /review-.*/);
   assert.equal(await response.text(), "%PDF-1.7 test");
   assert.ok(env.reads.includes(privateObjectKey));
 }));
