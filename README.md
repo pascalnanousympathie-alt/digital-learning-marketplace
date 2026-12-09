@@ -1,5 +1,17 @@
 # Plateforme de formation numérique
 
+## État vérifié — 9 décembre 2026
+
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` = `6c2ef5523b7716b130662c8c52693670ea4271d2`. PR #117 et PR #121 sont merged; PR #118 (UI premium) et #119 (documentation) restent ouvertes; PR #120 (logo/manifest PWA) est empilée sur #118.
+- PR #121 : CI préalable **301/301 tests PASS**; check-run post-merge #48330405862 `completed/success` avec suite, invariants SQLite/ledger, syntaxe JS et build terminés avec succès.
+- D1 Preview migrations 0001–0017; lecture seule : users=2, product=1 rejeté, media=1 rejeté, purchases=0, wallet transactions=0, withdrawals=0, Papi attempts=0, scan jobs=0. Les deux utilisateurs ont KYC `not_started`.
+- Preview : Google Client ID et Turnstile sitekey configurés par métadonnées; aucun `PAPI_*` ni limite de retrait configurés. Aucun service binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`; le secret callback est présent par nom/type, valeur non lue; clé B2 scanner read-only dédiée absente.
+- Opera Browser Connector : list_tabs, navigation et history ont expiré après 30 s. Les outils disponibles ne permettent pas click/type/upload. Les tests d'authentification interactive et d'upload B2 restent donc non vérifiés.
+
+> Ce résumé vérifié du 9 décembre prévaut sur les snapshots historiques conservés plus bas.
+
+---
+
 Prototype autonome, sans Replit Agent ni dépendance de build externe.
 
 ## État vérifié — 8 décembre 2026, après CI #1446
@@ -15,7 +27,7 @@ Prototype autonome, sans Replit Agent ni dépendance de build externe.
 - Refund/chargeback Papi : réconciliation admin sur preuves externes; pas de remboursement API ou de transfert automatique.
 - BNB désactivé (`BSC_CHECKOUT_ENABLED=false`); retrait/KYC/risk/payout non configurés; seller billing PR #5 Draft/non approuvée.
 - Bucket Preview `academie-numerique-private` précédemment listé `allPrivate`; secrets non lus. Aucune opération B2 sur objets pendant cette vérification.
-- Scanner média non opérationnel : le code scan job/callback HMAC et migration 0013 existent, mais aucun service/binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, secret callback ni clé B2 read-only dédiée. 0 scan job/inspection. `clamscan` ClamAV 1.5.5 a expiré sur le test EICAR standard 68B après 90 s (exit 124); `clamd` n'est pas démarré et sa config est plafonnée à 128 MiB. PR #117 aligne upload et scan à 2 GiB (298/298 CI PASS) mais n'est pas fusionnée.
+- Scanner média non opérationnel : le scan-job/callback HMAC et migration 0013 existent déjà (PR #50 fusionnée); PR #117 a aligné upload/scan à 2 GiB; PR #121 corrige les leases expirés (301/301 CI PASS, PR ouverte). Le secret `MEDIA_SCAN_CALLBACK_SECRET` est présent dans Preview (type `secret_text`, valeur non lue). Manque encore le Service Binding `MEDIA_SCAN_DISPATCH`, le service scanner privé et la clé B2 read-only dédiée. Le test GitHub Actions EICAR de PR #37 a déjà réussi mais ne scanne pas un objet B2; ne pas le répéter comme solution ni transférer des médias privés à un runner/tiers sans consentement explicite.
 - Google OIDC/RBAC/Turnstile sont codés mais login réel, Siteverify et tests navigateur authentifiés ne sont pas prouvés.
 - Desktop Commander Pascal est Online. Le worktree Termux `~/learning-marketplace` est sur `work/commission-ledger-bsc`, HEAD `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, propre et synchronisé avec son upstream local; il est toutefois distinct du `main` GitHub. La consommation mensuelle Desktop Commander est à 82 %. `PARALLEL_ORCHESTRATION_RUNBOOK.md` reste absent du dépôt (404).
 - Aucun mouvement financier, paiement réel, retrait, payout, seller billing, migration distante 0015–0017, changement Production ou secret affiché.
@@ -62,7 +74,7 @@ Le déploiement de Preview utilise Cloudflare Pages + Pages Functions + D1 + un 
 
 Ce projet n’est pas prêt pour la production. Le checkout BNB reste désactivé par défaut. Sa confirmation RPC exige HTTPS, timeout 10 s, réponses JSON bornées à 256 KiB et validation JSON-RPC stricte; les gates `BSC_CHECKOUT_ENABLED` et `BSC_LIVE_PAYMENTS_APPROVED` restent obligatoires. Aucun paiement réel, retrait, wallet movement, migration Production, billing activation ou publication Production n'est autorisé.
 
-Le cycle média comprend un nettoyage multipart admin borné avec leases/retry/orphan review, une purge admin explicitement confirmée des médias rejetés avec contrôle des achats et audit/retry, et une inspection asynchrone fail-closed. Les migrations 0010–0013 sont appliquées uniquement au D1 Preview. La migration 0012 exige une attestation de scan complet (bytes_scanned égal à la taille exacte, scan_complete=true, limits_exceeded=false); la migration 0013 ajoute les jobs asynchrones immuables et le callback HMAC à usage unique. Les bindings `MEDIA_SCANNER` et `MEDIA_SCAN_DISPATCH`, le secret callback et une clé B2 dédiée read-only pour le scanner ne sont pas configurés. L'inspection échoue donc fermée et les médias restent privés/pending; la migration 0013 n'est pas un moteur antivirus. Aucun fichier réel n'a été soumis au scanner et aucune purge B2 réelle n'a été exécutée.
+Le cycle média comprend un nettoyage multipart admin borné avec leases/retry/orphan review, une purge admin explicitement confirmée des médias rejetés avec contrôle des achats et audit/retry, et une inspection asynchrone fail-closed. Les migrations 0010–0013 sont appliquées uniquement au D1 Preview. La migration 0012 exige une attestation de scan complet (bytes_scanned égal à la taille exacte, scan_complete=true, limits_exceeded=false); la migration 0013 ajoute les jobs asynchrones immuables et le callback HMAC à usage unique. Les bindings `MEDIA_SCANNER` et `MEDIA_SCAN_DISPATCH`, le service scanner et une clé B2 dédiée read-only pour le scanner ne sont pas configurés. Le secret callback `MEDIA_SCAN_CALLBACK_SECRET` est présent dans Preview (type `secret_text`, valeur non lue). L'inspection échoue donc fermée et les médias restent privés/pending; la migration 0013 n'est pas un moteur antivirus. Aucun fichier réel n'a été soumis au scanner et aucune purge B2 réelle n'a été exécutée.
 
 Voir [MEDIA_SECURITY_OPERATIONS.md](MEDIA_SECURITY_OPERATIONS.md) et [PRIVATE_MEDIA_LIFECYCLE_PLAN.md](PRIVATE_MEDIA_LIFECYCLE_PLAN.md) avant toute ouverture des uploads vendeurs. Ne jamais stocker les mots de passe en clair, les seed phrases, les clés privées, les OTP ou les secrets.
 

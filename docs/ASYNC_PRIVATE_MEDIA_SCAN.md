@@ -24,7 +24,7 @@ La taille maximale acceptée lors de l'initialisation d'un upload vendeur est al
 
 La migration `0013_async_media_scan_jobs.sql` a été appliquée au D1 Preview `digital-learning-marketplace-preview` le **2026-12-08 à 09:41:27 UTC** et apparaît dans `d1_migrations`. La table `media_scan_jobs` existe. L'audit D1 en lecture seule a trouvé **0 scan job** et **0 inspection**. Cette migration n'installe pas un moteur antivirus et ne signifie pas qu'un fichier a été scanné.
 
-Les bindings `MEDIA_SCANNER` et `MEDIA_SCAN_DISPATCH`, le secret Preview `MEDIA_SCAN_CALLBACK_SECRET` et une clé B2 dédiée lecture seule au scanner ne sont pas configurés. La présence des secrets B2 généraux de l'application ne prouve ni leur portée scanner ni leur droit de lecture seule. Sans le binding de dispatch, la route admin échoue fermée avant de lire/transmettre le média; pending/rejected restent privés et ne peuvent pas être approuvés.
+Les bindings `MEDIA_SCANNER` et `MEDIA_SCAN_DISPATCH`, le service scanner et une clé B2 dédiée lecture seule au scanner ne sont pas configurés. Le secret Preview `MEDIA_SCAN_CALLBACK_SECRET` est déjà présent (type `secret_text`, confirmé par audit Cloudflare en lecture seule); sa valeur n'a pas été lue. La présence des secrets B2 généraux de l'application ne prouve ni leur portée scanner ni leur droit de lecture seule. Sans le binding de dispatch, la route admin échoue fermée avant de lire/transmettre le média; pending/rejected restent privés et ne peuvent pas être approuvés.
 
 ## Service scanner de confiance requis
 
