@@ -4,12 +4,13 @@
 - Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace`; branche principale `main` inchangée à `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
 - La branche de fonctionnalité `feat/verified-media-duration-20261209` (commit applicatif `0768055cba24d1e88eb9252f94e268896caa23f3`) implémente l’upload universel, le callback de métadonnées vidéo et les gardes d’approbation. La branche PR `verify/verified-media-duration-20261209` porte le même code avec les documents synchronisés.
 - CI #1683 sur le commit applicatif : **322/322 tests PASS**, 0 échec; vérification SQLite/migrations et invariants financiers PASS; syntaxe JavaScript navigateur PASS; build de production PASS.
-- Les changements restent sur des branches/PR de revue; aucun merge vers `main` n’a été effectué. PR #128 a été fermée comme doublon de la branche de vérification; aucun déploiement Production n’a eu lieu.
+- PR #133 est ouverte et mergeable, non fusionnée. PR #126 et PR #128–#132 sont fermées comme doublons/supersédées; PR #127 reste Draft pour fixtures ClamAV; PR #5 seller-storage billing reste Draft. Aucun merge vers `main` ni déploiement Production.
 - PR #127 : job ClamAV de fixtures synthétiques #1594 SUCCESS. Ce test n’analyse aucun fichier vendeur réel et ne prouve pas qu’un service scanner est déployé.
 
 ### Cloudflare Preview
-- Projet `academie-numerique-preview`; build `npm run build`, sortie `dist`; déploiement Preview de la branche applicative : `https://9eb4abea.academie-numerique-preview.pages.dev/`, deployment `9eb4abea-9eed-4df8-9faa-606e0d211bfa`.
-- Stages `queued`, `initialize`, `clone_repo`, `build`, `deploy` : **SUCCESS**. SHA déployé : `0768055cba24d1e88eb9252f94e268896caa23f3`. Les commits documentaires suivants ont une nouvelle Preview en file d’attente; le code applicatif n’a pas changé. Le déploiement est Preview uniquement; les déploiements Production restent désactivés.
+- Projet `academie-numerique-preview`; build `npm run build`, sortie `dist`.
+- Preview applicatif : `https://06bfea7d.academie-numerique-preview.pages.dev/`, deployment `06bfea7d-573f-49cc-943b-c0e9a058c333`, SHA applicatif `0768055cba24d1e88eb9252f94e268896caa23f3`, cinq stages SUCCESS.
+- Preview documentaire final : `https://9852bfae.academie-numerique-preview.pages.dev/`, deployment `9852bfae-22df-4298-8565-abcad4095ab8`, commit `aae08c50172cf4055c83189b7db05d518a6cff00`, cinq stages SUCCESS. Les deux sont Preview uniquement; les déploiements Production restent désactivés.
 - Le smoke HTTP externe du domaine Preview n’a pas pu être confirmé depuis l’outil Web; l’API Cloudflare confirme uniquement les cinq stages de déploiement SUCCESS.
 
 ### Upload et sécurité des médias
@@ -27,8 +28,8 @@
 - Le binding `MEDIA_SCAN_DISPATCH`, le service scanner privé et une clé B2 dédiée `listFiles/readFiles` restent non configurés. Le callback HMAC et les contrôles de lease/nonce restent fail-closed; aucun média ne peut être déclaré `clean` sans attestation complète.
 - Aucun objet B2 n’a été lu, écrit, supprimé ou transféré. Aucune valeur secrète n’a été lue. D1 Preview : seuls les schémas 0018/0019 et les entrées `d1_migrations` ont changé; aucune ligne métier n’a été modifiée.
 - D1 Preview : users=2, products=1 (0 approved), media_assets=1 (0 approved), inspections=0, scan_jobs=0, multipart uploads=0, purchases=0, wallet_transactions=0, withdrawal_requests=0. Les requêtes de vérification ont `rows_written=0` et `changed_db=false`.
-- Historique D1 Preview : 0001–0008, `0009_seller_storage_billing.sql` (migration présente dans D1 mais absente de `main`, issue de PR #5 Draft), puis 0010–0019. Le script CI local applique les migrations versionnées dans le repo (0001–0008 et 0010–0018); la migration 0009 séparée ajoute uniquement les tables/fonctions de facturation stockage, sans toucher `media_multipart_uploads`. Ne pas réappliquer 0009 ni activer la facturation sans approbation de politique.
-- Migrations `0018_universal_media_mime_types.sql` et `0019_video_duration_approval_guard.sql` appliquées au D1 Preview le 2026-12-09. Vérification lecture seule : `d1_migrations` contient 0001–0018, le CHECK MIME inclut les formats reconnus et `application/octet-stream`, `media_multipart_uploads` contient 0 ligne, `PRAGMA foreign_key_check` ne retourne aucune ligne. Aucune migration Production n’a été appliquée.
+- Historique D1 Preview : 0001–0008, `0009_seller_storage_billing.sql` (migration présente dans D1 mais absente de `main`, issue de PR #5 Draft), puis 0010–0019. Le script CI local applique les migrations versionnées dans le repo (0001–0008 et 0010–0019); la migration 0009 séparée ajoute uniquement les tables/fonctions de facturation stockage, sans toucher `media_multipart_uploads`. Ne pas réappliquer 0009 ni activer la facturation sans approbation de politique.
+- Migrations `0018_universal_media_mime_types.sql` et `0019_video_duration_approval_guard.sql` appliquées au D1 Preview le 2026-12-09. Vérification lecture seule : `d1_migrations` contient 0001–0019, le CHECK MIME inclut les formats reconnus et `application/octet-stream`, `media_multipart_uploads` contient 0 ligne, `PRAGMA foreign_key_check` ne retourne aucune ligne. Aucune migration Production n’a été appliquée.
 
 ### Autres gates non résolus
 - Google OAuth/Turnstile : configuration par métadonnées présente, mais consentement humain, challenge réel et sessions E2E Admin/Moderator/Member non vérifiés.
