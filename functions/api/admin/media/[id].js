@@ -8,9 +8,7 @@ import { getMediaBucket } from "../../../_shared/b2-storage.js";
 import { isSafeInlineMediaType, isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../_shared/media-types.js";
 
 const REVIEW_ROLES = ["moderator", "admin"];
-const SAFE_TYPES = new Set(["application/pdf", "video/mp4", "video/webm"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const EXTENSION_BY_MIME = Object.freeze({ "application/pdf": "pdf", "video/mp4": "mp4", "video/webm": "webm" });
 
 export async function onRequestGet({ request, env, params }) {
   let reviewer;
