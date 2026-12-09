@@ -19,15 +19,17 @@ Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketpl
 - Patch kely sy voafetra; branch misaraka; targeted/regression tests; save, reopen, inspect diff, verify commit sy CI SHA marina. Aza merge na deploy raha tsy nahazoana alalana mazava.
 - Raha mifanohitra ny README, instructions, runbook na resaka taloha, ny code + migrations + CI + Cloudflare/D1 evidence daté ao amin'ny `PROJECT_STATUS.md` no ianteherana. Ahitsio ny documentation mba hifanaraka; aza mamerina ny asa efa voavaha.
 
-## 3. Etat courant voamarina — 9 décembre 2026
-- GitHub `main`: HEAD `93c8f2c8b270af7a9725f396244026976278fa26`.
-- CI main #1737: **322/322 tests PASS**, 0 failure; SQLite migrations/ledger invariants, browser JS syntax ary build PASS.
-- PR #121, #122, #125, #134, #135, #136 merged. PR #5 ihany no mbola misokatra, Draft seller storage billing; aza activate na merge.
-- Cloudflare Preview farany voamarina: `https://66443e8f.academie-numerique-preview.pages.dev`; alias stable: `https://docs-production-deployment-c.academie-numerique-preview.pages.dev`. Preview HTTP home/health/products = 200; routes protégées tsy misy session = 401.
-- D1 Preview: migrations 0001–0019; users 2 (KYC not_started), product 1 rejected, media 1 rejected; purchases/Papi attempts/scan jobs/wallet movements/withdrawals = 0.
-- Misy deployment Cloudflare iray voamarika `environment=production` noforonina ad_hoc, tsy voa-configure D1/B2/auth ary tsy Production-ready. Jereo ny antsipiriany ao amin'ny `PROJECT_STATUS.md`. Aza fafana, ovaina, reconfigure-na na redeploy-na raha tsy misy fanapahan-kevitra mazava sy alalana misaraka.
-- Scanner privé, Auth E2E, Papi Sandbox E2E ary KYC/payout dia mbola **BLOCKED** araka ny snapshot farany. Aza milaza fa vita noho ny CI 322/322.
-- Tsy nisy secret novakiana, D1 write, private media transfer, payment, wallet movement, payout na Production configuration novaina tamin'ny snapshot farany.
+## 3. Etat courant vérifié — 9 décembre 2026, 20:00 UTC
+- GitHub `main`: HEAD `c82d110924c512ec94c212c1358bdfe2f62acc10`.
+- PR #137 est **fusionnée** (squash commit exact = HEAD main); les trois fichiers `CHATGPT_PROJECT_INSTRUCTIONS.md`, `PROJECT_STATUS.md` et `README.md` sont dans main.
+- GitHub Actions #1750 / run `48391687303` sur le commit main : **322/322 tests PASS, 0 fail**; migrations/ledger, syntaxe JS navigateur et build PASS (`Build OK`).
+- PR #5 reste ouverte, Draft, non mergeable (base empilée sur une branche PR antérieure). Elle introduit une facturation vendeur non approuvée: frais storage automatiques débités du wallet MGA et redirection de commission vendeur vers l'admin. Ne pas merger, appliquer migration 0009 au compte réel, déployer le Worker ou activer le cron tant que cette politique n'est pas expressément approuvée.
+- Dernier Preview déployé avec succès : `https://be565a61.academie-numerique-preview.pages.dev`, branche `docs/chatgpt-project-instructions-refresh-20261209`, SHA `0ed920811dac78f3825d270db09b8f44dd67ebc5`. Le déploiement `main` n'a pas de Preview validé.
+- Cloudflare a créé pour le commit main `c82d110...` l'entrée `b163e7ff-746f-4096-bf73-5a9f6e5278b7`, `environment=production`, stage `queued/idle`; `production_deployments_enabled=false`. Il ne s'agit pas d'un déploiement exécuté. L'ancien déploiement `da1f1528` existe toujours et n'a pas D1/B2/auth correctement configurés. Plusieurs entrées main supplémentaires sont aussi idle/queued. Ne toucher à aucune entrée Production-labelled.
+- Cloudflare Preview bindings : D1 `DB` et Workers AI `AI`; aucun Service Binding, R2, KV ou Durable Object namespace binding. Variables Papi `PAPI_SANDBOX_ONLY`, `PAPI_SANDBOX_API_KEY`, `PAPI_SANDBOX_SIGNING_SECRET` absentes. B2 et Turnstile secrets existent seulement comme métadonnées `secret_text`; leurs valeurs n'ont pas été lues ni testées.
+- D1 Preview: migrations 0001–0019; 2 users (KYC `not_started`), 1 product `rejected`, 1 media `rejected`; 0 purchases, Papi attempts, scan jobs, wallet transactions, withdrawals. Les lectures D1 du checkpoint restent SELECT-only, `changed_db=false`, `rows_written=0`.
+- Auth E2E, Papi Sandbox E2E, KYC/compliance/payout et scanner privé restent **BLOCKED**. Le CI 322/322 ne valide pas ces E2E.
+- Aucun secret n'a été lu, aucune fixture ajoutée à D1, aucun fichier privé transmis à un runner, aucun paiement réel, mouvement wallet, payout, plan payant ou changement Production nisy.
 
 ## 4. Fitaovana sy workflow — tsy mampiasa téléphone
 - **GitHub Actions no ampiasaina** amin'ny CI, unit/regression tests, migrations SQLite, JS syntax, build ary security checks. Aza mampiasa Honor/Android/Termux ho build host, scanner host na workflow dependency.
@@ -50,12 +52,12 @@ Ataovy amin'ity filaharana ity ny gates. Azo atao parallèle ny asa tsy miankina
 ### Phase 1 — Auth E2E
 - Hamarino ny Google Identity Services ID-token flow, server-side JWT verification, Turnstile Siteverify ary RBAC avy amin'ny D1.
 - Ny current code dia mampiasa Google ID token; aza mitaky Google Client Secret/code exchange raha tsy niova ny implementation.
-- Ny owner ihany no manao OAuth consent sy Turnstile human challenge. Avy eo, amin'ny Preview, porofoy: unauthenticated rejection, Member `/api/me` success, Member admin route 403, Admin route permissions success. Aza loguer bearer token/cookie/ID token.
+- Ny olona mampiasa ny kaonty Google ihany no manao OAuth consent sy Turnstile human challenge amin'ny navigateur azo itokisana. Avy eo, amin'ny Preview, porofoy: unauthenticated rejection, Member `/api/me` success, Member admin route 403, Admin route permissions success. Aza loguer bearer token/cookie/ID token.
 
 ### Phase 2 — Papi Sandbox E2E
 - Ampiasao application Papi **Sandbox** manokana; tsy Production ary tsy misy vola tena izy.
 - Env vars araka ny code ankehitriny: `PAPI_SANDBOX_ONLY=true`, secret `PAPI_SANDBOX_API_KEY`, secret `PAPI_SANDBOX_SIGNING_SECRET` (`pwhsec_` + 64 lowercase hex). Aza mamorona `PAPI_SANDBOX_APP_ID` na `PAPI_SANDBOX_BASE_URL` raha tsy hita ao amin'ny code vaovao.
-- Ny owner no mamorona application/keys ao amin'ny Papi dashboard ary mampiditra azy mivantana ao amin'ny Cloudflare Preview secrets. Aza mangataka na mampiseho azy ireo.
+- Ny kaonty Papi no mamorona application/keys ao amin'ny dashboard ary mampiditra azy mivantana ao amin'ny Cloudflare Preview secrets. Aza mangataka na mampiseho azy ireo.
 - Mila approved synthetic product sy buyer/admin test fixtures ao amin'ny Preview. Test checkout success/failure/expiry/retry, idempotency, duplicate/replayed webhook, invalid signature, wrong amount/currency/provider/reference/token, provider read-back, no-unlock-before-confirmation, provider fees, commission splits, balanced ledger ary reversal.
 - Aza manao live payment. Papi inbound checkout dia tsy porofo fa manohana payout/disbursement.
 
