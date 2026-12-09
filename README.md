@@ -1,44 +1,27 @@
-## État vérifié — 8 décembre 2026, UI PR #118, Preview et diagnostic
+## État vérifié — 9 décembre 2026, PWA et responsive breakpoint
 
-- Dépôt privé : pascalnanousympathie-alt/digital-learning-marketplace. main = 75ea4abd10fa880ff08c4c0522d3829695eaf6ed.
-- PR #118 est ouverte, mergeable et non fusionnée. Branche ui/professional-marketplace, HEAD 97ee534746d1e99766d8a02abaed0b15324e82ac, 18 commits en avance et 0 en retard sur main.
-- CI #1485 : SUCCESS, 305/305 tests PASS; build OK.
-- Preview actuel : https://c9d36dd8.academie-numerique-preview.pages.dev/ — deployment c9d36dd8-0c7b-4739-a68f-9dda8d9d715c, commit 97ee534746d1e99766d8a02abaed0b15324e82ac, deploy SUCCESS.
-- Production deployments désactivés. Aucun merge, paiement, payout ou changement Production n'est inclus.
-- Opera Browser Connector 6.3.0 est intermittent : l'extension conserve connectorEnabled=true, signInRequired=false et ChatGPT actif, mais signale browser_response_return_failed lorsque le Push request expire en attendant Browser Operator. CDP local 127.0.0.1:9247 répond HTTP 200; l'appel list_tabs a réussi puis a de nouveau expiré. Ne pas déclarer le connecteur réparé ou stable avant une série de tests réussis.
-- D1 Preview : migrations 0013–0017 appliquées et relues; papi_payment_attempts, purchases, purchase_reversals et wallet_transactions comptent chacun 0 ligne. Contrôles SELECT en read-only, sans écriture.
-- Backend restant : scanner antivirus privé/dispatch et clé B2 dédiée absents; E2E Google/Turnstile non fait; Papi Sandbox credentials absents; BNB désactivé; retraits/payouts bloqués par les gates compliance/risk; seller billing PR #5 non approuvée.
-- Figma : corrections de dimensions relues via metadata; capture screenshot finale encore bloquée par la limite Figma Starter, sans upgrade.
-
----
-## État vérifié — 8 décembre 2026, UI PR #118 et Preview
-
-- PR #118 `feat(ui): premium responsive marketplace experience` est ouverte, mergeable et non fusionnée : https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/pull/118.
-- HEAD UI `052e330e808d2673006fb5ea996edb909abb8f6c`; `main` reste `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`.
-- CI #1477/#1482 SUCCESS : **305/305 tests PASS**, dont tests exécutés des interactions thème/menu; migrations/ledger, syntaxe JS et build `Build OK`.
-- Preview Cloudflare : https://e294023b.academie-numerique-preview.pages.dev/ — déploiement `e294023b-7f1c-4f6f-9a09-24144a9df68b`, cinq étapes SUCCESS. Production n'a pas été déployée.
-- Design Figma : https://www.figma.com/design/TvSeh3E0nvVQ3L2X2puMeO. Corrections de dimensions confirmées par metadata; le contrôle screenshot final est bloqué par la limite Figma Starter, sans upgrade.
-- Le rendu visuel final au navigateur reste BLOCKED (timeout Opera, hostname Pages inaccessible depuis le navigateur web/runtime de contrôle). Build + Preview sont vérifiés, pas la validation visuelle E2E.
-- Plugins étudiés : MagicPath, Product Design, Canva. Non connectés; aucun abonnement ajouté. Le code de ce projet continue dans son stack HTML/CSS/JavaScript existant.
-- Backend non finalisé : antivirus scanner non configuré, login E2E authentifié non fait, Papi sandbox credentials absents, BNB désactivé, retraits bloqués. Aucun flux financier réel n'a été activé.
-
----
-
-## État vérifié — 8 décembre 2026, PR #118 UI en Preview
-
-- `main` reste au commit `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`; PR #114, #115 (sync Preview), #116 (docs) et #117 (limite upload/scan 2 GiB) fusionnées.
-- PR #118 « feat(ui): premium responsive marketplace experience » ouverte, mergeable et non fusionnée : https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/pull/118. Branche `ui/professional-marketplace`.
-- CI #1470/#1471 : **304/304 PASS**, 0 échec; SQLite migration/ledger checks, JS syntax et `npm run build` PASS.
-- Cloudflare Preview du commit UI applicatif vérifié `245d1b0e4347072ad5e97a2e9c12466b5e7a1947` : https://f5505320.academie-numerique-preview.pages.dev/ — cinq étapes de déploiement SUCCESS. Production deployments restent désactivés.
-- UI : thème Light/Dark persistant localement, menu mobile accessible, logo typographique en relief, palette premium, boutons/cartes, hero et illustration 2.5D, responsive. Google Sign-In et Turnstile restent visibles sur mobile. Figma : https://www.figma.com/design/TvSeh3E0nvVQ3L2X2puMeO.
-- Le contrôle visuel direct du site reste **BLOCKED** : Opera Browser Connector a expiré deux fois à 30 s et le browser public n'a pas ouvert le hostname Pages. Build/Preview stages vérifiés, mais pas de screenshot ou interaction browser PASS.
-- D1 Preview : migrations Papi `0015`–`0017` appliquées et relues (table, indexes et triggers présents; aucune tentative/achat/reversal créé). Les PRAGMA d'intégrité et de clés étrangères sont bloqués par `SQLITE_AUTH`; aucun PASS revendiqué pour eux. L'application Papi Sandbox et ses variables Preview sont toujours absentes; aucune transaction n'a été effectuée.
-- Backend restant : ClamAV EICAR timeout 90 s (exit 124), scanner/dispatch/B2 scanner key absents; authentification Google/Turnstile réelle non effectuée; catalogue vide dans le dernier smoke connu.
-- BNB checkout désactivé, aucun achat/retrait/payout réel; seller storage billing PR #5 Draft. Production non déployée.
+- Base `main` : `ddd5abeb8c04e1a7d2eb7db1f6938b3953f1de61`; la couche UI premium #122 est fusionnée et CI main #1551 valide 308/308 tests.
+- Ce PR PWA est retargeté sur `main` après la fusion #122. Il reprend le contenu actuel de main, conserve le texte hero/copy catalogue, et ajoute uniquement manifest, icônes, bouton d'installation et styles/événements PWA.
+- Correctif responsive conservé : breakpoint navigation/header à 980 px au lieu de 860 px; test de régression à 950 px. Cette correction évite le débordement du header et la coupure du bouton Google Sign-In dans cette largeur.
+- Les fichiers authentifiés, les réponses API et les médias privés restent network-only; aucun service worker ni cache offline n'est ajouté.
+- Les icônes PNG 192/512, SVG, manifest et test PWA sont inclus dans le PR. Le nom de marque reste provisoire.
+- Le Browser Connector reste intermittent; aucune validation visuelle E2E n'est déclarée. Aucun API, RBAC, D1, B2, paiement, wallet, retrait ou Production setting n'est modifié.
 
 ---
 
 # Plateforme de formation numérique
+
+## État vérifié — 9 décembre 2026
+
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` = `f041d24d8fc5e63b72a64a48e503b40c4936422e` au checkpoint. PR #117, #121 et #119 sont merged; PR #118 (UI premium) reste ouverte; PR #120 (logo/manifest PWA) reste ouverte et empilée sur #118.
+- PR #121 : CI préalable **301/301 tests PASS**; check-run post-merge #48330405862 `completed/success` avec suite, invariants SQLite/ledger, syntaxe JS et build terminés avec succès.
+- D1 Preview migrations 0001–0017; lecture seule : users=2, product=1 rejeté, media=1 rejeté, purchases=0, wallet transactions=0, withdrawals=0, Papi attempts=0, scan jobs=0. Les deux utilisateurs ont KYC `not_started`.
+- Preview : Google Client ID et Turnstile sitekey configurés par métadonnées; aucun `PAPI_*` ni limite de retrait configurés. Aucun service binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`; le secret callback est présent par nom/type, valeur non lue; clé B2 scanner read-only dédiée absente.
+- Opera Browser Connector : list_tabs, navigation et history ont expiré après 30 s. Les outils disponibles ne permettent pas click/type/upload. Les tests d'authentification interactive et d'upload B2 restent donc non vérifiés.
+
+> Ce résumé vérifié du 9 décembre prévaut sur les snapshots historiques conservés plus bas.
+
+---
 
 Prototype autonome, sans Replit Agent ni dépendance de build externe.
 
@@ -55,7 +38,7 @@ Prototype autonome, sans Replit Agent ni dépendance de build externe.
 - Refund/chargeback Papi : réconciliation admin sur preuves externes; pas de remboursement API ou de transfert automatique.
 - BNB désactivé (`BSC_CHECKOUT_ENABLED=false`); retrait/KYC/risk/payout non configurés; seller billing PR #5 Draft/non approuvée.
 - Bucket Preview `academie-numerique-private` précédemment listé `allPrivate`; secrets non lus. Aucune opération B2 sur objets pendant cette vérification.
-- Scanner média non opérationnel : le code scan job/callback HMAC et migration 0013 existent, mais aucun service/binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`, secret callback ni clé B2 read-only dédiée. 0 scan job/inspection. `clamscan` ClamAV 1.5.5 a expiré sur le test EICAR standard 68B après 90 s (exit 124); `clamd` n'est pas démarré et sa config est plafonnée à 128 MiB. PR #117 aligne upload et scan à 2 GiB (298/298 CI PASS) mais n'est pas fusionnée.
+- Scanner média non opérationnel : le scan-job/callback HMAC et migration 0013 existent déjà (PR #50 fusionnée); PR #117 a aligné upload/scan à 2 GiB; PR #121 corrige les leases expirés (301/301 CI PASS, PR ouverte). Le secret `MEDIA_SCAN_CALLBACK_SECRET` est présent dans Preview (type `secret_text`, valeur non lue). Manque encore le Service Binding `MEDIA_SCAN_DISPATCH`, le service scanner privé et la clé B2 read-only dédiée. Le test GitHub Actions EICAR de PR #37 a déjà réussi mais ne scanne pas un objet B2; ne pas le répéter comme solution ni transférer des médias privés à un runner/tiers sans consentement explicite.
 - Google OIDC/RBAC/Turnstile sont codés mais login réel, Siteverify et tests navigateur authentifiés ne sont pas prouvés.
 - Desktop Commander Pascal est Online. Le worktree Termux `~/learning-marketplace` est sur `work/commission-ledger-bsc`, HEAD `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, propre et synchronisé avec son upstream local; il est toutefois distinct du `main` GitHub. La consommation mensuelle Desktop Commander est à 82 %. `PARALLEL_ORCHESTRATION_RUNBOOK.md` reste absent du dépôt (404).
 - Aucun mouvement financier, paiement réel, retrait, payout, seller billing, migration distante 0015–0017, changement Production ou secret affiché.
@@ -102,7 +85,7 @@ Le déploiement de Preview utilise Cloudflare Pages + Pages Functions + D1 + un 
 
 Ce projet n’est pas prêt pour la production. Le checkout BNB reste désactivé par défaut. Sa confirmation RPC exige HTTPS, timeout 10 s, réponses JSON bornées à 256 KiB et validation JSON-RPC stricte; les gates `BSC_CHECKOUT_ENABLED` et `BSC_LIVE_PAYMENTS_APPROVED` restent obligatoires. Aucun paiement réel, retrait, wallet movement, migration Production, billing activation ou publication Production n'est autorisé.
 
-Le cycle média comprend un nettoyage multipart admin borné avec leases/retry/orphan review, une purge admin explicitement confirmée des médias rejetés avec contrôle des achats et audit/retry, et une inspection asynchrone fail-closed. Les migrations 0010–0013 sont appliquées uniquement au D1 Preview. La migration 0012 exige une attestation de scan complet (bytes_scanned égal à la taille exacte, scan_complete=true, limits_exceeded=false); la migration 0013 ajoute les jobs asynchrones immuables et le callback HMAC à usage unique. Les bindings `MEDIA_SCANNER` et `MEDIA_SCAN_DISPATCH`, le secret callback et une clé B2 dédiée read-only pour le scanner ne sont pas configurés. L'inspection échoue donc fermée et les médias restent privés/pending; la migration 0013 n'est pas un moteur antivirus. Aucun fichier réel n'a été soumis au scanner et aucune purge B2 réelle n'a été exécutée.
+Le cycle média comprend un nettoyage multipart admin borné avec leases/retry/orphan review, une purge admin explicitement confirmée des médias rejetés avec contrôle des achats et audit/retry, et une inspection asynchrone fail-closed. Les migrations 0010–0013 sont appliquées uniquement au D1 Preview. La migration 0012 exige une attestation de scan complet (bytes_scanned égal à la taille exacte, scan_complete=true, limits_exceeded=false); la migration 0013 ajoute les jobs asynchrones immuables et le callback HMAC à usage unique. Les bindings `MEDIA_SCANNER` et `MEDIA_SCAN_DISPATCH`, le service scanner et une clé B2 dédiée read-only pour le scanner ne sont pas configurés. Le secret callback `MEDIA_SCAN_CALLBACK_SECRET` est présent dans Preview (type `secret_text`, valeur non lue). L'inspection échoue donc fermée et les médias restent privés/pending; la migration 0013 n'est pas un moteur antivirus. Aucun fichier réel n'a été soumis au scanner et aucune purge B2 réelle n'a été exécutée.
 
 Voir [MEDIA_SECURITY_OPERATIONS.md](MEDIA_SECURITY_OPERATIONS.md) et [PRIVATE_MEDIA_LIFECYCLE_PLAN.md](PRIVATE_MEDIA_LIFECYCLE_PLAN.md) avant toute ouverture des uploads vendeurs. Ne jamais stocker les mots de passe en clair, les seed phrases, les clés privées, les OTP ou les secrets.
 
