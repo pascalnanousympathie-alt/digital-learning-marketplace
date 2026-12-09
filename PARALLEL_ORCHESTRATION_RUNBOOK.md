@@ -26,7 +26,7 @@
 - Une PR applicative backend doit normalement partir de `main` et rester indépendante de la UI.
 - Une PR qui dépend explicitement d'une autre PR peut être empilée; indiquer clairement la base, le SHA du parent et l'ordre de fusion attendu.
 - PR #118 porte la couche UI premium; PR #120 est empilée dessus pour logo/manifest PWA. Elles ne sont pas dans `main` tant qu'elles ne sont pas fusionnées.
-- PR #121 porte la récupération des jobs de scan expirés et cible directement `main`.
+- PR #121 (récupération des jobs de scan expirés) a été fusionnée dans `main` au commit `6c2ef5523b7716b130662c8c52693670ea4271d2`.
 - PR #119 porte la documentation et cible `main`.
 - Vérifier les bases/HEADs et les comparaisons avant d'ajouter une modification. Éviter deux PR qui modifient le même fichier sur des branches parentes incompatibles.
 - Ne pas fusionner, activer l'auto-merge, rebaser ou publier en Production sans autorisation explicite.
@@ -104,7 +104,7 @@ Ce registre prévaut sur les anciennes étapes historiques lorsqu'elles décrive
 - **PR #37 / GitHub Actions ClamAV self-test : déjà réalisé.** Le runner a détecté le fichier EICAR synthétique. PR #37 a été fermée comme remplacée par PR #50. Ne pas recréer ni relancer ce self-test comme s'il débloquait le scan des objets B2 : il ne prouve que le fonctionnement de ClamAV sur le runner.
 - **PR #50 : déjà fusionnée dans main.** Elle fournit les routes scan-job/callback HMAC, le nonce/lease anti-rejeu et la migration 0013. La migration 0013 est déjà appliquée au D1 Preview; ne pas la réexécuter et ne pas reconstruire ces endpoints.
 - **PR #117 : déjà fusionnée dans main.** L'admission upload et le scan intégral sont alignés à 2 GiB; ne pas refaire ce correctif.
-- **PR #121 : correctif de récupération des jobs expirés déjà implémenté, PR ouverte.** CI #1507/#1508 : 301/301 tests PASS, migration/ledger checks et build PASS. Son périmètre est le retry des leases expirés; ce n'est pas un moteur antivirus. Ne pas dupliquer le correctif; ne pas fusionner sans autorisation.
+- **PR #121 : correctif de récupération des jobs expirés fusionné dans main.** CI PR #1507/#1508 : 301/301 tests PASS; check-run post-merge #48330405862 SUCCESS. Son périmètre est le retry des leases expirés; ce n'est pas un moteur antivirus. Ne pas dupliquer le correctif.
 - **Secret callback Preview : déjà présent.** L'audit Cloudflare en lecture seule confirme MEDIA_SCAN_CALLBACK_SECRET de type secret_text dans Preview. Ne pas le recréer, le lire, l'afficher ou le faire tourner sans preuve nouvelle d'absence/compromission. Sa présence ne crée pas le service de scan.
 - **Vrais prérequis encore absents au dernier audit :** Service Binding MEDIA_SCAN_DISPATCH, service scanner privé, et clé B2 distincte limitée en lecture au bucket privé. Les clés B2 générales de l'application ne doivent pas être réutilisées. L'audit Cloudflare confirme qu'aucun service binding Preview n'est configuré.
 - **Confidentialité :** aucun média utilisateur ne doit être transféré à GitHub-hosted runners, à un scanner public ou a un tiers sans décision/consentement explicite et revue de confidentialité. Le test EICAR synthétique déjà réalisé n'autorise pas ce transfert et ne remplace pas un scan B2.
