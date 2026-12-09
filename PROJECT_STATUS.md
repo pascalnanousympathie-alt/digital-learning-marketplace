@@ -1,3 +1,49 @@
+## Checkpoint opérationnel consolidé — 9 décembre 2026, 20:00 UTC
+
+> Ce checkpoint prévaut sur les anciens snapshots ci-dessous. Il décrit l'état après la fusion de PR #137 et la vérification post-merge CI/Cloudflare.
+
+### GitHub et CI
+- Dépôt privé : pascalnanousympathie-alt/digital-learning-marketplace.
+- Branche main : HEAD c82d110924c512ec94c212c1358bdfe2f62acc10, squash merge de PR #137.
+- PR #137 est fermée/merged. Les trois documents CHATGPT_PROJECT_INSTRUCTIONS.md, PROJECT_STATUS.md et README.md ont été fusionnés dans main.
+- GitHub Actions #1750 / run 48391687303, SHA exact c82d110... : 322/322 tests PASS, 0 fail; migration/ledger invariants, browser JS syntax et build SUCCESS (Build OK).
+- PR #5 reste OPEN, Draft, non-mergeable car stacked sur une branche PR antérieure. Elle contient une politique avec impact financier : débit automatique du wallet MGA vendeur et diversion de la commission vendeur. Cette politique n'est pas approuvée. Ne pas merger, déployer, appliquer migration 0009 ni activer cron/automatic debit.
+- Branche documentation de ce checkpoint : docs/final-current-checkpoint-20261209; aucune modification directe de main dans cette nouvelle série.
+
+### Cloudflare Pages / deployments
+- Pages project : academie-numerique-preview, source repo correcte, production_deployments_enabled=false.
+- Dernier Preview deployment exécuté avec succès : https://be565a61.academie-numerique-preview.pages.dev, commit 0ed920811dac78f3825d270db09b8f44dd67ebc5 sur la branche documentaire avant merge. Cinq étapes SUCCESS à 19:38:21 UTC.
+- Aucun Preview deployment validé pour le commit main c82d110... Cloudflare a créé une entrée b163e7ff-746f-4096-bf73-5a9f6e5278b7, URL https://b163e7ff.academie-numerique-preview.pages.dev, environment=production, stage queued/idle; ce n'est pas un déploiement exécuté. Ne pas l'utiliser ni le modifier.
+- L'ancien déploiement da1f1528 marqué Production existe toujours et n'a pas les bindings D1/B2/auth nécessaires. D'autres entrées main sont aussi idle/queued. Ne supprimer, reconfigurer, redéployer ni ajouter des bindings/secrets à aucune entrée Production-labelled.
+- Preview bindings : D1 DB et Workers AI AI; aucun Service Binding, R2, KV ou Durable Object namespace binding. Containers API a retourné une erreur d'accès qui indique que Containers exige Workers Paid; aucun plan ni service payant n'a été activé.
+- Preview variables présentes par nom/type : B2 key secrets et callback secret, Google Client ID, Turnstile site/secret; les trois variables Papi Sandbox sont absentes. Aucune valeur secrète n'a été lue.
+- Smoke HTTP/browser du Preview be565a61 non confirmé dans cette session : Opera tabs list fonctionne, mais tab_content/screenshot/navigation readiness ont timeout. Ne pas dire que les routes ont été testées sur le dernier Preview.
+
+### D1 Preview — SELECT-only state
+- Database digital-learning-marketplace-preview, UUID 8ff2703d-da67-41ff-8b3d-a933c74fe809; migrations 0001–0019.
+- users=2 (KYC not_started), product=1 rejected, media=1 rejected; inspections=0, scan jobs=0, purchases=0, Papi attempts=0, wallet transactions=0, withdrawals=0.
+- Les diagnostics D1 étaient SELECT-only : changed_db=false, rows_written=0. Aucun fixture, rôle/KYC/status ou ledger row n'a été modifié.
+
+### E2E gates
+- Auth E2E — BLOCKED : le code Google ID-token/JWKS, RBAC D1 et Turnstile Siteverify existe. Aucun vrai Google consent/sign-in ni challenge Turnstile n'a été terminé. Le navigateur Opera n'a pas permis de lire les pages Google Cloud/Preview (timeouts). Un agent ne peut pas substituer le consentement Google d'un utilisateur.
+- Papi Sandbox E2E — BLOCKED : variables PAPI_SANDBOX_ONLY, PAPI_SANDBOX_API_KEY et PAPI_SANDBOX_SIGNING_SECRET absentes; aucun produit approuvé. Aucun checkout/webhook Sandbox réel n'a eu lieu. Ne jamais utiliser une boutique Production ou simplement isTestMode comme substitut au shop Sandbox dédié.
+- KYC/compliance/payout — BLOCKED : 2 users KYC not_started; aucun workflow KYC case/documents, aucun payout provider sandbox ni limites quotidiennes définies. Le withdrawal endpoint conserve compliance_hold et payout disabled; admin review accepte hold/reject uniquement.
+- Scanner privé — BLOCKED : aucun MEDIA_SCAN_DISPATCH, service ClamAV/FFprobe privé ou clé B2 read-only dédiée. Le test EICAR CI, callback HMAC et metadata scan-job ne prouvent pas qu'un objet B2 a été scanné.
+- Production readiness — BLOCKED : aucun Auth E2E, Papi settlement E2E, KYC/payout clearance ou scan réel. Production auto-deploy reste désactivé.
+
+### Agents et connecteurs
+- Cloudflare MCP fonctionne pour les API reads et les métadonnées Preview. Aucun nouveau Agent n'a été créé. L'Agents SDK peut fournir un Worker Agent avec Durable Object state, mais il ne crée pas de compte Papi/keys, ne remplace pas Google consent, ne prend aucune décision KYC/légale et ne fournit pas un hôte ClamAV/FFprobe avec CPU/disque.
+- Si un Agent personnalisé est construit ultérieurement, ses secrets doivent rester dans Worker secret bindings, hors prompts/chat/logs; outils en allowlist, audit et autorisation par action. Aucun agent ne doit collecter ou réutiliser un mot de passe/OTP ni se faire passer pour l'utilisateur.
+- Mada Commander Remote personal plugin existe dans le Plugin Creator registry, mais ChatGPT Plugin Management a indiqué not_installed; aucun outil mada_* n'est présent dans le tool registry. Ne pas inventer les appels MCP.
+- Desktop Commander : compte Pascal vérifié; le seul device online est Android/Termux aarch64. Aucun shell, build, scanner ou mutation de repo n'a été exécuté dessus. Mercia n'a pas été utilisé.
+- Opera Browser Connector : list_tabs disponible; contenu/screenshot/navigation ont échoué par timeout sur les onglets Google Cloud et Preview. Aucun login/consentement ni changement de paramètres effectué.
+
+### Sécurité et changements
+- Aucun secret/password/token/OTP n'a été lu ou affiché.
+- Aucun fichier privé de vendeur n'a été envoyé à GitHub Actions, scanner public ou tiers.
+- Aucune écriture D1, opération B2, souscription payante, activation Workers Paid, paiement réel, mouvement wallet, retrait/payout, changement KYC, modification Production, ni commande destructive de Git n'a été réalisée.
+
+---
 ## Checkpoint opérationnel vérifié — 9 décembre 2026, 19:35 UTC
 
 > Ce checkpoint prévaut sur les instantanés historiques ci-dessous. Il documente la branche de mise à jour des instructions, les contrôles GitHub/Cloudflare et les blocages E2E encore réels.
