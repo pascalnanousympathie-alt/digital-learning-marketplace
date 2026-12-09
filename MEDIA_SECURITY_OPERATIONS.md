@@ -5,6 +5,7 @@
 - Les uploads vendeur acceptent tous les formats binaires jusqu’au plafond de 2 Gio. Les contrôles d’ownership, le stockage privé, le statut `pending` et la modération restent obligatoires.
 - Le MIME est déduit côté serveur depuis les signatures binaires courantes; les formats inconnus sont stockés comme `application/octet-stream`. Le MIME navigateur n’est jamais une preuve de type.
 - Les nouveaux objets utilisent `products/{productId}/{mediaId}` sans extension client. Les anciennes clés PDF/MP4/WebM sont tolérées uniquement si l’extension correspond au MIME enregistré.
+- La migration `0018_universal_media_mime_types.sql` reconstruit la table multipart en conservant les uploads et leases existants, puis étend le CHECK MIME. Elle doit être appliquée au D1 Preview avant tout test d’upload de la nouvelle branche; elle n’est pas encore appliquée à Production.
 - PDF/MP4/WebM uniquement sont prévisualisables inline. Les archives, images/audio, HTML/SVG, exécutables et formats inconnus sont délivrés en pièce jointe opaque (`application/octet-stream`, `nosniff`).
 - Le CI a validé les tests de signatures et de disposition sûre. Cela ne constitue pas une analyse antivirus des fichiers réels.
 - Le scan de vrais fichiers vendeur est différé au lancement Production. Tant que le scanner privé complet n’est pas relié, les médias non inspectés restent privés/pending et ne peuvent pas être approuvés.
