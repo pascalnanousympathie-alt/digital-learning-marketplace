@@ -2,6 +2,10 @@
 
 **État : proposition technique uniquement — aucun nettoyage automatique ni suppression d'objet n'est activé.**
 
+### Métadonnées vidéo vérifiées
+
+Le callback HMAC doit retourner `detectedMediaType` et `durationSeconds` extraits du contenu par le scanner (ffprobe/outil équivalent). Il met à jour `media_assets.media_type` et `duration_seconds` dans le même batch que l’attestation de scan. Une vidéo avec durée nulle reste non approuvable. Les durées reçues du navigateur ne constituent qu’un aperçu local et ne sont jamais la source publique.
+
 ## 1. État observé dans le code actuel
 
 - `media_multipart_uploads` contient `created_at`, mais aucun `last_activity_at`.
