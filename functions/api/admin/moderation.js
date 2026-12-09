@@ -132,6 +132,7 @@ export async function onRequestPost({ request, env }) {
                 OR i.bytes_scanned != m.byte_size
                 OR i.scan_complete IS NOT 1
                 OR i.limits_exceeded IS NOT 0
+                OR (m.media_type = 'video' AND COALESCE(m.duration_seconds, 0) <= 0)
               )
             LIMIT 1
           ) AS uninspected_media_id
