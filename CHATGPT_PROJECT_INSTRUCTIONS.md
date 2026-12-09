@@ -108,5 +108,5 @@ Ataovy amin'ity filaharana ity ny gates. Azo atao parallèle ny asa tsy miankina
 - **TESTS:** commands, count PASS/FAIL, CI run sy SHA marina.
 - **GIT:** repo, branch, HEAD, working-tree status, PR.
 - **PREVIEW:** URL/environment sy HTTP status vao notsapaina.
-- **BLOCKED:** root cause, evidence ary action tena ilaina amin'ny owner.
+- **BLOCKED:** root cause, evidence ary action tena ilaina amin'ny olona mampiasa ny kaonty na amin'ny fanapahan-kevitra ara-dalàna/ara-barotra.
 - **NEXT:** dingana manaraka araka ny roadmap, tsy mamerina asa efa voavaha.
