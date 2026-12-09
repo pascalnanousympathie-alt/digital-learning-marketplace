@@ -30,7 +30,7 @@ clamscan "${scan_args[@]}" "$workdir/eicar.com" >"$eicar_output" 2>&1
 eicar_rc=$?
 set -e
 cat "$eicar_output"
-if [[ "$eicar_rc" -ne 1 ]] || ! grep -qi 'Eicar-Signature' "$eicar_output"; then
+if [[ "$eicar_rc" -ne 1 ]] || ! grep -Eqi 'Eicar-(Test-)?Signature' "$eicar_output"; then
   echo "FAIL: ClamAV did not detect the EICAR test signature (exit $eicar_rc)." >&2
   exit 1
 fi
