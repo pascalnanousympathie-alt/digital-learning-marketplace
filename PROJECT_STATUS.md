@@ -1,20 +1,21 @@
-## Checkpoint opérationnel vérifié — 9 décembre 2026, 17:30 UTC
+## Checkpoint opérationnel vérifié — 9 décembre 2026, 17:50 UTC
 
 ### Références Git et CI
 - Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche `main` relue via GitHub refs : `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
-- PR #134 : branche `verify/final-media-dispatch-20261209`, HEAD `9e1b00b70651d38d25e349cc79d988c0632a34d3`; ouverte, mergeable, non fusionnée. Aucun changement dans main.
-- CI PR #1705 / run `48362223226`, SHA exact `9e1b00b70651d38d25e349cc79d988c0632a34d3` : SUCCESS. Log du job `148511597165` : **322 tests, 322 pass, 0 fail**; migration SQLite, foreign keys, invariants de commissions/reversals, attestation média, syntaxe JS et build PASS.
-- Le warning Node `punycode` est une dépréciation non bloquante; aucune étape CI n'a échoué.
+- PR #134 : branche `verify/final-media-dispatch-20261209`, HEAD `7b75ee62b06d68fdb0d54b5742ee13632e9ea520`; ouverte, mergeable, non fusionnée. Comparaison GitHub : 72 commits ahead, 0 behind; aucun changement dans main.
+- CI PR #1708 (push, run `48366177697`) et #1709 (pull_request, run `48366194559`) sur le SHA exact `7b75ee62b06d68fdb0d54b5742ee13632e9ea520` : SUCCESS. Chaque log : **322 tests, 322 pass, 0 fail**; migrations SQLite, foreign keys, invariants commissions/reversals, attestation média, syntaxe JS et build PASS.
+- Le document `docs/SCANNER_FREE_TIER_FEASIBILITY.md` a été créé, rouvert et vérifié sur cette branche.
 
 ### Cloudflare Pages Preview — relecture API
 - Projet `academie-numerique-preview` : source GitHub correcte; `production_deployments_enabled=false`; previews activés.
-- Déploiement Preview le plus récent : `https://4c99541b.academie-numerique-preview.pages.dev`, ID `4c99541b-5bc8-4967-97ad-f1da03f2f9e6`, branche `verify/final-media-dispatch-20261209`, SHA `9e1b00b70651d38d25e349cc79d988c0632a34d3`; queued/initialize/clone_repo/build/deploy SUCCESS.
-- Preview conserve D1 `digital-learning-marketplace-preview` et Workers AI `AI`. Les noms des variables/secrets Google, Turnstile, B2 et callback HMAC sont visibles dans les métadonnées; aucune valeur de secret n'a été lue. Google Web Client ID et Turnstile Site Key sont configurés en texte public.
+- Déploiement Preview le plus récent : `https://f06ebbf2.academie-numerique-preview.pages.dev`, ID `f06ebbf2-ad4e-49df-bc44-6f434f371752`, branche `verify/final-media-dispatch-20261209`, SHA `7b75ee62b06d68fdb0d54b5742ee13632e9ea520`; queued/initialize/clone_repo/build/deploy SUCCESS.
+- Preview conserve D1 `digital-learning-marketplace-preview` et Workers AI `AI`. Les noms des variables/secrets Google, Turnstile, B2 et callback HMAC sont visibles dans les métadonnées; aucune valeur secrète n'a été lue. Google Web Client ID et Turnstile Site Key sont configurés en texte public.
 - Aucun binding de service `MEDIA_SCAN_DISPATCH` n'apparaît dans la configuration Pages Preview. Le secret `MEDIA_SCAN_CALLBACK_SECRET` est de type `secret_text`; cela ne crée pas le scanner.
 - Les variables Papi Sandbox dédiées ne figurent pas dans la configuration Preview relue. BNB checkout reste `false`. Production demeure désactivée.
+- Tentative récente Opera Browser Connector `list_tabs` : timeout 30 secondes, aucun résultat navigateur exploitable. Aucun login/consentement/challenge E2E n'est revendiqué.
 
 ### État réel des sous-systèmes
-- Scanner : contrat de dispatch/callback HMAC, nonce/lease, métadonnées vidéo et migrations 0018/0019 présents et testés. Aucun service scanner privé/ClamAV/ffprobe ni binding dispatch raccordé; aucun objet B2 privé n'a été lu ni envoyé à un tiers. Les médias non inspectés restent privés/pending.
+- Scanner : contrat de dispatch/callback HMAC, nonce/lease, métadonnées vidéo et migrations 0018/0019 présents et testés. Étude de faisabilité confirme que Workers Free (10 ms CPU, 128 MB) ne fournit pas l'environnement requis pour ClamAV/FFprobe sur 2 Gio; Containers n'a pas d'allocation Free et nécessite Workers Paid. Aucun service scanner privé/ClamAV/ffprobe ni binding dispatch raccordé; aucun objet B2 privé n'a été lu ni envoyé à un tiers. Les médias non inspectés restent privés/pending.
 - Auth : Google OIDC, validation d'audience/signature/exp/issuer et Turnstile Siteverify sont couverts par tests unitaires; Google Client ID et Turnstile Site Key figurent dans Preview. Aucun login réel, consentement OAuth ou challenge humain E2E n'est revendiqué.
 - Paiements : Papi Sandbox adapter, read-back, webhook signé, idempotence, settlement, frais prestataire, commissions et reversal sont couverts par tests synthétiques. Aucun compte/credential Papi Sandbox configuré, donc aucun checkout fournisseur E2E. Aucun paiement réel.
 - Retraits : demandes idempotentes, contrôle solde/limites, KYC non vérifié => compliance_hold, KYC vérifié => manual_risk_review_required, admin hold/reject seulement; endpoint et tests confirment qu'aucune action approve/paid ni payout n'est permise. Limites opérationnelles et KYC/compliance réels non configurés.
