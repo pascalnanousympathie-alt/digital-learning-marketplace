@@ -2,6 +2,7 @@ import { authenticateRequest, authErrorResponse } from "../../../_shared/rbac.js
 import { getMediaBucket } from "../../../_shared/b2-storage.js";
 import { readBoundedBytes, readBoundedJson } from "../../../_shared/http.js";
 import { MAX_SCANNABLE_MEDIA_BYTES } from "../../../_shared/media-limits.js";
+import { classifyMediaType, detectMediaMimeType } from "../../../_shared/media-types.js";
 
 const MAX_MEDIA_PER_PRODUCT = 30;
 const MIN_PART_SIZE = 8 * 1024 * 1024;
@@ -11,11 +12,7 @@ function choosePartSize(totalSize) {
   const required = Math.max(MIN_PART_SIZE, Math.ceil(totalSize / MAX_PARTS));
   return Math.ceil(required / (1024 * 1024)) * 1024 * 1024;
 }
-const supportedTypes = {
-  "application/pdf": { extension: ".pdf", mediaType: "pdf" },
-  "video/mp4": { extension: ".mp4", mediaType: "video" },
-  "video/webm": { extension: ".webm", mediaType: "video" }
-};
+const FALLBACK_MIME_TYPE = "application/octet-stream";
 
 function json(data, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
@@ -24,11 +21,18 @@ function safeFilename(value) {
   const cleaned = String(value || "file").replace(/[\\/\x00-\x1f\x7f]/g, "_").replace(/^\.+/, "").trim().slice(0, 180);
   return cleaned || "file";
 }
-function validSignature(bytes, mimeType) {
+function validDeclaredMimeType(value) {
+  return typeof value === "string" && value.length <= 120 && /^[a-z0-9!#function validSignature(bytes, mimeType) {
   if (mimeType === "application/pdf") return bytes.length >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d;
   if (mimeType === "video/mp4") return bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
   if (mimeType === "video/webm") return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
   return false;
+}^_.+-]+\/[a-z0-9!#function validSignature(bytes, mimeType) {
+  if (mimeType === "application/pdf") return bytes.length >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d;
+  if (mimeType === "video/mp4") return bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+  if (mimeType === "video/webm") return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+  return false;
+}^_.+-]+$/i.test(value);
 }
 async function contextFor({ request, env, productId }) {
   let user;
@@ -74,11 +78,10 @@ export async function onRequestPost({ request, env, params }) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Objet JSON requis." }, 400);
 
   if (body.action === "create") {
-    const mimeType = typeof body.mimeType === "string" ? body.mimeType.toLowerCase() : "";
-    const type = supportedTypes[mimeType];
+    const declaredMimeType = validDeclaredMimeType(body.mimeType) ? body.mimeType.toLowerCase() : FALLBACK_MIME_TYPE;
+    const mimeType = FALLBACK_MIME_TYPE;
     const filename = safeFilename(body.filename);
     const totalSize = body.totalSize;
-    if (!type || !filename.toLowerCase().endsWith(type.extension)) return json({ error: "Formats autorisés: PDF, MP4 et WebM." }, 415);
     if (!Number.isSafeInteger(totalSize) || totalSize <= 0) return json({ error: "Taille de fichier invalide." }, 400);
     if (totalSize > MAX_SCANNABLE_MEDIA_BYTES) return json({ error: "La taille maximale pour une inspection antivirus complète est de 2 Gio." }, 413);
     const partSize = choosePartSize(totalSize);
@@ -91,16 +94,16 @@ export async function onRequestPost({ request, env, params }) {
     } catch { return json({ error: "Vérification du quota indisponible." }, 503); }
 
     const mediaId = crypto.randomUUID();
-    const objectKey = `products/${productId}/${mediaId}${type.extension}`;
+    const objectKey = `products/${productId}/${mediaId}`;
     let multipart;
     try {
       multipart = await ctx.mediaBucket.createMultipartUpload(objectKey, {
-        httpMetadata: { contentType: mimeType, cacheControl: "private, no-store" },
+        httpMetadata: { contentType: FALLBACK_MIME_TYPE, cacheControl: "private, no-store" },
         customMetadata: { productId, mediaId }
       });
       await env.DB.batch([
         env.DB.prepare(`INSERT INTO media_multipart_uploads (id, product_id, owner_user_id, media_id, object_key, upload_id, original_filename, mime_type, total_size, part_size, uploaded_parts_json, status, last_activity_at, cleanup_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'uploading', strftime('%Y-%m-%dT%H:%M:%fZ','now'), 'active')`).bind(crypto.randomUUID(), productId, ctx.user.id, mediaId, objectKey, multipart.uploadId, filename, mimeType, totalSize, partSize),
-        env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_media_upload_started', 'media_asset', ?, ?)`).bind(crypto.randomUUID(), ctx.user.id, mediaId, JSON.stringify({ productId, mimeType, totalSize, partSize }))
+        env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_media_upload_started', 'media_asset', ?, ?)`).bind(crypto.randomUUID(), ctx.user.id, mediaId, JSON.stringify({ productId, declaredMimeType, totalSize, partSize }))
       ]);
     } catch {
       if (multipart) { try { await multipart.abort(); } catch { /* best-effort cleanup */ } }
@@ -147,7 +150,7 @@ export async function onRequestPost({ request, env, params }) {
       return json({ error: "Une autre action traite déjà ce transfert." }, 409);
     }
 
-    const type = supportedTypes[record.mime_type];
+    const type = { mediaType: classifyMediaType(record.mime_type || FALLBACK_MIME_TYPE) };
     try {
       const multipart = ctx.mediaBucket.resumeMultipartUpload(record.object_key, uploadId);
       await multipart.complete(parts);
@@ -259,7 +262,7 @@ export async function onRequestPut({ request, env, params }) {
   if (!body.ok) return json({ error: body.error }, body.status);
   const bytes = body.value;
   if (bytes.byteLength !== expectedSize) return json({ error: "Taille du bloc incorrecte." }, 400);
-  if (partNumber === 1 && !validSignature(bytes.subarray(0, 12), record.mime_type)) return json({ error: "Signature du fichier invalide." }, 415);
+  const detectedMimeType = partNumber === 1 ? detectMediaMimeType(bytes.subarray(0, 64)) : (record.mime_type || FALLBACK_MIME_TYPE);
   let uploadedParts;
   try { uploadedParts = JSON.parse(record.uploaded_parts_json || "[]"); }
   catch { return json({ error: "État du transfert invalide." }, 409); }
@@ -269,7 +272,7 @@ export async function onRequestPut({ request, env, params }) {
     uploadedParts = uploadedParts.filter(item => item.partNumber !== partNumber);
     uploadedParts.push({ partNumber: part.partNumber, etag: part.etag });
     uploadedParts.sort((a, b) => a.partNumber - b.partNumber);
-    const updated = await env.DB.prepare("UPDATE media_multipart_uploads SET uploaded_parts_json = ?, last_activity_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE upload_id = ? AND owner_user_id = ? AND status = 'uploading' AND cleanup_state = 'active' AND completion_state = 'open'").bind(JSON.stringify(uploadedParts), uploadId, ctx.user.id).run();
+    const updated = await env.DB.prepare("UPDATE media_multipart_uploads SET uploaded_parts_json = ?, mime_type = ?, last_activity_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE upload_id = ? AND owner_user_id = ? AND status = 'uploading' AND cleanup_state = 'active' AND completion_state = 'open'").bind(JSON.stringify(uploadedParts), detectedMimeType, uploadId, ctx.user.id).run();
     if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: "Transfert en cours de réconciliation; le bloc doit être renvoyé sur un nouveau transfert." }, 409);
     return json({ partNumber: part.partNumber, etag: part.etag });
   } catch { return json({ error: "Échec du transfert du bloc; vous pouvez le renvoyer." }, 503); }
