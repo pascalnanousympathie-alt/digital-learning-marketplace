@@ -105,7 +105,7 @@ function makeEnv({
       const payload = await request.json();
       state.dispatchPayload = payload;
       assert.equal(payload.mediaId, mediaId);
-      assert.equal(payload.objectKey, objectKey);
+      assert.equal(payload.objectKey, privateObjectKey);
       assert.equal(payload.objectSize, byteSize);
       assert.equal(payload.callbackPath, "/api/internal/media-scan-callback");
       assert.equal("callbackUrl" in payload, false);
