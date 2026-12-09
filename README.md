@@ -1,3 +1,19 @@
+# Checkpoint opérationnel — 9 décembre 2026, 20:00 UTC
+
+> Ce checkpoint remplace le résumé précédent. Les détails E2E, les preuves et les blocages se trouvent dans PROJECT_STATUS.md.
+
+- GitHub main : c82d110924c512ec94c212c1358bdfe2f62acc10; PR #137 fusionnée.
+- GitHub Actions #1750 / 48391687303 sur ce SHA : 322/322 tests PASS, 0 fail; migration/ledger, JS syntax et build SUCCESS.
+- Dernier Preview véritablement déployé avec succès : https://be565a61.academie-numerique-preview.pages.dev (ancienne branche documentaire, commit 0ed9208...). Aucun Preview réussi confirmé pour main c82d110.
+- Cloudflare a créé l'entrée main b163e7ff... comme environment=production, mais stage queued/idle; production_deployments_enabled=false. Ce n'est pas un déploiement exécuté. L'ancien da1f1528 reste non configuré et intouché.
+- D1 Preview migrations 0001–0019; users=2 KYC not_started, product=1 rejected, media=1 rejected; 0 inspections, scan jobs, purchases, Papi attempts, wallet transactions et withdrawals. Audit SELECT-only, changed_db=false, rows_written=0.
+- Gates BLOCKED : Auth E2E (human Google consent/Turnstile non effectué), Papi Sandbox E2E (credentials Sandbox absentes et aucun produit approved), KYC/compliance/payout (KYC/provider/risk limits non définis), scanner privé (Service Binding, ClamAV/FFprobe privé et clé B2 read-only absents).
+- PR #5 seller storage fee reste Draft/non mergeable; misy auto-debit MGA wallet sy diversion de commission tsy mbola nekena. Tsy atao deploy/cron/activation.
+- Tsy misy secrets novakiana, media privé nafindra tamin'ny runner, real payment, wallet movement, payout, paid plan, na Production config novaina.
+- Custom Cloudflare Agent tsy noforonina: tsy manala Google consent/Papi app prerequisites/KYC legal decisions na scanner host; raha hatsangana any aoriana, secrets Worker bindings ihany, tool allowlist sy audit.
+- Mada Commander personal plugin exists but not installed in ChatGPT; Desktop Commander Pascal online device is Android/Termux and not used; Opera content/screenshot timed out.
+
+---
 # Checkpoint opérationnel — 9 décembre 2026, 19:35 UTC
 
 > Ce checkpoint remplace les résumés plus anciens de ce README. Le détail des blocages, des ressources et des preuves figure dans `PROJECT_STATUS.md`.
