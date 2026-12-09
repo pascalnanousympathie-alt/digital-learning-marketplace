@@ -12,7 +12,7 @@ export function detectMediaMimeType(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input || []);
   const starts = (...values) => values.every((value, index) => bytes[index] === value);
   if (bytes.length >= 5 && starts(0x25, 0x50, 0x44, 0x46, 0x2d)) return "application/pdf";
-  if (bytes.length >= 12 && starts(0, 0, 0, 0) === false && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) return "video/mp4";
+  if (bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) return "video/mp4";
   if (bytes.length >= 4 && starts(0x1a, 0x45, 0xdf, 0xa3)) return "video/webm";
   if (bytes.length >= 4 && starts(0x50, 0x4b, 0x03, 0x04)) return "application/zip";
   if (bytes.length >= 7 && starts(0x52, 0x61, 0x72, 0x21, 0x1a, 0x07)) return "application/vnd.rar";
