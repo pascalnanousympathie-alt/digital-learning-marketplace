@@ -1,42 +1,37 @@
-## État vérifié — 9 décembre 2026 — upload universel des médias
+## État vérifié — 9 décembre 2026 — médias universels et contrat scanner
 
-### Git et CI
-- Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace`; branche principale `main` inchangée à `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
-- La branche de fonctionnalité `feat/verified-media-duration-20261209` (commit applicatif `0768055cba24d1e88eb9252f94e268896caa23f3`) implémente l’upload universel, le callback de métadonnées vidéo et les gardes d’approbation. La branche PR `verify/verified-media-duration-20261209` porte le même code avec les documents synchronisés.
-- CI #1695 sur le commit applicatif : **322/322 tests PASS**, 0 échec; vérification SQLite/migrations et invariants financiers PASS; syntaxe JavaScript navigateur PASS; build de production PASS.
-- PR #134 est ouverte et mergeable, non fusionnée. PR #126–#133 sont fermées comme doublons/supersédées ou travail différé; PR #5 seller-storage billing reste Draft et non activée. Aucun merge vers `main` ni déploiement Production.
-- PR #127 : job ClamAV de fixtures synthétiques #1594 SUCCESS. Ce test n’analyse aucun fichier vendeur réel et ne prouve pas qu’un service scanner est déployé.
+### GitHub
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche principale `main` inchangée à `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
+- PR #134 : `verify/final-media-dispatch-20261209`, HEAD documentaire `cc372f1157e50ec32de98293673a5128801b6f65`; commit applicatif testé `0fa6a20861b5e489a9fdd53c0d25201d5743953d`. PR ouverte, mergeable, non fusionnée; aucun changement dans `main`.
+- CI #1695 sur le commit applicatif : 322/322 tests PASS. CI #1701 sur le HEAD PR #134 `cc372f1` : job Linux completed/success; les logs confirment 322 tests PASS, vérification SQLite/ledger/migrations PASS, syntaxe JS et build PASS.
+- Aucun commentaire ni review de PR n'est enregistré au dernier contrôle. PR #5 seller-storage billing reste Draft/non activée.
 
-### Cloudflare Preview
-- Projet `academie-numerique-preview`; build `npm run build`, sortie `dist`.
-- Preview applicatif : `https://06bfea7d.academie-numerique-preview.pages.dev/`, deployment `06bfea7d-573f-49cc-943b-c0e9a058c333`, SHA applicatif `0768055cba24d1e88eb9252f94e268896caa23f3`, cinq stages SUCCESS.
-- Preview documentaire final : `https://9852bfae.academie-numerique-preview.pages.dev/`, deployment `9852bfae-22df-4298-8565-abcad4095ab8`, commit `aae08c50172cf4055c83189b7db05d518a6cff00`, cinq stages SUCCESS. Les deux sont Preview uniquement; les déploiements Production restent désactivés.
-- Le smoke HTTP externe du domaine Preview n’a pas pu être confirmé depuis l’outil Web; l’API Cloudflare confirme uniquement les cinq stages de déploiement SUCCESS.
+### Cloudflare Pages Preview
+- Projet `academie-numerique-preview`; build `npm run build`, sortie `dist`; déploiements Production désactivés.
+- Preview applicatif du commit `0fa6a208` : https://cd7670cc.academie-numerique-preview.pages.dev/ — cinq stages SUCCESS.
+- Preview documentaire le plus récent du HEAD `cc372f1` : https://d2af82c0.academie-numerique-preview.pages.dev/ — queued, initialize, clone_repo, build et deploy SUCCESS.
+- Le smoke HTTP direct de ces URLs n'a pas pu être confirmé avec l'outil Web; les preuves disponibles sont les stages Cloudflare SUCCESS. Ne pas présenter cela comme un test HTTP/E2E.
 
-### Upload et sécurité des médias
-- Upload multipart accepte tous les formats binaires, avec plafond technique conservé à 2 Gio, ownership vendeur, stockage privé et statut `pending`.
-- Le MIME est déduit côté serveur des signatures courantes (PDF, MP4/WebM, ZIP/RAR/7z, images, audio et vidéo). Toute signature inconnue est classée `application/octet-stream`; le MIME navigateur n’est pas une preuve.
-- Les nouveaux objets utilisent `products/{productId}/{mediaId}` sans extension fournie par le client. Les anciennes clés PDF/MP4/WebM sont tolérées uniquement si extension et MIME correspondent.
-- Prévisualisation inline réservée à PDF/MP4/WebM. Les autres formats sont délivrés comme pièces jointes opaques `application/octet-stream`, avec `nosniff`; l’interface admin peut télécharger les médias privés en attente pour revue.
-- Catalogue et bibliothèque acheteur incluent les formats non prévisualisables approuvés; l’accès acheteur exige toujours achat payé, produit approuvé et média approuvé.
-- Le callback HMAC exige désormais `detectedMediaType` et `durationSeconds` issus du scanner et les persiste dans `media_assets`. La modération bloque une vidéo dont la durée vérifiée est nulle. Le scanner privé/ffprobe n’étant pas encore configuré, aucune vidéo réelle ne peut être approuvée et aucun compteur de durée public ne doit être présenté comme final.
-- Migration `0019_video_duration_approval_guard.sql` appliquée au D1 Preview le 2026-12-09 après CI. Vérification lecture seule : migration 0019 enregistrée et trigger `media_video_approval_requires_duration` présent. Aucune donnée métier n’a été modifiée.
-- Tests ajoutés : détection de signatures, binaires inconnus/exécutables, classification, clés UUID, upload multipart générique, catalogue, scan-job, modération admin et téléchargement acheteur.
+### Médias et migrations
+- Upload multipart universel jusqu'à 2 Gio; MIME détecté côté serveur depuis les signatures; inconnus/exécutables classés `application/octet-stream`; objets privés sous des clés UUID sans extension client.
+- Prévisualisation inline limitée à PDF/MP4/WebM. Les autres formats sont transmis comme pièces jointes opaques avec `nosniff`; accès admin de revue et téléchargement acheteur restent protégés par rôle/achat/statut.
+- Le callback HMAC reçoit `detectedMediaType` et `durationSeconds`, avec nonce/lease/objet/taille liés au job. Une vidéo propre exige une durée positive; la modération et le trigger DB bloquent l'approbation sans durée vérifiée.
+- Migrations 0018 et 0019 appliquées au D1 Preview. Vérification lecture seule : migrations 0001–0019 présentes (0009 provient de PR #5 Draft et n'existe pas dans main); trigger `media_video_approval_requires_duration` présent; 4 index multipart; 0 upload multipart; `PRAGMA foreign_key_check` vide. Aucun enregistrement métier modifié.
+- Le CI vérifie les migrations et les invariants en SQLite mémoire; cela ne constitue pas un scan antivirus réel.
 
-### Scanner et données réelles — non activés
-- Conformément à la consigne du propriétaire, aucun fichier vendeur réel n’a été transmis ni analysé pendant cette livraison. Les scans de vrais médias sont réservés au lancement Production.
-- Le binding `MEDIA_SCAN_DISPATCH`, le service scanner privé et une clé B2 dédiée `listFiles/readFiles` restent non configurés. Le callback HMAC et les contrôles de lease/nonce restent fail-closed; aucun média ne peut être déclaré `clean` sans attestation complète.
-- Aucun objet B2 n’a été lu, écrit, supprimé ou transféré. Aucune valeur secrète n’a été lue. D1 Preview : seuls les schémas 0018/0019 et les entrées `d1_migrations` ont changé; aucune ligne métier n’a été modifiée.
-- D1 Preview : users=2, products=1 (0 approved), media_assets=1 (0 approved), inspections=0, scan_jobs=0, multipart uploads=0, purchases=0, wallet_transactions=0, withdrawal_requests=0. Les requêtes de vérification ont `rows_written=0` et `changed_db=false`.
-- Historique D1 Preview : 0001–0008, `0009_seller_storage_billing.sql` (migration présente dans D1 mais absente de `main`, issue de PR #5 Draft), puis 0010–0019. Le script CI local applique les migrations versionnées dans le repo (0001–0008 et 0010–0019); la migration 0009 séparée ajoute uniquement les tables/fonctions de facturation stockage, sans toucher `media_multipart_uploads`. Ne pas réappliquer 0009 ni activer la facturation sans approbation de politique.
-- Migrations `0018_universal_media_mime_types.sql` et `0019_video_duration_approval_guard.sql` appliquées au D1 Preview le 2026-12-09. Vérification lecture seule : `d1_migrations` contient 0001–0019, le CHECK MIME inclut les formats reconnus et `application/octet-stream`, `media_multipart_uploads` contient 0 ligne, `PRAGMA foreign_key_check` ne retourne aucune ligne. Aucune migration Production n’a été appliquée.
+### Scanner et sécurité — BLOQUÉ
+- `MEDIA_SCAN_DISPATCH`, service scanner privé/ffprobe et clé B2 dédiée `listFiles/readFiles` restent absents. Le callback HMAC est configuré par nom côté Preview, mais aucun scanner n'y est connecté.
+- Aucun fichier vendeur réel n'a été envoyé à GitHub Actions ou à un tiers ni analysé; conformément à la consigne, les scans réels sont différés au lancement Production. Aucun objet B2 n'a été lu, écrit, supprimé ou transféré pendant cette livraison.
+- Le test EICAR antérieur sur Termux a détecté la signature, mais l'exécution n'a pas fourni de preuve de service scanner complet et persistant; le téléphone Android n'est pas retenu comme hôte de scan de production.
+- D1 Preview : users=2, products=1 (0 approved), media_assets=1 (0 approved), inspections=0, scan_jobs=0, multipart uploads=0, purchases=0, wallet_transactions=0, withdrawal_requests=0. Aucun secret n'a été lu.
 
 ### Autres gates non résolus
-- Google OAuth/Turnstile : configuration par métadonnées présente, mais consentement humain, challenge réel et sessions E2E Admin/Moderator/Member non vérifiés.
+- Google OAuth/Turnstile : configuration présente par métadonnées, mais consentement humain, challenge réel et sessions E2E Admin/Moderator/Member non vérifiés.
 - Papi Sandbox : application/credentials absentes; aucun checkout sandbox E2E. BNB reste désactivé.
 - Retraits : KYC non commencé, limites et payout sandbox non configurés; retrait/payout désactivés.
-- Catalogue : aucun produit approuvé/public; contenu réel licencié et revue complète requis.
-- Production : non prête; aucun paiement, wallet movement, retrait, payout, activation billing ou déploiement Production n’a été réalisé.
+- Catalogue : aucun produit approuvé/public; contenu autorisé et inspection complète requis.
+- Production : aucun déploiement, paiement, wallet movement, retrait, payout ou activation de facturation n'a été réalisé.
+
 
 ---
 
