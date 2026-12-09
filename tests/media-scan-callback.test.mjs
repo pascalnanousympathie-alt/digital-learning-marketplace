@@ -11,11 +11,14 @@ const objectKey = "products/11111111-1111-4111-8111-111111111111/22222222-2222-4
 const sha256 = "a".repeat(64);
 const digest = value => createHash("sha256").update(value).digest("hex");
 
-function makeEnv({ expired = false, consumed = false, updateChanges = 1 } = {}) {
+function makeEnv({ expired = false, consumed = false, updateChanges = 1, mediaUpdateChanges = 1, mimeType = "application/pdf", mediaType = "pdf" } = {}) {
   const expiresAt = new Date(Date.now() + (expired ? -60_000 : 5 * 60_000)).toISOString();
   const state = {
     updateCalls: 0,
     updateArgs: null,
+    mediaUpdateCalls: 0,
+    mediaUpdateArgs: null,
+    mediaUpdateChanges,
     job: {
       id: "scan-job-1",
       inspection_id: "inspection-1",
@@ -30,6 +33,9 @@ function makeEnv({ expired = false, consumed = false, updateChanges = 1 } = {}) 
       review_status: "pending",
       private_object_key: objectKey,
       byte_size: 8,
+      mime_type: mimeType,
+      media_type: mediaType,
+      duration_seconds: 0,
       inspection_status: "pending"
     }
   };
@@ -43,12 +49,24 @@ function makeEnv({ expired = false, consumed = false, updateChanges = 1 } = {}) 
           return state.job;
         },
         async run() {
-          assert.match(sql, /UPDATE media_scan_jobs/);
-          state.updateCalls++;
-          state.updateArgs = args;
-          return { meta: { changes: updateChanges } };
+          if (/UPDATE media_scan_jobs/.test(sql)) {
+            state.updateCalls++;
+            state.updateArgs = args;
+            return { meta: { changes: updateChanges } };
+          }
+          if (/UPDATE media_assets/.test(sql)) {
+            state.mediaUpdateCalls++;
+            state.mediaUpdateArgs = args;
+            return { meta: { changes: mediaUpdateChanges } };
+          }
+          throw new Error("Unexpected SQL in callback test");
         }
       };
+    },
+    async batch(statements) {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
     }
   };
   return { DB, MEDIA_SCAN_CALLBACK_SECRET: secret, state };
@@ -68,6 +86,8 @@ function payload(overrides = {}, env = makeEnv()) {
     signatureDatabaseVersion: "test-signatures",
     sha256,
     bytesScanned: 8,
+    detectedMediaType: env.state.job.media_type,
+    durationSeconds: 0,
     scanComplete: true,
     limitsExceeded: false,
     ...overrides
@@ -110,12 +130,41 @@ test("valid complete callback consumes one job and records only bound values", a
   assert.equal(result.status, "clean");
   assert.equal(result.mediaId, mediaId);
   assert.equal(env.state.updateCalls, 1);
+  assert.equal(env.state.mediaUpdateCalls, 1);
+  assert.deepEqual(env.state.mediaUpdateArgs.slice(0, 3), ["pdf", 0, mediaId]);
   assert.deepEqual(env.state.updateArgs.slice(0, 6), [
     "clean", "ClamAV", "1.4.0", "test-signatures", sha256, 8
   ]);
   assert.equal(env.state.updateArgs[8], "scan-job-1");
   assert.equal(env.state.updateArgs[9], digest(nonce));
   assert.equal(env.state.updateArgs[10], digest(leaseToken));
+});
+
+test("clean video callbacks persist scanner-verified type and duration", async () => {
+  const env = makeEnv({ mimeType:"video/mp4", mediaType:"video" });
+  const response = await onRequestPost({
+    request: signedRequest(payload({ detectedMediaType:"video", durationSeconds:125 }, env)), env
+  });
+  assert.equal(response.status,200,await response.clone().text());
+  assert.deepEqual(env.state.mediaUpdateArgs.slice(0,3),["video",125,mediaId]);
+});
+
+test("clean callbacks reject video metadata without a positive verified duration", async () => {
+  const env = makeEnv({ mimeType:"video/mp4", mediaType:"video" });
+  const response = await onRequestPost({
+    request: signedRequest(payload({ detectedMediaType:"video", durationSeconds:0 }, env)), env
+  });
+  assert.equal(response.status,422);
+  assert.equal(env.state.updateCalls,0);
+});
+
+test("scanner can identify a video inside an opaque uploaded format", async () => {
+  const env = makeEnv({ mimeType:"application/octet-stream", mediaType:"document" });
+  const response = await onRequestPost({
+    request: signedRequest(payload({ detectedMediaType:"video", durationSeconds:88 }, env)), env
+  });
+  assert.equal(response.status,200,await response.clone().text());
+  assert.deepEqual(env.state.mediaUpdateArgs.slice(0,3),["video",88,mediaId]);
 });
 
 test("callback rejects expired, consumed, mismatched nonce and mismatched lease jobs", async () => {
@@ -148,7 +197,10 @@ test("callback rejects incomplete, oversized or mismatched scan attestations", a
     { scanComplete: false },
     { limitsExceeded: true },
     { sha256: "invalid" },
-    { status: "unknown" }
+    { status: "unknown" },
+    { detectedMediaType: "video", durationSeconds: 0 },
+    { detectedMediaType: "pdf", durationSeconds: 10 },
+    { detectedMediaType: "invalid" }
   ]) {
     const env = makeEnv();
     const response = await onRequestPost({
