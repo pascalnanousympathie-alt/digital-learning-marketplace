@@ -3,30 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1f42">
+  <meta name="theme-color" content="#111936">
   <meta name="description" content="Découvrez des formations pratiques, ebooks et ressources numériques.">
   <title>Académie Numérique — Apprendre, progresser, transmettre</title>
   <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/premium-theme.css">
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="#" aria-label="Académie Numérique, accueil"><span class="brand-mark">A</span><span>académie<span class="brand-light"> numérique</span></span></a>
-  <nav class="main-nav" aria-label="Navigation principale">
+  <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Ouvrir la navigation" aria-controls="main-navigation" aria-expanded="false"><span></span><span></span><span class="sr-only">Menu principal</span></button>
+  <nav class="main-nav" id="main-navigation" aria-label="Navigation principale">
     <button class="nav-link active" data-view="catalogue">Catalogue</button>
     <button class="nav-link" data-view="espace">Mon espace</button>
     <button class="nav-link" data-view="vendeur">Devenir vendeur</button>
     <button class="nav-link" data-view="moderation">Modération <span id="pending-count" class="nav-count">0</span></button>
   </nav>
-  <div class="top-actions"><span id="auth-status" class="demo-pill">NON CONNECTÉ</span><div id="turnstile-login" aria-label="Vérification anti-robot avant connexion"></div><div id="google-signin"></div><button class="avatar" id="profile-button" title="Profil membre">?</button></div>
+  <div class="top-actions"><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Activer le thème sombre" aria-pressed="false"><span aria-hidden="true">◐</span></button><span id="auth-status" class="demo-pill">NON CONNECTÉ</span><div id="turnstile-login" aria-label="Vérification anti-robot avant connexion"></div><div id="google-signin"></div><button class="avatar" id="profile-button" title="Profil membre">?</button></div>
 </header>
 
 <main>
   <section id="view-catalogue" class="view active">
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="eyebrow-line"></span> LE SAVOIR À PORTÉE DE MAIN</p>
-        <h1>Apprenez. Créez.<br><em>Allez plus loin.</em></h1>
-        <p class="hero-text">Des formations concrètes et des ressources numériques pour transformer vos ambitions en compétences.</p>
+        <p class="eyebrow"><span class="eyebrow-line"></span> APPRENDRE · CRÉER · ÉVOLUER</p>
+        <h1>Faites grandir vos<br><em>compétences.</em></h1>
+        <p class="hero-text">Des formations concrètes, des ebooks et des ressources sélectionnées pour transformer vos ambitions en savoir-faire.</p>
         <div class="hero-actions"><button class="btn btn-orange" id="browse-button">Explorer les formations <span aria-hidden="true">↗</span></button><span class="trust-note">Des contenus utiles, à votre rythme.</span></div>
         <div class="hero-proof"><div><strong>100%</strong><span>à votre rythme</span></div><div><strong>PDF + vidéo</strong><span>formats pratiques</span></div><div><strong>Multi-vendeurs</strong><span>créateurs locaux</span></div></div>
       </div>
@@ -135,5 +137,6 @@
 <script async src="https://accounts.google.com/gsi/client"></script>
 <script async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
 <script type="module" src="/assets/app.js?v=course-eligibility-20261208"></script>
+<script type="module" src="/assets/ui-enhancements.js?v=20261208-1"></script>
 </body>
 </html>
