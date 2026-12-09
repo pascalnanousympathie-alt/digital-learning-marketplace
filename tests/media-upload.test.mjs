@@ -92,6 +92,7 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
             if (sql.includes("uploaded_parts_json")) {
               if (!state.upload || state.upload.completion_state !== "open") return { meta:{ changes:0 } };
               state.upload.uploaded_parts_json = args[0];
+              state.upload.mime_type = args[1];
               state.upload.last_activity_at = "refreshed-after-success";
               return { meta:{ changes:1 } };
             }
@@ -251,7 +252,8 @@ test("multipart part is authenticated, signature checked and resumable", async (
   const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
   const { uploadId } = await create.json();
   const bad = await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",Uint8Array.from([1,2,3,4,5,6,7,8])), env, params });
-  assert.equal(bad.status,200, await bad.text());\n  assert.equal(env.state.upload.mime_type,"application/octet-stream");
+  assert.equal(bad.status,200, await bad.text());
+  assert.equal(env.state.upload.mime_type,"application/octet-stream");
   const good = await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
   assert.equal(good.status,200);
   const status = await onRequestGet({ request:request("GET",route + "?uploadId=" + uploadId), env, params });
@@ -279,8 +281,9 @@ test("multipart first-part signatures accept valid MP4/WebM and reject mismatche
     assert.equal(create.status,200);
     const { uploadId } = await create.json();
     const invalid = await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
-    assert.equal(invalid.status,415, sample.mimeType + " must reject PDF bytes");
-    assert.equal(JSON.parse(env.state.upload.uploaded_parts_json).length,0);
+    assert.equal(invalid.status,200, sample.mimeType + " filename must not override detected bytes");
+    assert.equal(env.state.upload.mime_type,"application/pdf");
+    assert.equal(JSON.parse(env.state.upload.uploaded_parts_json).length,1);
   }
 }));
 
