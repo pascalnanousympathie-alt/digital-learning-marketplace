@@ -1,3 +1,14 @@
+# Vérification Preview — 9 décembre 2026, 21:00 UTC
+
+- Preview PR #140 `d7d4aecc` : cinq étapes Cloudflare success. Opera Browser Connector a confirmé le titre, l'UI française, `NON CONNECTÉ` et un catalogue vide.
+- `/api/health` : ok, D1/B2 configured, scanner/dispatch not-configured, payments disabled.
+- `/api/products` : items vides. `/api/me` et `/api/admin/moderation` demandent une authentification. `/api/config` indique Papi Sandbox et BSC désactivés.
+- Le widget Turnstile affiche « Verification failed » dans le navigateur automatisé; aucun code d'erreur n'a été capturé. Ne pas contourner le challenge; test humain requis.
+- Les onglets Google Cloud Console Credentials et Papi Dashboard login sont ouverts dans Opera pour les actions de l'utilisateur. Aucun login/OTP/secret lu.
+- Voir `PROJECT_STATUS.md` pour le constat D1 migration 0009, les limites et les références officielles.
+
+---
+
 # Checkpoint opérationnel — 9 décembre 2026, 20:52 UTC
 
 > Voir `PROJECT_STATUS.md` pour le détail et les preuves du constat D1 Preview.
