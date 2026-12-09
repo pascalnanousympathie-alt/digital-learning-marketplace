@@ -143,7 +143,7 @@ export async function onRequestPost({ request, env, params }) {
     return json({ error: "Média privé en attente introuvable." }, 404);
   }
   const objectSize = Number(media.byte_size);
-  const validObjectKey = isSafeMediaObjectKey(media.product_id, media.id, media.private_object_key);
+  const validObjectKey = isSafeMediaObjectKey(media.product_id, media.id, media.private_object_key, media.mime_type);
   if (!Number.isSafeInteger(objectSize) || objectSize <= 0 || objectSize > MAX_SCANNABLE_MEDIA_BYTES ||
       !isStoredMediaMimeType(media.mime_type) || !validObjectKey) {
     return json({ error: "Format ou taille hors de l'enveloppe de scan intégral prise en charge." }, 422);
