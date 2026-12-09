@@ -51,7 +51,7 @@ document.addEventListener("keydown",event=>{
   if(event.key==="Escape") closeNavigation();
 });
 window.addEventListener("resize",()=>{
-  if(window.innerWidth>860) closeNavigation();
+  if(window.innerWidth>980) closeNavigation();
 },{passive:true});
 
 
