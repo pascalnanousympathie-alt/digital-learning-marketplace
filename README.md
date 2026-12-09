@@ -1,5 +1,7 @@
 # Académie Numérique — état opérationnel le plus récent (9 décembre 2026, 18:30 UTC)
 
+> **Correction Production (9 décembre, 18:36 UTC) :** Cloudflare a un ancien déploiement ad_hoc marqué `production`, créé le 8 décembre depuis le commit `3dba2b9...`: `https://da1f1528.academie-numerique-preview.pages.dev`. GET vérifié : homepage 200, health 200 mais D1/B2 `not-configured`, products 503 (DB binding absent), routes auth 503. `production_deployments_enabled=false` bloque les nouveaux déploiements automatiques; cela ne supprime pas ce déploiement historique. Il n'est pas prêt à la production et n'a pas été modifié. Voir `PROJECT_STATUS.md`.
+
 > Ce checkpoint prévaut sur les anciens snapshots conservés plus bas. Source de vérité : dépôt GitHub privé, code/migrations, CI, configuration Cloudflare Preview et vérifications D1/HTTP datées.
 
 - Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace`; branche `main`; HEAD contrôlé `b868bcf65c4a38444868903cd7c9652dcf7b56ab`.
@@ -14,7 +16,7 @@
 - Retraits **BLOCKED** : KYC non commencé, limites/compliance/payout sandbox absents; aucun payout automatique ou réel.
 - Seule PR ouverte : #5 seller-storage billing, Draft/non activée. Ne pas activer cette facturation.
 - Checkout Termux local toujours sur `work/commission-ledger-bsc`, HEAD `1863d565...`, clean; checkout distinct de GitHub `main`, laissé intact.
-- Aucun secret lu, aucun média privé envoyé à un tiers, aucun mouvement financier, aucune offre payante, ni déploiement Production.
+- Aucun secret lu, aucun média privé envoyé à un tiers, aucun mouvement financier, aucune offre payante ni changement Production durant cette session. Un ancien déploiement ad_hoc marqué Production existe, mais son D1/B2/auth sont non configurés; il n'est pas prêt et reste inchangé.
 
 ## Exécution restante
 1. Utiliser `docs/CLOUDFLARE_AGENT_PROMPT.md` pour le diagnostic Preview et l'étude scanner privé réellement gratuit.
