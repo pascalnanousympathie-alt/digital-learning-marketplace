@@ -1,3 +1,41 @@
+## Snapshot vérifié — 2026-12-09, UI premium, logo et launcher Preview
+
+### Git, PR et déploiement
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`.
+- `main` demeure au commit vérifié `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`; aucune modification de Production ni fusion des PR UI.
+- PR #118 (`ui/professional-marketplace`) : ouverte, non fusionnée, HEAD `22b15f99f62197305ab11e4bd4d70a6e3cb8bea4`, base `main`.
+- PR #120 (`ui/pwa-launcher-brandmark`) : ouverte, mergeable, non fusionnée; elle est empilée sur PR #118. HEAD vérifié : `89a184ca2eebf400f8e55e63895b71e7d7ed5c31`.
+- GitHub Actions #1502 (push) et #1503 (pull_request) : SUCCESS. Log #1502 : **307 tests, 307 pass, 0 fail**; vérification des migrations SQLite et invariants financiers, syntaxe JavaScript et build terminés avec succès (`Build OK: public/ copied to dist/`).
+- Cloudflare Pages Preview, branche `ui/pwa-launcher-brandmark`, commit `89a184ca2eebf400f8e55e63895b71e7d7ed5c31` : `https://bf5ad766.academie-numerique-preview.pages.dev/`; étapes queued, initialize, clone_repo, build et deploy : SUCCESS. Ce n'est pas Production.
+- Contrôle HTTP du Preview : homepage, manifest, SVG, PNG 192/512, CSS, JS et `/api/health` répondent HTTP 200. Le manifest est servi comme `application/manifest+json`; les PNG ont été relues en binaire et leurs dimensions 192×192 et 512×512 confirmées.
+- Santé API relue : `ok=true`, D1 et stockage B2 configurés; scanner média et dispatch `not-configured`; paiements `disabled`.
+
+### UI et identité visuelle
+- Couche CSS premium sans framework conservant HTML/CSS/JavaScript : thèmes clair/sombre avec préférence locale, palette bleu-indigo/minuit/ambre/aqua, hiérarchie typographique, menu mobile accessible, états focus et réduction des animations.
+- Cartes et boutons utilisent gradients, ombres, relief, élévation hover/active; le hero utilise une illustration de livre avec perspective et rotations CSS 2.5D. Ce n'est pas une scène 3D WebGL ou un modèle 3D manipulable.
+- Logo provisoire : SVG représentant un livre ouvert, plus favicon SVG et icônes PNG 192/512; le nom de marque reste un working title.
+- Manifest PWA : affichage standalone, start URL/scope `/`, noms et icônes standard. Le bouton d'installation reste caché tant que le navigateur n'émet pas `beforeinstallprompt`; l'événement réel d'installation n'a pas encore été observé dans Opera. Aucun service worker ni cache offline n'a été ajouté afin de ne pas mettre en cache par inadvertance les vues authentifiées, API ou médias privés.
+- Bug responsive trouvé par capture à ~950 px : le header desktop débordait et coupait Google Sign-In car le menu mobile ne s'activait qu'à 860 px. Correction CSS/JS : breakpoint à 980 px, avec test de non-fermeture du menu à 950 px et fermeture au retour desktop à 1024 px. La capture Opera après correction montre le bouton Google entièrement visible et aucun scroll horizontal.
+- Le thème et les interactions du menu sont testés; les contrôles d'authentification et identifiants HTML préexistants sont conservés. La vue de catalogue Preview affiche encore 0 contenu approuvé.
+- Figma Design System : `https://www.figma.com/design/TvSeh3E0nvVQ3L2X2puMeO`; la dernière inspection screenshot Figma reste bloquée par la limite MCP Starter. Aucun abonnement ou upgrade.
+
+### Blocages backend et phases restantes
+1. **Scanner média privé — BLOCKED** : pas de binding/dispatch scanner, secret de callback ni clé B2 read-only dédiée; aucun scan complet d'objet B2 démontré. ClamAV Termux est présent mais le test EICAR avait dépassé 90 s (exit 124); aucun service clamd persistant. Ne pas approuver de média avant un scan complet vérifiable.
+2. **Authentification — E2E à faire** : Google OIDC, rôles Admin/Moderator/Member et Turnstile Siteverify sont codés; vrai consentement/login/CAPTCHA et matrice RBAC authentifiée non démontrés.
+3. **Stockage et modération — E2E à faire** : upload multipart B2, taille/hash, lecture privée admin, scan signé, approbation/rejet et téléchargement réservé à un acheteur à démontrer.
+4. **Paiements — Sandbox BLOCKED** : Papi Hosted Checkout est dans le code, mais l'application Papi Sandbox et ses variables dédiées Preview ne sont pas configurées; aucune transaction sandbox E2E. BNB reste désactivé.
+5. **Ledger et refunds** : démontrer en sandbox les splits 50/50 et 50/25/25 sur net payé, frais prestataire séparés, double-entry, idempotence et reversal.
+6. **Retraits** : compléter éligibilité, limites, KYC/compliance, contrôles de risque, revue manuelle et payout sandbox; aucun payout réel.
+7. **Seller storage billing** : PR #5 reste Draft/non approuvée; décision métier nécessaire sur quota, prix, cycle, litiges et consentement.
+8. **Lancement** : catalogue public vide dans le dernier contrôle; sécuriser et tester toutes les phases, revue sécurité finale, puis autorisation Production distincte. Les déploiements Production restent désactivés.
+
+### Limites de ce checkpoint
+- Aucun login/consentement n'a été effectué, aucun secret n'a été lu ou modifié.
+- Aucun upload ou scan d'objet B2, paiement, achat, transfert wallet, reversal, retrait ou payout réel n'a été créé.
+- Aucune migration D1 distante, fusion de PR, configuration Production ou publication Production n'a été faite dans ce checkpoint.
+
+---
+
 ## Snapshot vérifié — 2026-12-08, après CI #1485 et Preview c9d36dd8
 
 ### Dépôt et interface
