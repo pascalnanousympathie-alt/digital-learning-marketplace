@@ -172,11 +172,17 @@ test("scan-job accepts the exact complete-scan byte ceiling", async () => withKe
   assert.equal(env.state.dispatchPayload.objectSize,MAX_SCANNABLE_MEDIA_BYTES);
 }));
 
+test("scan-job accepts opaque unknown formats when stored under an extensionless private key", async () => withKeys(async () => {
+  const extensionlessKey = `products/11111111-1111-4111-8111-111111111111/${mediaId}`;
+  const env = makeEnv({ mimeType:"application/octet-stream", privateObjectKey:extensionlessKey });
+  const response = await onRequestPost({ request:request(), env, params:{ id:mediaId } });
+  assert.equal(response.status,202);
+  assert.equal(env.state.dispatchPayload.objectKey,extensionlessKey);
+}));
 test("scan-job request enforces media state, MIME type, size and admin rate limit", async () => withKeys(async () => {
   for (const options of [
     { reviewStatus: "approved" },
     { inspectionStatus: "clean" },
-    { mimeType: "application/octet-stream" },
     { privateObjectKey: "products/../escape.pdf" },
     { privateObjectKey: "products/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.mp4" },
     { byteSize: 0 },
