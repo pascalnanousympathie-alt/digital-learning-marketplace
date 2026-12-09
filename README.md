@@ -1,3 +1,18 @@
+# Checkpoint opérationnel — 9 décembre 2026, 20:06 UTC
+
+> Les preuves détaillées et les gates restent dans PROJECT_STATUS.md.
+
+- Main au début du checkpoint : 1c275fd7f32dec9d916045aa6fe8aa5262363d09; PR #137 et #138 fusionnées.
+- CI main #1758 / 48393264536 : 322/322 PASS, 0 fail; migrations/ledger, JS syntax, build OK.
+- Preview applicatif réellement smoke-testé avec Cloudflare Browser Run : https://be565a61.academie-numerique-preview.pages.dev. Home 200; /api/health 200 (D1/B2 configured, scanner/dispatch not-configured, payments disabled); /api/products 200 mais items=[]; /api/me 401; /api/admin/moderation 401; /api/config 200 (Papi Sandbox false, BSC false).
+- Main commit n'a pas de Preview success confirmé; main deployment entry b163e7ff marquée environment=production reste queued/idle avec production_deployments_enabled=false. L'ancien da1f1528 est toujours non-configuré et intouché.
+- D1 Preview migrations 0001–0019; users=2 KYC not_started; product/media 1 rejected chacun; aucune inspection/scan/purchase/Papi attempt/wallet transaction/withdrawal. SELECT-only, changed_db=false, rows_written=0.
+- BLOCKED : Auth E2E (Google consent/Turnstile non terminé), Papi Sandbox E2E (credentials absentes + aucun produit approved), KYC/payout (dossier/provider/limites absents), scanner privé (binding/service ClamAV+FFprobe/B2 readonly key absents).
+- Live View Browser Run éphémère créé avec allowlist de domaines Académie Numérique + Google Identity + Turnstile, 5 min; token non stocké. Human sign-in/challenge non effectué.
+- PR #5 seller storage billing reste Draft/non-mergeable et non approuvée; pas de merge/cron/auto-debit.
+- Aucun secret lu, fichier privé transféré à un runner, paiement réel, mouvement wallet, payout, plan payant ou Production config changé.
+
+---
 # Checkpoint opérationnel — 9 décembre 2026, 20:00 UTC
 
 > Ce checkpoint remplace le résumé précédent. Les détails E2E, les preuves et les blocages se trouvent dans PROJECT_STATUS.md.
