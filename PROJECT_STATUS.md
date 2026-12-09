@@ -1,3 +1,40 @@
+## État vérifié — 9 décembre 2026 — upload universel des médias
+
+### Git et CI
+- Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace`; branche principale `main` inchangée à `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
+- La branche de fonctionnalité `feat/universal-media-upload-verify-20261209` (commit applicatif `454f0b337f25e03d443e950e1e474f0f5863db92`) implémente l’upload de tous les formats et les réponses privées sûres. La branche documentaire actuelle ajoute les mises à jour README, sécurité média et cycle de vie.
+- CI #1631 sur le commit applicatif : **318/318 tests PASS**, 0 échec; vérification SQLite/migrations et invariants financiers PASS; syntaxe JavaScript navigateur PASS; build de production PASS.
+- Les changements restent sur des branches/PR de revue; aucun merge vers `main` n’a été effectué. PR #128 a été fermée comme doublon de la branche de vérification; aucun déploiement Production n’a eu lieu.
+- PR #127 : job ClamAV de fixtures synthétiques #1594 SUCCESS. Ce test n’analyse aucun fichier vendeur réel et ne prouve pas qu’un service scanner est déployé.
+
+### Cloudflare Preview
+- Projet `academie-numerique-preview`; build `npm run build`, sortie `dist`; déploiement Preview de la branche applicative : `https://9eb4abea.academie-numerique-preview.pages.dev/`, deployment `9eb4abea-9eed-4df8-9faa-606e0d211bfa`.
+- Stages `queued`, `initialize`, `clone_repo`, `build`, `deploy` : **SUCCESS**. SHA déployé : `454f0b337f25e03d443e950e1e474f0f5863db92`. Le déploiement est Preview uniquement; les déploiements Production restent désactivés.
+- Le smoke HTTP externe du domaine Preview n’a pas pu être confirmé depuis l’outil Web; l’API Cloudflare confirme uniquement les cinq stages de déploiement SUCCESS.
+
+### Upload et sécurité des médias
+- Upload multipart accepte tous les formats binaires, avec plafond technique conservé à 2 Gio, ownership vendeur, stockage privé et statut `pending`.
+- Le MIME est déduit côté serveur des signatures courantes (PDF, MP4/WebM, ZIP/RAR/7z, images, audio et vidéo). Toute signature inconnue est classée `application/octet-stream`; le MIME navigateur n’est pas une preuve.
+- Les nouveaux objets utilisent `products/{productId}/{mediaId}` sans extension fournie par le client. Les anciennes clés PDF/MP4/WebM sont tolérées uniquement si extension et MIME correspondent.
+- Prévisualisation inline réservée à PDF/MP4/WebM. Les autres formats sont délivrés comme pièces jointes opaques `application/octet-stream`, avec `nosniff`; l’interface admin peut télécharger les médias privés en attente pour revue.
+- Catalogue et bibliothèque acheteur incluent les formats non prévisualisables approuvés; l’accès acheteur exige toujours achat payé, produit approuvé et média approuvé.
+- Tests ajoutés : détection de signatures, binaires inconnus/exécutables, classification, clés UUID, upload multipart générique, catalogue, scan-job, modération admin et téléchargement acheteur.
+
+### Scanner et données réelles — non activés
+- Conformément à la consigne du propriétaire, aucun fichier vendeur réel n’a été transmis ni analysé pendant cette livraison. Les scans de vrais médias sont réservés au lancement Production.
+- Le binding `MEDIA_SCAN_DISPATCH`, le service scanner privé et une clé B2 dédiée `listFiles/readFiles` restent non configurés. Le callback HMAC et les contrôles de lease/nonce restent fail-closed; aucun média ne peut être déclaré `clean` sans attestation complète.
+- Aucun objet B2 n’a été lu, écrit, supprimé ou transféré. Aucune valeur secrète n’a été lue. Aucun changement D1 n’a été effectué.
+- D1 Preview, selon le dernier audit lecture seule antérieur : migrations 0001–0017; users=2, products=1 rejected, media_assets=1 rejected, purchases=0, media_scan_jobs=0, wallet_transactions=0, withdrawal_requests=0. Ces données n’ont pas été modifiées pendant cette livraison.
+
+### Autres gates non résolus
+- Google OAuth/Turnstile : configuration par métadonnées présente, mais consentement humain, challenge réel et sessions E2E Admin/Moderator/Member non vérifiés.
+- Papi Sandbox : application/credentials absentes; aucun checkout sandbox E2E. BNB reste désactivé.
+- Retraits : KYC non commencé, limites et payout sandbox non configurés; retrait/payout désactivés.
+- Catalogue : aucun produit approuvé/public; contenu réel licencié et revue complète requis.
+- Production : non prête; aucun paiement, wallet movement, retrait, payout, activation billing ou déploiement Production n’a été réalisé.
+
+---
+
 ## État vérifié — 9 décembre 2026, après fusion UI #122 et PWA #125
 
 - `main` = `886600cd5cebe018494c7e69d0d95ece915bf9f4`. PR #119 (documentation), #121 (lease recovery), #122 (UI premium) et #125 (PWA + responsive header) sont fusionnées. PR #118 et #120 sont fermées comme remplacées. PR #123 est le présent checkpoint documentaire; PR #5 seller-storage billing reste Draft.
