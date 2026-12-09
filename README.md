@@ -1,3 +1,17 @@
+# Checkpoint opérationnel — 9 décembre 2026, 19:35 UTC
+
+> Ce checkpoint remplace les résumés plus anciens de ce README. Le détail des blocages, des ressources et des preuves figure dans `PROJECT_STATUS.md`.
+
+- GitHub `main` reste au HEAD `93c8f2c8b270af7a9725f396244026976278fa26`; la documentation mise à jour est dans PR #137 (Draft, non fusionnée), branche `docs/chatgpt-project-instructions-refresh-20261209`, HEAD `6b5a7d143a66424355a74aeb9b9e49aefcfbd475`.
+- GitHub Actions #1745 sur le HEAD PR : **322/322 tests PASS, 0 fail**; migrations/ledger, JS syntax et build SUCCESS.
+- Cloudflare Pages Preview pour ce HEAD : `https://452dee4f.academie-numerique-preview.pages.dev`, deployment `452dee4f-610a-403b-878a-b2d924c374df`, toutes les étapes SUCCESS à 19:37:01 UTC. Le smoke HTTP/browser de ce deployment n'est pas encore confirmé. Smoke HTTP/browser du nouveau deployment non confirmé.
+- D1 Preview migrations 0001–0019; users=2 KYC `not_started`, product=1 rejected, media=1 rejected; zéro achat/Papi attempt/scan job/wallet transaction/withdrawal. Contrôles D1 SELECT-only, `changed_db=false`, `rows_written=0`.
+- Gates encore BLOCKED : Auth E2E (consentement + challenge humain), Papi Sandbox E2E (credentials Sandbox absents et aucun produit approved), KYC/compliance/payout (provider/règles/limites absents), scanner privé (Service Binding, service ClamAV/FFprobe et clé B2 read-only absents).
+- Pas de téléphone/Termux, données privées transférées, secrets lus, paiements réels, mouvements wallet, plan payant ou modification Production.
+- Le déploiement historique étiqueté Production `da1f1528` demeure non configuré et inchangé; `production_deployments_enabled=false`.
+
+---
+
 # Académie Numérique — état opérationnel le plus récent (9 décembre 2026, 18:30 UTC)
 
 > **Correction Production (9 décembre, 18:36 UTC) :** Cloudflare a un ancien déploiement ad_hoc marqué `production`, créé le 8 décembre depuis le commit `3dba2b9...`: `https://da1f1528.academie-numerique-preview.pages.dev`. GET vérifié : homepage 200, health 200 mais D1/B2 `not-configured`, products 503 (DB binding absent), routes auth 503. `production_deployments_enabled=false` bloque les nouveaux déploiements automatiques; cela ne supprime pas ce déploiement historique. Il n'est pas prêt à la production et n'a pas été modifié. Voir `PROJECT_STATUS.md`.

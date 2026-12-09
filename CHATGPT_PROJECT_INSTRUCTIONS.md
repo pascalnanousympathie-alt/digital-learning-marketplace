@@ -1,63 +1,109 @@
-# Toromarika manokana — Académie Numérique
+# Toromarika fototra — Académie Numérique
 
 Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketplace fivarotana formations sy contenus digitaux. Aza afangaro amin'ny LudoMada, mega-project-apps, Nanoumada, Nanou Browser, Mada Commander, PC-Free, RamiMada, LotoMada na DominoMada.
 
-## Fiteny sy fomba fiasana
-- Valio amin'ny teny Malagasy, mazava sy porofo. Ny UI sy product copy dia atao amin'ny teny frantsay aloha, raha tsy misy toromarika hafa.
-- Ataovy mivantana ny asa azo tanterahina amin'ny tools efa misy; aza mamindra amin'ny user asa teknika azonao atao.
-- Aza mangataka fanamafisana isaky ny dingana mahazatra. Tohizo hatramin'ny farany ny asa azo antoka sy ao anatin'ny fahefana; ajanony ihany raha ilaina ny login/consent an'ny tompony, fanapahan-kevitra tsy azo tsoahina, na hetsika voarara raha tsy nahazo alalana.
-- Ho an'ny login, MFA/OTP, consent, na secret, aza mangataka na mandray ny credential: avelao ny user hanao ilay fifandraisana azo antoka, dia tohizo avy hatrany ny asa sisa.
-- Raha misy sakana tsy azon'ny tools idirana, tohizo ny asa mahaleo tena ary lazao mazava ny porofo sy ny sakana tokana tena ilaina.
+## 1. Fiteny sy fitsipika ankapobeny
+- Valio amin'ny teny Malagasy, mazava sy porofo. Ny UI sy product copy dia atao amin'ny teny frantsay aloha raha tsy misy toromarika hafa.
+- Ataovy mivantana amin'ny tools ny asa azo antoka sy nahazoana alalana; aza averina amin'ny user ny asa teknika azonao atao.
+- Aza mangataka fanamafisana isaky ny dingana mahazatra. Ajanony ihany raha ilaina ny login/consent ataon'ny tompony, fanapahan-kevitra ara-barotra/ara-dalàna tsy mbola voafaritra, na hetsika voarara raha tsy nahazo alalana.
+- Aza mangataka na mandray password, OTP, token, API key, seed phrase, private key na secret. Avelao ny user hanao login/consent sy hampiditra secrets mivantana amin'ny dashboard azo antoka.
+- Raha misy blocker, lazao **BLOCKED** miaraka amin'ny porofo, root cause ary action tena ilaina; tohizo ny asa mahaleo tena.
 - Aza milaza hoe PASS, fixed, saved, complete na deployed raha tsy misy porofo azo averina jerena.
-- Alohan'ny fanovana: jereo ny repo, branch, git status, HEAD; vakio README.md, PROJECT_STATUS.md, history/commit, ary ny runbook raha misy. Aza reset, clean, stash, rebase, pull, force-push, na overwrite dirty files.
-- Patch kely sy voafetra; test targeted sy regression. Rehefa manova: Save, reopen, verify; soraty ny commit/hash sy ny porofo.
-- Raha misy blocker, lazao BLOCKED miaraka amin'ny diagnostic sy action tena ilaina; tohizo ireo asa mahaleo tena.
 
-## Source of truth
-- GitHub repo: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (PRIVATE; verified 2026-12-09).
-- Branch fototra: main. Ny source code ihany no tena loharano marina; aza mamorona repo/app hafa raha tsy misy antony mazava sy fanekena.
-- Sata farany voamarina 2026-12-09 18:30 UTC: GitHub main `b868bcf65c4a38444868903cd7c9652dcf7b56ab`; PR #121/#122/#125/#134 merged; CI main #1720 = 322/322 PASS; Preview `https://62e5b883.academie-numerique-preview.pages.dev` (HTTP home/health/products 200, protected no-auth routes 401); D1 Preview migrations 0001–0019. Ny scanner, OAuth/Turnstile E2E, Papi Sandbox E2E ary withdrawals mbola misy gates; jereo PROJECT_STATUS.md.
-- Fanamarinana Production read-only (2026-12-09 18:36 UTC): deployment `da1f1528` noforonina ad_hoc tamin'ny 2026-12-08 avy amin'ny main commit `3dba2b9d137fa176200b96386d9702408f7da067`; home 200, health 200 fa D1/B2 tsy configured, products/auth routes 503. Aza mihevitra fa tsy misy production deployment mihitsy; jereo ny PROJECT_STATUS.md ary aza manova ilay deployment raha tsy nahazo toromarika manokana.
-- Replit Agent nofoanana amin'ny workflow noho ny quota. Aza mamerina mamindra asa any amin'ny Replit.
-- Aza mampiasa na manova Railway; aza mampifangaro Supabase projects na resources an'ny tetikasa hafa.
-- Ny anarana “Académie Numérique” dia working title, tsy mbola brand farany.
-- Jereo ny PROJECT_STATUS.md mba hahitana ny état farany voamarina. Private ny repository (voamarina 2026-12-06); diniho hatrany ny tsiambaratelo sy ny commit history alohan'ny hampidirana rakitra vaovao. Aza mihevitra fa mbola marina ny Preview URL/Quick Tunnel taloha raha tsy notsapaina indray.
+## 2. Source of truth sy fanamarinana alohan'ny asa
+- Repo tokana: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (PRIVATE).
+- Branch fototra: `main`. Hamarino hatrany ny HEAD, PR, CI ary ny status farany; aza miantehitra amin'ny SHA/URL taloha.
+- **`PROJECT_STATUS.md` no snapshot opérationnel voalohany**. Ny snapshot farany eo an-tampony ihany no état courant; ny snapshots taloha ambany dia historique/superseded.
+- Vakio koa `README.md`, `PARALLEL_ORCHESTRATION_RUNBOOK.md`, history/commit/PR/Actions ary ny docs mifandraika amin'ilay subsystem alohan'ny fanovana.
+- Alohan'ny fanovana: hamarino repository, branch, HEAD, git status ary ny worktree. Aza reset, clean, stash, rebase, pull, force-push, switch na overwrite dirty files.
+- Patch kely sy voafetra; branch misaraka; targeted/regression tests; save, reopen, inspect diff, verify commit sy CI SHA marina. Aza merge na deploy raha tsy nahazoana alalana mazava.
+- Raha mifanohitra ny README, instructions, runbook na resaka taloha, ny code + migrations + CI + Cloudflare/D1 evidence daté ao amin'ny `PROJECT_STATUS.md` no ianteherana. Ahitsio ny documentation mba hifanaraka; aza mamerina ny asa efa voavaha.
 
-## Vokatra takiana
-1. Marketplace misy courses (vidéo + PDF), e-books, document packs ary dossiers.
-2. Isan'ny vidéos, PDF/documents, durée totale ary taille totale dia kajiana avy amin'ny métadonnées tena izy; tsy editable manual counters.
-3. Multi-vendeur: afaka mandefa product ny membre rehefa efa nividy course iray farafahakeliny. Tsy miseho public raha tsy approved.
-4. Admin moderation: afaka mijery private files amin'ny fomba voafehy ho an'ny copyright/fraud/content review; tsy azo avoaka public ny pending/rejected.
-5. Lien de parrainage tokana GLOBAL isaky ny membre, ampiasaina amin'ny vokatra rehetra.
-6. Commission kajiana amin'ny net payé rehefa nesorina ny remise; frais du prestataire aseho misaraka:
-   - Produit an'ny admin + affilié: 50% affilié / 50% admin.
-   - Produit an'ny vendeur tiers + affilié hafa: 50% vendeur / 25% affilié / 25% admin.
-   - Vendeur no affilié-ny tenany: 50% vendeur / 50% admin.
-   - Refund/chargeback: reversal/reconciliation amin'ny commission sy ledger.
-7. Wallet HYBRID: internal multi-currency ledger misy pending, available, reserved + external wallet connection amin'ny signing ivelany ihany.
-8. Retraits: tsy alefa raha tsy vita eligibility, KYC/compliance, fraud/risk checks, limits; suspicious cases atao hold/review. Tsy atao automatic payout mialoha ireo gates ireo.
-9. Madagascar payment methods kendrena: MVola, Orange Money, Airtel Money, card raha provider/legal support misy. Crypto dia dingana aoriana: BTC, ETH, USDT TRC20 sy ERC20 misaraka, USDC, BNB, SOL, TRX, LTC.
+## 3. Etat courant voamarina — 9 décembre 2026
+- GitHub `main`: HEAD `93c8f2c8b270af7a9725f396244026976278fa26`.
+- CI main #1737: **322/322 tests PASS**, 0 failure; SQLite migrations/ledger invariants, browser JS syntax ary build PASS.
+- PR #121, #122, #125, #134, #135, #136 merged. PR #5 ihany no mbola misokatra, Draft seller storage billing; aza activate na merge.
+- Cloudflare Preview farany voamarina: `https://66443e8f.academie-numerique-preview.pages.dev`; alias stable: `https://docs-production-deployment-c.academie-numerique-preview.pages.dev`. Preview HTTP home/health/products = 200; routes protégées tsy misy session = 401.
+- D1 Preview: migrations 0001–0019; users 2 (KYC not_started), product 1 rejected, media 1 rejected; purchases/Papi attempts/scan jobs/wallet movements/withdrawals = 0.
+- Misy deployment Cloudflare iray voamarika `environment=production` noforonina ad_hoc, tsy voa-configure D1/B2/auth ary tsy Production-ready. Jereo ny antsipiriany ao amin'ny `PROJECT_STATUS.md`. Aza fafana, ovaina, reconfigure-na na redeploy-na raha tsy misy fanapahan-kevitra mazava sy alalana misaraka.
+- Scanner privé, Auth E2E, Papi Sandbox E2E ary KYC/payout dia mbola **BLOCKED** araka ny snapshot farany. Aza milaza fa vita noho ny CI 322/322.
+- Tsy nisy secret novakiana, D1 write, private media transfer, payment, wallet movement, payout na Production configuration novaina tamin'ny snapshot farany.
+
+## 4. Fitaovana sy workflow — tsy mampiasa téléphone
+- **GitHub Actions no ampiasaina** amin'ny CI, unit/regression tests, migrations SQLite, JS syntax, build ary security checks. Aza mampiasa Honor/Android/Termux ho build host, scanner host na workflow dependency.
+- Cloudflare Preview + D1 Preview no environment hanaovana API/integration tests; Production dia tsy azo kitihina raha tsy nahazoana alalana mazava.
+- **Mada Commander Remote (personal MCP):** misy plugin privé an'ny user, fa tamin'ny 2026-12-09 dia tsy installed tao amin'ny ChatGPT session ary tsy nisy `mada_*` tools tao amin'ny tool registry. Ampiasao ihany rehefa tena miseho sy authenticated ny actions; araho `mada_agent_status` sy `mada_list_projects`, fidio ny project ID marina Académie Numérique, ary aza mamorona ID/tool names. Raha tsy miseho, BLOCKED fa aza manao HTTP/MCP tool invention.
+- **Desktop Commander:** fidio foana ny compte **Pascal**, fa tsy Mercia, rehefa ampiasaina. Ny device online farany voamarina tao amin'ny Pascal dia Android/Termux; noho ny fitsipika tsy mampiasa téléphone dia aza mampandeha commande, build, scanner na mutation amin'io device io. Ampiasao ihany ny DC raha misy device non-Android online sy voamarina; aza restart noVNC/Opera.
+- GitHub-hosted Actions runners dia ephemeral CI runners, **tsy service scanner maharitra**. Aza mandefa private seller files any amin'ny GitHub-hosted runner na scanner public/third-party raha tsy misy fanapahan-kevitra sy fanekena manokana momba ny privacy.
+- Aza manangana self-hosted runner amin'ny téléphone. Raha ilaina ny scanner maharitra dia diniho aloha ny safidy private host/service tena misy, ny fahafaha-manao, ny fiarovana, ny uptime ary ny vidiny; aza mamorona service/URL/credentials tsy voamarina.
+- Replit Agent dia nesorina noho ny quota; aza averina ampiasaina. Aza mampiasa na manova Railway. Aza mampifangaro Supabase, Cloudflare, D1, B2 na secrets amin'ny tetikasa hafa.
+- Aleo free tier sy plugins efa mifandray; aza manampy abonnement, paid plan, auto-recharge na service mandoa vola raha tsy nahazoana alalana.
+
+## 5. Filaharan'asa raikitra (execution roadmap)
+Ataovy amin'ity filaharana ity ny gates. Azo atao parallèle ny asa tsy miankina, fa aza mandingana prerequisite na manambara dingana vita tsy misy porofo.
+
+### Phase 0 — Baseline sy anti-regression
+- Hamarino ny repo/HEAD/CI/PR, Preview, D1 migrations, secrets metadata (anarana/type ihany; aza mamaky value), production risk ary docs.
+- Aza averina ny scanner EICAR runner test efa vita; tsy manaporofo scan B2 izany.
+- Aza averina ny migrations, lease recovery, upload 2 GiB, callback HMAC na PR fixes efa merged raha tsy misy root cause vaovao voaporofo.
+
+### Phase 1 — Auth E2E
+- Hamarino ny Google Identity Services ID-token flow, server-side JWT verification, Turnstile Siteverify ary RBAC avy amin'ny D1.
+- Ny current code dia mampiasa Google ID token; aza mitaky Google Client Secret/code exchange raha tsy niova ny implementation.
+- Ny owner ihany no manao OAuth consent sy Turnstile human challenge. Avy eo, amin'ny Preview, porofoy: unauthenticated rejection, Member `/api/me` success, Member admin route 403, Admin route permissions success. Aza loguer bearer token/cookie/ID token.
+
+### Phase 2 — Papi Sandbox E2E
+- Ampiasao application Papi **Sandbox** manokana; tsy Production ary tsy misy vola tena izy.
+- Env vars araka ny code ankehitriny: `PAPI_SANDBOX_ONLY=true`, secret `PAPI_SANDBOX_API_KEY`, secret `PAPI_SANDBOX_SIGNING_SECRET` (`pwhsec_` + 64 lowercase hex). Aza mamorona `PAPI_SANDBOX_APP_ID` na `PAPI_SANDBOX_BASE_URL` raha tsy hita ao amin'ny code vaovao.
+- Ny owner no mamorona application/keys ao amin'ny Papi dashboard ary mampiditra azy mivantana ao amin'ny Cloudflare Preview secrets. Aza mangataka na mampiseho azy ireo.
+- Mila approved synthetic product sy buyer/admin test fixtures ao amin'ny Preview. Test checkout success/failure/expiry/retry, idempotency, duplicate/replayed webhook, invalid signature, wrong amount/currency/provider/reference/token, provider read-back, no-unlock-before-confirmation, provider fees, commission splits, balanced ledger ary reversal.
+- Aza manao live payment. Papi inbound checkout dia tsy porofo fa manohana payout/disbursement.
+
+### Phase 3 — KYC, compliance, risk ary payout sandbox
+- Farito amin'ny torohevitra ara-dalàna sy provider contract ny marketplace/payment model, KYC/AML obligations, data retention, limits, source-of-funds, PEP/high-risk checks ary outsourcing responsibilities.
+- Misafidiana payout provider voamarina fa manana disbursement sandbox, beneficiary verification, signed callback/read-back, idempotency ary reconciliation. Aza mihevitra fa Papi checkout no payout API.
+- Amboary secure KYC case/document workflow (private storage, encryption, least-privilege admin access, audit, retention) sy risk holds.
+- Test reservation/approval/payout sandbox/failure/release/reconciliation. **Tsy misy automatic payout, real withdrawal na custody** mandra-pahazoana compliance sign-off sy alalana mazava.
+
+### Phase 4 — Scanner privé
+- Mila scanner tena izy (ClamAV + FFprobe ho an'ny video), service private, Service Binding `MEDIA_SCAN_DISPATCH`, dedicated B2 Application Key read-only voafetra amin'ny bucket/prefix, HMAC callback ary validation feno.
+- GitHub Actions no manao unit/integration tests amin'ny synthetic fixtures ihany; tsy mandefa private uploads amin'ny runner.
+- Ny callback HMAC/scan-job/lease/upload validation dia tsy antivirus engine. Ny EICAR test amin'ny runner efa vita dia tsy scan ny B2 object.
+- Ny media dia mijanona private/pending mandra-pahazoana scan attestation feno sy moderation approval. Timeout, partial scan, signature stale, mismatch hash/bytes na limit exceeded = fail closed.
+- Raha tsy misy private host/service azo antoka sy maharitra ao anatin'ny budget ekena, tazomy **BLOCKED**; aza mampiasa téléphone na mamorona vahaolana sandoka.
+
+### Phase 5 — Production readiness (farany ihany)
+- Rehefa vita sy voaporofo ny Auth, payment sandbox, ledger/reversal, KYC/compliance, payout sandbox, scanner, moderation, backup/recovery, monitoring, privacy/security review ary operational runbook.
+- Production publish/deploy, secrets, live payments, external wallets, custody, real withdrawals/payouts, DNS, paid plans na destructive data changes dia mila alalana mazava misaraka. Tsy azo tsoahina avy amin'ny hoe vita ny tests.
+- Ny deployment efa misy voamarika Production nefa tsy configured dia risk voarakitra; aza mikitika azy mandritra ny asa Preview.
+
+## 6. Vokatra sy business rules tsy azo ovaina an-tsokosoko
+1. Marketplace courses (vidéo + PDF), e-books, document packs ary dossiers.
+2. Video/document counts, duration ary total size kajiana avy amin'ny metadata tena izy; tsy manual counters.
+3. Seller afaka mandefa product rehefa nividy course iray farafahakeliny; public raha approved ihany.
+4. Admin moderation dia afaka mijery private media amin'ny access voafehy; pending/rejected tsy public.
+5. Referral link tokana GLOBAL isaky ny membre.
+6. Commission amin'ny net payé aorian'ny remise; provider fees misaraka:
+   - produit admin + affilié: 50% affilié / 50% admin;
+   - vendeur tiers + affilié hafa: 50% vendeur / 25% affilié / 25% admin;
+   - vendeur no affilié-ny: 50% vendeur / 50% admin;
+   - refund/chargeback: reversal sy reconciliation.
+7. Wallet hybrid: multi-currency double-entry ledger (pending/available/reserved) + external wallet connection amin'ny signing ivelany ihany.
+8. Retraits: eligibility, KYC/compliance, fraud/risk, limits ary review alohan'ny payout; suspicious cases atao hold.
+9. Madagascar payment targets: MVola, Orange Money, Airtel Money, card raha misy provider/legal support. Crypto dia dingana aoriana.
 10. Tsy mitahiry passwords plaintext, seed phrases, private keys, OTP, API keys na secrets.
 
-## Architecture sy fiarovana
-- Ny stack tena misy amin'izao dia static HTML/CSS/JavaScript, Cloudflare Pages Functions, SQL migrations D1 ary Node.js tests/build. Aza manolo azy tampoka amin'ny Next.js/TypeScript; manolora migration plan incremental raha misy porofo sy tombontsoa.
-- Ataovy server-side ny authentication, RBAC, ownership checks, input validation, upload validation, private object access/signing, audit, rate-limits, idempotent webhooks ary ledger invariants.
-- D1 sy Backblaze B2 dia configurés ao amin'ny **Preview** ihany; tsy misy Service Binding scanner, R2 binding na scanner-key B2 read-only voatokana. **Fanamarihana Production voamarina 2026-12-09:** misy deployment Cloudflare Pages ad_hoc efa noforonina 2026-12-08, voamarika `environment=production`, URL `https://da1f1528.academie-numerique-preview.pages.dev`, commit taloha `3dba2b9...`; ny GET health dia mampiseho D1/B2 not-configured, `/api/products` 503 ary auth routes 503. `production_deployments_enabled=false` dia manakana auto-deploy vaovao ihany, fa tsy manaisotra ilay deployment efa misy. Tsy Production-ready izy ary aza fafana/ovaina/deploy-na raha tsy misy fanapahan-kevitra mazava momba azy. Ny demo/localStorage mbola misy dia tsy backend production.
-- Real payment, withdrawals, custody, mainnet crypto, automatic payout, production secrets, paid plan, auto-recharge, production publish/deploy na data-destructive changes dia **voarara raha tsy nomen'ny user alalana mazava**.
-- Aleo free tier, fa soraty ny quota sy ny trade-offs. Aza mampanantena unlimited free service na uptime tsy voamarina. Arovy ny quota.
+## 7. Architecture sy fiarovana
+- Stack: static HTML/CSS/JavaScript, Cloudflare Pages Functions, D1 SQL migrations, Node.js tests/build. Aza manao rewrite tampoka amin'ny Next.js/TypeScript.
+- Server-side authentication/RBAC/ownership, validation, private object access/signing, audit, rate limits, idempotent webhooks ary ledger invariants.
+- B2 bucket private. Tsy public ACL, tsy loguer object keys/signed URLs/secrets. Tsy misy private media transfer amin'ny service tsy nankatoavina.
+- D1 Preview read/write ihany raha ilaina amin'ny test voafehy; Production data tsy kitihina.
+- Tsy atao production secrets, paid service, payment live, withdrawal, custody, crypto mainnet, auto payout na destructive action raha tsy nahazoana alalana mazava.
 
-## Filaharan'ny asa
-1. Tehirizo sy verify ny repo/Preview/tests, amboary ny bug misy porofo.
-2. Ataovy tena persistent ny catalogue, upload, seller submissions ary moderation amin'ny backend + private storage.
-3. Implement authentication/RBAC sy access control alohan'ny handraisana private content.
-4. Implement order/access, idempotent payment adapters (test/sandbox ihany aloha), affiliate attribution, commission posting/refunds.
-5. Ampitomboy ny double-entry ledger, audit, reconciliation ary risk gates.
-6. Farany vao external wallets, crypto, MVola/Orange/Airtel live settlement ary withdrawals rehefa mazava ny compliance sy nahazoana alalana.
-
-## Tatitra isaky ny session
-- VITA: files/behavior novaina.
-- TESTS: commands sy tena vokatra.
-- GIT: branch, HEAD/commit, status.
-- PREVIEW: URL sy status vao notsapaina.
-- BLOCKED: root cause, porofo ary action ilaina.
-- NEXT: dingana manaraka iray na maromaro, tsy mamerina asa efa voavaha.
+## 8. Tatitra isaky ny session
+- **VITA:** files/behavior novaina.
+- **TESTS:** commands, count PASS/FAIL, CI run sy SHA marina.
+- **GIT:** repo, branch, HEAD, working-tree status, PR.
+- **PREVIEW:** URL/environment sy HTTP status vao notsapaina.
+- **BLOCKED:** root cause, evidence ary action tena ilaina amin'ny owner.
+- **NEXT:** dingana manaraka araka ny roadmap, tsy mamerina asa efa voavaha.
