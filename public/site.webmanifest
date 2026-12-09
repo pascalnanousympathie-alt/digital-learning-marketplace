@@ -9,12 +9,10 @@
   "orientation": "any",
   "background_color": "#f6f7fd",
   "theme_color": "#111936",
+  "prefer_related_applications": false,
   "icons": [
-    {
-      "src": "/assets/brand-mark.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    {"src": "/assets/brand-mark-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/assets/brand-mark-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+    {"src": "/assets/brand-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
   ]
 }
