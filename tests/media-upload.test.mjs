@@ -335,7 +335,7 @@ test("a lost D1 completion response preserves the already referenced private obj
   assert.equal(response.status,201);
   assert.equal(env.state.media.length,1);
   assert.equal(env.state.inspections.length,1);
-  assert.equal(env.state.objects.has("products/" + productId + "/" + env.state.media[0].id + ".pdf"),true);
+  assert.equal(env.state.objects.has("products/" + productId + "/" + env.state.media[0].id),true);
 }));
 
 test("multipart completion failure aborts the incomplete storage upload and removes its D1 state", async () => withKeys(async () => {
