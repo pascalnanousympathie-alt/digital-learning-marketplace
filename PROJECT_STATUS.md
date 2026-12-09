@@ -1,3 +1,44 @@
+## Snapshot vérifié — 2026-12-09, après audit Cloudflare et contrat scanner
+
+### GitHub et CI
+- HEAD `main` confirmé : `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`.
+- PR #118 (UI), #119 (documentation), #120 (PWA/logo, empilée sur #118) et #121 (récupération des jobs de scan expirés) sont encore ouvertes et mergeable; aucun merge n'a été fait pendant ce contrôle.
+- CI des commits HEAD actuels : PR #118 run 48116349953 SUCCESS; PR #119 run 48252214421 SUCCESS; PR #120 run 48249452178 SUCCESS; PR #121 run 48251908276 SUCCESS.
+- Les changements des PR restent hors de `main` jusqu'à revue/merge distincte.
+
+### Cloudflare Pages Preview — état lu et contrôlé
+- Projet `academie-numerique-preview`, source GitHub correcte. `production_deployments_enabled=false`; aucun déploiement Production n'a été lancé.
+- Preview conserve le binding D1 `DB` vers `digital-learning-marketplace-preview` (`8ff2703d-da67-41ff-8b3d-a933c74fe809`) et le binding Workers AI `AI`.
+- Preview contient les secrets `B2_KEY_ID` et `B2_APPLICATION_KEY` (type `secret_text`), ainsi que `TURNSTILE_SECRET_KEY`. Les valeurs n'ont jamais été lues ni affichées.
+- Un secret aléatoire HMAC de 256 bits a été créé et enregistré comme `MEDIA_SCAN_CALLBACK_SECRET` de type `secret_text` **dans Preview seulement**. Une copie privée de la matière de clé est stockée sous `~/.config/academie-numerique/` dans Termux avec permissions `0600`; la valeur n'est pas présente dans GitHub ou dans ce document.
+- Les secrets B2 existants sont restés intacts. Aucun identifiant/secret B2 scanner dédié, restreint au bucket en lecture seule, n'est configuré.
+- Pas de `services` binding `MEDIA_SCAN_DISPATCH`, pas de queue producer, pas de R2 binding et pas de service scanner. Le code de production de jobs utilise `MEDIA_SCAN_DISPATCH`; `MEDIA_SCANNER` est seulement observé par le endpoint health comme indicateur de présence.
+- Cloudflare exige que `fail_open` soit identique en Preview et Production; après rejet d'une modification Preview seule, les deux valeurs ont été passées à `false` puis relues. Les variables/bindings Production restent vides et `production_deployments_enabled` reste `false`. Aucun déploiement n'a été déclenché par ce changement de configuration.
+- Les 20 derniers déploiements lus sont tous de type Preview; aucun ne provient de `main`. Le dernier est issu de la branche documentaire, pas de Production.
+
+### D1 Preview — audit lecture seule
+- Lecture Cloudflare API réussie (contrairement à la session Agent Lee précédente): `d1_migrations` contient les migrations `0001` à `0017`.
+- Les tables `media_assets`, `media_inspections`, `media_scan_jobs` et les triggers d'attestation complète sont présents. Le contrôle a lu `sqlite_master` et `d1_migrations`; `rows_written=0`, aucune migration ou donnée n'a été modifiée.
+- Aucune donnée privée de membre n'a été exportée.
+
+### Contrat scanner et authentification — lecture du code `main`
+- La route admin `functions/api/admin/media/[id]/scan-job.js` exige `env.MEDIA_SCAN_DISPATCH.fetch`; elle adresse le service interne `https://media-scan-dispatch.internal/jobs`.
+- Le callback est `POST /api/internal/media-scan-callback`; secret attendu : `MEDIA_SCAN_CALLBACK_SECRET`; en-tête : `x-media-scan-signature: sha256=<64 hex>`, calcul HMAC-SHA256 sur le corps JSON brut.
+- Le callback exige un job encore actif, une échéance non expirée, nonce/lease correspondants, l'identité exacte de l'objet, le nombre d'octets total, SHA-256, `scanComplete=true` et `limitsExceeded=false`. Le trigger D1 empêche de déclarer `clean` sans attestation complète.
+- `functions/_shared/b2-storage.js` utilise les variables B2 globales `B2_S3_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY`. Ces secrets servent au stockage applicatif; le scanner doit avoir une clé distincte limitée en lecture au bucket privé.
+- Google OIDC vérifie la signature RS256, l'issuer, l'audience unique exacte, la fenêtre temporelle et `email_verified`; les rôles sont chargés depuis D1. `/api/me` exige Turnstile action `login`; la soumission vendeur exige `seller_submission`. L'E2E réel avec consentement/login/CAPTCHA humain reste à faire par le propriétaire.
+
+### Blocages et limites confirmés
+- Le seul appareil Desktop Commander actuellement Online est Android/Termux ARM64 (`isLinux=false`); les autres appareils listés sont Offline. Le diagnostic précédent ClamAV sur ce téléphone a expiré; il ne constitue pas un hôte Linux privé adéquat pour une analyse intégrale fiable. Aucun daemon ClamAV n'a été lancé.
+- Le secret HMAC est prêt côté Preview et sauvegardé localement, mais il n'est pas configuré sur un scanner car aucun hôte scanner privé approprié n'est disponible. Aucun test HMAC end-to-end ou scan antivirus n'est revendiqué.
+- Une clé B2 dédiée `listFiles` + `readFiles` limitée au bucket `academie-numerique-private` doit encore être créée dans Backblaze puis configurée côté scanner. Ne pas réutiliser les clés applicatives existantes.
+- Papi Sandbox: aucune variable Papi n'existe dans Preview; paiement reste désactivé (`BSC_CHECKOUT_ENABLED=false`). Une application Papi Sandbox dédiée et ses deux secrets restent à fournir/configurer.
+- Aucun changement 2FA au niveau du compte Cloudflare: `enforce_twofactor` reste un réglage de compte nécessitant l'enrôlement préalable de l'administrateur.
+
+Aucune donnée D1, aucun objet B2, aucun paiement, wallet, retrait, payout, Production deployment ou credential existant n'a été modifié lors de cet audit, hormis le nouveau secret HMAC Preview et le réglage `fail_open=false` requis par Cloudflare.
+
+---
+
 ## Snapshot vérifié — 2026-12-09, après CI #1507/#1508 et audit D1 Preview
 
 ### Dépôt, branches et PR
