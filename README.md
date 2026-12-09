@@ -2,7 +2,7 @@
 
 ## État vérifié — 9 décembre 2026
 
-- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` = `6c2ef5523b7716b130662c8c52693670ea4271d2`. PR #117 et PR #121 sont merged; PR #118 (UI premium) et #119 (documentation) restent ouvertes; PR #120 (logo/manifest PWA) est empilée sur #118.
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` = `f041d24d8fc5e63b72a64a48e503b40c4936422e` au checkpoint. PR #117, #121 et #119 sont merged; PR #118 (UI premium) reste ouverte; PR #120 (logo/manifest PWA) reste ouverte et empilée sur #118.
 - PR #121 : CI préalable **301/301 tests PASS**; check-run post-merge #48330405862 `completed/success` avec suite, invariants SQLite/ledger, syntaxe JS et build terminés avec succès.
 - D1 Preview migrations 0001–0017; lecture seule : users=2, product=1 rejeté, media=1 rejeté, purchases=0, wallet transactions=0, withdrawals=0, Papi attempts=0, scan jobs=0. Les deux utilisateurs ont KYC `not_started`.
 - Preview : Google Client ID et Turnstile sitekey configurés par métadonnées; aucun `PAPI_*` ni limite de retrait configurés. Aucun service binding `MEDIA_SCANNER`/`MEDIA_SCAN_DISPATCH`; le secret callback est présent par nom/type, valeur non lue; clé B2 scanner read-only dédiée absente.
