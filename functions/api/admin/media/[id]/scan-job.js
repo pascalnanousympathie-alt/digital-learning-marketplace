@@ -238,7 +238,8 @@ export async function onRequestPost({ request, env, params }) {
         body: JSON.stringify({
           jobId, nonce, leaseToken, mediaId: media.id,
           productId: media.product_id, objectKey: media.private_object_key,
-          objectSize, mimeType: media.mime_type, expiresAt, callbackPath,\n          callbackUrl: new URL(callbackPath, request.url).toString()
+          objectSize, mimeType: media.mime_type, expiresAt, callbackPath,
+          callbackUrl: new URL(callbackPath, request.url).toString()
         })
       })
     );
