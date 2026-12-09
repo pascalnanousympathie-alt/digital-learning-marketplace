@@ -1,3 +1,20 @@
+## État vérifié — 9 décembre 2026, après fusion UI #122
+
+- `main` = `ddd5abeb8c04e1a7d2eb7db1f6938b3953f1de61`. PR #119 (documentation) et #121 (récupération des leases scanner expirés) sont fusionnées; PR #122 (UI premium) est fusionnée par squash. PR #118 est fermée comme remplacée par #122. PR #120 (PWA/logo) reste ouverte et empilée sur l'ancienne branche UI; PR #5 (seller-storage billing) reste Draft.
+- CI PR #122 #1549 et CI post-merge main #1551 : **308 tests, 308 pass, 0 fail**; vérifications migrations/foreign keys, Papi sandbox/settlement/reversal, invariants financiers et build `Build OK`.
+- Cloudflare Pages Preview du commit UI #122 : `https://77fb5c93.academie-numerique-preview.pages.dev/`; deployment `77fb5c93-5f14-42a0-b2f4-8254f0f516fa`; les étapes queued, initialize, clone_repo, build et deploy sont SUCCESS. Aucun déploiement Production n'a été demandé.
+- UI #122 : couche CSS premium, thème clair/sombre, navigation mobile accessible, contrôles préservés et tests de comportement. Le hero/catalogue de main a été conservé; aucun endpoint, RBAC, D1, B2, ledger, paiement ou retrait n'a été modifié.
+- D1 Preview relu en SELECT-only : migrations 0001–0017; users=2, products=1 (rejected), media_assets=1 (rejected), purchases=0, wallet_transactions=0, withdrawal_requests=0, Papi attempts=0, media_scan_jobs=0. Les deux utilisateurs ont KYC `not_started`. Aucune écriture D1.
+- Scanner : `MEDIA_SCAN_CALLBACK_SECRET` présent par nom/type (valeur non lue), mais pas de binding `MEDIA_SCAN_DISPATCH`, pas de service scanner privé ni de clé B2 dédiée `listFiles/readFiles`. Aucun objet B2 scanné ni transféré à un tiers.
+- Authentification : Google Client ID et Turnstile sitekey présents par métadonnées; aucun flux login/consentement/CAPTCHA réel ni session Admin/Moderator/Member E2E confirmé.
+- Paiement : Papi Sandbox app/credentials absents; aucune transaction de test. BNB reste désactivé. Les invariants ledger/refund sont couverts par CI, mais aucun achat sandbox réel n'a été exécuté.
+- Retraits : KYC non commencé, limites non configurées, aucun payout sandbox; aucun versement réel.
+- Catalogue : aucun produit approuvé/public. Il faut un contenu autorisé et une inspection complète avant publication.
+- Opera Browser Connector : `list_tabs` a expiré deux fois après 30 s. Ny fitaovana hita dia tsy manome click/type/upload; tsy nisy login, consentement na upload natao. Desktop Commander Pascal dia Online, saingy ny `list_processes` dia timeout ary ny diagnostic process dia mbola pending; tsy nisy restart.
+- Tsy nisy secret novakiana, tsy nisy media privé nalefa tamin'ny runner/tiers, tsy nisy transaction/wallet/retrait/payout, ary tsy nisy fanovana Production.
+
+---
+
 ## Snapshot vérifié — 2026-12-09, après fusion PR #119
 
 - Base main vérifiée avant ce checkpoint documentaire : f041d24d8fc5e63b72a64a48e503b40c4936422e.
