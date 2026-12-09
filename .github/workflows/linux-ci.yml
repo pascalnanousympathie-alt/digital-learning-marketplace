@@ -42,3 +42,22 @@ jobs:
 
       - name: Build production assets
         run: npm run build
+
+  clamav-fixtures:
+    name: ClamAV synthetic multi-format fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install ClamAV
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y clamav clamav-freshclam
+          sudo systemctl stop clamav-freshclam.service || true
+
+      - name: Refresh antivirus signatures and scan synthetic fixtures
+        run: bash scripts/run-clamav-fixtures.sh
