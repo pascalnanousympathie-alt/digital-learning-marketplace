@@ -2,6 +2,13 @@
 
 **Établi le 9 décembre 2026.** Ce document est le runbook opérationnel du dépôt; il ne remplace ni `PROJECT_STATUS.md` (état vérifié) ni les contrats de sécurité du code.
 
+## Correction critique — déploiement Production-labelled existant (9 décembre 2026, 18:36 UTC)
+
+- Cloudflare Pages canonical deployment `da1f1528-f708-46ba-a963-1b88ab4c613f`, URL `https://da1f1528.academie-numerique-preview.pages.dev`, `environment=production`, créé ad_hoc le 8 décembre à 05:46 UTC depuis main commit `3dba2b9d137fa176200b96386d9702408f7da067`.
+- GET public read-only : home 200; health 200 mais D1/B2 `not-configured`; products 503 (DB binding absent); auth/moderation/wallet 503 (auth service non configuré).
+- `production_deployments_enabled=false` dans le projet désactive le déclenchement automatique des nouveaux déploiements main, mais n'enlève pas le déploiement ad_hoc existant.
+- Il n'est pas prêt à la production. Ne pas le supprimer, modifier, remplacer, brancher les ressources Production ou publier un nouveau déploiement pendant les tâches Preview sans décision spécifique du propriétaire. Cette note corrige les anciennes formulations qui disaient qu'aucun déploiement Production n'existait.
+
 ## Dernier point de contrôle vérifié — 9 décembre 2026, 18:30 UTC
 
 - Main GitHub : `b868bcf65c4a38444868903cd7c9652dcf7b56ab`; CI #1720 / run `48371189320` : 322/322 PASS, migrations/ledger, JS et build SUCCESS.
