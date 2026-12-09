@@ -1,3 +1,21 @@
+## État vérifié — 9 décembre 2026, après fusion UI #122 et PWA #125
+
+- `main` = `886600cd5cebe018494c7e69d0d95ece915bf9f4`. PR #119 (documentation), #121 (lease recovery), #122 (UI premium) et #125 (PWA + responsive header) sont fusionnées. PR #118 et #120 sont fermées comme remplacées. PR #123 est le présent checkpoint documentaire; PR #5 seller-storage billing reste Draft.
+- CI pré-merge PR #122 #1549 : 308/308 PASS, build OK; CI pré-merge PR #125 #1575 : 310/310 PASS, build OK, migrations/foreign keys, Papi sandbox settlement/reversal et financial invariants PASS. CI post-merge main #1551 pour #122 : 308/308 PASS. Le run post-merge #125 n'était pas encore visible au moment de ce snapshot.
+- Preview UI #122 : `https://77fb5c93.academie-numerique-preview.pages.dev/`, deployment `77fb5c93-5f14-42a0-b2f4-8254f0f516fa`, cinq stages SUCCESS.
+- Preview PWA #125 : `https://ca6dfba0.academie-numerique-preview.pages.dev/`, deployment `ca6dfba0-0b90-48f7-a0d4-5b67353693a4`, cinq stages SUCCESS.
+- UI/PWA : thème clair/sombre, navigation mobile accessible, manifest, icônes SVG/PNG 192/512, bouton d'installation conditionnel, sans service worker ni cache offline. Le breakpoint header/menu est maintenant 980 px avec un test à 950 px. Le hero/catalogue de main est conservé.
+- D1 Preview relu en SELECT-only : migrations 0001–0017; users=2, products=1 rejected, media_assets=1 rejected, purchases=0, wallet_transactions=0, withdrawal_requests=0, Papi attempts=0, media_scan_jobs=0. Les deux utilisateurs ont KYC `not_started`; aucune écriture D1.
+- Scanner : callback HMAC secret présent par nom/type, valeur non lue; binding `MEDIA_SCAN_DISPATCH`, service scanner privé et clé B2 scanner `listFiles/readFiles` dédiés absents. Aucun objet B2 scanné/transféré.
+- Authentification : Google Client ID et Turnstile sitekey présents par métadonnées; aucun consentement/login/CAPTCHA réel ni E2E authentifié confirmé.
+- Paiements : Papi Sandbox app/credentials absents; aucune transaction sandbox; BNB désactivé. Ledger/refund invariants couverts par CI mais aucun achat sandbox E2E.
+- Retraits : KYC non commencé, limites non configurées, payout sandbox absent; aucun payout réel.
+- Catalogue : aucun produit approuvé/public. Il faut du contenu autorisé et une inspection complète avant publication.
+- Browser Connector : `list_tabs` a expiré deux fois après 30 s; les outils exposés ne permettent pas click/type/upload. Desktop Commander Pascal est Online, mais `list_processes` a timeout et le diagnostic shell est resté pending. Aucun restart n'a été fait.
+- Aucun secret lu, aucun fichier privé transmis à un runner/tiers, aucun objet B2 modifié, aucun paiement/wallet/retrait/payout, et aucun déploiement Production.
+
+---
+
 # Plateforme de formation numérique
 
 ## État vérifié — 9 décembre 2026
