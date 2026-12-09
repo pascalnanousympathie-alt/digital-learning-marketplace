@@ -1,3 +1,16 @@
+## Snapshot vérifié — 2026-12-09, après fusion PR #119
+
+- Base main vérifiée avant ce checkpoint documentaire : f041d24d8fc5e63b72a64a48e503b40c4936422e.
+- PR #121 (récupération des leases scanner expirés) et PR #119 (documentation/runbook) sont fusionnées. La CI post-merge de PR #119 #48331060893 : 301/301 tests PASS, 0 fail; migrations/ledger, syntaxe JavaScript et build PASS.
+- PR #118 (UI premium) reste ouverte. PR #120 (PWA/logo) reste ouverte et dépend de #118. PR #5 (seller-storage billing) reste Draft/non approuvée.
+- Preview documentaire #119 : https://20487a65.academie-numerique-preview.pages.dev/ — commit 13b7d7c09694f055b030bf3e0c8762f5792de5d7; queued, initialize, clone_repo, build et deploy SUCCESS.
+- Le commit main f041d24 a créé un enregistrement Pages de type production, mais les cinq étapes queued/initialize/clone_repo/build/deploy sont toutes idle; aucun build ni déploiement Production n'a été exécuté.
+- D1 Preview : migrations 0001–0017; SELECT-only audit, changed_db=false et rows_written=0. Users=2; produits=1 rejeté; média=1 rejeté; purchases=0; wallet_transactions=0; withdrawal_requests=0; Papi attempts=0; media_scan_jobs=0. Les deux utilisateurs ont KYC not_started.
+- Configuration Preview : Google Client ID et Turnstile sitekey présents; les noms des secrets Turnstile, B2 et callback HMAC sont présents par métadonnées, valeurs non lues. Aucun PAPI_* ni limite de retrait configurés. Aucun binding MEDIA_SCANNER/MEDIA_SCAN_DISPATCH; aucune clé B2 scanner read-only dédiée.
+- Opera Browser Connector : quatre appels (list_tabs ×2, go_to_page, history) ont échoué par timeout 30 s. Les outils disponibles n'offrent pas click/type/upload; aucun login/consentement/Turnstile E2E n'est confirmé.
+- Aucun média privé n'a été transféré à GitHub Actions ou à un tiers; aucun objet B2, paiement, wallet, retrait ou payout n'a été modifié.
+
+---
 ## Snapshot vérifié — 2026-12-09, après fusion de PR #121 et audit des blocages
 
 ### GitHub
