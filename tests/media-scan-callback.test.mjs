@@ -158,6 +158,13 @@ test("clean callbacks reject video metadata without a positive verified duration
   assert.equal(env.state.updateCalls,0);
 });
 
+test("infected video can be reported even when duration extraction fails", async () => {
+  const env = makeEnv({ mimeType:"video/mp4", mediaType:"video" });
+  const response = await onRequestPost({
+    request: signedRequest(payload({ status:"infected", detectedMediaType:"video", durationSeconds:0 }, env)), env
+  });
+  assert.equal(response.status,200,await response.clone().text());
+});
 test("scanner can identify a video inside an opaque uploaded format", async () => {
   const env = makeEnv({ mimeType:"application/octet-stream", mediaType:"document" });
   const response = await onRequestPost({
