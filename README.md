@@ -1,3 +1,17 @@
+# Checkpoint opérationnel — 9 décembre 2026, 20:52 UTC
+
+> Voir `PROJECT_STATUS.md` pour le détail et les preuves du constat D1 Preview.
+
+- GitHub `main` : `a9c68a2b68b5a4a496521a391a5f84148ff53881`; CI #1764 / run `48394694835` : succès sur ce SHA, 322/322 tests PASS selon le relevé de cette série.
+- PR #5 reste Draft/non-mergeable et non approuvée : aucun débit automatique MGA, diversion de commission, cron ou Worker de facturation activé.
+- Cloudflare Pages Preview : dernier deployment API `54709465` en succès; son HTTP smoke n'a pas été revalidé car Browser Rendering a renvoyé 429 et Retry-After 11 117 s. Le précédent smoke vérifié reste `be565a61`.
+- **D1 Preview drift :** migration `0009_seller_storage_billing.sql` enregistrée appliquée le 5 décembre, mais absente de `main`; tables accounts=0, invoices=0, policy_settings=1 (effective_at 2026-12-05T15:19:56.521Z). Aucune écriture ou correction DB effectuée. Voir le checkpoint supérieur de `PROJECT_STATUS.md`.
+- D1 autres données : users=2, product=1 rejeté, media=1 rejeté; aucun achat, scan, tentative Papi, transaction wallet ou retrait.
+- BLOCKED : Auth E2E, Papi Sandbox E2E, KYC/compliance/payout, scanner privé et catalogue approuvé.
+- Aucun secret lu, aucun fichier privé transféré, aucune opération financière, paid plan ou modification Production.
+
+---
+
 # Checkpoint opérationnel — 9 décembre 2026, 20:06 UTC
 
 > Les preuves détaillées et les gates restent dans PROJECT_STATUS.md.
