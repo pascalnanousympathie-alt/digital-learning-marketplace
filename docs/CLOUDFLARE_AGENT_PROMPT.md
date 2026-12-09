@@ -10,6 +10,7 @@ Project scope: the French-first digital-learning marketplace. Do not access or m
 - GitHub default branch: `main`, current verified SHA: `b868bcf65c4a38444868903cd7c9652dcf7b56ab`.
 - Latest main CI run #1720 (`48371189320`): 322/322 tests pass, 0 failures; SQLite migrations/financial invariants, browser JS syntax and build pass.
 - Cloudflare Pages project: `academie-numerique-preview`, linked to this repo; Preview deployments enabled, `production_deployments_enabled=false`.
+- **Existing Production-labelled deployment found:** ID `da1f1528-f708-46ba-a963-1b88ab4c613f`, URL `https://da1f1528.academie-numerique-preview.pages.dev`, `environment=production`, created ad_hoc on 2026-12-08 from main commit `3dba2b9d137fa176200b96386d9702408f7da067`. Read-only GET results: homepage 200; health 200 but DB and storage not configured; products 503 because D1 binding `DB` is absent; auth/moderation/wallet 503 because auth is not configured. The setting `production_deployments_enabled=false` prevents automatic new deploys but does not remove this existing deployment. It is not production-ready. Do not delete, modify, reconfigure, replace or redeploy it; only report findings and ask the owner for a separate explicit decision.
 - Latest Preview URL: `https://62e5b883.academie-numerique-preview.pages.dev`.
 - Preview smoke from Termux: homepage 200; `/api/health` 200 with D1 configured, B2 storage configured, scanner and dispatch not configured, payments disabled; `/api/products` 200 with an empty catalogue; unauthenticated `/api/me`, `/api/admin/moderation`, `/api/me/wallet` return 401.
 - D1 Preview database `digital-learning-marketplace-preview`: 19 migrations through 0019; 2 users (KYC not_started), one rejected product and one rejected media record; zero inspections, scanner jobs, multipart uploads, purchases, Papi attempts, wallet transactions or withdrawals.
@@ -22,6 +23,7 @@ Perform a careful, evidence-led audit of the existing Preview and report concret
 
 ### 1. Verify current environment and deployment
 - Re-read the Pages project, source connection, Preview deployment list and exact latest deployment stages.
+- Inspect the existing Production-labelled ad_hoc deployment above using GET/read-only requests only. Confirm whether it is stale, its exact health status and which bindings are missing. Do not modify/delete it, enable production deployments, add Production bindings/secrets, change DNS or redeploy. Report it as a distinct historical Production deployment, not a Preview deployment.
 - Confirm `production_deployments_enabled=false`; do not change it.
 - Verify that the latest Preview actually serves the expected current application. Report exact HTTP codes for `/`, `/api/health`, `/api/products`, and unauthenticated protected routes.
 - Check the Preview configuration by variable/binding names and types only. Do not reveal values of secrets, tokens, cookies, account credentials or API keys.
