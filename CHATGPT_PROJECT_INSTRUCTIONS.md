@@ -14,8 +14,9 @@ Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketpl
 - Raha misy blocker, lazao BLOCKED miaraka amin'ny diagnostic sy action tena ilaina; tohizo ireo asa mahaleo tena.
 
 ## Source of truth
-- GitHub repo: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (PRIVATE; verified 2026-12-06).
+- GitHub repo: https://github.com/pascalnanousympathie-alt/digital-learning-marketplace (PRIVATE; verified 2026-12-09).
 - Branch fototra: main. Ny source code ihany no tena loharano marina; aza mamorona repo/app hafa raha tsy misy antony mazava sy fanekena.
+- Sata farany voamarina 2026-12-09 18:30 UTC: GitHub main `b868bcf65c4a38444868903cd7c9652dcf7b56ab`; PR #121/#122/#125/#134 merged; CI main #1720 = 322/322 PASS; Preview `https://62e5b883.academie-numerique-preview.pages.dev` (HTTP home/health/products 200, protected no-auth routes 401); D1 Preview migrations 0001–0019. Ny scanner, OAuth/Turnstile E2E, Papi Sandbox E2E ary withdrawals mbola misy gates; jereo PROJECT_STATUS.md.
 - Replit Agent nofoanana amin'ny workflow noho ny quota. Aza mamerina mamindra asa any amin'ny Replit.
 - Aza mampiasa na manova Railway; aza mampifangaro Supabase projects na resources an'ny tetikasa hafa.
 - Ny anarana “Académie Numérique” dia working title, tsy mbola brand farany.
@@ -40,7 +41,7 @@ Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketpl
 ## Architecture sy fiarovana
 - Ny stack tena misy amin'izao dia static HTML/CSS/JavaScript, Cloudflare Pages Functions, SQL migrations D1 ary Node.js tests/build. Aza manolo azy tampoka amin'ny Next.js/TypeScript; manolora migration plan incremental raha misy porofo sy tombontsoa.
 - Ataovy server-side ny authentication, RBAC, ownership checks, input validation, upload validation, private object access/signing, audit, rate-limits, idempotent webhooks ary ledger invariants.
-- D1/R2/cloud services tsy mbola production-configured raha tsy asehon'ny PROJECT_STATUS.md ny porofo vaovao. Ny localStorage, seller moderation demo ary wallet UI demo dia tsy backend production.
+- D1 sy Backblaze B2 dia efa voamarina fa configurés ao amin'ny **Preview**; tsy midika izany fa Production-configured. Tsy misy Service Binding scanner, R2 binding na scanner key B2 read-only voatokana. Ny demo/localStorage mbola misy dia tsy backend persistent; ny D1 Preview sy B2 Preview no tena services voatondro amin'izao. Aza afangaro amin'ny Production.
 - Real payment, withdrawals, custody, mainnet crypto, automatic payout, production secrets, paid plan, auto-recharge, production publish/deploy na data-destructive changes dia **voarara raha tsy nomen'ny user alalana mazava**.
 - Aleo free tier, fa soraty ny quota sy ny trade-offs. Aza mampanantena unlimited free service na uptime tsy voamarina. Arovy ny quota.
 
