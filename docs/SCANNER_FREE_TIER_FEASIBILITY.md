@@ -1,0 +1,50 @@
+# Faisabilité du scanner privé sur les offres gratuites
+
+**Évaluation datée du 9 décembre 2026 — Académie Numérique uniquement.**
+
+## Décision
+
+Ne pas tenter d'exécuter ClamAV + FFprobe pour des médias pouvant atteindre 2 Gio directement dans Cloudflare Workers Free. Ne pas créer de service payant et ne pas transférer les fichiers vendeurs à GitHub Actions, à un scanner public ou à un prestataire tiers.
+
+Le flux applicatif reste **fail-closed** : un média non inspecté demeure privé et pending; le statut clean ne peut provenir que d'une attestation du scanner de confiance, puis l'approbation reste une décision de modération séparée.
+
+## Preuves de contraintes Cloudflare
+
+- Les Pages Functions peuvent appeler un autre Worker via un Service Binding. Le binding n'est qu'un canal d'appel interne; il ne fournit pas lui-même ClamAV, FFmpeg, un disque temporaire ni un hôte de processus natif.
+- Le plan Workers Free indique 10 ms de CPU par invocation et 128 MB de mémoire. Ces limites ne permettent pas de garantir un scan antivirus complet et FFprobe d'un objet jusqu'à 2 Gio dans le Worker.
+- Cloudflare Containers n'a pas de quota Free : la grille de prix indique « N/A » en Free et inclut des ressources Containers uniquement avec Workers Paid (abonnement de 5 USD/mois, puis éventuels dépassements).
+- Sources Cloudflare consultées le 9 décembre 2026 :
+  - https://developers.cloudflare.com/pages/functions/bindings/
+  - https://developers.cloudflare.com/workers/platform/limits/
+  - https://developers.cloudflare.com/containers/platform/pricing/
+
+## Ce qui est déjà implémenté et testé
+
+- Admission multipart privée jusqu'à la limite applicative de 2 Gio.
+- MIME déduit depuis les signatures binaires; formats inconnus traités comme octets opaques.
+- Job asynchrone avec nonce, lease, identité exacte du média/objet/taille et TTL.
+- Callback HMAC à usage unique, hash SHA-256 et nombre exact d'octets exigés.
+- Métadonnées de type et durée vidéo exigées; migration 0019 empêche l'approbation d'une vidéo sans durée positive.
+- Tests synthétiques CI, dont EICAR dans le workflow historique; ces tests ne lisent aucun objet B2 vendeur.
+
+## Prérequis avant raccordement d'un scanner réel
+
+1. Hôte privé contrôlé et durable, avec ressources mémoire/disque suffisantes pour le fichier complet et ClamAV + FFprobe maintenus à jour.
+2. Accès réseau privé/authentifié entre le dispatch Cloudflare et cet hôte; le endpoint ne doit pas devenir un scanner public ouvert.
+3. Application Key Backblaze dédiée, limitée au bucket/préfixe nécessaire et en lecture seule. Ne jamais réutiliser la Master Application Key ni les credentials B2 d'upload.
+4. Secret de callback HMAC injecté uniquement comme secret chiffré; aucune valeur secrète dans Git, logs ou le chat.
+5. Téléchargement en flux vers stockage temporaire contrôlé, calcul SHA-256 et compteur d'octets sur le même flux, analyse complète, extraction FFprobe, effacement du temporaire garanti.
+6. Tests synthétiques d'intégration et de panne (timeout, fichier tronqué, taille différente, signatures périmées, malware détecté, callback rejoué) avant d'activer le binding Preview.
+7. Aucun passage en Production avant une revue distincte de confidentialité, sécurité, capacité et coûts.
+
+## Options exclues pour l'instant
+
+- **Workers Free seul** : limites CPU/mémoire incompatibles avec la garantie de scan complet 2 Gio.
+- **Workers Containers** : nécessite Workers Paid; incompatible avec la contrainte actuelle « aucune nouvelle souscription ».
+- **GitHub-hosted Actions** : ne doit jamais recevoir de fichier vendeur privé; convient uniquement aux fixtures synthétiques.
+- **Scanner public ou API antivirus tierce** : transfert de contenus privés non autorisé.
+- **Téléphone Android/Termux comme scanner de production** : disponibilité réseau, alimentation, mémoire, stockage temporaire et maintien des signatures ne sont pas garantis. Peut seulement servir à des essais locaux contrôlés, pas à une attestation de production.
+
+## État courant
+
+Aucun binding `MEDIA_SCAN_DISPATCH` n'est raccordé dans Pages Preview; aucun service ClamAV/FFprobe privé ni clé B2 scanner dédiée read-only n'est configuré. Le callback HMAC existant ne suffit pas à produire une attestation. Le scanner reste donc explicitement **BLOCKED** par l'absence d'un hôte privé gratuit et durable répondant aux exigences ci-dessus. Aucun service payant n'a été activé.
