@@ -5,6 +5,7 @@ import {
   hasAnyRole
 } from "../../../../_shared/rbac.js";
 import { MAX_SCANNABLE_MEDIA_BYTES } from "../../../../_shared/media-limits.js";
+import { isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../../_shared/media-types.js";
 
 const JOB_TTL_MS = 30 * 60 * 1000;
 const MAX_ADMIN_JOBS_PER_WINDOW = 10;
@@ -143,17 +144,9 @@ export async function onRequestPost({ request, env, params }) {
     return json({ error: "Média privé en attente introuvable." }, 404);
   }
   const objectSize = Number(media.byte_size);
-  const extensionByMime = {
-    "application/pdf": "pdf",
-    "video/mp4": "mp4",
-    "video/webm": "webm"
-  };
-  const expectedExtension = extensionByMime[media.mime_type];
-  const validObjectKey = typeof media.private_object_key === "string" &&
-    /^products\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:pdf|mp4|webm)$/i.test(media.private_object_key) &&
-    media.private_object_key.toLowerCase().endsWith("." + expectedExtension);
+  const validObjectKey = isSafeMediaObjectKey(media.product_id, media.id, media.private_object_key);
   if (!Number.isSafeInteger(objectSize) || objectSize <= 0 || objectSize > MAX_SCANNABLE_MEDIA_BYTES ||
-      !ALLOWED_MIME_TYPES.has(media.mime_type) || !validObjectKey) {
+      !isStoredMediaMimeType(media.mime_type) || !validObjectKey) {
     return json({ error: "Format ou taille hors de l'enveloppe de scan intégral prise en charge." }, 422);
   }
   if (!["pending", "error"].includes(media.inspection_status)) {
