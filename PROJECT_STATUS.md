@@ -44,7 +44,7 @@
 ### Limites et sécurité
 - Aucun secret n'a été affiché ni lu; seules les noms/types de variables ont été listés.
 - Aucune migration D1, modification de donnée distante, lecture/écriture/suppression d'objet B2, connexion Google, paiement, mouvement de wallet, payout, merge ou déploiement Production n'a été exécuté.
-- `PARALLEL_ORCHESTRATION_RUNBOOK.md` demeure absent du dépôt.
+- `PARALLEL_ORCHESTRATION_RUNBOOK.md` a été ajouté dans cette branche de documentation (PR #119); il ne sera dans `main` qu'après fusion de la PR.
 - Worktree local Termux : branch `work/commission-ledger-bsc`, HEAD `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, clean et synchronisé avec son propre upstream; il est distinct de GitHub `main` et n'a pas été modifié.
 
 > Les snapshots historiques qui suivent sont conservés pour traçabilité; ce snapshot du 2026-12-09 prévaut pour l'état courant.
