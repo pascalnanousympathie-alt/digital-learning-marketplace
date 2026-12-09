@@ -194,7 +194,23 @@ export async function onRequestPost({ request, env }) {
   }
 
   const receivedAt = new Date().toISOString();
+  const storedMediaType = status === "clean" ? detectedMediaType : job.media_type;
+  const storedDuration = status === "clean" ? durationSeconds : Number(job.duration_seconds || 0);
   try {
+    const mediaUpdate = env.DB.prepare(`
+      UPDATE media_assets
+      SET media_type = ?, duration_seconds = ?
+      WHERE id = ? AND review_status = 'pending'
+        AND EXISTS (
+          SELECT 1 FROM media_scan_jobs
+          WHERE id = ? AND media_id = ? AND status IN ('pending','running')
+            AND callback_received_at IS NULL
+            AND nonce_sha256 = ? AND lease_token_sha256 = ? AND expires_at = ?
+        )
+    `).bind(
+      storedMediaType, storedDuration, mediaId, jobId, mediaId,
+      nonceDigest, leaseDigest, expiresAt
+    );
     const jobUpdate = env.DB.prepare(`
       UPDATE media_scan_jobs
       SET status = 'completed', result_status = ?, scanner_name = ?,
@@ -205,30 +221,22 @@ export async function onRequestPost({ request, env }) {
         AND callback_received_at IS NULL
         AND nonce_sha256 = ? AND lease_token_sha256 = ?
         AND expires_at = ? AND julianday(expires_at) > julianday(?)
+        AND EXISTS (
+          SELECT 1 FROM media_assets
+          WHERE id = ? AND review_status = 'pending'
+            AND media_type = ? AND duration_seconds = ?
+        )
     `).bind(
       status, scannerName, scannerVersion, signatureDatabaseVersion, sha256,
       bytesScanned, receivedAt, receivedAt, jobId, nonceDigest, leaseDigest,
-      expiresAt, receivedAt
+      expiresAt, receivedAt, mediaId, storedMediaType, storedDuration
     );
-    const mediaUpdate = env.DB.prepare(`
-      UPDATE media_assets
-      SET media_type = ?, duration_seconds = ?
-      WHERE id = ? AND review_status = 'pending'
-        AND EXISTS (
-          SELECT 1 FROM media_scan_jobs
-          WHERE id = ? AND status = 'completed' AND callback_received_at = ?
-        )
-    `).bind(
-      status === "clean" ? detectedMediaType : job.media_type,
-      status === "clean" ? durationSeconds : Number(job.duration_seconds || 0),
-      mediaId, jobId, receivedAt
-    );
-    const results = await env.DB.batch([jobUpdate, mediaUpdate]);
+    const results = await env.DB.batch([mediaUpdate, jobUpdate]);
     if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
-      return json({ error: "Callback déjà consommé ou lease expiré." }, 409);
+      return json({ error: "Métadonnées du média non enregistrées; le média reste privé." }, 503);
     }
     if (Number(results?.[1]?.meta?.changes || 0) !== 1) {
-      return json({ error: "Métadonnées du média non enregistrées; le média reste privé." }, 503);
+      return json({ error: "Callback déjà consommé ou lease expiré; le média reste privé." }, 409);
     }
   } catch {
     return json({ error: "Attestation non enregistrée; le média reste privé." }, 503);
