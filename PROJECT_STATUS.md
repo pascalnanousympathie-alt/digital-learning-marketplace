@@ -25,6 +25,7 @@
 - Le binding `MEDIA_SCAN_DISPATCH`, le service scanner privé et une clé B2 dédiée `listFiles/readFiles` restent non configurés. Le callback HMAC et les contrôles de lease/nonce restent fail-closed; aucun média ne peut être déclaré `clean` sans attestation complète.
 - Aucun objet B2 n’a été lu, écrit, supprimé ou transféré. Aucune valeur secrète n’a été lue. Aucun changement D1 n’a été effectué.
 - D1 Preview, selon le dernier audit lecture seule antérieur : migrations 0001–0017; users=2, products=1 rejected, media_assets=1 rejected, purchases=0, media_scan_jobs=0, wallet_transactions=0, withdrawal_requests=0. Ces données n’ont pas été modifiées pendant cette livraison.
+- Migration `0018_universal_media_mime_types.sql` est incluse dans la branche de livraison; le D1 Preview n’a encore que 0001–0017 et doit recevoir 0018 avant tout upload Preview. Aucune migration Production n’est autorisée.
 
 ### Autres gates non résolus
 - Google OAuth/Turnstile : configuration par métadonnées présente, mais consentement humain, challenge réel et sessions E2E Admin/Moderator/Member non vérifiés.
