@@ -13,6 +13,64 @@ MIGRATIONS = ROOT / "migrations"
 CLEARING_USER_ID = "00000000-0000-4000-8000-000000000006"
 CLEARING_ACCOUNT_ID = "00000000-0000-4000-8000-000000000007"
 
+def verify_universal_media_mime_migration() -> None:
+    legacy_db = sqlite3.connect(":memory:")
+    legacy_db.row_factory = sqlite3.Row
+    legacy_db.execute("PRAGMA foreign_keys = ON")
+    for migration in sorted(MIGRATIONS.glob("*.sql")):
+        if migration.name == "0018_universal_media_mime_types.sql":
+            break
+        legacy_db.executescript(migration.read_text(encoding="utf-8"))
+    legacy_db.execute(
+        "INSERT INTO users (id, auth_subject, display_name) VALUES ('legacy-seller', 'legacy-subject', 'Legacy seller')"
+    )
+    legacy_db.execute(
+        """INSERT INTO products
+           (id, owner_user_id, title, description, category, price_mga)
+           VALUES ('legacy-product', 'legacy-seller', 'Legacy product',
+                   'Legacy product description', 'Numérique', 5000)"""
+    )
+    legacy_db.execute(
+        """INSERT INTO media_multipart_uploads
+           (id, product_id, owner_user_id, media_id, object_key, upload_id,
+            original_filename, mime_type, total_size, part_size, uploaded_parts_json,
+            status, last_activity_at, cleanup_state, cleanup_attempts,
+            cleanup_lease_token, cleanup_lease_until, cleanup_last_error,
+            completion_state, completion_token, completion_lease_until)
+           VALUES ('legacy-upload', 'legacy-product', 'legacy-seller', 'legacy-media',
+            'products/legacy-product/legacy-media.pdf', 'legacy-upload-id',
+            'legacy.pdf', 'application/pdf', 8, 8388608, '[]', 'uploading',
+            '2026-12-09T00:00:00.000Z', 'claimed', 2, 'cleanup-lease',
+            '2026-12-09T00:10:00.000Z', 'retryable', 'claimed',
+            'completion-lease', '2026-12-09T00:10:00.000Z')"""
+    )
+    migration = (MIGRATIONS / "0018_universal_media_mime_types.sql").read_text(encoding="utf-8")
+    legacy_db.executescript(migration)
+    preserved = legacy_db.execute(
+        """SELECT mime_type, cleanup_state, cleanup_attempts, cleanup_lease_token,
+                  completion_state, completion_token
+           FROM media_multipart_uploads WHERE id='legacy-upload'"""
+    ).fetchone()
+    assert tuple(preserved) == (
+        "application/pdf", "claimed", 2, "cleanup-lease", "claimed", "completion-lease"
+    ), tuple(preserved)
+    legacy_db.execute(
+        "UPDATE media_multipart_uploads SET mime_type='application/zip' WHERE id='legacy-upload'"
+    )
+    try:
+        legacy_db.execute(
+            "UPDATE media_multipart_uploads SET mime_type='text/html' WHERE id='legacy-upload'"
+        )
+    except sqlite3.IntegrityError:
+        pass
+    else:
+        raise AssertionError("multipart MIME constraint accepted a non-detected HTML MIME")
+    assert legacy_db.execute("PRAGMA foreign_key_check").fetchall() == []
+    print("PASS universal media MIME migration preserves existing uploads and lease state")
+
+
+verify_universal_media_mime_migration()
+
 db = sqlite3.connect(":memory:")
 db.row_factory = sqlite3.Row
 db.execute("PRAGMA foreign_keys = ON")
