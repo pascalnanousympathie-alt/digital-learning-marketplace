@@ -1,27 +1,27 @@
-# Académie Numérique — état opérationnel le plus récent (9 décembre 2026)
+# Académie Numérique — état opérationnel le plus récent (9 décembre 2026, 18:30 UTC)
 
-> Ce checkpoint prévaut sur les anciens instantanés historiques conservés plus bas dans ce README.
+> Ce checkpoint prévaut sur les anciens snapshots conservés plus bas. Source de vérité : dépôt GitHub privé, code/migrations, CI, configuration Cloudflare Preview et vérifications D1/HTTP datées.
 
-- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; PR #134 fusionnée dans `main` le 9 décembre 2026 à 18:11:59 UTC. Commit de merge : `b16f8e53b587ac3baedb13f07fdc96681d6e61c3`.
-- PR #134 a livré 27 fichiers modifiés : upload média universel privé, validation MIME par signature, callback scanner HMAC, métadonnées vidéo, migrations D1 0018/0019 et protections de modération.
-- CI sur le HEAD PR avant merge : #1714 (push) et #1715 (pull_request), **322/322 tests PASS, 0 échec**; invariants SQLite/ledger, syntaxe JavaScript et build PASS. L'arbre de code du merge est identique au HEAD testé; les commits suivants ne changent que les documents de statut.
-- Cloudflare Pages Preview : `https://62e5b883.academie-numerique-preview.pages.dev`, déploiement du HEAD pré-merge `42d5c5d42c61fe125d10f0b360fc7e70bdb99141`, cinq étapes SUCCESS. Pas de smoke HTTP/UX direct : l'outil web ne peut pas ouvrir cette URL et Opera Browser Connector expire après 30 s.
-- Projet Cloudflare `academie-numerique-preview` : branche de production `main`, previews activés, **production deployments désactivés**. D1 Preview `digital-learning-marketplace-preview`, 19 migrations appliquées jusqu'à 0019.
-- D1 Preview, lecture seule : 2 utilisateurs, 1 produit (rejected), 1 média; 0 inspection, 0 job de scan, 0 achat, 0 tentative Papi, 0 transaction wallet et 0 retrait. Vérification des clés étrangères : 0 violation. Aucun fichier vendeur réel n'a été scanné.
-- **Scanner réel BLOCKED** : aucun binding `MEDIA_SCAN_DISPATCH` ni service privé ClamAV/FFprobe raccordé. Workers Free ne garantit pas le scan complet jusqu'à 2 Gio; Containers nécessite un plan payant. Les médias non inspectés restent privés et non approuvables.
-- **Auth E2E BLOCKED** : tests OIDC/Turnstile synthétiques PASS, mais aucun login Google/consentement ni challenge humain E2E vérifié; le navigateur connecté expire.
-- **Paiement E2E BLOCKED** : logique Papi Sandbox/read-back/webhook/idempotence/ledger couverte par tests; aucun compte/credential Sandbox ni checkout externe E2E vérifié. BNB checkout reste désactivé.
-- **Retraits** : intake idempotent, contrôles de solde/limites et gates KYC/risk; admin hold/reject uniquement, aucun approve/paid/payout automatique. Aucun retrait réel.
-- Aucun secret lu/affiché, aucun fichier privé transmis à un tiers, aucun paiement ou mouvement de wallet réel, aucun service payant ni déploiement Production effectué.
+- Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace`; branche `main`; HEAD contrôlé `b868bcf65c4a38444868903cd7c9652dcf7b56ab`.
+- PR #121 (lease recovery), #122 (UI premium), #125 (PWA/responsive) et #134 (upload média universel/callback scanner) fusionnées. PR #134 : merge `b16f8e5...`, 27 fichiers, 75 commits.
+- CI main #1720 / run `48371189320` sur le HEAD exact : **322/322 tests PASS, 0 fail**; migrations/ledger, syntaxe JS et build PASS; `Build OK`.
+- Pages Preview : `https://62e5b883.academie-numerique-preview.pages.dev`, cinq étapes Cloudflare SUCCESS. Smoke HTTP Termux le 9 décembre à 18:30 UTC : home 200, health 200, products 200 (`items=[]`), routes privées sans identité 401. Ce n'est pas un E2E authentifié.
+- Cloudflare project `academie-numerique-preview` : source GitHub correcte, Preview activé, `production_deployments_enabled=false`. Aucun déploiement Production autorisé.
+- D1 Preview `digital-learning-marketplace-preview`, migrations 0001–0019. 2 users (KYC not_started), 1 product rejected, 1 media rejected; 0 inspections, scan jobs, multipart uploads, purchases, Papi attempts, wallet transactions et withdrawals. Foreign-key check vide; SELECT-only, 0 écritures.
+- Scanner réel **BLOCKED** : pas de binding `MEDIA_SCAN_DISPATCH`, service privé ClamAV/FFprobe ni clé B2 scanner dédiée read-only. Le callback HMAC n'est pas un moteur antivirus; pending/rejected restent privés.
+- Auth E2E **BLOCKED** : code OIDC/Turnstile testé, mais login/consentement/challenge humain non exécuté.
+- Paiement E2E **BLOCKED** : intégration Papi Sandbox et tests synthétiques présents, mais compte/credentials sandbox manquants; BNB désactivé, paiements réels désactivés.
+- Retraits **BLOCKED** : KYC non commencé, limites/compliance/payout sandbox absents; aucun payout automatique ou réel.
+- Seule PR ouverte : #5 seller-storage billing, Draft/non activée. Ne pas activer cette facturation.
+- Checkout Termux local toujours sur `work/commission-ledger-bsc`, HEAD `1863d565...`, clean; checkout distinct de GitHub `main`, laissé intact.
+- Aucun secret lu, aucun média privé envoyé à un tiers, aucun mouvement financier, aucune offre payante, ni déploiement Production.
 
-## Travaux nécessitant un agent ou une intervention externe
-
-1. Audit et smoke HTTP/UX de Preview avec navigateur fonctionnel.
-2. Trouver un hôte privé réellement gratuit et durable pour ClamAV + FFprobe; si impossible, garder le scanner fail-closed. Aucun transfert de médias privés vers un scanner public.
-3. Raccorder le scanner privé, le binding et une clé B2 limitée en lecture seule après vérification de l'hôte et des permissions.
-4. OAuth/Turnstile E2E avec interaction humaine si le fournisseur l'exige.
-5. Configurer un compte Papi Sandbox et exécuter les tests E2E uniquement en mode sandbox.
-6. Définir KYC/compliance et limites opérationnelles avant tout déblocage de retrait.
+## Exécution restante
+1. Utiliser `docs/CLOUDFLARE_AGENT_PROMPT.md` pour le diagnostic Preview et l'étude scanner privé réellement gratuit.
+2. Effectuer OAuth/Turnstile manuellement via le propriétaire, puis finir le smoke authentifié.
+3. Configurer Papi Sandbox et terminer les tests de checkout sans argent réel.
+4. Fermer les gates KYC/compliance/risk/limits avant toute phase de retrait.
+5. Garder les médias non inspectés privés et toute action financière/Production désactivée jusqu'à revue/autorisation distincte.
 
 ---
 
