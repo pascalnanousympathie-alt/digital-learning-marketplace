@@ -17,7 +17,7 @@
 - D1 Preview : migrations 0001–0019; users=2, product=1 rejected, media=1 rejected; aucune inspection, tâche de scan, upload multipart, commande, tentative Papi, transaction wallet ou demande de retrait. Vérification SELECT-only sans écriture.
 - Aucun service Binding de scanner, aucune clé B2 scanner read-only dédiée; auth E2E et Papi Sandbox E2E non configurés. Retraits restent hold/reject uniquement.
 - Checkout Termux `work/commission-ledger-bsc` HEAD `1863d565...` clean mais distinct de GitHub main; ne pas le synchroniser automatiquement.
-- Production deployments désactivés. Aucun service payant, secret lu, paiement réel, wallet movement, retrait, payout ou transfert de média privé.
+- Le déclenchement automatique des nouveaux déploiements Production depuis main est désactivé. Le déploiement ad_hoc déjà marqué Production reste présent mais non fonctionnel (D1/B2/auth non configurés), comme indiqué dans la correction ci-dessus. Aucun changement Production, service payant, secret lu, paiement réel, wallet movement, retrait, payout ou transfert de média privé n'a été effectué.
 
 Ce point prévaut sur les références de PR/HEAD/état des anciennes sections, qui restent des traces historiques.
 
