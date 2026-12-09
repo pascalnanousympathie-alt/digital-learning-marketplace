@@ -1,3 +1,45 @@
+## État opérationnel vérifié — 9 décembre 2026, 18:30 UTC
+
+> Ce checkpoint est prioritaire sur tous les instantanés historiques ci-dessous. Il a été relu depuis GitHub, l'API Cloudflare Preview, D1 en SELECT-only et le smoke HTTP depuis Termux. Aucune écriture D1 n'a été effectuée.
+
+### GitHub, historique et CI
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche de référence : `main`.
+- HEAD `main` au moment du contrôle : `b868bcf65c4a38444868903cd7c9652dcf7b56ab` (commit documentaire du 9 décembre à 18:13:26 UTC).
+- PR #121 (reprise des leases expirés), #122 (UI premium), #125 (PWA/manifest et breakpoint responsive) et #134 (upload universel + contrat callback scanner) sont fusionnées. PR #134 fusionnée à 18:11:59 UTC dans le commit `b16f8e53b587ac3baedb13f07fdc96681d6e61c3`, 27 fichiers modifiés.
+- CI main #1720, run `48371189320`, sur le SHA exact `b868bcf...` : SUCCESS. Le job a terminé les tests, vérification SQLite/migrations et invariants de reversal/ledger, syntaxe JS navigateur et build. Log : **322 tests, 322 pass, 0 fail**; `npm run build` : `Build OK: public/ copied to dist/`.
+- La seule PR ouverte recensée est #5, Draft, concernant la facturation de stockage vendeur. Elle reste non approuvée et non activée; aucune facturation n'est configurée. Aucun autre PR ouvert n'a été retourné par la liste GitHub.
+- Termux : `~/learning-marketplace` est un checkout séparé sur `work/commission-ledger-bsc`, HEAD `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, working tree propre. Il ne correspond pas au `main` GitHub actuel. Il n'a été ni synchronisé, ni changé, ni modifié durant ce contrôle.
+
+### Cloudflare Pages Preview et smoke HTTP
+- Projet `academie-numerique-preview`, source GitHub correcte, branche principale `main`, Preview activé; `production_deployments_enabled=false`.
+- Dernier déploiement Preview contrôlé : `https://62e5b883.academie-numerique-preview.pages.dev`, ID `62e5b883-f8b2-47d8-a28d-080f783bb28c`, le 9 décembre à 17:56 UTC; étapes queued, initialize, clone_repo, build et deploy : SUCCESS. Alias : `https://verify-final-media-dispatch.academie-numerique-preview.pages.dev`.
+- Smoke HTTP réel exécuté depuis Termux à 18:30 UTC : `/` HTTP 200 (titre Académie Numérique); `/api/health` HTTP 200, `ok=true`, D1 configured, storage configured (B2), scanner et dispatch `not-configured`, payments `disabled`; `/api/products` HTTP 200 avec `items=[]`.
+- Routes protégées testées sans session : `/api/me`, `/api/admin/moderation`, `/api/me/wallet` retournent toutes HTTP 401. C'est le refus attendu sans jeton; aucun login/consentement OAuth ou challenge humain n'a été effectué.
+- Opera DevTools localhost:9247 répond HTTP 200, mais l'onglet de travail était `about:blank`; aucun consentement ou interaction de compte n'a été tenté.
+
+### D1 Preview — lecture seule
+- Base `digital-learning-marketplace-preview`, ID `8ff2703d-da67-41ff-8b3d-a933c74fe809`.
+- Migrations enregistrées : `0001` à `0019` (19 au total). `PRAGMA foreign_key_check` ne retourne aucune ligne.
+- Comptages : users 2 (KYC `not_started` pour les deux); products 1 (`rejected`); media_assets 1 (`rejected`); media_inspections 0; media_scan_jobs 0; media_multipart_uploads 0; purchases 0; papi_payment_attempts 0; wallet_transactions 0; withdrawal_requests 0.
+- Toutes les requêtes D1 de cette vérification indiquent `changed_db=false` et `rows_written=0`. Aucun enregistrement métier ni aucun objet B2 n'a été modifié.
+
+### Blocages réellement restants
+- **Scanner privé BLOCKED** : configuration Pages Preview relue par métadonnées : D1 `DB` et Workers AI `AI`; aucun Service Binding, aucun binding R2/KV, aucune variable ou clé scanner dédiée read-only. Les noms des secrets existants ont été vus sans lire leur valeur. Ni service privé ClamAV/FFprobe ni clé B2 distincte à accès read-only ne sont raccordés. Le scanner doit rester fail-closed; aucun média non inspecté ne peut être approuvé.
+- **Auth E2E BLOCKED** : tests OIDC/Turnstile présents, mais aucun login Google, consentement, challenge Turnstile humain ou matrice RBAC authentifiée en navigateur n'a été exécuté.
+- **Papi Sandbox E2E BLOCKED** : le code/les tests synthétiques couvrent signature, read-back, idempotence, règlement, commissions et reversals; les variables d'environnement Papi Sandbox n'existent pas dans la configuration Preview relue. Aucun checkout fournisseur E2E.
+- **Retraits BLOCKED** : KYC des deux comptes non commencé; limites opérationnelles, règles de conformité et payout sandbox non configurés. Admin hold/reject uniquement; aucun approve/paid/payout disponible.
+- **Catalogue vide** : 0 produit approuvé; contenu vendeur autorisé, upload et inspection réels requis avant publication.
+- Aucun secret lu/affiché, aucun contenu privé transféré à GitHub Actions ou scanner public, aucun paiement, wallet movement, retrait, payout, plan payant ou déploiement Production effectué.
+
+### Prochaines actions
+1. Fournir le prompt du document `docs/CLOUDFLARE_AGENT_PROMPT.md` à Cloudflare Agent pour le diagnostic Preview et l'analyse du scanner privé gratuit; aucune création payante ou modification Production.
+2. Laisser le propriétaire effectuer le login/consentement/challenge humain lorsqu'il sera nécessaire; reprendre ensuite les tests authentifiés.
+3. Configurer un compte Papi Sandbox dédié par l'interface sécurisée (valeurs jamais copiées dans Git ou le chat), puis faire un checkout E2E Sandbox.
+4. Définir KYC/compliance/risk/limits et sandbox payout avant de lever les restrictions de retrait.
+5. Refaire le contrôle Preview après toute modification et conserver les contrôles Production/live payments désactivés jusqu'à revue distincte.
+
+---
+
 ## Checkpoint opérationnel vérifié — 9 décembre 2026, 18:12 UTC
 
 ### Git, merge et CI
