@@ -2,6 +2,8 @@ const root=document.documentElement;
 const themeButton=document.querySelector("#theme-toggle");
 const menuButton=document.querySelector("#mobile-menu-toggle");
 const mainNavigation=document.querySelector("#main-navigation");
+const installButton=document.querySelector("#install-app");
+let deferredInstallPrompt=null;
 
 function readTheme(){
   try {
@@ -49,5 +51,34 @@ document.addEventListener("keydown",event=>{
   if(event.key==="Escape") closeNavigation();
 });
 window.addEventListener("resize",()=>{
-  if(window.innerWidth>860) closeNavigation();
+  if(window.innerWidth>980) closeNavigation();
 },{passive:true});
+
+
+window.addEventListener("beforeinstallprompt",event=>{
+  event.preventDefault();
+  deferredInstallPrompt=event;
+  if(installButton) installButton.hidden=false;
+});
+installButton?.addEventListener("click",async()=>{
+  if(!deferredInstallPrompt||!installButton) return;
+  const promptEvent=deferredInstallPrompt;
+  deferredInstallPrompt=null;
+  installButton.disabled=true;
+  try {
+    await promptEvent.prompt();
+    await promptEvent.userChoice;
+  } catch {
+    // Installation is optional; keep the marketplace usable when the browser declines the prompt.
+  } finally {
+    installButton.hidden=true;
+    installButton.disabled=false;
+  }
+});
+window.addEventListener("appinstalled",()=>{
+  deferredInstallPrompt=null;
+  if(installButton){
+    installButton.hidden=true;
+    installButton.disabled=false;
+  }
+});
