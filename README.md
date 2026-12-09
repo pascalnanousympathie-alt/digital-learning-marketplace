@@ -1,5 +1,19 @@
 # Plateforme de formation numérique
 
+## État vérifié — 9 décembre 2026
+
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` = `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`. PR #117 (plafond upload/scan) et PR #115 (sync Preview) sont merged.
+- PR #118 (UI premium) et #120 (logo/manifest PWA) restent ouvertes, non fusionnées. PR #121 (reprise des jobs de scan expirés) est ouverte et mergeable, branchée directement sur main.
+- CI PR #121 #1507/#1508 : **301/301 tests PASS**, 0 échec; contrôles SQLite/ledger, syntaxe JS et build PASS. Preview isolé : `https://492269ad.academie-numerique-preview.pages.dev/`, déploiement SUCCESS.
+- D1 Preview : migrations distantes **0001–0017 appliquées**. Lecture seule : 2 users, 1 product, 1 media_asset, 0 media_inspections, 0 media_scan_jobs, 0 purchases, 0 Papi payment attempts, 0 wallet transactions, 0 withdrawal requests. L'unique produit et son PDF (695 octets) sont rejetés.
+- Health Preview : D1/B2 configurés; scanner/dispatch antivirus non configurés; paiements désactivés. Aucun média n'a été scanné; le téléphone Android ne dispose pas des ressources nécessaires à un scanner ClamAV fiable.
+- Bloquants : scanner privé avec clé B2 read-only + service binding + secret HMAC; tests login Google/Turnstile/RBAC réels; Papi Sandbox dédié; scénarios commissions/reversals; gates KYC/compliance/risk/limites; décision de prix/quota pour PR #5; approbation finale du nom/logo.
+- Aucun paiement réel, payout, mouvement wallet, changement Production, merge UI ni déploiement Production. Production demeure désactivée.
+
+> Ce résumé vérifié du 9 décembre prévaut sur les snapshots historiques conservés plus bas.
+
+---
+
 Prototype autonome, sans Replit Agent ni dépendance de build externe.
 
 ## État vérifié — 8 décembre 2026, après CI #1446

@@ -1,3 +1,56 @@
+## Snapshot vérifié — 2026-12-09, après CI #1507/#1508 et audit D1 Preview
+
+### Dépôt, branches et PR
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche principale `main`.
+- HEAD `main` vérifié : `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`. PR #117 (plafond d'upload aligné sur la capacité de scan complet) est **merged** depuis le 2026-12-08 à 16:12:42 UTC; PR #115 (synchronisation stable Preview) est aussi merged.
+- PR #118 (UI premium) reste ouverte et non fusionnée. PR #120 (logo SVG, icônes et manifeste PWA) reste ouverte et non fusionnée, empilée sur PR #118. Aucun de ces changements UI n'est dans `main`.
+- PR #121 (`fix/expire-stale-media-scan-jobs`) est ouverte et mergeable, basée directement sur `main`, HEAD `1ea61046ad4ac1cbf51cca30612aefde34cbe253`. Elle corrige la récupération des jobs de scan asynchrones expirés; aucun merge n'a été effectué.
+- PR #119 (documentation) reste ouverte; ce snapshot met à jour sa branche uniquement. Le worktree Termux est distinct et n'a pas été changé.
+
+### CI et Preview
+- PR #121 : GitHub Actions #1507 (push) et #1508 (pull_request) : **SUCCESS**. Log #1507 : **301 tests, 301 pass, 0 fail**, vérifications SQLite/migrations et invariants de ledger, syntaxe JavaScript et build `Build OK: public/ copied to dist/`.
+- Preview isolé de PR #121 : `https://492269ad.academie-numerique-preview.pages.dev/`; Cloudflare Pages API a confirmé le stage `deploy: success` pour le commit `1ea61046ad4ac1cbf51cca30612aefde34cbe253`.
+- Smoke HTTP confirmé sur ce Preview : `GET /api/health` retourne HTTP 200, `ok=true`, DB et stockage B2 configurés, scanner et dispatch `not-configured`, paiements `disabled`. Les autres routes n'ont pas toutes été revalidées pendant ce checkpoint.
+- Preview UI PR #120 distinct : dernier déploiement vérifié `https://8b53bf5a.academie-numerique-preview.pages.dev/`. Il ne s'agit ni de `main` ni de Production.
+
+### D1 Preview — lecture seule, 2026-12-09
+- Base `digital-learning-marketplace-preview` identifiée par son nom/UUID connu. Les migrations distantes **0001 à 0017** figurent toutes dans `d1_migrations`; aucune n'a été réexécutée.
+- Comptages relus en SELECT : users=2, products=1, media_assets=1, media_inspections=0, media_scan_jobs=0, purchases=0, papi_payment_attempts=0, wallet_transactions=0, withdrawal_requests=0.
+- L'unique produit et son unique PDF (695 octets) sont tous deux `rejected`. Aucun achat, entitlement ou scan en cours n'a été observé. Aucun backfill d'inspection, changement de statut, purge ou lecture d'objet B2 n'a été effectué.
+- Les requêtes D1 étaient en lecture seule : `changed_db=false`, `rows_written=0`.
+
+### Stockage, scanner et configuration Preview
+- Pages Preview : DB D1 et stockage B2 général `configured`; secrets B2 généraux présents par nom/type, sans lecture de leurs valeurs. Cela ne constitue **pas** une clé scanner dédiée read-only.
+- Aucun binding `MEDIA_SCANNER` ni `MEDIA_SCAN_DISPATCH`, aucun `MEDIA_SCAN_CALLBACK_SECRET`, aucune clé B2 séparée en lecture seule au scanner. Le endpoint scan échoue donc fermé; les médias ne peuvent pas passer à `clean` par défaut.
+- Les migrations de cycle de vie/attestation/jobs sont déjà en place. Le scan reste bloqué sur l'infrastructure de confiance, pas sur une migration absente.
+- Diagnostic Termux/Android : ClamAV 1.5.5 installé mais aucun service `clamd` actif/socket; configuration actuelle `MaxFileSize/MaxScanSize=128M`, pas de service runit clamav. RAM disponible observée ~955 MiB, swap presque saturé, stockage libre ~12 GiB. Le test EICAR antérieur a expiré après 90 s. Ce téléphone n'est pas une cible fiable pour scanner des médias jusqu'à 2 GiB. Aucun fichier utilisateur n'a été envoyé à un scanner tiers ou à GitHub Actions.
+- Fail-closed demeure impératif : aucune inspection propre simulée, aucun scan partiel/hash seul, aucun média pending/rejected rendu public.
+
+### Authentification et paiements
+- Variables Preview Google OIDC et Turnstile configurées par nom/type, mais aucun flux interactif de consentement/login/CAPTCHA ni test E2E authentifié Admin/Moderator/Member n'a été accompli.
+- Papi Hosted Checkout est dans le code; l'application Papi Sandbox et ses variables dédiées Preview restent absentes. Aucun achat sandbox E2E. BNB est désactivé; health indique payments disabled.
+- Aucune transaction, reversal, entrée wallet ou demande de retrait n'a été créée. Les retraits restent dépendants des gates éligibilité, limites, KYC/compliance et risk review.
+
+### Phases restantes
+1. **Scanner de confiance — BLOCKED** : disposer d'un hôte privé suffisamment dimensionné, d'un Service Binding dispatch/scanner, d'un secret callback HMAC saisi dans Preview et d'une clé B2 dédiée read-only; exécuter EICAR, faux positif/négatif contrôlés et scan complet PDF/MP4/WebM avec hash/taille exacte. Ne pas utiliser le téléphone actuel ni un service public tiers pour contourner ce blocage.
+2. **Authentification E2E** : consentement Google et résolution du challenge Turnstile, puis tests de session et RBAC. Une action interactive/consentement de l'utilisateur sera requise.
+3. **B2/modération E2E** : après scanner fonctionnel seulement, upload Preview, inspection complète, review admin, approbation/rejet et accès acheteur. Le média QA rejeté actuel reste intact.
+4. **Papi Sandbox** : application Sandbox dédiée + secrets Preview saisis directement par le propriétaire; tests checkout/callback/idempotence/reversal sans argent réel.
+5. **Ledger/retraits** : scénarios synthétiques de commissions et reversal; définir KYC/compliance, risk, limites et payout sandbox. Aucun payout réel.
+6. **Seller storage billing** : PR #5 reste non approuvée; besoin d'une décision métier sur quota, prix, cycles, litiges et consentement.
+7. **Brand final et Production** : le nom et logo restent provisoires; revue finale, PR UI séquencées, et autorisation Production distincte avant toute publication.
+- PR #121 corrige également le traitement des jobs de scan expirés : lors d'une nouvelle demande admin, seuls les jobs non consommés dont le TTL 30 min est échu deviennent `expired`; le lease d'inspection n'est libéré qu'après expiration et absence de job actif, avec audit. Un lease encore valide reste protégé. Ce changement ne crée pas de scanner.
+
+### Limites et sécurité
+- Aucun secret n'a été affiché ni lu; seules les noms/types de variables ont été listés.
+- Aucune migration D1, modification de donnée distante, lecture/écriture/suppression d'objet B2, connexion Google, paiement, mouvement de wallet, payout, merge ou déploiement Production n'a été exécuté.
+- `PARALLEL_ORCHESTRATION_RUNBOOK.md` demeure absent du dépôt.
+- Worktree local Termux : branch `work/commission-ledger-bsc`, HEAD `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, clean et synchronisé avec son propre upstream; il est distinct de GitHub `main` et n'a pas été modifié.
+
+> Les snapshots historiques qui suivent sont conservés pour traçabilité; ce snapshot du 2026-12-09 prévaut pour l'état courant.
+
+---
+
 # PROJECT_STATUS — Académie Numérique
 
 ## Snapshot vérifié — 2026-12-08, après merge PR #117 et CI main #1459
