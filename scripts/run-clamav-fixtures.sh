@@ -2,7 +2,11 @@
 set -Eeuo pipefail
 command -v clamscan >/dev/null || { echo "BLOCKED: clamscan is not installed" >&2; exit 2; }
 command -v freshclam >/dev/null || { echo "BLOCKED: freshclam is not installed" >&2; exit 2; }
-freshclam --stdout
+if [[ "$EUID" -eq 0 ]]; then
+  freshclam --stdout
+else
+  sudo freshclam --stdout
+fi
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
 python3 scripts/clamav-fixtures.py "$workdir"
