@@ -1,3 +1,45 @@
+## Checkpoint opérationnel vérifié — 9 décembre 2026, 20:52 UTC
+
+> Audit complémentaire read-only après le merge documentaire #139. Ce checkpoint prévaut sur les snapshots historiques ci-dessous. Le code applicatif n'a pas été modifié pendant cet audit.
+
+### GitHub / CI
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche de référence `main`; HEAD vérifié : `a9c68a2b68b5a4a496521a391a5f84148ff53881`.
+- GitHub Actions #1764 / run `48394694835`, SHA exact ci-dessus : conclusion `success`; job `Tests and build (Ubuntu)` et ses étapes Test suite, SQLite migrations/financial reversal invariants, browser JS syntax et build sont toutes `success`. Le relevé CI de cette série indique 322/322 tests PASS, 0 fail.
+- Une seule PR ouverte : #5, Draft, `mergeable=false`, `mergeable_state=dirty`; base `work/commission-ledger-integration`, head `feat/seller-storage-fees-mga-wallet` (`36a86ae...`). Elle propose un débit automatique du wallet MGA vendeur et une diversion de commission. Politique non approuvée : ne pas merger, déployer le Worker, activer cron, appliquer une nouvelle migration ou activer la facturation.
+- Aucun checkout local non-Android n'est disponible dans cette session; aucun état de worktree local n'est revendiqué. Le travail a été fait via GitHub API sur une branche documentaire dédiée depuis le HEAD exact de `main`.
+
+### Cloudflare Pages Preview
+- Projet `academie-numerique-preview`, repository source correct, production branch `main`, `production_deployments_enabled=false`, Preview branches `all`.
+- Configuration Preview relue par métadonnées : D1 binding `DB` vers `digital-learning-marketplace-preview`, Workers AI binding `AI`; variables Papi Sandbox `PAPI_SANDBOX_ONLY`, `PAPI_SANDBOX_API_KEY`, `PAPI_SANDBOX_SIGNING_SECRET` absentes. Les noms/types des variables ont été lus, aucune valeur secrète.
+- Dernier déploiement Preview renvoyé par l'API : `54709465-6082-45a5-b2be-719b88acc272`, URL `https://54709465.academie-numerique-preview.pages.dev`, branch `docs/preview-http-smoke-20261209`, commit `acd079f51db6e316f86318033abdc024cb0cb74a`, stage `deploy/success`. Le compare avec main ne montre que des changements documentaires dans les trois fichiers de documentation; aucun changement de code applicatif.
+- Le HTTP/browser smoke précédent reste celui de `be565a61` à 20:05–20:06 UTC : home 200, health 200 (D1/B2 configured, scanner/dispatch not-configured, payments disabled), products 200 avec `items=[]`, `/api/me` 401 anonyme, `/api/admin/moderation` 401 anonyme, config 200. Ce n'est pas un E2E authentifié et ce n'est pas un nouveau smoke du deployment `54709465`.
+- Tentative de revalidation du deployment `54709465` via Cloudflare Browser Rendering : HTTP 429, `Rate limit exceeded`, Retry-After annoncé à 11 117 secondes. Aucun nouvel essai avant expiration de ce délai; ne pas présenter le nouveau deployment comme HTTP-smoke testé.
+- Pas de Service Binding scanner, R2 binding, KV ou Durable Object namespace binding dans la configuration Preview relue. Le scanner privé reste non raccordé.
+
+### D1 Preview — constat nouveau : schema drift de migration 0009
+- Base `digital-learning-marketplace-preview`, UUID `8ff2703d-da67-41ff-8b3d-a933c74fe809`; la table `d1_migrations` enregistre 0001–0019.
+- **Écart confirmé :** le D1 Preview contient `0009_seller_storage_billing.sql` avec `applied_at=2026-12-05 15:19:56`, mais le fichier `migrations/0009_seller_storage_billing.sql` est absent de l'arbre GitHub `main`. Le fichier existe sur la branche PR #5. D1 ne fournit pas dans son journal la provenance/identité de l'opération qui l'a appliqué; ne pas supposer quel acteur ou outil l'a exécuté.
+- La migration a créé `seller_storage_policy_settings`, `seller_storage_accounts` et `seller_storage_invoices`. Comptages SELECT-only : accounts=0, invoices=0, policy_settings=1. La ligne singleton contient `effective_at=2026-12-05T15:19:56.521Z`. Il s'agit d'un marqueur de politique dans Preview; aucun compte vendeur ni facture n'est présent. Le Worker de facturation n'est pas déployé/configuré et aucun cron n'est activé.
+- Autres comptages D1 : users=2, products=1, media_assets=1, media_inspections=0, media_scan_jobs=0, media_multipart_uploads=0, purchases=0, papi_payment_attempts=0, wallet_transactions=0, withdrawal_requests=0.
+- Toutes les requêtes de cet audit étaient SELECT/PRAGMA : chaque réponse indique `changed_db=false`, `rows_written=0`. Aucune correction, suppression, rollback, migration ou fixture n'a été appliquée.
+- Ne pas supprimer les tables, effacer la ligne singleton, rejouer ou « corriger » la migration à l'aveugle. Avant toute activation future de cette politique, il faudra décider explicitement de son approbation et de la date effective du mois gratuit, puis concevoir une réconciliation forward-only Preview avec tests; aucun changement financier n'est autorisé par ce constat.
+
+### Gates restant BLOCKED
+- **Auth E2E** : Google consent/sign-in et Turnstile humain non terminés. Le test anonyme 401 ne prouve pas Member 200 / admin 403 / Admin autorisé.
+- **Papi Sandbox E2E** : application et credentials Sandbox absents, aucun produit approved fixture; aucune transaction/webhook E2E.
+- **KYC / compliance / payout** : 2 utilisateurs KYC `not_started`; aucun dossier KYC, provider de décaissement sandbox, limites ou validation juridique; payouts restent désactivés.
+- **Scanner privé** : pas de `MEDIA_SCAN_DISPATCH`, service ClamAV + FFprobe privé, ni clé B2 dédiée read-only. Les médias non inspectés restent privés/pending.
+- **Catalogue public** : aucun produit approuvé; le produit et le média existants sont rejetés.
+- **Production** : auto-deploy toujours désactivé; aucun changement Production, DNS, secret Production, service payant, paiement réel, wallet movement ou payout.
+
+### Sécurité / opérations
+- Aucun secret, mot de passe, OTP, cookie, token, clé API ou private key lu/affiché.
+- Aucun fichier privé vendeur transféré à un runner ou scanner tiers; aucun objet B2 consulté ou modifié.
+- Aucun D1 write; aucun changement de code applicatif; aucune commande Git destructive; aucun déploiement Production.
+- Les changements documentaires de ce checkpoint sont isolés dans une PR dédiée et ne sont pas fusionnés automatiquement.
+
+---
+
 ## Checkpoint opérationnel vérifié — 9 décembre 2026, 20:06 UTC
 
 > Ce checkpoint prévaut sur les checkpoints historiques inférieurs. Il ajoute les preuves HTTP obtenues via Cloudflare Browser Run Free après les fusions PR #137 et #138.
