@@ -108,7 +108,7 @@ function makeEnv({
       assert.equal(payload.objectKey, privateObjectKey);
       assert.equal(payload.objectSize, byteSize);
       assert.equal(payload.callbackPath, "/api/internal/media-scan-callback");
-      assert.equal("callbackUrl" in payload, false);
+      assert.equal(payload.callbackUrl, "https://marketplace.test/api/internal/media-scan-callback");
       assert.equal(typeof payload.nonce, "string");
       assert.equal(typeof payload.leaseToken, "string");
       return new Response("accepted", { status: dispatchStatus });
