@@ -1,3 +1,14 @@
+## Addendum — audit log D1 et vérification CI/Preview, 9 décembre 2026, 21:07 UTC
+
+- Cloudflare account audit log consulté en lecture seule pour le D1 Preview et la fenêtre 15:10–15:30 UTC du 5 décembre : 7 requêtes `POST` D1 `database.query` réussies, toutes avec `actor_context=oauth`, `actor_type=user`, même resource ID D1.
+- Une requête `POST` a eu lieu à `2026-12-05T15:19:55.792Z`, soit 0,729 seconde avant `d1_migrations.applied_at=2026-12-05 15:19:56`. C'est la corrélation temporelle la plus forte trouvée pour l'application de 0009.
+- Les audit logs ne contiennent pas le SQL/request body dans les champs disponibles et l'identité de l'acteur n'a pas été consultée. Conclusion limitée : l'application est fortement corrélée à une requête D1 API OAuth authentifiée comme utilisateur; la commande SQL exacte et la personne ne sont pas établies. Ne pas attribuer l'action à un outil ou à une personne sans preuve.
+- Le workflow GitHub `.github/workflows/linux-ci.yml` exécute `npm test`, le vérificateur de schéma SQLite local `scripts/verify-purchase-reversal-schema.py`, `node --check` et `npm run build`; il ne lance aucune migration D1 distante. Le CI n'est donc pas la source démontrée de cette application.
+- Après la mise à jour documentaire, PR #140 head `361721283564e1c68d53c7946f9626705e1dc125`, GitHub Actions #1772 / run `48404942285` : 322 tests, 322 pass, 0 fail; SQLite migrations/invariants, JS syntax et build success.
+- Cloudflare Preview deployment `5dbc0cec-da24-434f-94a5-500aa0c32ca9`, commit `3617212...` : queued, initialize, clone_repo, build et deploy = success. Le smoke navigateur du code applicatif a été effectué sur le précédent commit documentaire `502f95b...` du même PR; le dernier commit n'a modifié que les documents.
+
+---
+
 ## Addendum de vérification navigateur — 9 décembre 2026, 21:00 UTC
 
 - Le déploiement Preview PR #140 `d7d4aecc-b916-4e8c-b662-91d83680d31b` (`502f95b273a56ba9c045589135969195516a6f5d`) a terminé ses cinq étapes Cloudflare : queued, initialize, clone_repo, build et deploy = success.
