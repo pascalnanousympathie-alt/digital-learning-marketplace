@@ -19,7 +19,8 @@ test("responsive navigation exposes an accessible mobile menu",()=>{
   assert.match(html,/aria-controls="main-navigation"/);
   assert.match(html,/id="main-navigation"/);
   assert.match(js,/aria-expanded/);
-  assert.match(css,/@media \(max-width:860px\)/);
+  assert.match(js,/if\(window\.innerWidth>980\)/);
+  assert.match(css,/@media \(max-width:980px\)/);
   assert.doesNotMatch(css,/\.top-actions #turnstile-login \{display:none\}/);
   assert.doesNotMatch(css,/#google-signin \{max-width:(?:92|112)px;overflow:hidden\}/);
   assert.match(css,/\.top-actions #turnstile-login \{display:block/);
@@ -116,6 +117,11 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
   assert.equal(navigation.classList.contains("is-open"),false);
 
   menuButton.dispatch("click");
+  sandbox.window.innerWidth=950;
+  windowListeners.resize();
+  assert.equal(menuButton.getAttribute("aria-expanded"),"true");
+  assert.equal(navigation.classList.contains("is-open"),true);
+
   sandbox.window.innerWidth=1024;
   windowListeners.resize();
   assert.equal(menuButton.getAttribute("aria-expanded"),"false");
