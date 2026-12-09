@@ -1,3 +1,47 @@
+## Checkpoint opérationnel vérifié — 9 décembre 2026, 19:35 UTC
+
+> Ce checkpoint prévaut sur les instantanés historiques ci-dessous. Il documente la branche de mise à jour des instructions, les contrôles GitHub/Cloudflare et les blocages E2E encore réels.
+
+### GitHub, branche et CI
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche de référence `main`, HEAD vérifié : `93c8f2c8b270af7a9725f396244026976278fa26`.
+- PR #137 `docs/chatgpt-project-instructions-refresh-20261209`, ouverte et Draft, non fusionnée. HEAD PR : `96c003c01eb5f30849ae4e21f145079c4ed4fa21`; deux commits, un fichier principal `CHATGPT_PROJECT_INSTRUCTIONS.md`. Le fichier a été rouvert après écriture; le contenu actualisé et les règles Mada Commander/Pascal sont présents.
+- GitHub Actions #1741 / run `48387413049`, SHA exact PR `96c003c...` : **322 tests, 322 pass, 0 fail**. SQLite migrations et invariants de reversal/ledger, syntaxe JS navigateur, production build : SUCCESS; log build `Build OK`.
+- Le CI #1741 est un push run sur la branche documentaire; il ne constitue pas un Auth E2E, Papi Sandbox E2E, scanner B2 E2E ou paiement réel.
+- PR #137 reste Draft et n'est pas fusionnée; aucune autorisation de merge n'a été déduite.
+
+### Cloudflare Pages Preview — dernier état
+- Projet `academie-numerique-preview`, source GitHub exacte `pascalnanousympathie-alt/digital-learning-marketplace`.
+- Dernier deployment Preview : `https://ab49fff0.academie-numerique-preview.pages.dev`, ID `ab49fff0-0ae4-4ce3-b518-e417e7346c0d`, créé le 9 décembre 2026 à 19:34:01 UTC, branche `docs/chatgpt-project-instructions-refresh-20261209`, SHA `96c003c...`; cinq stages terminés, deploy SUCCESS à 19:34:26 UTC.
+- Alias de cette branche : `https://docs-chatgpt-project-instruc.academie-numerique-preview.pages.dev`. Ce n'est pas un smoke HTTP : cette session n'a pas pu établir le navigateur Opera ni résoudre l'hôte depuis le shell de l'environnement de travail. Ne pas prétendre que les routes HTTP ont été retestées sur ce nouveau deployment.
+- `production_deployments_enabled=false`. Le déploiement ad_hoc historique marqué Production `da1f1528` existe toujours, n'a pas les bindings D1/B2/auth nécessaires et n'a pas été modifié. Ne pas le supprimer, reconfigurer ou redéployer.
+- Preview bindings : D1 `DB` et Workers AI `AI`; aucun Service Binding, R2, KV ou Durable Object namespace binding. La liste des namespaces Durable Objects du compte est vide.
+- Variables Preview présentes par nom/type : B2 key IDs/secret text, Google Client ID (plain text), Turnstile site key (plain text), Turnstile secret (secret text), callback scanner secret (secret text), et variables de configuration usuelles. Aucune valeur secrète n'a été lue. Les variables `PAPI_SANDBOX_ONLY`, `PAPI_SANDBOX_API_KEY`, `PAPI_SANDBOX_SIGNING_SECRET` sont absentes.
+- Le code Turnstile accepte le hostname exact configuré ou un sous-domaine de celui-ci; l'alias Preview est donc compatible avec ce test de suffixe. Cela ne prouve pas la réussite de Siteverify avec un challenge réel.
+- Cloudflare Containers API a renvoyé 401 indiquant que le déploiement de Containers exige Workers Paid. Aucun Container/app payant n'a été créé et aucun plan n'a été activé.
+
+### D1 Preview — lecture seule
+- Base `digital-learning-marketplace-preview`, UUID `8ff2703d-da67-41ff-8b3d-a933c74fe809`.
+- Migrations `0001` à `0019` appliquées; les tables métier et ledger sont présentes. Les compteurs d'API list-database ne sont pas utilisés comme preuve de schéma; `sqlite_master` et `d1_migrations` ont confirmé le schéma/migrations.
+- SELECT status counts : users=2, KYC `not_started` pour les deux; products=1 `rejected`; media_assets=1 `rejected`; media_inspections=0; media_scan_jobs=0; purchases=0; papi_payment_attempts=0; wallet_transactions=0; withdrawal_requests=0.
+- Toutes les requêtes D1 de ce checkpoint étaient SELECT-only : `changed_db=false`, `rows_written=0`. Aucun fixture, transaction, compte ou statut n'a été ajouté/modifié.
+
+### Blocages et action exacte requise
+- **Auth E2E — BLOCKED :** code Google Identity Services ID-token, vérification JWT serveur, Turnstile Siteverify et RBAC présents; Client ID/site key sont configurés par métadonnées. Aucun login/consentement Google ou challenge humain n'a été réalisé. Le propriétaire doit autoriser l'origine JavaScript exacte du Preview utilisé dans son Google OAuth Web Client, puis effectuer lui-même le sign-in et le Turnstile. Tester ensuite Member `/api/me` = 200, Member route admin = 403, Admin route autorisée = 200. Aucun token/cookie à transmettre.
+- **Papi Sandbox E2E — BLOCKED :** les 3 variables Sandbox dédiées manquent et le D1 n'a aucun produit approved (seul produit rejected). Le propriétaire doit créer une application Papi Sandbox séparée, saisir les credentials directement dans Cloudflare Preview secrets, puis créer/valider un produit synthétique approuvé et lancer success/failure/expiry/idempotence/webhook/reversal tests. Aucun live payment.
+- **KYC/compliance/payout — BLOCKED :** les deux users sont `not_started`, aucun KYC case/document workflow/provider payout sandbox/withdrawal limits configurés. Le modèle juridique, contrat provider, limites, source-of-funds/risk gates et conservation des documents doivent être déterminés avant implementation et payout sandbox. Admin hold/reject uniquement; payout reste disabled.
+- **Scanner privé — BLOCKED :** aucun `MEDIA_SCAN_DISPATCH` Service Binding, aucun service privé ClamAV/FFprobe, aucune clé B2 dédiée read-only; pas de R2/KV binding. GitHub Actions sert aux tests synthetic seulement; les fichiers privés vendeurs ne sont pas transférés aux runners ni aux scanners publics. Le test EICAR runner historique ne scanne pas les objets B2. Le téléphone/Termux n'est pas un scanner ni un build host.
+- **Production — BLOCKED :** ne pas toucher au déploiement Production-labelled historique. Aucun live payment, payout, wallet custody, production secret ou déploiement Production n'est autorisé par cette session.
+
+### Connecteurs et agents
+- Cloudflare MCP authentifié; lectures API Cloudflare du projet/Preview/D1 effectuées. Pas de ressource Cloudflare Agent à créer pour poursuivre : le MCP permet déjà l'administration API; un Agent personnalisé serait un Worker + Agents SDK + Durable Object configuré par du code, pas un simple objet "create agent".
+- Cloudflare Agent Lee est le copilote intégré au Dashboard (beta); ce n'est pas une ressource que le MCP crée. Le custom Agents SDK peut utiliser Durable Objects SQLite, mais il ne résout ni l'authentification humaine, ni les clés Papi, ni le scanner lourd.
+- **Mada Commander Remote** : plugin personnel privé enregistré en scope `USER`, mais ChatGPT a retourné `not_installed`; aucun outil `mada_*` n'est exposé dans le tool registry de cette session. Ne pas inventer d'appel MCP; l'utiliser uniquement lorsque le propriétaire l'a connecté et que les outils apparaissent.
+- **Desktop Commander Pascal** : le device online observé est `localhost` Android/Termux. Aucun travail repo/build/scanner n'a été réalisé sur ce device; ne pas l'utiliser pour le projet tant qu'il s'agit du téléphone. Le compte Mercia n'a pas été utilisé comme compte DC.
+- Opera Browser Connector : onglet initial `about:blank`; navigation Preview a expiré et un second listing a timeout. Pas de preuve de navigation/login/consentement.
+- Aucun secret lu/affiché, aucune écriture D1, aucun fichier média privé transféré, aucun paiement/retrait/payout, aucun plan payant, aucun changement Production.
+
+---
+
 ## Correction de l'état Production — vérification read-only du 9 décembre 2026, 18:36 UTC
 
 **Important :** le contrôle détaillé de Cloudflare révèle qu'un déploiement Pages marqué `environment=production` existe déjà. Il avait été créé en mode `ad_hoc` le 8 décembre 2026 à 05:46 UTC, depuis la branche `main`, commit `3dba2b9d137fa176200b96386d9702408f7da067` (`docs: record live Preview browser and API smoke`). URL : `https://da1f1528.academie-numerique-preview.pages.dev`. Les cinq étapes de création avaient réussi.
