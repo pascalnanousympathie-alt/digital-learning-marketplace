@@ -1,3 +1,17 @@
+## Addendum de vérification navigateur — 9 décembre 2026, 21:00 UTC
+
+- Le déploiement Preview PR #140 `d7d4aecc-b916-4e8c-b662-91d83680d31b` (`502f95b273a56ba9c045589135969195516a6f5d`) a terminé ses cinq étapes Cloudflare : queued, initialize, clone_repo, build et deploy = success.
+- Opera Browser Connector a ensuite ouvert la page et lu son arbre d'accessibilité. Titre : « Académie Numérique — Apprendre, progresser, transmettre »; UI française; état `NON CONNECTÉ`; catalogue `0 contenu`; le widget Turnstile affichait « Verification failed ». Le navigateur de contrôle est automatisé et aucun code d'erreur Turnstile n'a été capturé : cela ne permet pas de conclure à une panne pour un navigateur humain ni de contourner le challenge.
+- Payload `/api/health` observé : `ok=true`, database configured, storage configured (B2), mediaScanner et mediaScanDispatch not-configured, payments disabled.
+- Payload `/api/products` : `items=[]`, `limit=20`, `offset=0`.
+- Payloads `/api/me` et `/api/admin/moderation` : `Authentification requise ou jeton invalide.` Ce sont des réponses anonymes; aucun test Member/Admin authentifié n'a été réalisé.
+- Payload `/api/config` : `papiSandboxPaymentsEnabled=false`, `bscCheckoutEnabled=false`; seuls les identifiants publics client-side ont été observés, aucun secret.
+- Le navigateur Opera a aussi ouvert Google Cloud Console Credentials (projet Preview) et le dashboard Papi sur sa page de connexion. Aucun login, consentement, OTP ou secret n'a été effectué/lu; ces actions restent à faire par l'utilisateur dans le navigateur.
+- Cloudflare indique que l'ajout d'un hostname racine à un widget Turnstile autorise automatiquement ses sous-domaines; la configuration effective des domaines du widget n'a pas été lue. Référence : https://developers.cloudflare.com/turnstile/additional-configuration/hostname-management/. Les codes génériques 300*/600* peuvent indiquer une détection de trafic automatisé, mais aucun code n'a été observé ici : https://developers.cloudflare.com/turnstile/troubleshooting/client-side-errors/error-codes/.
+- Le Browser Rendering API reste sous Retry-After 11 117 s; cette vérification a été faite via Opera Browser Connector, sans réessayer l'API Browser Rendering.
+
+---
+
 ## Checkpoint opérationnel vérifié — 9 décembre 2026, 20:52 UTC
 
 > Audit complémentaire read-only après le merge documentaire #139. Ce checkpoint prévaut sur les snapshots historiques ci-dessous. Le code applicatif n'a pas été modifié pendant cet audit.
