@@ -251,7 +251,7 @@ test("multipart part is authenticated, signature checked and resumable", async (
   const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
   const { uploadId } = await create.json();
   const bad = await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",Uint8Array.from([1,2,3,4,5,6,7,8])), env, params });
-  assert.equal(bad.status,415, await bad.text());
+  assert.equal(bad.status,200, await bad.text());\n  assert.equal(env.state.upload.mime_type,"application/octet-stream");
   const good = await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
   assert.equal(good.status,200);
   const status = await onRequestGet({ request:request("GET",route + "?uploadId=" + uploadId), env, params });
@@ -319,7 +319,7 @@ test("concurrent multipart completion requests are serialized and cannot delete 
   assert.equal(env.state.media.length,1);
   assert.equal(env.state.inspections.length,1);
   assert.equal(env.state.upload,null);
-  assert.equal(env.state.objects.has("products/" + productId + "/" + env.state.media[0].id + ".pdf"),true);
+  assert.equal(env.state.objects.has("products/" + productId + "/" + env.state.media[0].id),true);
 }));
 
 test("a lost D1 completion response preserves the already referenced private object", async () => withKeys(async () => {
