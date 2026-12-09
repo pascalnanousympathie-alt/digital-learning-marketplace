@@ -4,11 +4,11 @@
 - Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche principale `main`.
 - HEAD `main` vérifié : `75ea4abd10fa880ff08c4c0522d3829695eaf6ed`. PR #117 (plafond d'upload aligné sur la capacité de scan complet) est **merged** depuis le 2026-12-08 à 16:12:42 UTC; PR #115 (synchronisation stable Preview) est aussi merged.
 - PR #118 (UI premium) reste ouverte et non fusionnée. PR #120 (logo SVG, icônes et manifeste PWA) reste ouverte et non fusionnée, empilée sur PR #118. Aucun de ces changements UI n'est dans `main`.
-- PR #121 (`fix/expire-stale-media-scan-jobs`) est ouverte et mergeable, basée directement sur `main`, HEAD `1ea61046ad4ac1cbf51cca30612aefde34cbe253`. Elle corrige la récupération des jobs de scan asynchrones expirés; aucun merge n'a été effectué.
+- PR #121 (`fix/expire-stale-media-scan-jobs`) est ouverte et mergeable, basée directement sur `main`, HEAD `5a684520c37698e147f3e744410cabc859c4a8a3` (commit documentaire après le commit de code `1ea61046ad4ac1cbf51cca30612aefde34cbe253`). Elle corrige la récupération des jobs de scan asynchrones expirés; aucun merge n'a été effectué.
 - PR #119 (documentation) reste ouverte; ce snapshot met à jour sa branche uniquement. Le worktree Termux est distinct et n'a pas été changé.
 
 ### CI et Preview
-- PR #121 : GitHub Actions #1507 (push) et #1508 (pull_request) : **SUCCESS**. Log #1507 : **301 tests, 301 pass, 0 fail**, vérifications SQLite/migrations et invariants de ledger, syntaxe JavaScript et build `Build OK: public/ copied to dist/`.
+- PR #121 : CI #1507/#1508 sur le correctif applicatif et #1510/#1512 après la mise à jour de documentation : **SUCCESS**. Logs #1507/#1510 : **301 tests, 301 pass, 0 fail**, vérifications SQLite/migrations et invariants de ledger, syntaxe JavaScript et build `Build OK: public/ copied to dist/`.
 - Preview isolé de PR #121 : `https://492269ad.academie-numerique-preview.pages.dev/`; Cloudflare Pages API a confirmé le stage `deploy: success` pour le commit `1ea61046ad4ac1cbf51cca30612aefde34cbe253`.
 - Smoke HTTP confirmé sur ce Preview : `GET /api/health` retourne HTTP 200, `ok=true`, DB et stockage B2 configurés, scanner et dispatch `not-configured`, paiements `disabled`. Les autres routes n'ont pas toutes été revalidées pendant ce checkpoint.
 - Preview UI PR #120 distinct : dernier déploiement vérifié `https://8b53bf5a.academie-numerique-preview.pages.dev/`. Il ne s'agit ni de `main` ni de Production.
