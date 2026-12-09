@@ -18,6 +18,7 @@
 - Les nouveaux objets utilisent `products/{productId}/{mediaId}` sans extension fournie par le client. Les anciennes clés PDF/MP4/WebM sont tolérées uniquement si extension et MIME correspondent.
 - Prévisualisation inline réservée à PDF/MP4/WebM. Les autres formats sont délivrés comme pièces jointes opaques `application/octet-stream`, avec `nosniff`; l’interface admin peut télécharger les médias privés en attente pour revue.
 - Catalogue et bibliothèque acheteur incluent les formats non prévisualisables approuvés; l’accès acheteur exige toujours achat payé, produit approuvé et média approuvé.
+- Le callback HMAC exige désormais `detectedMediaType` et `durationSeconds` issus du scanner et les persiste dans `media_assets`. La modération bloque une vidéo dont la durée vérifiée est nulle. Le scanner privé/ffprobe n’étant pas encore configuré, aucune vidéo réelle ne peut être approuvée et aucun compteur de durée public ne doit être présenté comme final.
 - Tests ajoutés : détection de signatures, binaires inconnus/exécutables, classification, clés UUID, upload multipart générique, catalogue, scan-job, modération admin et téléchargement acheteur.
 
 ### Scanner et données réelles — non activés
