@@ -1,4 +1,6 @@
 const MAX_CALLBACK_BYTES = 8192;
+const MAX_MEDIA_DURATION_SECONDS = 31_536_000;
+const MEDIA_TYPES = new Set(["video", "pdf", "document", "ebook"]);
 
 function json(data, status = 200) {
   return Response.json(data, {
@@ -125,7 +127,7 @@ export async function onRequestPost({ request, env }) {
   const {
     jobId, nonce, leaseToken, mediaId, objectKey, expiresAt, status,
     scannerName, scannerVersion, signatureDatabaseVersion, sha256,
-    bytesScanned, scanComplete, limitsExceeded
+    bytesScanned, scanComplete, limitsExceeded, detectedMediaType, durationSeconds
   } = payload;
   if (!validText(jobId, 80) || !validText(nonce, 256) || !validText(leaseToken, 256) ||
       !validText(mediaId, 80) || !validText(objectKey, 1024) ||
@@ -133,6 +135,9 @@ export async function onRequestPost({ request, env }) {
       !validText(scannerName, 80) || !validText(scannerVersion, 80) ||
       !validText(signatureDatabaseVersion, 120) || !validSha256(sha256) ||
       !Number.isSafeInteger(bytesScanned) || bytesScanned <= 0 ||
+      !MEDIA_TYPES.has(detectedMediaType) || !Number.isSafeInteger(durationSeconds) ||
+      durationSeconds < 0 || durationSeconds > MAX_MEDIA_DURATION_SECONDS ||
+      (detectedMediaType === "video" ? durationSeconds <= 0 : durationSeconds !== 0) ||
       scanComplete !== true || limitsExceeded !== false) {
     return json({ error: "Attestation antivirus incomplète." }, 422);
   }
@@ -148,7 +153,7 @@ export async function onRequestPost({ request, env }) {
       SELECT j.id, j.inspection_id, j.media_id, j.object_key, j.object_size,
              j.nonce_sha256, j.lease_token_sha256, j.expires_at, j.status,
              j.callback_received_at, m.review_status, m.private_object_key,
-             m.byte_size, i.status AS inspection_status
+             m.byte_size, m.mime_type, m.media_type, m.duration_seconds, i.status AS inspection_status
       FROM media_scan_jobs j
       JOIN media_assets m ON m.id = j.media_id
       JOIN media_inspections i ON i.id = j.inspection_id AND i.media_id = m.id
@@ -165,6 +170,12 @@ export async function onRequestPost({ request, env }) {
       job.review_status !== "pending" ||
       !["pending", "error"].includes(job.inspection_status)) {
     return json({ error: "Job inconnu, expiré, déjà consommé ou média non éligible." }, 409);
+  }
+  if (status === "clean" && job.mime_type === "application/pdf" && detectedMediaType !== "pdf") {
+    return json({ error: "Type PDF non confirmé par le scanner." }, 422);
+  }
+  if (status === "clean" && typeof job.mime_type === "string" && job.mime_type.startsWith("video/") && detectedMediaType !== "video") {
+    return json({ error: "Type vidéo non confirmé par le scanner." }, 422);
   }
   if (Number(job.object_size) !== bytesScanned) {
     return json({ error: "Le nombre d'octets scannés ne correspond pas à l'objet privé." }, 422);
@@ -184,7 +195,7 @@ export async function onRequestPost({ request, env }) {
 
   const receivedAt = new Date().toISOString();
   try {
-    const result = await env.DB.prepare(`
+    const jobUpdate = env.DB.prepare(`
       UPDATE media_scan_jobs
       SET status = 'completed', result_status = ?, scanner_name = ?,
           scanner_version = ?, signature_database_version = ?, sha256 = ?,
@@ -198,13 +209,30 @@ export async function onRequestPost({ request, env }) {
       status, scannerName, scannerVersion, signatureDatabaseVersion, sha256,
       bytesScanned, receivedAt, receivedAt, jobId, nonceDigest, leaseDigest,
       expiresAt, receivedAt
-    ).run();
-    if (Number(result?.meta?.changes || 0) !== 1) {
+    );
+    const mediaUpdate = env.DB.prepare(`
+      UPDATE media_assets
+      SET media_type = ?, duration_seconds = ?
+      WHERE id = ? AND review_status = 'pending'
+        AND EXISTS (
+          SELECT 1 FROM media_scan_jobs
+          WHERE id = ? AND status = 'completed' AND callback_received_at = ?
+        )
+    `).bind(
+      status === "clean" ? detectedMediaType : job.media_type,
+      status === "clean" ? durationSeconds : Number(job.duration_seconds || 0),
+      mediaId, jobId, receivedAt
+    );
+    const results = await env.DB.batch([jobUpdate, mediaUpdate]);
+    if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
       return json({ error: "Callback déjà consommé ou lease expiré." }, 409);
+    }
+    if (Number(results?.[1]?.meta?.changes || 0) !== 1) {
+      return json({ error: "Métadonnées du média non enregistrées; le média reste privé." }, 503);
     }
   } catch {
     return json({ error: "Attestation non enregistrée; le média reste privé." }, 503);
   }
 
-  return json({ ok: true, mediaId, status, bytesScanned, scannedAt: receivedAt });
+  return json({ ok: true, mediaId, status, bytesScanned, detectedMediaType, durationSeconds, scannedAt: receivedAt });
 }
