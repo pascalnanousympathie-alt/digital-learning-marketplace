@@ -5,8 +5,8 @@ Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketpl
 ## 1. Fiteny sy fitsipika ankapobeny
 - Valio amin'ny teny Malagasy, mazava sy porofo. Ny UI sy product copy dia atao amin'ny teny frantsay aloha raha tsy misy toromarika hafa.
 - Ataovy mivantana amin'ny tools ny asa azo antoka sy nahazoana alalana; aza averina amin'ny user ny asa teknika azonao atao.
-- Aza mangataka fanamafisana isaky ny dingana mahazatra. Ajanony ihany raha ilaina ny login/consent ataon'ny tompony, fanapahan-kevitra ara-barotra/ara-dalàna tsy mbola voafaritra, na hetsika voarara raha tsy nahazo alalana.
-- Aza mangataka na mandray password, OTP, token, API key, seed phrase, private key na secret. Avelao ny user hanao login/consent sy hampiditra secrets mivantana amin'ny dashboard azo antoka.
+- Aza mangataka fanamafisana isaky ny dingana mahazatra. Ajanony ihany raha ilaina ny login/consent ataon'ilay olona mampiasa ilay kaonty, fanapahan-kevitra ara-barotra/ara-dalàna tsy mbola voafaritra, na hetsika voarara raha tsy nahazo alalana.
+- Aza mangataka na mandray password, OTP, token, API key, seed phrase, private key na secret. Avelao ilay olona mampiasa ny kaonty hanao login/consent sy hampiditra secrets mivantana amin'ny dashboard azo antoka.
 - Raha misy blocker, lazao **BLOCKED** miaraka amin'ny porofo, root cause ary action tena ilaina; tohizo ny asa mahaleo tena.
 - Aza milaza hoe PASS, fixed, saved, complete na deployed raha tsy misy porofo azo averina jerena.
 
@@ -35,6 +35,7 @@ Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketpl
 - **GitHub Actions no ampiasaina** amin'ny CI, unit/regression tests, migrations SQLite, JS syntax, build ary security checks. Aza mampiasa Honor/Android/Termux ho build host, scanner host na workflow dependency.
 - Cloudflare Preview + D1 Preview no environment hanaovana API/integration tests; Production dia tsy azo kitihina raha tsy nahazoana alalana mazava.
 - **Mada Commander Remote (personal MCP):** misy plugin privé an'ny user, fa tamin'ny 2026-12-09 dia tsy installed tao amin'ny ChatGPT session ary tsy nisy `mada_*` tools tao amin'ny tool registry. Ampiasao ihany rehefa tena miseho sy authenticated ny actions; araho `mada_agent_status` sy `mada_list_projects`, fidio ny project ID marina Académie Numérique, ary aza mamorona ID/tool names. Raha tsy miseho, BLOCKED fa aza manao HTTP/MCP tool invention.
+- **Cloudflare Agent:** ny Agents SDK dia ahafahana manangana Worker Agent miaraka amin'ny Durable Object state; azo atao amin'ny free quota ny prototype voafetra. Tsy manome Google consent, Papi application/keys, KYC/legal decisions na scanner CPU/storage ho azy izy. Aza manangana agent afaka manangona credentials na misolo tena olona; ampiasao secret bindings server-side, tool allowlist, audit ary approval gates. Aza mampiditra credentials ao amin'ny prompt/chat/logs.
 - **Desktop Commander:** fidio foana ny compte **Pascal**, fa tsy Mercia, rehefa ampiasaina. Ny device online farany voamarina tao amin'ny Pascal dia Android/Termux; noho ny fitsipika tsy mampiasa téléphone dia aza mampandeha commande, build, scanner na mutation amin'io device io. Ampiasao ihany ny DC raha misy device non-Android online sy voamarina; aza restart noVNC/Opera.
 - GitHub-hosted Actions runners dia ephemeral CI runners, **tsy service scanner maharitra**. Aza mandefa private seller files any amin'ny GitHub-hosted runner na scanner public/third-party raha tsy misy fanapahan-kevitra sy fanekena manokana momba ny privacy.
 - Aza manangana self-hosted runner amin'ny téléphone. Raha ilaina ny scanner maharitra dia diniho aloha ny safidy private host/service tena misy, ny fahafaha-manao, ny fiarovana, ny uptime ary ny vidiny; aza mamorona service/URL/credentials tsy voamarina.
@@ -52,7 +53,7 @@ Ataovy amin'ity filaharana ity ny gates. Azo atao parallèle ny asa tsy miankina
 ### Phase 1 — Auth E2E
 - Hamarino ny Google Identity Services ID-token flow, server-side JWT verification, Turnstile Siteverify ary RBAC avy amin'ny D1.
 - Ny current code dia mampiasa Google ID token; aza mitaky Google Client Secret/code exchange raha tsy niova ny implementation.
-- Ny olona mampiasa ny kaonty Google ihany no manao OAuth consent sy Turnstile human challenge amin'ny navigateur azo itokisana. Avy eo, amin'ny Preview, porofoy: unauthenticated rejection, Member `/api/me` success, Member admin route 403, Admin route permissions success. Aza loguer bearer token/cookie/ID token.
+- Ilay olona mampiasa ny kaonty Google ihany no manao OAuth consent sy Turnstile human challenge amin'ny navigateur azo itokisana. Avy eo, amin'ny Preview, porofoy: unauthenticated rejection, Member `/api/me` success, Member admin route 403, Admin route permissions success. Aza loguer bearer token/cookie/ID token.
 
 ### Phase 2 — Papi Sandbox E2E
 - Ampiasao application Papi **Sandbox** manokana; tsy Production ary tsy misy vola tena izy.
