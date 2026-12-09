@@ -1,3 +1,14 @@
+## Addendum — origine Preview canonique et Turnstile, 9 décembre 2026, 21:18 UTC
+
+- Origine Preview stable vérifiée dans Opera : `https://preview.academie-numerique-preview.pages.dev/`; titre de la page chargé. `/api/health` : `ok=true`, D1/B2 configurés, scanner/dispatch non configurés, paiements désactivés. `/api/products` renvoie `items=[]`; `/api/config` confirme Papi Sandbox=false et BSC=false.
+- Le code `functions/_shared/papi.js` autorise explicitement l'hôte `preview.academie-numerique-preview.pages.dev` dans `normalizePapiPublicBaseUrl`. Le callback Papi calculé par le code est `https://preview.academie-numerique-preview.pages.dev/api/webhooks/papi`. L'endpoint est bien `functions/api/webhooks/papi.js`. Aucun credential Sandbox n'est configuré.
+- À utiliser comme origine JavaScript autorisée dans le client OAuth Google Preview (si elle n'y figure pas déjà) : `https://preview.academie-numerique-preview.pages.dev`. L'onglet Google Cloud Console Credentials est ouvert; aucune configuration OAuth n'a été modifiée.
+- Liste Turnstile Cloudflare consultée avec les champs non-secrets uniquement : widget `academie-numerique-preview`, mode `managed`, domaine autorisé `academie-numerique-preview.pages.dev`. La documentation Cloudflare confirme que le domaine racine autorise automatiquement ses sous-domaines. Aucun changement Turnstile nécessaire pour l'hostname Preview.
+- Le message « Verification failed » observé dans le navigateur automatisé ne comporte aucun code d'erreur. La configuration de domaine est cohérente; il faut encore effectuer un test humain dans Opera. Ne pas désactiver ni contourner Turnstile.
+- Onglet Papi Dashboard laissé sur la page de connexion pour que l'utilisateur crée l'application Sandbox. Aucun mot de passe, OTP ou secret lu.
+
+---
+
 ## Addendum — audit log D1 et vérification CI/Preview, 9 décembre 2026, 21:07 UTC
 
 - Cloudflare account audit log consulté en lecture seule pour le D1 Preview et la fenêtre 15:10–15:30 UTC du 5 décembre : 7 requêtes `POST` D1 `database.query` réussies, toutes avec `actor_context=oauth`, `actor_type=user`, même resource ID D1.
