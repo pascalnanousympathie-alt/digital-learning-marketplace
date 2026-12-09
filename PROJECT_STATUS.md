@@ -4,14 +4,14 @@
 
 ### GitHub, branche et CI
 - Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche de référence `main`, HEAD vérifié : `93c8f2c8b270af7a9725f396244026976278fa26`.
-- PR #137 `docs/chatgpt-project-instructions-refresh-20261209`, ouverte et Draft, non fusionnée. HEAD PR : `96c003c01eb5f30849ae4e21f145079c4ed4fa21`; deux commits, un fichier principal `CHATGPT_PROJECT_INSTRUCTIONS.md`. Le fichier a été rouvert après écriture; le contenu actualisé et les règles Mada Commander/Pascal sont présents.
-- GitHub Actions #1741 / run `48387413049`, SHA exact PR `96c003c...` : **322 tests, 322 pass, 0 fail**. SQLite migrations et invariants de reversal/ledger, syntaxe JS navigateur, production build : SUCCESS; log build `Build OK`.
+- PR #137 `docs/chatgpt-project-instructions-refresh-20261209`, ouverte et Draft, non fusionnée. HEAD PR : `6b5a7d143a66424355a74aeb9b9e49aefcfbd475`; quatre commits, trois fichiers (`CHATGPT_PROJECT_INSTRUCTIONS.md`, `PROJECT_STATUS.md`, `README.md`). Le fichier a été rouvert après écriture; le contenu actualisé et les règles Mada Commander/Pascal sont présents.
+- GitHub Actions #1745 / run `48387887797`, SHA exact PR `6b5a7d...` : **322 tests, 322 pass, 0 fail**. SQLite migrations et invariants de reversal/ledger, syntaxe JS navigateur, production build : SUCCESS; log build `Build OK`.
 - Le CI #1741 est un push run sur la branche documentaire; il ne constitue pas un Auth E2E, Papi Sandbox E2E, scanner B2 E2E ou paiement réel.
 - PR #137 reste Draft et n'est pas fusionnée; aucune autorisation de merge n'a été déduite.
 
 ### Cloudflare Pages Preview — dernier état
 - Projet `academie-numerique-preview`, source GitHub exacte `pascalnanousympathie-alt/digital-learning-marketplace`.
-- Dernier deployment Preview : `https://ab49fff0.academie-numerique-preview.pages.dev`, ID `ab49fff0-0ae4-4ce3-b518-e417e7346c0d`, créé le 9 décembre 2026 à 19:34:01 UTC, branche `docs/chatgpt-project-instructions-refresh-20261209`, SHA `96c003c...`; cinq stages terminés, deploy SUCCESS à 19:34:26 UTC.
+- Dernier deployment Preview : `https://452dee4f.academie-numerique-preview.pages.dev`, ID `452dee4f-610a-403b-878a-b2d924c374df`, créé le 9 décembre 2026 à 19:36:26 UTC, branche `docs/chatgpt-project-instructions-refresh-20261209`, SHA `6b5a7d...`; cinq stages terminés, deploy SUCCESS à 19:37:01 UTC.
 - Alias de cette branche : `https://docs-chatgpt-project-instruc.academie-numerique-preview.pages.dev`. Ce n'est pas un smoke HTTP : cette session n'a pas pu établir le navigateur Opera ni résoudre l'hôte depuis le shell de l'environnement de travail. Ne pas prétendre que les routes HTTP ont été retestées sur ce nouveau deployment.
 - `production_deployments_enabled=false`. Le déploiement ad_hoc historique marqué Production `da1f1528` existe toujours, n'a pas les bindings D1/B2/auth nécessaires et n'a pas été modifié. Ne pas le supprimer, reconfigurer ou redéployer.
 - Preview bindings : D1 `DB` et Workers AI `AI`; aucun Service Binding, R2, KV ou Durable Object namespace binding. La liste des namespaces Durable Objects du compte est vide.
