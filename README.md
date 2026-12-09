@@ -1,3 +1,13 @@
+# Audit D1 — 9 décembre 2026, 21:07 UTC
+
+- Cloudflare audit log : 7 D1 `database.query` POST réussis dans la fenêtre du 5 décembre 15:10–15:30 UTC, actor context OAuth/user.
+- Une requête à 15:19:55.792 UTC précède de 0,729 s l'enregistrement de migration 0009. Le log ne contient pas le SQL/body; l'acteur exact n'a pas été consulté. Corrélation forte, pas attribution définitive.
+- CI GitHub ne lance pas de migration D1 distante; son vérificateur travaille sur SQLite local.
+- PR #140 head `3617212...`: CI #1772, 322/322 PASS. Preview `5dbc0cec`: cinq étapes success.
+- Voir `PROJECT_STATUS.md` pour les détails, les limites de preuve et les gates.
+
+---
+
 # Vérification Preview — 9 décembre 2026, 21:00 UTC
 
 - Preview PR #140 `d7d4aecc` : cinq étapes Cloudflare success. Opera Browser Connector a confirmé le titre, l'UI française, `NON CONNECTÉ` et un catalogue vide.
