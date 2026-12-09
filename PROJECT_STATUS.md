@@ -1,3 +1,46 @@
+## Checkpoint opérationnel vérifié — 9 décembre 2026, 20:06 UTC
+
+> Ce checkpoint prévaut sur les checkpoints historiques inférieurs. Il ajoute les preuves HTTP obtenues via Cloudflare Browser Run Free après les fusions PR #137 et #138.
+
+### GitHub / Actions
+- Dépôt privé pascalnanousympathie-alt/digital-learning-marketplace; HEAD main au début de ce checkpoint : 1c275fd7f32dec9d916045aa6fe8aa5262363d09.
+- PR #137 et #138 sont merged. PR #138 a mis à jour les trois fichiers de documentation après le merge #137.
+- GitHub Actions #1758 / run 48393264536 sur le SHA main 1c275... : 322 tests, 322 pass, 0 fail; SQLite migration/ledger invariants, browser JS syntax et build SUCCESS; Build OK.
+- PR #5 reste OPEN/Draft/non-mergeable, empilée sur une PR antérieure. Elle contient le débit automatique de wallet MGA vendeur et la diversion de commission pendant la facturation storage; cette politique financière n'est pas approuvée. Ne pas merger ni activer cron/automatic debit.
+
+### Cloudflare Preview / Browser Run
+- Preview applicatif réellement vérifié : https://be565a61.academie-numerique-preview.pages.dev (branch docs/chatgpt-project-instructions-refresh-20261209, SHA 0ed920811dac78f3825d270db09b8f44dd67ebc5). Le déploiement Preview de la branche checkpoint en cours n'est pas encore confirmé comme réussi au moment de ce contrôle.
+- Cloudflare Pages project academie-numerique-preview, source repo correcte; production_deployments_enabled=false.
+- Les entrées main marquées environment=production sont queued/idle (dont b163e7ff); elles ne sont pas des déploiements exécutés. L'ancien deployment da1f1528 reste non-configuré D1/B2/auth, sans modification.
+- Cloudflare Browser Run REST Quick Actions (Workers Free) a confirmé par navigateur réel : homepage HTTP 200, title « Académie Numérique — Apprendre, progresser, transmettre »; /api/health HTTP 200; /api/products HTTP 200; /api/me HTTP 401; /api/admin/moderation HTTP 401; /api/config HTTP 200.
+- Réponse /api/health : database=configured; storage=configured, storageProvider=b2; mediaScanner=not-configured; mediaScanDispatch=not-configured; payments=disabled.
+- Réponse /api/products : items=[], limit=20, offset=0. Le catalogue est vide car aucun produit n'est approved dans D1 Preview.
+- Réponse /api/config : papiSandboxPaymentsEnabled=false; bscCheckoutEnabled=false. Google client ID et Turnstile site key sont publiés comme client configuration; aucune valeur secrète n'a été lue.
+- 401 anonymous sur /api/me et /api/admin/moderation confirme le refus sans session; tsy manaporofo Admin/Member authenticated permissions (200/403) izany.
+- Browser Run Free quota: 10 browser-minutes/day; 1 request/10s Quick Actions. Nisy session Live View fohy noforonina miaraka amin'ny allowlist domain ho an'ny Preview Académie Numérique, accounts.google.com, google.com, gstatic.com, googleusercontent.com ary challenges.cloudflare.com. Live View token/URL dia ephemeral, 5 minitra, tsy voatahiry ao Git/logs. Tsy nisy login, cookie na secret nalaina. Human sign-in sy Turnstile dia mbola tsy vita.
+- Pages Preview bindings D1 DB + Workers AI AI ihany; tsy misy Service Binding, R2, KV na Durable Object namespaces. Containers API access dia nilaza fa ilaina Workers Paid; tsy nisy plan na resource payant novaina.
+
+### D1 Preview — état SELECT-only farany voamarina
+- Database digital-learning-marketplace-preview, UUID 8ff2703d-da67-41ff-8b3d-a933c74fe809; migrations 0001–0019 appliquées.
+- users=2 (KYC not_started), products=1 rejected, media_assets=1 rejected; media_inspections=0, media_scan_jobs=0, purchases=0, papi_payment_attempts=0, wallet_transactions=0, withdrawal_requests=0.
+- Les requêtes D1 de cet audit étaient SELECT-only : changed_db=false, rows_written=0. Aucune fixture, aucun rôle, KYC, statut produit ou mouvement de ledger n'a été ajouté/modifié.
+
+### Gates et connecteurs
+- Auth E2E — BLOCKED : le code Google ID-token/JWKS, RBAC D1 et Turnstile Siteverify existe; Google consent/sign-in et challenge Turnstile humains non terminés. Il n'y a aucun contournement ou impersonation.
+- Papi Sandbox E2E — BLOCKED : PAPI_SANDBOX_ONLY, PAPI_SANDBOX_API_KEY et PAPI_SANDBOX_SIGNING_SECRET absents; aucun produit approved fixture; aucune transaction/webhook Sandbox réelle. Pas de paiement réel.
+- KYC/compliance/payout — BLOCKED : 2 users KYC not_started; aucun workflow KYC case/documents, aucun payout provider sandbox ni limites quotidiennes validées. Withdrawal API garde compliance_hold/payout disabled.
+- Scanner privé — BLOCKED : MEDIA_SCAN_DISPATCH absent, service privé ClamAV/FFprobe absent, clé B2 read-only dédiée absente. EICAR CI, callback HMAC et metadata job ne prouvent pas le scan B2.
+- Cloudflare Agent personnalisé non créé : les Workers/Agents SDK et Durable Objects ne remédient pas à OAuth consent, credentials Papi, exigences KYC légales ni à un hôte ClamAV/FFprobe; les secrets resteraient dans Worker bindings si un orchestrateur utile est développé plus tard.
+- Mada Commander personal plugin est enregistré en scope USER mais ChatGPT retourne not_installed; aucun outil mada_* n'est disponible dans cette session.
+- Desktop Commander compte Pascal : device online Android/Termux aarch64. Aucun commande/build/scanner/repo mutation n'a été lancé sur le téléphone; Mercia n'a pas été utilisé.
+- Opera Browser Connector a affiché les tabs mais les appels de contenu/screenshot ont timeout. Google Cloud Console tab pointait vers nanou-cyber-ai-preview, autre projet, et n'a pas été ouvert/modifié.
+
+### Sécurité / changements
+- Aucun secret, password, OTP, token ou private key lu/affiché. Aucun media privé transmis à runner/public scanner/tiers.
+- Aucun D1 write, B2 object access, payment réel, wallet transfer, withdrawal, payout, KYC mutation, paid plan, Workers Paid, ni production configuration change.
+- Aucune commande git destructive (reset/clean/stash/rebase/pull/force-push) exécutée.
+
+---
 ## Checkpoint opérationnel consolidé — 9 décembre 2026, 20:00 UTC
 
 > Ce checkpoint prévaut sur les anciens snapshots ci-dessous. Il décrit l'état après la fusion de PR #137 et la vérification post-merge CI/Cloudflare.
