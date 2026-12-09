@@ -40,7 +40,7 @@ export async function onRequestGet({ request, env, params }) {
       return errorResponse({ error: "Stockage privé non configuré." }, 503);
     }
     if (!isStoredMediaMimeType(media.mimeType) ||
-        !isSafeMediaObjectKey(media.productId, mediaId, media.objectKey)) {
+        !isSafeMediaObjectKey(media.productId, mediaId, media.objectKey, media.mimeType)) {
       return errorResponse({ error: "Type ou référence de fichier non autorisé." }, 415);
     }
     const expectedSize = Number(media.byteSize);
