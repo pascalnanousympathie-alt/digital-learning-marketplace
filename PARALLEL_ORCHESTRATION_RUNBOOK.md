@@ -95,3 +95,18 @@ Chaque checkpoint doit résumer :
 - PREVIEW : URL et statut du déploiement/HTTP réellement contrôlé.
 - BLOCKED : root cause, diagnostic et action qui dépend du propriétaire.
 - NEXT : prochaine étape utile, sans répéter les travaux déjà résolus.
+
+
+## 11. Registre anti-répétition — scanner média
+
+Ce registre prévaut sur les anciennes étapes historiques lorsqu'elles décrivent un travail déjà terminé.
+
+- **PR #37 / GitHub Actions ClamAV self-test : déjà réalisé.** Le runner a détecté le fichier EICAR synthétique. PR #37 a été fermée comme remplacée par PR #50. Ne pas recréer ni relancer ce self-test comme s'il débloquait le scan des objets B2 : il ne prouve que le fonctionnement de ClamAV sur le runner.
+- **PR #50 : déjà fusionnée dans main.** Elle fournit les routes scan-job/callback HMAC, le nonce/lease anti-rejeu et la migration 0013. La migration 0013 est déjà appliquée au D1 Preview; ne pas la réexécuter et ne pas reconstruire ces endpoints.
+- **PR #117 : déjà fusionnée dans main.** L'admission upload et le scan intégral sont alignés à 2 GiB; ne pas refaire ce correctif.
+- **PR #121 : correctif de récupération des jobs expirés déjà implémenté, PR ouverte.** CI #1507/#1508 : 301/301 tests PASS, migration/ledger checks et build PASS. Son périmètre est le retry des leases expirés; ce n'est pas un moteur antivirus. Ne pas dupliquer le correctif; ne pas fusionner sans autorisation.
+- **Secret callback Preview : déjà présent.** L'audit Cloudflare en lecture seule confirme MEDIA_SCAN_CALLBACK_SECRET de type secret_text dans Preview. Ne pas le recréer, le lire, l'afficher ou le faire tourner sans preuve nouvelle d'absence/compromission. Sa présence ne crée pas le service de scan.
+- **Vrais prérequis encore absents au dernier audit :** Service Binding MEDIA_SCAN_DISPATCH, service scanner privé, et clé B2 distincte limitée en lecture au bucket privé. Les clés B2 générales de l'application ne doivent pas être réutilisées. L'audit Cloudflare confirme qu'aucun service binding Preview n'est configuré.
+- **Confidentialité :** aucun média utilisateur ne doit être transféré à GitHub-hosted runners, à un scanner public ou a un tiers sans décision/consentement explicite et revue de confidentialité. Le test EICAR synthétique déjà réalisé n'autorise pas ce transfert et ne remplace pas un scan B2.
+
+Avant toute nouvelle action scanner, relire ce registre, PROJECT_STATUS.md et docs/ASYNC_PRIVATE_MEDIA_SCAN.md; vérifier les bindings/variables par métadonnées sans lire les valeurs secrètes. N'ouvrir une nouvelle PR que pour une root cause nouvelle, prouvée et non déjà corrigée.
