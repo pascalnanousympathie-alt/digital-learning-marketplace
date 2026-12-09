@@ -1,3 +1,36 @@
+## Snapshot vérifié — 2026-12-09, après fusion de PR #121 et audit des blocages
+
+### GitHub
+- main est au commit 6c2ef5523b7716b130662c8c52693670ea4271d2, résultat du squash merge de PR #121.
+- PR #121 est fermée et fusionnée. Son CI préalable a validé 301/301 tests; le check-run post-merge #48330405862 est completed/success avec tests, vérification SQLite/ledger, syntaxe navigateur et build terminés avec succès.
+- PR #118 (UI) et PR #119 (documentation) restent ouvertes. PR #120 (PWA/logo) est empilée sur #118. PR #5 (seller-storage billing) reste Draft.
+- Aucun merge UI, changement Production, paiement, mouvement wallet ou payout n'a été effectué.
+
+### Cloudflare Preview et D1
+- D1 Preview digital-learning-marketplace-preview : migrations 0001 à 0017 présentes. Les vérifications effectuées sont des SELECT uniquement, changed_db=false, rows_written=0.
+- Comptages : users=2, products=1, media_assets=1, purchases=0, wallet_transactions=0, withdrawal_requests=0, papi_payment_attempts=0, media_scan_jobs=0. L'unique produit et le média sont rejected; aucun produit public approuvé n'est disponible.
+- Les deux utilisateurs ont kyc_status=not_started. Les limites WITHDRAWAL_DAILY_LIMIT_MGA et WITHDRAWAL_MAX_REQUESTS_PER_DAY ne sont pas configurées.
+- Les noms des entrées Preview GOOGLE_CLIENT_ID, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY, B2_KEY_ID, B2_APPLICATION_KEY et MEDIA_SCAN_CALLBACK_SECRET sont présents dans les métadonnées; aucune valeur secrète n'a été lue. Aucun paramètre PAPI_* n'est configuré.
+- Aucun binding de service MEDIA_SCANNER ou MEDIA_SCAN_DISPATCH n'est configuré. Le seul Worker Script listé, digital-learning-marketplace, ne possède aucun binding. La clé B2 scanner séparée et limitée en lecture n'est pas disponible.
+- Aucun objet B2 n'a été lu, écrit ou supprimé durant cet audit.
+
+### Browser Connector et accès distant
+- Trois opérations Opera Browser Connector (list_tabs, go_to_page, history) ont échoué avec UNAVAILABLE: No browser response before the 30-second deadline. Aucune navigation ni lecture de page n'est donc confirmée.
+- Les outils Opera disponibles permettent de lister/lire les onglets, l'historique, les captures et la navigation; ils ne fournissent pas d'action click/type/upload. La connexion ne peut donc pas, à elle seule, effectuer un consentement Google, résoudre un challenge humain ou remplir un formulaire.
+- Desktop Commander: l'appareil du compte Mercia est Offline; l'appareil Online listé sous le compte Pascal n'a pas répondu à list_processes (timeout). Aucun processus n'a été redémarré ni modifié.
+
+### État des sept blocages
+1. Scanner privé : toujours bloqué par l'absence du service scanner, du binding dispatch et d'une clé B2 dédiée read-only.
+2. Authentification E2E : configuration Google/Turnstile présente par métadonnées, mais aucun consentement, challenge réel ni session authentifiée vérifiée.
+3. B2 E2E : upload, inspection, modération et téléchargement d'un objet réel non démontrés; le média rejeté n'a pas été modifié.
+4. Papi Sandbox : application/credentials absentes; aucune transaction de test.
+5. Ledger E2E : invariants couverts par CI, mais aucune transaction d'achat sandbox réelle.
+6. Retraits : KYC non commencé pour les deux utilisateurs, limites non configurées, payout désactivé.
+7. Catalogue : aucun produit approuvé; du contenu réel et une inspection complète sont nécessaires avant publication.
+
+Aucun fichier privé n'a été transmis à GitHub Actions ou à un service tiers. Aucun secret n'a été affiché. Production, paiements réels, retraits et payouts restent désactivés.
+
+---
 ## Snapshot vérifié — 2026-12-09, après audit Cloudflare et contrat scanner
 
 ### GitHub et CI
