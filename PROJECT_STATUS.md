@@ -2,17 +2,17 @@
 
 ### GitHub et intégration continue
 - Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche de référence `main`.
-- HEAD `main` contrôlé : `58ff9b1e51058897b5442c49e65c51b6ce8f4aa9` (documentation de clôture de PR #119, après fusion de PR #121).
-- PR #121 (récupération des leases de scan expirés) et PR #119 (runbook/orchestration) sont fusionnées.
-- PR #122 — `feat(ui): premium responsive marketplace experience on current main` — reste ouverte, non fusionnée, base `main`, head `2b559a5f9620b866dc4fe7a81b7d6b8962074997`.
-- CI PR #122, run `48338146544`, job `148424801790` : **308/308 tests PASS**, 0 fail/cancelled; migrations SQLite 0001–0017 et invariants ledger/reversal PASS; `node --check public/assets/app.js` PASS; `npm run build` PASS (`Build OK: public/ copied to dist/`).
-- PR #118 reste ouverte comme branche UI antérieure; PR #120 (logo/manifest/install prompt) est empilée sur #118, pas sur #122. Ne pas fusionner PR #120 avant de réaligner sa base sur la UI retenue et de refaire CI.
+- HEAD `main` contrôlé après fusion UI : `ddd5abeb8c04e1a7d2eb7db1f6938b3953f1de61`.
+- PR #121 (récupération des leases de scan expirés), PR #119 (documentation/runbook) et PR #122 (UI premium responsive) sont fusionnées. PR #122 a été fusionnée le 2026-12-09 à 15:36:18 UTC.
+- CI PR #122, run `48338146544`, job `148424801790` : **308/308 tests PASS**, 0 fail/cancelled; migrations SQLite 0001–0017 et invariants ledger/reversal PASS; syntaxe JavaScript et build PASS.
+- CI post-merge sur le HEAD main `ddd5abeb`, run `48338428413`, job `148425818117` : **308/308 tests PASS**, 0 fail/cancelled; migrations/invariants, `node --check public/assets/app.js` et `npm run build` PASS.
+- PR #118 reste ouverte mais est désormais une branche UI antérieure/supersédée par #122. PR #120 (logo/manifest/install prompt) reste empilée sur #118, donc elle n'est pas intégrée à main; réaligner sa base sur main avant toute fusion.
 - PR #5 seller-storage billing reste Draft/non approuvée; aucun frais ni débit automatique activé.
 
 ### Cloudflare Pages Preview — état vérifié aujourd'hui
 - Projet `academie-numerique-preview`, connecté au dépôt GitHub ci-dessus; branche Production configurée `main`; build `npm run build`, output `dist`.
-- Le déploiement Preview le plus récent observé : `https://77fb5c93.academie-numerique-preview.pages.dev/`, ID `77fb5c93-5f14-42a0-b2f4-8254f0f516fa`, branche `feat/ui-premium-mainline-20261209`, commit `2b559a5f9620b866dc4fe7a81b7d6b8962074997`; étapes queued, initialize, clone_repo, build et deploy toutes SUCCESS.
-- `production_deployments_enabled=false`. Les enregistrements Production créés par les pushes récents vers main ont toutes leurs étapes idle; aucun nouveau build/deploy Production n'a été exécuté. Ne pas confondre ces enregistrements idle avec un déploiement.
+- Le dernier déploiement Preview terminé observé : `https://77fb5c93.academie-numerique-preview.pages.dev/`, ID `77fb5c93-5f14-42a0-b2f4-8254f0f516fa`, branche `feat/ui-premium-mainline-20261209`, commit PR #122 `2b559a5f9620b866dc4fe7a81b7d6b8962074997`; étapes queued, initialize, clone_repo, build et deploy toutes SUCCESS. Il s'agit du build Preview du contenu ensuite fusionné; aucun Preview build séparé du commit de merge `ddd5abeb` n'a été confirmé.
+- `production_deployments_enabled=false`. L'enregistrement Pages de type Production créé pour le commit `ddd5abeb` a ses étapes queued/initialize/clone_repo/build/deploy à idle; aucun build/deploy Production n'a été exécuté.
 - Preview conserve le binding D1 `DB` vers `digital-learning-marketplace-preview` et le binding Workers AI `AI`. Les métadonnées montrent les noms/types des secrets B2, Turnstile et callback HMAC; aucune valeur secrète n'a été lue. `BSC_CHECKOUT_ENABLED=false`; aucun paramètre `PAPI_*` n'est configuré dans Pages Preview.
 - La page Preview n'a pas pu être inspectée visuellement via Opera Browser Connector aujourd'hui : `list_tabs` a expiré après 30 secondes. Le déploiement est confirmé par Cloudflare API, mais le parcours visuel/browser E2E n'est pas déclaré PASS.
 
@@ -32,8 +32,8 @@
 - Commission net payé, frais provider séparés, répartitions 50/50 et 50/25/25, double-entry et reversal ont des invariants/test SQLite; transaction d'achat sandbox E2E encore absente.
 
 ### Prochaines étapes indépendantes et ordre recommandé
-1. Revue de PR #122 et validation visuelle desktop/mobile dès que le navigateur répond; ne pas fusionner sans décision distincte.
-2. Aligner la branche PWA #120 sur la UI retenue (ou recréer une PR propre depuis le bon parent), puis CI + Preview + inspection visuelle.
+1. Déployer/vérifier un Preview du HEAD main `ddd5abeb` et inspecter visuellement desktop/mobile; ne pas lancer Production.
+2. Réaligner la branche PWA #120 sur main après revue du contenu; CI + Preview + inspection visuelle.
 3. Résoudre l'infrastructure scanner privée (service, dispatch binding, clé B2 read-only séparée) avant tout upload/modération E2E.
 4. Faire auth E2E avec consentement/challenge exécutés par le propriétaire; ensuite B2/modération/buyer-access E2E.
 5. Créer/configurer une application Papi Sandbox et ses secrets Preview directement par le propriétaire; tester checkout, callback, idempotence et reversal sans argent réel.
@@ -42,8 +42,10 @@
 
 ### Limites de ce checkpoint
 - Les vérifications Cloudflare de configuration et D1 ont été en lecture seule; aucun secret n'a été lu/affiché.
-- Aucun merge, changement Production, migration distante, donnée D1, objet B2, paiement, mouvement wallet, retrait ou payout n'a été exécuté.
+- Aucun changement Production, migration distante, donnée D1, objet B2, paiement, mouvement wallet, retrait ou payout n'a été exécuté.
 - CI PASS et déploiement Preview SUCCESS ne signifient pas que scanner, login, achat, modération ou retrait E2E sont prêts.
+
+---
 
 ---
 
