@@ -2,6 +2,18 @@
 
 **Établi le 9 décembre 2026.** Ce document est le runbook opérationnel du dépôt; il ne remplace ni `PROJECT_STATUS.md` (état vérifié) ni les contrats de sécurité du code.
 
+## Dernier point de contrôle vérifié — 9 décembre 2026, 18:30 UTC
+
+- Main GitHub : `b868bcf65c4a38444868903cd7c9652dcf7b56ab`; CI #1720 / run `48371189320` : 322/322 PASS, migrations/ledger, JS et build SUCCESS.
+- PR #121, #122, #125 et #134 sont fusionnées. Seule PR ouverte : #5, Draft (seller-storage billing), non activée.
+- Preview Pages : `https://62e5b883.academie-numerique-preview.pages.dev`; étapes de déploiement SUCCESS et smoke HTTP home/health/products 200; routes privées sans token 401.
+- D1 Preview : migrations 0001–0019; users=2, product=1 rejected, media=1 rejected; aucune inspection, tâche de scan, upload multipart, commande, tentative Papi, transaction wallet ou demande de retrait. Vérification SELECT-only sans écriture.
+- Aucun service Binding de scanner, aucune clé B2 scanner read-only dédiée; auth E2E et Papi Sandbox E2E non configurés. Retraits restent hold/reject uniquement.
+- Checkout Termux `work/commission-ledger-bsc` HEAD `1863d565...` clean mais distinct de GitHub main; ne pas le synchroniser automatiquement.
+- Production deployments désactivés. Aucun service payant, secret lu, paiement réel, wallet movement, retrait, payout ou transfert de média privé.
+
+Ce point prévaut sur les références de PR/HEAD/état des anciennes sections, qui restent des traces historiques.
+
 ## 1. Source de vérité et périmètre
 
 - Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace` (privé).
@@ -25,8 +37,8 @@
 
 - Une PR applicative backend doit normalement partir de `main` et rester indépendante de la UI.
 - Une PR qui dépend explicitement d'une autre PR peut être empilée; indiquer clairement la base, le SHA du parent et l'ordre de fusion attendu.
-- PR #118 porte la couche UI premium; PR #120 est empilée dessus pour logo/manifest PWA. Elles ne sont pas dans `main` tant qu'elles ne sont pas fusionnées.
-- PR #121 (récupération des jobs de scan expirés) a été fusionnée dans `main` au commit `6c2ef5523b7716b130662c8c52693670ea4271d2`.
+- PR #122 (UI premium) et PR #125 (manifest PWA, icônes et breakpoint responsive) sont fusionnées dans `main`; les anciens PR #118/#120 sont fermés/remplacés. PR #134 (upload universel et contrat callback scanner) est aussi fusionnée. Ne pas recréer ces changements.
+- PR #121 (récupération des jobs de scan expirés) est fusionnée dans `main`; ne pas dupliquer le retry/lease déjà corrigé.
 - PR #119 (documentation et runbook) a été fusionnée dans `main` au commit `f041d24d8fc5e63b72a64a48e503b40c4936422e`.
 - Vérifier les bases/HEADs et les comparaisons avant d'ajouter une modification. Éviter deux PR qui modifient le même fichier sur des branches parentes incompatibles.
 - Ne pas fusionner, activer l'auto-merge, rebaser ou publier en Production sans autorisation explicite.
@@ -45,7 +57,7 @@ Sur toute PR applicative :
 
 ## 5. D1 et migrations
 
-- D1 Preview actuel : `digital-learning-marketplace-preview`. Migrations `0001`–`0017` étaient toutes enregistrées au checkpoint du 9 décembre 2026.
+- D1 Preview actuel : `digital-learning-marketplace-preview`. Migrations `0001`–`0019` sont enregistrées au contrôle du 9 décembre 2026; ne pas réexécuter ces migrations.
 - Vérifier `d1_migrations` avant toute application; ne jamais réexécuter une migration déjà enregistrée.
 - Les SELECT sont la méthode de diagnostic par défaut. Confirmer `changed_db=false` et `rows_written=0` pour une session strictement read-only.
 - Une nouvelle migration doit être testée sur une base SQLite isolée, revue pour rollback/compatibilité, et appliquée seulement à Preview après confirmation du schéma/HEAD.
@@ -104,6 +116,7 @@ Ce registre prévaut sur les anciennes étapes historiques lorsqu'elles décrive
 - **PR #37 / GitHub Actions ClamAV self-test : déjà réalisé.** Le runner a détecté le fichier EICAR synthétique. PR #37 a été fermée comme remplacée par PR #50. Ne pas recréer ni relancer ce self-test comme s'il débloquait le scan des objets B2 : il ne prouve que le fonctionnement de ClamAV sur le runner.
 - **PR #50 : déjà fusionnée dans main.** Elle fournit les routes scan-job/callback HMAC, le nonce/lease anti-rejeu et la migration 0013. La migration 0013 est déjà appliquée au D1 Preview; ne pas la réexécuter et ne pas reconstruire ces endpoints.
 - **PR #117 : déjà fusionnée dans main.** L'admission upload et le scan intégral sont alignés à 2 GiB; ne pas refaire ce correctif.
+- **PR #134 : déjà fusionnée dans main le 9 décembre.** Elle livre l'upload de tous les types jusqu'à 2 GiB, le MIME par signature, les clés UUID, le callback HMAC et les métadonnées vidéo, avec migrations 0018/0019. Les CI main #1720 et PR pré-merge ont validé 322/322 tests; ne pas refaire le même travail ni confondre le contrat de callback avec un scanner réel.
 - **PR #121 : correctif de récupération des jobs expirés fusionné dans main.** CI PR #1507/#1508 : 301/301 tests PASS; check-run post-merge #48330405862 SUCCESS. Son périmètre est le retry des leases expirés; ce n'est pas un moteur antivirus. Ne pas dupliquer le correctif.
 - **Secret callback Preview : déjà présent.** L'audit Cloudflare en lecture seule confirme MEDIA_SCAN_CALLBACK_SECRET de type secret_text dans Preview. Ne pas le recréer, le lire, l'afficher ou le faire tourner sans preuve nouvelle d'absence/compromission. Sa présence ne crée pas le service de scan.
 - **Vrais prérequis encore absents au dernier audit :** Service Binding MEDIA_SCAN_DISPATCH, service scanner privé, et clé B2 distincte limitée en lecture au bucket privé. Les clés B2 générales de l'application ne doivent pas être réutilisées. L'audit Cloudflare confirme qu'aucun service binding Preview n'est configuré.
