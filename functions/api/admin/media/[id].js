@@ -5,6 +5,7 @@ import {
   hasAnyRole
 } from "../../../_shared/rbac.js";
 import { getMediaBucket } from "../../../_shared/b2-storage.js";
+import { isSafeInlineMediaType, isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../_shared/media-types.js";
 
 const REVIEW_ROLES = ["moderator", "admin"];
 const SAFE_TYPES = new Set(["application/pdf", "video/mp4", "video/webm"]);
@@ -47,12 +48,8 @@ export async function onRequestGet({ request, env, params }) {
         status: 404, headers: { "Cache-Control": "no-store" }
       });
     }
-    const extension = EXTENSION_BY_MIME[media.mimeType];
-    const expectedObjectKey = UUID.test(media.productId || "") && extension
-      ? `products/${media.productId}/${mediaId}.${extension}`
-      : "";
-    if (!SAFE_TYPES.has(media.mimeType) || !expectedObjectKey ||
-        media.objectKey !== expectedObjectKey || !UUID.test(media.id || "")) {
+    if (!isStoredMediaMimeType(media.mimeType) ||
+        !isSafeMediaObjectKey(media.productId, mediaId, media.objectKey) || !UUID.test(media.id || "")) {
       return Response.json({ error: "Métadonnées ou référence de stockage non autorisées." }, {
         status: 415, headers: { "Cache-Control": "no-store" }
       });
@@ -76,9 +73,10 @@ export async function onRequestGet({ request, env, params }) {
         status: 409, headers: { "Cache-Control": "no-store" }
       });
     }
+    const inline = isSafeInlineMediaType(media.mimeType);
     const headers = new Headers({
-      "Content-Type": media.mimeType,
-      "Content-Disposition": `inline; filename="review-${mediaId}.${extension}"`,
+      "Content-Type": inline ? media.mimeType : "application/octet-stream",
+      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="review-${mediaId}"`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
