@@ -4,7 +4,7 @@
 - Dépôt : `pascalnanousympathie-alt/digital-learning-marketplace`; branche principale `main` inchangée à `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
 - La branche de fonctionnalité `feat/verified-media-duration-20261209` (commit applicatif `0768055cba24d1e88eb9252f94e268896caa23f3`) implémente l’upload universel, le callback de métadonnées vidéo et les gardes d’approbation. La branche PR `verify/verified-media-duration-20261209` porte le même code avec les documents synchronisés.
 - CI #1695 sur le commit applicatif : **322/322 tests PASS**, 0 échec; vérification SQLite/migrations et invariants financiers PASS; syntaxe JavaScript navigateur PASS; build de production PASS.
-- PR #134 est ouverte et mergeable, non fusionnée. PR #126 et PR #128–#133 sont fermées comme doublons/supersédées; PR #127 reste Draft pour fixtures ClamAV; PR #5 seller-storage billing reste Draft. Aucun merge vers `main` ni déploiement Production.
+- PR #134 est ouverte et mergeable, non fusionnée. PR #126–#133 sont fermées comme doublons/supersédées ou travail différé; PR #5 seller-storage billing reste Draft et non activée. Aucun merge vers `main` ni déploiement Production.
 - PR #127 : job ClamAV de fixtures synthétiques #1594 SUCCESS. Ce test n’analyse aucun fichier vendeur réel et ne prouve pas qu’un service scanner est déployé.
 
 ### Cloudflare Preview
