@@ -1,17 +1,18 @@
-## État vérifié — 9 décembre 2026, après fusion UI #122
+## État vérifié — 9 décembre 2026, après fusion UI #122 et PWA #125
 
-- `main` = `ddd5abeb8c04e1a7d2eb7db1f6938b3953f1de61`. PR #119 (documentation) et #121 (récupération des leases scanner expirés) sont fusionnées; PR #122 (UI premium) est fusionnée par squash. PR #118 est fermée comme remplacée par #122. PR #120 (PWA/logo) reste ouverte et empilée sur l'ancienne branche UI; PR #5 (seller-storage billing) reste Draft.
-- CI PR #122 #1549 et CI post-merge main #1551 : **308 tests, 308 pass, 0 fail**; vérifications migrations/foreign keys, Papi sandbox/settlement/reversal, invariants financiers et build `Build OK`.
-- Cloudflare Pages Preview du commit UI #122 : `https://77fb5c93.academie-numerique-preview.pages.dev/`; deployment `77fb5c93-5f14-42a0-b2f4-8254f0f516fa`; les étapes queued, initialize, clone_repo, build et deploy sont SUCCESS. Aucun déploiement Production n'a été demandé.
-- UI #122 : couche CSS premium, thème clair/sombre, navigation mobile accessible, contrôles préservés et tests de comportement. Le hero/catalogue de main a été conservé; aucun endpoint, RBAC, D1, B2, ledger, paiement ou retrait n'a été modifié.
-- D1 Preview relu en SELECT-only : migrations 0001–0017; users=2, products=1 (rejected), media_assets=1 (rejected), purchases=0, wallet_transactions=0, withdrawal_requests=0, Papi attempts=0, media_scan_jobs=0. Les deux utilisateurs ont KYC `not_started`. Aucune écriture D1.
-- Scanner : `MEDIA_SCAN_CALLBACK_SECRET` présent par nom/type (valeur non lue), mais pas de binding `MEDIA_SCAN_DISPATCH`, pas de service scanner privé ni de clé B2 dédiée `listFiles/readFiles`. Aucun objet B2 scanné ni transféré à un tiers.
-- Authentification : Google Client ID et Turnstile sitekey présents par métadonnées; aucun flux login/consentement/CAPTCHA réel ni session Admin/Moderator/Member E2E confirmé.
-- Paiement : Papi Sandbox app/credentials absents; aucune transaction de test. BNB reste désactivé. Les invariants ledger/refund sont couverts par CI, mais aucun achat sandbox réel n'a été exécuté.
-- Retraits : KYC non commencé, limites non configurées, aucun payout sandbox; aucun versement réel.
-- Catalogue : aucun produit approuvé/public. Il faut un contenu autorisé et une inspection complète avant publication.
-- Opera Browser Connector : `list_tabs` a expiré deux fois après 30 s. Ny fitaovana hita dia tsy manome click/type/upload; tsy nisy login, consentement na upload natao. Desktop Commander Pascal dia Online, saingy ny `list_processes` dia timeout ary ny diagnostic process dia mbola pending; tsy nisy restart.
-- Tsy nisy secret novakiana, tsy nisy media privé nalefa tamin'ny runner/tiers, tsy nisy transaction/wallet/retrait/payout, ary tsy nisy fanovana Production.
+- `main` = `886600cd5cebe018494c7e69d0d95ece915bf9f4`. PR #119 (documentation), #121 (lease recovery), #122 (UI premium) et #125 (PWA + responsive header) sont fusionnées. PR #118 et #120 sont fermées comme remplacées. PR #123 est le présent checkpoint documentaire; PR #5 seller-storage billing reste Draft.
+- CI pré-merge PR #122 #1549 : 308/308 PASS, build OK; CI pré-merge PR #125 #1575 : 310/310 PASS, build OK, migrations/foreign keys, Papi sandbox settlement/reversal et financial invariants PASS. CI post-merge main #1551 pour #122 : 308/308 PASS. Le run post-merge #125 n'était pas encore visible au moment de ce snapshot.
+- Preview UI #122 : `https://77fb5c93.academie-numerique-preview.pages.dev/`, deployment `77fb5c93-5f14-42a0-b2f4-8254f0f516fa`, cinq stages SUCCESS.
+- Preview PWA #125 : `https://ca6dfba0.academie-numerique-preview.pages.dev/`, deployment `ca6dfba0-0b90-48f7-a0d4-5b67353693a4`, cinq stages SUCCESS.
+- UI/PWA : thème clair/sombre, navigation mobile accessible, manifest, icônes SVG/PNG 192/512, bouton d'installation conditionnel, sans service worker ni cache offline. Le breakpoint header/menu est maintenant 980 px avec un test à 950 px. Le hero/catalogue de main est conservé.
+- D1 Preview relu en SELECT-only : migrations 0001–0017; users=2, products=1 rejected, media_assets=1 rejected, purchases=0, wallet_transactions=0, withdrawal_requests=0, Papi attempts=0, media_scan_jobs=0. Les deux utilisateurs ont KYC `not_started`; aucune écriture D1.
+- Scanner : callback HMAC secret présent par nom/type, valeur non lue; binding `MEDIA_SCAN_DISPATCH`, service scanner privé et clé B2 scanner `listFiles/readFiles` dédiés absents. Aucun objet B2 scanné/transféré.
+- Authentification : Google Client ID et Turnstile sitekey présents par métadonnées; aucun consentement/login/CAPTCHA réel ni E2E authentifié confirmé.
+- Paiements : Papi Sandbox app/credentials absents; aucune transaction sandbox; BNB désactivé. Ledger/refund invariants couverts par CI mais aucun achat sandbox E2E.
+- Retraits : KYC non commencé, limites non configurées, payout sandbox absent; aucun payout réel.
+- Catalogue : aucun produit approuvé/public. Il faut du contenu autorisé et une inspection complète avant publication.
+- Browser Connector : `list_tabs` a expiré deux fois après 30 s; les outils exposés ne permettent pas click/type/upload. Desktop Commander Pascal est Online, mais `list_processes` a timeout et le diagnostic shell est resté pending. Aucun restart n'a été fait.
+- Aucun secret lu, aucun fichier privé transmis à un runner/tiers, aucun objet B2 modifié, aucun paiement/wallet/retrait/payout, et aucun déploiement Production.
 
 ---
 
