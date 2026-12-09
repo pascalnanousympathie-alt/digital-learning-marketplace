@@ -49,7 +49,7 @@ export async function onRequestGet({ request, env, params }) {
       });
     }
     if (!isStoredMediaMimeType(media.mimeType) ||
-        !isSafeMediaObjectKey(media.productId, mediaId, media.objectKey) || !UUID.test(media.id || "")) {
+        !isSafeMediaObjectKey(media.productId, mediaId, media.objectKey, media.mimeType) || !UUID.test(media.id || "")) {
       return Response.json({ error: "Métadonnées ou référence de stockage non autorisées." }, {
         status: 415, headers: { "Cache-Control": "no-store" }
       });
