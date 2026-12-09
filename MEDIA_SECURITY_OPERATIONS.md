@@ -8,6 +8,7 @@
 - La migration `0018_universal_media_mime_types.sql` a été appliquée au D1 Preview le 2026-12-09. La table conserve ses index/leases; vérification : migration 0018 enregistrée, CHECK MIME étendu, 0 ligne multipart active, `PRAGMA foreign_key_check` vide. Production n’a pas été modifiée.
 - PDF/MP4/WebM uniquement sont prévisualisables inline. Les archives, images/audio, HTML/SVG, exécutables et formats inconnus sont délivrés en pièce jointe opaque (`application/octet-stream`, `nosniff`).
 - Le callback HMAC du scanner doit fournir `detectedMediaType` et `durationSeconds` issus de l’analyse du fichier. Un média vidéo ne peut pas être approuvé sans durée positive; le callback persiste ces valeurs dans `media_assets`, et la requête de modération bloque toute vidéo dont `duration_seconds` vaut 0.
+- La migration `0019_video_duration_approval_guard.sql` ajoute un trigger SQLite qui refuse également toute mise à jour `review_status='approved'` pour une vidéo sans durée positive. Cette garde DB doit être appliquée au D1 Preview avant validation de l’approbation; elle n’est pas encore appliquée à Production.
 - Le CI a validé les tests de signatures et de disposition sûre. Cela ne constitue pas une analyse antivirus des fichiers réels.
 - Le scan de vrais fichiers vendeur est différé au lancement Production. Tant que le scanner privé complet n’est pas relié, les médias non inspectés restent privés/pending et ne peuvent pas être approuvés.
 
