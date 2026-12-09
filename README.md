@@ -1,3 +1,28 @@
+# Académie Numérique — état opérationnel le plus récent (9 décembre 2026)
+
+> Ce checkpoint prévaut sur les anciens instantanés historiques conservés plus bas dans ce README.
+
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche de livraison `verify/final-media-dispatch-20261209`; PR #134 ouverte, mergeable et non fusionnée. `main` n'a pas été modifiée; SHA main vérifié : `9bc3e191dc405652dc0d683b8ac309c61868cd25`.
+- Dernier checkpoint avant cette mise à jour : `5577d65442ebbba3d649b74e8795fc495086cd51`; PR #134 était 74 commits ahead / 0 behind.
+- CI #1712 (push) et #1713 (pull_request) : **322/322 tests PASS, 0 échec**; migrations SQLite/invariants financiers, syntaxe JS et build PASS.
+- Preview Cloudflare : `https://c6bfa07f.academie-numerique-preview.pages.dev`; déploiement du commit `5577d65442ebbba3d649b74e8795fc495086cd51`; cinq étapes Cloudflare SUCCESS. Le smoke HTTP direct n'est pas encore vérifié.
+- Upload universel privé, MIME par signature, clés objet sans extension client, accès modération/acheteur et callback scanner HMAC sont implémentés et couverts par CI. Les migrations D1 Preview 0018/0019 ont été appliquées et vérifiées.
+- **Scanner réel BLOCKED** : aucun binding `MEDIA_SCAN_DISPATCH`, aucun service privé ClamAV/FFprobe, ni clé B2 dédiée read-only. L'étude `docs/SCANNER_FREE_TIER_FEASIBILITY.md` confirme que Workers Free ne peut pas garantir le scan complet 2 Gio; Containers nécessite un plan payant. Les médias non inspectés restent privés/pending.
+- **Auth E2E BLOCKED** : les tests unitaires OIDC/Turnstile passent, mais aucun login OAuth réel ni challenge humain n'a été vérifié; le navigateur connecté a expiré.
+- **Paiement E2E BLOCKED** : l'adaptateur Papi Sandbox et les contrôles read-back/webhook/ledger sont testés synthétiquement, mais aucun compte/credential Sandbox n'est configuré. BNB checkout reste désactivé.
+- **Retraits** : demande idempotente, contrôle de solde et limites; KYC non vérifié => compliance hold; KYC vérifié => manual risk review. Admin peut hold/reject uniquement; aucun approve/payout automatique n'est disponible.
+- Aucun secret lu/affiché, aucun fichier vendeur réel envoyé à un tiers, aucun paiement/retrait/payout réel, aucun service payant, aucun merge ni déploiement Production.
+
+## Travaux encore ouverts
+
+1. Fournir un hôte privé contrôlé et suffisamment dimensionné pour ClamAV + FFprobe, puis raccorder le binding et la clé B2 read-only dédiée; les tests synthétiques seuls ne valident pas le scan réel.
+2. Reprendre le test OAuth/Turnstile interactif lorsque le navigateur est joignable.
+3. Configurer un compte Papi Sandbox dédié, puis exécuter checkout/read-back/webhook E2E en test seulement.
+4. Définir KYC/compliance et limites opérationnelles avant tout déblocage de retrait; conserver payout désactivé tant que les gates ne sont pas satisfaits.
+5. Effectuer les tests HTTP/UX Preview après rétablissement du navigateur. Ne pas merger ni déployer Production sans autorisation distincte.
+
+---
+
 ## État vérifié — 9 décembre 2026, après fusion UI #122 et PWA #125
 
 - `main` = `886600cd5cebe018494c7e69d0d95ece915bf9f4`. PR #119 (documentation), #121 (lease recovery), #122 (UI premium) et #125 (PWA + responsive header) sont fusionnées. PR #118 et #120 sont fermées comme remplacées. PR #123 est le présent checkpoint documentaire; PR #5 seller-storage billing reste Draft.
