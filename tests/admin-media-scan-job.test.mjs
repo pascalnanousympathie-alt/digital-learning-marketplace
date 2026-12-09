@@ -26,11 +26,17 @@ function token() {
 function makeEnv({
   role = "admin", recentJobs = 0, reviewStatus = "pending",
   inspectionStatus = "pending", byteSize = 8, mimeType = "application/pdf",
-  privateObjectKey = objectKey, dispatchStatus = 202, dispatchThrows = false, missingDispatch = false
+  privateObjectKey = objectKey, dispatchStatus = 202, dispatchThrows = false,
+  missingDispatch = false, staleJobExpired = false, staleLeaseExpired = false,
+  activeLease = false, leaseClaimChanges = 1
 } = {}) {
+  const leaseUntil = staleJobExpired || staleLeaseExpired
+    ? new Date(Date.now() - 60_000).toISOString()
+    : activeLease ? new Date(Date.now() + 10 * 60_000).toISOString() : null;
   const state = {
-    batchCalls: 0, runCalls: 0, dispatchCalls: 0, dispatchPayload: null,
-    failed: false, audit: []
+    batchCalls: 0, expiryBatchCalls: 0, creationBatchCalls: 0, runCalls: 0,
+    dispatchCalls: 0, dispatchPayload: null, staleJobExpired: false,
+    staleLeaseCleared: false, failed: false, audit: [], leaseUntil
   };
   const DB = {
     prepare(sql) {
@@ -47,7 +53,9 @@ function makeEnv({
               id: mediaId, product_id: "11111111-1111-4111-8111-111111111111",
               private_object_key: privateObjectKey, mime_type: mimeType, byte_size: byteSize,
               review_status: reviewStatus, inspection_id: "inspection-1",
-              inspection_status: inspectionStatus, inspection_attempts: 0, lease_until: null
+              inspection_status: inspectionStatus,
+              inspection_attempts: staleJobExpired ? 1 : 0,
+              lease_until: state.leaseUntil
             };
           }
           if (sql.includes("SELECT COUNT(*) AS total")) return { total: recentJobs };
@@ -62,9 +70,28 @@ function makeEnv({
     },
     async batch(statements) {
       state.batchCalls++;
-      if (statements.length === 3) {
-        state.audit.push("media_scan_job_requested");
-        return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }];
+      if (statements[0]?.sql.includes("SET status = 'expired'")) {
+        state.expiryBatchCalls++;
+        const expired = staleJobExpired ? 1 : 0;
+        const cleared = staleJobExpired || staleLeaseExpired ? 1 : 0;
+        if (expired) state.audit.push("media_scan_job_expired");
+        state.staleJobExpired = expired === 1;
+        state.staleLeaseCleared = cleared === 1;
+        return [
+          { meta: { changes: expired } },
+          { meta: { changes: cleared } },
+          { meta: { changes: expired } }
+        ];
+      }
+      if (statements[1]?.sql.includes("INSERT INTO media_scan_jobs")) {
+        state.creationBatchCalls++;
+        const changes = leaseClaimChanges;
+        if (changes === 1) state.audit.push("media_scan_job_requested");
+        return [
+          { meta: { changes } },
+          { meta: { changes } },
+          { meta: { changes } }
+        ];
       }
       state.failed = true;
       return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
@@ -128,7 +155,9 @@ test("admin creates a nonce-bound job and dispatches only to the internal servic
   const result = await response.json();
   assert.equal(result.status, "accepted");
   assert.match(result.jobId, /^[0-9a-f-]{36}$/i);
-  assert.equal(env.state.batchCalls, 1);
+  assert.equal(env.state.batchCalls, 2);
+  assert.equal(env.state.expiryBatchCalls, 1);
+  assert.equal(env.state.creationBatchCalls, 1);
   assert.equal(env.state.dispatchCalls, 1);
   assert.deepEqual(env.state.audit, ["media_scan_job_requested"]);
   assert.equal(env.state.dispatchPayload.jobId, result.jobId);
@@ -167,7 +196,7 @@ test("failed dispatch marks the durable job failed and the inspection retryable"
   const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
   assert.equal(response.status, 503);
   assert.equal(env.state.dispatchCalls, 1);
-  assert.equal(env.state.batchCalls, 2);
+  assert.equal(env.state.batchCalls, 3);
   assert.equal(env.state.failed, true);
 }));
 
@@ -177,6 +206,7 @@ test("scan-job accepts an explicit empty body and rejects a declared non-empty b
     request: request(0), env: emptyEnv, params: { id: mediaId }
   });
   assert.equal(accepted.status, 202, await accepted.clone().text());
+  assert.equal(emptyEnv.state.batchCalls, 2);
   assert.equal(emptyEnv.state.dispatchCalls, 1);
 
   const nonEmptyEnv = makeEnv();
@@ -193,4 +223,36 @@ test("non-admin media scan requests never dispatch", async () => withKeys(async 
   const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
   assert.equal(response.status, 403);
   assert.equal(env.state.dispatchCalls, 0);
+}));
+
+
+test("an expired asynchronous scan job releases its inspection lease and can be retried", async () => withKeys(async () => {
+  const env = makeEnv({ staleJobExpired: true });
+  const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+  assert.equal(response.status, 202, await response.clone().text());
+  assert.equal(env.state.expiryBatchCalls, 1);
+  assert.equal(env.state.staleJobExpired, true);
+  assert.equal(env.state.staleLeaseCleared, true);
+  assert.deepEqual(env.state.audit, ["media_scan_job_expired", "media_scan_job_requested"]);
+  assert.equal(env.state.creationBatchCalls, 1);
+  assert.equal(env.state.dispatchCalls, 1);
+}));
+
+test("an unexpired inspection lease is not cleared or dispatched a second time", async () => withKeys(async () => {
+  const env = makeEnv({ activeLease: true, leaseClaimChanges: 0 });
+  const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+  assert.equal(response.status, 409);
+  assert.equal(env.state.expiryBatchCalls, 1);
+  assert.equal(env.state.staleJobExpired, false);
+  assert.equal(env.state.staleLeaseCleared, false);
+  assert.equal(env.state.dispatchCalls, 0);
+}));
+
+test("an expired inspection lease without a remaining async job becomes retryable", async () => withKeys(async () => {
+  const env = makeEnv({ staleLeaseExpired: true });
+  const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+  assert.equal(response.status, 202, await response.clone().text());
+  assert.equal(env.state.staleJobExpired, false);
+  assert.equal(env.state.staleLeaseCleared, true);
+  assert.equal(env.state.dispatchCalls, 1);
 }));
