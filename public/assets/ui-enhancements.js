@@ -1,0 +1,53 @@
+const root=document.documentElement;
+const themeButton=document.querySelector("#theme-toggle");
+const menuButton=document.querySelector("#mobile-menu-toggle");
+const mainNavigation=document.querySelector("#main-navigation");
+
+function readTheme(){
+  try {
+    const saved=localStorage.getItem("an-theme");
+    return saved==="dark"||saved==="light"?saved:"light";
+  } catch {
+    return "light";
+  }
+}
+function applyTheme(theme,persist=true){
+  const selected=theme==="dark"?"dark":"light";
+  root.dataset.theme=selected;
+  const dark=selected==="dark";
+  themeButton?.setAttribute("aria-pressed",String(dark));
+  themeButton?.setAttribute("aria-label",dark?"Activer le thème clair":"Activer le thème sombre");
+  if(themeButton) themeButton.innerHTML=dark?'<span aria-hidden="true">☀</span>':'<span aria-hidden="true">◐</span>';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#0c142b":"#111936");
+  if(persist){
+    try { localStorage.setItem("an-theme",selected); } catch { /* Theme remains available for this page view. */ }
+  }
+}
+function closeNavigation(){
+  if(!menuButton||!mainNavigation) return;
+  mainNavigation.classList.remove("is-open");
+  menuButton.setAttribute("aria-expanded","false");
+  menuButton.setAttribute("aria-label","Ouvrir la navigation");
+}
+applyTheme(readTheme(),false);
+themeButton?.addEventListener("click",()=>{
+  applyTheme(root.dataset.theme==="dark"?"light":"dark");
+});
+menuButton?.addEventListener("click",()=>{
+  const willOpen=menuButton.getAttribute("aria-expanded")!=="true";
+  mainNavigation?.classList.toggle("is-open",willOpen);
+  menuButton.setAttribute("aria-expanded",String(willOpen));
+  menuButton.setAttribute("aria-label",willOpen?"Fermer la navigation":"Ouvrir la navigation");
+});
+mainNavigation?.addEventListener("click",event=>{
+  if(event.target.closest("[data-view],[data-go]")) closeNavigation();
+});
+document.addEventListener("click",event=>{
+  if(!event.target.closest("#main-navigation,#mobile-menu-toggle")) closeNavigation();
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape") closeNavigation();
+});
+window.addEventListener("resize",()=>{
+  if(window.innerWidth>860) closeNavigation();
+},{passive:true});
