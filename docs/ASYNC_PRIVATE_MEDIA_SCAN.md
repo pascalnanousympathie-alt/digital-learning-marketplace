@@ -1,3 +1,19 @@
+## Reprise des jobs asynchrones expirés — 2026-12-09
+
+PR #121 ajoute un traitement de récupération au moment où un administrateur demande une nouvelle inspection :
+
+- Les jobs `pending`/`running` non consommés dont `expires_at` est atteint (TTL initial de 30 minutes) et dont l'identité média/objet/taille correspond exactement passent à `expired`.
+- L'inspection ne repasse à `error` et ne libère son lease que si le lease est lui-même expiré et qu'aucun job `pending`/`running` ne subsiste.
+- Un événement d'audit `media_scan_job_expired` est écrit sans révéler de clé d'objet ni de secret.
+- Un lease toujours valide reste protégé; une nouvelle demande concurrente perd sa réservation conditionnelle et ne peut pas dispatcher un second job.
+- Les jobs terminalisés sont immuables selon les triggers de migration 0013. Aucun changement de migration n'est nécessaire.
+
+Tests de régression ajoutés : retry après job expiré, récupération d'un lease expiré sans job actif, et refus de libérer un lease encore valide. CI #1507/#1508 : **301/301 tests PASS**; build et contrôles migration/ledger SUCCESS.
+
+Limite : cette récupération s'exécute lors d'une nouvelle demande admin; elle ne remplace pas un ordonnanceur, ne démarre aucun scanner et ne crée aucune attestation `clean`. En l'absence de binding/dispatch, la route reste HTTP 503 et le média reste privé.
+
+---
+
 # Asynchronous private-media scanning
 
 ## État vérifié — 2026-12-08
