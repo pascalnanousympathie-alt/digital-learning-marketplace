@@ -345,6 +345,14 @@ test("multipart completion writes pending media and audit without exposing objec
   assert.equal(payload.media.byteSize,pdf.length);
   assert.equal(Object.hasOwn(payload.media,"private_object_key"),false);
   assert.equal(env.state.media.length,1);
+  assert.equal(env.state.consents.length,1);
+  assert.equal(env.state.consents[0].media_id,payload.media.id);
+  assert.equal(env.state.consents[0].seller_user_id,"seller-1");
+  assert.equal(env.state.consents[0].notice_version,"draft-1");
+  assert.equal(env.state.consents[0].consent_version,"draft-1");
+  assert.match(env.state.consents[0].notice_text_sha256,/^[0-9a-f]{64}$/);
+  assert.match(env.state.consents[0].consent_text_sha256,/^[0-9a-f]{64}$/);
+  assert.ok(env.state.audits.some(item => item.action === "seller_media_scan_consent_accepted"));
   assert.equal(env.state.audits.at(-1).action,"seller_media_uploaded");
   assert.deepEqual(env.state.inspections, [{ id: env.state.inspections[0].id, media_id: payload.media.id, status:"pending" }]);
   assert.equal(env.state.upload,null);
