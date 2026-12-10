@@ -57,12 +57,28 @@ function readiness(overrides = {}) {
     schemaVersion: 1,
     ready: true,
     blockers: [],
+    checks: { sellerConsentPerJobEnforcementImplemented: true },
     policy: {
       id: "academie-private-media-scan",
       version: 1,
       environment: "preview",
       target: { bucket: "academie-numerique-private", prefix: "products/", permissions: ["readFiles"] },
-      safety: { credentialsReturnedByApi: false, scanEnabledByDefault: false },
+      secrets: [
+        "MEDIA_SCAN_STATUS_SECRET", "MEDIA_SCAN_RUNNER_SECRET",
+        "MEDIA_SCAN_CALLBACK_SECRET", "B2_READONLY_KEY_ID",
+        "B2_READONLY_APPLICATION_KEY", "B2_READONLY_BUCKET_NAME"
+      ],
+      approvals: [
+        "PRIVATE_MEDIA_SCAN_ENABLED", "PRIVATE_MEDIA_SCAN_CONSENT_APPROVED",
+        "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED", "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED",
+        "PRIVATE_MEDIA_SCAN_OWNER_APPROVED", "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED"
+      ],
+      records: { sellerConsent: { perJobEnforcementRequired: true, perJobEnforcementImplemented: true } },
+      safety: {
+        credentialsReturnedByApi: false, scanEnabledByDefault: false,
+        sellerConsentRequiredPerJob: true, cleanResultPublishesProduct: false,
+        productionAllowed: false
+      },
       ...overrides
     }
   };
@@ -246,6 +262,29 @@ test("rejects a policy manifest with an expanded B2 permission scope", async () 
   assert.equal(queueReads, 0);
   assert.equal(report.status, "blocked");
   assert.ok(report.blockers.includes("scanner_readiness_manifest_unavailable"));
+});
+
+test("rejects a ready response that contradicts the per-file consent policy", async () => {
+  const report = await runOperationsAgent({
+    env: baseEnv(),
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      const smoke = smokeResponse(path);
+      if (smoke) return smoke;
+      if (path === "/api/health") return response({ ok: true });
+      if (path === "/api/config") return response({});
+      if (path === "/api/products") return response({ items: [] });
+      if (path === "/api/internal/media-scan-readiness") {
+        return response({
+          ...readiness({ records: { sellerConsent: { perJobEnforcementRequired: true, perJobEnforcementImplemented: false } } }),
+          checks: { sellerConsentPerJobEnforcementImplemented: false }
+        });
+      }
+      throw new Error("queue must not be queried for an inconsistent policy");
+    }
+  });
+  assert.equal(report.status, "blocked");
+  assert.ok(report.blockers.includes("scanner_policy_ready_flag_inconsistent"));
 });
 
 test("CLI exits non-zero when the operations cycle is blocked", () => {
