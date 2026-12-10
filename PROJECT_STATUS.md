@@ -1734,3 +1734,14 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Cloudflare Preview metadata shows runner/callback and Turnstile secret names present, plus existing general B2 application secrets; those general B2 credentials are not a substitute for the dedicated scanner key.
 - Authenticated Admin E2E remains blocked on owner-controlled Google OAuth origin/consent and a real Turnstile challenge. The Backblaze tab currently shows Sign In; Opera Browser Connector timed out during tab-content inspection. The local Credential Bridge exists, but its list command requires an interactive Termux TTY; no vault passphrase or secret was requested or exposed.
 - No B2 object was read, no private seller file was transferred, no scan job was created, no D1 row was changed, no payment or wallet operation occurred, and Production remains untouched.
+
+## 2026-12-10 — Autonomous Operations Agent phase 2 (PR #170)
+
+- Added deterministic scheduled operations cycle `scripts/operations-agent.mjs` and `.github/workflows/operations-agent.yml` (twice daily on main, plus manual dispatch). It runs the regression suite and build, then checks only the canonical Preview health/config/catalogue endpoints.
+- Added authenticated aggregate queue endpoint `GET /api/internal/media-scan-status`; it exposes counts only and requires a dedicated `MEDIA_SCAN_STATUS_SECRET` plus the existing Preview-only `OPERATIONS_AGENT` Service Binding.
+- Added narrowly scoped idempotent recovery `POST /api/internal/media-scan-status`: it expires only pending/running jobs whose lease has expired, clears corresponding expired inspection leases, and writes audit rows. It cannot read/download media, change review status, publish products or create retries.
+- The Agent dispatches the existing private scanner workflow only when a pending job exists, no scanner run is already queued/in progress, all scanner secrets exist, and all three repo variables are true: `PRIVATE_MEDIA_SCAN_ENABLED`, `PRIVATE_MEDIA_SCAN_CONSENT_APPROVED`, `PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED`. The workflow and claim script independently enforce the same gates.
+- Dedicated `MEDIA_SCAN_STATUS_SECRET` still needs to be configured separately in Cloudflare Pages Preview and GitHub Actions. It must not reuse runner/callback secrets.
+- Current scanner activation remains blocked: dedicated B2 read-only key/secrets are absent; privacy notice/seller consent and hosted-runner processor review/owner approval are not verified. Do not set the three gates to true until those prerequisites are actually complete.
+- The Agent does not handle OAuth consent, bypass CAPTCHA/Turnstile, retrieve passwords/OTPs, control arbitrary browser sessions, access Production, make payments or publish content.
+- No deployment, merge, B2 object read, private-media transfer, payment, wallet or Production change was performed.
