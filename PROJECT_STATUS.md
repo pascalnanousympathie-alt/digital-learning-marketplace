@@ -1,36 +1,43 @@
-# Checkpoint opérationnel vérifié — 10 décembre 2026, 04:43 UTC
+# Checkpoint opérationnel vérifié — 10 décembre 2026, 04:50 UTC
 
-> Ce checkpoint prévaut sur les anciens snapshots historiques ci-dessous. Toute action demandée à l'utilisateur doit passer par le contrôle anti-duplication de `CHATGPT_PROJECT_INSTRUCTIONS.md`.
+> Ce checkpoint prévaut sur les snapshots historiques inférieurs. Les confirmations explicites déjà faites par l'utilisateur sont enregistrées dans les issues; elles ne doivent pas être redemandées.
 
 ## GitHub / instructions / CI
-- Dépôt privé `pascalnanousympathie-alt/digital-learning-marketplace`; main vérifié : `a9c68a2b68b5a4a496521a391a5f84148ff53881` (inchangé).
-- PR #140 reste OPEN / Draft. Branch : `docs/preview-d1-drift-audit-20261209`.
-- Ajout du protocole obligatoire de vérification anti-duplication dans `CHATGPT_PROJECT_INSTRUCTIONS.md`; commit `e32f6d56d21d8f87c4873b60b7524051e44608cf`. Fichier rouvert après écriture; section présente; blob SHA `6144be98a7c9bd12173681f677b72dedd900170c`.
-- GitHub Actions #1780 / run `48473984121` sur ce commit : **322/322 tests PASS, 0 fail**; migrations/invariants ledger, syntaxe JavaScript navigateur, build `Build OK`.
-- GitHub Actions #1765 sur main était `cancelled` après Checkout et Setup Node; première étape interrompue = Run test suite, migrations/syntax/build skipped. Ce n'est pas un échec de code et il n'y a pas lieu de relancer ce run: main a déjà son run #1764 SUCCESS.
-- PR #5 seller-storage billing demeure OPEN/Draft/non-mergeable et non approuvée; aucune activation de migration, cron, débit automatique ou diversion de commission.
+- Dépôt privé `pascalnanousympathie-alt/digital-learning-marketplace`; `main` inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`.
+- PR #140 reste OPEN / Draft sur `docs/preview-d1-drift-audit-20261209`. Dernier commit documentaire observé : `700e318cdd9aa65bde29516effcf40ee19c94376`.
+- `CHATGPT_PROJECT_INSTRUCTIONS.md` contient maintenant un protocole obligatoire anti-duplication (read-before-ask, task states, read-after-write, no repeat for VERIFIED_DONE). Le Google OAuth confirmation register a été ajouté et relu.
+- OAuth setup **VERIFIED_DONE** selon la confirmation utilisateur dans Issue #38, commentaire du 2026-12-07 19:50:39 UTC : Web Client existant, Audience=External, Published/In production, Preview Authorized JavaScript origins configurés. `GOOGLE_CLIENT_ID` est également présent dans Cloudflare Preview. Ne pas créer de client, réajouter l'origin, changer Audience/Publishing, ni demander un Client Secret. Le code utilise Google Identity Services ID-token flow.
+- CI #1788 / run `48474600756` sur le commit documentaire `700e318...` : **322/322 tests PASS**, 0 fail; migrations/financial reversal invariants, browser JS syntax et production build SUCCESS (`Build OK`). CI #1765 sur main a été annulé avant la suite de tests; ce n'est pas un échec de code. Main CI #1764 demeure SUCCESS.
+- PR #5 seller-storage billing reste OPEN/Draft/non approuvée : aucun merge, cron, worker, auto-débit MGA ou diversion de commission activé.
 
-## Cloudflare Preview / configuration read-only
-- Nouveau Preview PR #140 : deployment `0e66c2e7-753f-42fa-8a4d-a615a22cdd48`, branch `docs/preview-d1-drift-audit-20261209`, commit `e32f6d56d21d8f87c4873b60b7524051e44608cf`, cinq étapes terminées / stage `success`; URL `https://0e66c2e7.academie-numerique-preview.pages.dev`.
-- Lecture metadata Cloudflare du projet Pages : source GitHub; Preview D1 binding `DB`, Workers AI binding `AI`. Variables Preview présentes par noms/types seulement : `GOOGLE_CLIENT_ID` (plain_text), Turnstile site key + allowed hostname (plain_text), Turnstile secret (secret_text), B2 variables (clés secrètes en secret_text). Aucune valeur secrète n'a été lue.
-- Les variables `PAPI_SANDBOX_ONLY`, `PAPI_SANDBOX_API_KEY`, `PAPI_SANDBOX_SIGNING_SECRET` sont absentes. Papi Sandbox E2E demeure bloqué; le dashboard affiche la page de connexion.
-- Le domaine Turnstile autorisé est le hostname racine `academie-numerique-preview.pages.dev`; le sous-domaine stable `preview.academie-numerique-preview.pages.dev` est couvert. Aucun widget ou domaine duplicata ne doit être créé.
-- **Google OAuth settings : VERIFIED_DONE par confirmation explicite de l'utilisateur.** Commentaire user dans GitHub Issue #38 du 7 décembre 2026 à 19:50:39 UTC : le Web OAuth Client existant est `Audience=External`, `Publishing=Published / In production`, et les Preview Authorized JavaScript origins sont déjà configurés. Le client existant est réutilisé; `GOOGLE_CLIENT_ID` est présent dans Cloudflare Preview. Ne pas créer un nouveau client, ne pas redemander l'ajout d'origine, ne pas modifier Audience/Publishing et ne pas demander de Client Secret. Le code utilise Google Identity Services ID-token flow, qui n'en nécessite pas. L'Opera/Google Console read-back a timeout, mais cela ne contredit pas la confirmation de l'utilisateur. **Seul le Google sign-in humain + Turnstile et les tests authentifiés RBAC restent BLOCKED.**
-- Un navigateur Cloudflare Browser Run temporaire a été créé pour ouvrir Google Credentials, Preview et Papi Dashboard. Son Live View est éphémère; ne jamais conserver son URL/token signé dans Git ou les logs. L'utilisateur doit effectuer lui-même le Google sign-in/consent et le défi Turnstile; aucun contournement.
-- Production auto-deploy reste désactivé selon les contrôles précédents; aucune ressource Production n'a été modifiée.
+## Cloudflare Preview / configuration
+- Preview le plus récent : deployment `227dffdc-9e75-450b-b1e5-9dbef14e192a`, branch `docs/preview-d1-drift-audit-20261209`, commit `700e318...`, stage `success`; URL `https://227dffdc.academie-numerique-preview.pages.dev`. Deployment précédent `c8cb8e0a...` pour le commit `a8f0bd3...` également SUCCESS.
+- Pages project `academie-numerique-preview` source GitHub. Preview D1 binding `DB`, Workers AI binding `AI`.
+- Preview variable names/types only: `GOOGLE_CLIENT_ID` (plain_text); `TURNSTILE_SITE_KEY` + `TURNSTILE_ALLOWED_HOSTNAME` (plain_text); `TURNSTILE_SECRET_KEY` (secret_text); B2 bucket/endpoint and B2 key IDs (secret values not read). No secret values accessed.
+- Papi Sandbox variables `PAPI_SANDBOX_ONLY`, `PAPI_SANDBOX_API_KEY`, `PAPI_SANDBOX_SIGNING_SECRET` are absent. Papi Sandbox app/credentials are not configured in Preview.
+- Turnstile widget `academie-numerique-preview`, mode managed, authorized root domain `academie-numerique-preview.pages.dev` was already provisioned and verified; its root domain covers the stable subdomain `preview.academie-numerique-preview.pages.dev`. Do not create another widget or change the domain.
+- Production auto-deploy remains disabled. No Production resource/configuration was changed.
 
-## D1 Preview / gates métier
-- D1 Preview : migrations 0001–0019 présentes; migration `0009_seller_storage_billing.sql` enregistrée comme appliquée le 5 décembre 2026, mais absente de main. Tables seller storage : accounts=0, invoices=0, policy_settings=1 (`effective_at=2026-12-05T15:19:56.521Z`). Aucun rollback, réapplication, suppression ou facturation effectué.
-- L'audit Cloudflare du 5 décembre relève une requête D1 OAuth/user réussie à 15:19:55.792 UTC, 0,729 s avant `applied_at`; le log ne contient ni SQL/request body ni identité de l'acteur. Corrélation temporelle, pas attribution définitive.
-- Données Preview précédemment vérifiées SELECT-only : users=2 (KYC not_started), product=1 rejected, media=1 rejected; aucun achat, inspection ou scan job, tentative Papi, wallet transaction ni retrait. Pas de produit approved; aucun fixture synthétique n'a été injecté.
-- Auth E2E : BLOCKED par human Google sign-in/consent et Turnstile. Aucune donnée bearer/cookie/token n'a été lue.
-- Papi E2E : BLOCKED par absence de sandbox app/credentials et produit approuvé scanné.
-- Scanner privé : BLOCKED par absence de Service Binding `MEDIA_SCAN_DISPATCH`, service ClamAV/FFprobe privé et clé B2 distincte read-only. Le test EICAR runner historique, scan-job et callback HMAC ne sont pas un scan de l'objet B2.
-- KYC/payout : BLOCKED; les deux comptes sont KYC `not_started`, aucun workflow KYC case/document ni provider payout sandbox/limites validées. Les règles juridiques, les exigences du prestataire et la politique de conservation des documents doivent être clarifiées avant d'activer la collecte ou le payout.
-- Catalogue public : BLOCKED; aucun produit approved. Ne pas forcer l'approbation ou contourner les preuves de scan/modération.
-- Aucun secret lu, aucun D1 write, aucun objet B2 consulté/modifié, aucune transaction financière, mouvement wallet, payout, service payant ou modification Production.
+## Turnstile implementation — code present; human E2E pending
+- Source audit of `public/assets/app.js`: separate widgets render on login and seller views with actions `login` and `seller_submission`; the token is sent via `X-Turnstile-Token`.
+- `functions/api/config.js` exposes only the public site key, not the secret.
+- `functions/api/me.js` requires Siteverify action `login`; `functions/api/products.js` requires action `seller_submission`.
+- `functions/_shared/turnstile.js` validates Siteverify success, allowed hostname, returned hostname and expected action; `functions/_shared/rbac.js` fails closed before continuing auth.
+- Issue #41 updated with code evidence and CI #1788; it remains OPEN only for a real human challenge, GIS sign-in and authenticated RBAC E2E. Automated browser displayed generic `Verification failed` without a provider error code. Do not disable or bypass the challenge.
+- Remaining Auth E2E: actual user Google sign-in + Turnstile challenge, then Member `GET /api/me` = 200, Member admin route = 403, Admin-authorized route = 200. No bearer token/cookie/ID token may be copied to chat/logs.
+
+## Papi / catalogue / D1 / scanner / withdrawals
+- Papi checkout callback is `https://preview.academie-numerique-preview.pages.dev/api/webhooks/papi`; code allowlists this stable Preview host. Sandbox E2E still BLOCKED because the three dedicated sandbox variables/application credentials are absent and there is no approved/scanned product. Never use production shop/live payment as substitute.
+- D1 Preview migration drift: migration 0009 recorded applied 2026-12-05 15:19:56, but migration file absent from main. seller_storage_accounts=0, invoices=0, policy_settings=1 (`effective_at=2026-12-05T15:19:56.521Z`). Cloudflare audit showed a D1 API POST 0.729 s earlier but no SQL body or actor identity; temporal correlation is not attribution. No rollback, migration reapply, deletion or billing activation.
+- Previously SELECT-only D1 counts: users=2 (both KYC `not_started`), product=1 rejected, media=1 rejected; inspections=0, scan jobs=0, purchases=0, Papi attempts=0, wallet transactions=0, withdrawals=0. No approved product; no synthetic business fixture created.
+- Scanner actual service BLOCKED: no `MEDIA_SCAN_DISPATCH` binding, no private ClamAV/FFprobe scanner service and no separate B2 read-only scanner key. Historical EICAR GitHub runner self-test, scan job/lease and HMAC callback code do not prove a B2 object was scanned. No user media sent to runners/public scanners.
+- KYC/payout BLOCKED: both Preview users KYC not_started; no verified KYC workflow, payout provider sandbox, legal classification, retention policy or validated limits. Withdrawal review remains hold/reject only; no payout action.
+- Public catalogue BLOCKED: no approved product. Pending/rejected media remain private. Do not fake purchase, approve rejected content or write fixture data without a safe, isolated test-fixture route.
+- PR #140 corrective comment `7575393035` explicitly supersedes the stale request in the PR description: Google OAuth origin is already user-confirmed; do not repeat.
+- No secrets read, no D1 write, no B2 object read/mutation, no private-media transfer, no real payment, wallet movement, payout, paid plan or Production change.
 
 ---
+
 
 ## Addendum — origine Preview canonique et Turnstile, 9 décembre 2026, 21:18 UTC
 
