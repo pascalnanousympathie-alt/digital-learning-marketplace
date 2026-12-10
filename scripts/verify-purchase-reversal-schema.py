@@ -501,6 +501,25 @@ expect_media_integrity_error(
         '""" + "3" * 64 + """', '2026-12-07T01:00:00.000Z')""",
     "scan job accepted rejected media",
 )
+db.execute(
+    """INSERT INTO media_assets
+       (id, product_id, media_type, private_object_key, original_filename, mime_type, byte_size, review_status)
+       VALUES ('media-no-consent', 'product-1', 'pdf', 'products/product-1/media-no-consent.pdf',
+               'no-consent.pdf', 'application/pdf', 8, 'pending')"""
+)
+db.execute(
+    """INSERT INTO media_inspections (id, media_id, status)
+       VALUES ('inspection-no-consent', 'media-no-consent', 'pending')"""
+)
+expect_media_integrity_error(
+    """INSERT INTO media_scan_jobs
+       (id, inspection_id, media_id, object_key, object_size, attempt,
+        nonce_sha256, lease_token_sha256, expires_at)
+       VALUES ('scan-job-no-consent', 'inspection-no-consent', 'media-no-consent',
+        'products/product-1/media-no-consent.pdf', 8, 1, '""" + "4" * 64 + """',
+        '""" + "5" * 64 + """', '2026-12-07T01:00:00.000Z')""",
+    "scan job accepted media without per-file seller consent",
+)
 db.execute("UPDATE media_scan_jobs SET status='running' WHERE id='scan-job-1'")
 db.execute(
     """UPDATE media_scan_jobs SET status='completed', result_status='clean',
