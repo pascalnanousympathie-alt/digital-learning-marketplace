@@ -48,7 +48,7 @@ test("runs only fixed GET checks against the canonical Preview origin", async ()
     assert.equal(call.init.redirect, "error");
     assert.equal(call.init.cache, "no-store");
     assert.equal(call.init.credentials, "omit");
-    assert.match(call.url, /^https:\/\/feat-github-actions-private\.academie-numerique-preview\.pages\.dev\//);
+    assert.match(call.url, /^https:\/\/scan-mainline-preview\.academie-numerique-preview\.pages\.dev\//);
   }
   assert.equal(report.status, "degraded");
   assert.equal(report.checks.health.databaseBinding, "configured");
