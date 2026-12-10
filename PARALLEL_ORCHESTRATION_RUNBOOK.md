@@ -4,7 +4,7 @@
 
 ### Git, intégration et Preview
 - `main` code: `5372631b732171a09dbf3b034d6350060a614daa` (PR #160 merged).
-- PR #142 scanner, #143 Operations Agent, #144 migration 0009/docs, #145 catalogue fail-closed, #146 EPUB/MOBI, #148 HTTP smoke, #153 purge/object-key fix, #155 buyer e-book tests, #156 B2 suffix fix et #160 auth/RBAC regression tests sont fusionnées; checkpoints documentaires #147/#149/#150/#151/#152/#154/#157/#158 sont aussi intégrés. PR #140 et #141 sont fermées comme Drafts obsolètes/supersédés.
+- PR #142 scanner, #143 Operations Agent, #144 migration 0009/docs, #145 catalogue fail-closed, #146 EPUB/MOBI, #148 HTTP smoke, #153 purge/object-key fix, #155 buyer e-book tests, #156 B2 suffix fix, #159 catalogue aggregate regression tests et #160 auth/RBAC regression tests sont fusionnées; checkpoints documentaires #147/#149/#150/#151/#152/#154/#157/#158 sont aussi intégrés. PR #140 et #141 sont fermées comme Drafts obsolètes/supersédés.
 - CI main après PR #160, run `48555623657`: **362/362 tests PASS**, 0 fail; invariants SQLite/ledger PASS; syntaxe JS PASS; build OK. HTTP smoke Preview PR #148 run `48532140505`: 4/4 PASS.
 - Preview EPUB/MOBI: `https://fix-ebook-mime-detection-202.academie-numerique-preview.pages.dev`, deployment `76e079b8-de7e-4f0e-b9c7-a36f2a9b414b`, cinq étapes SUCCESS.
 - Operations Agent Preview: alias `https://feat-ops-agent-preview-integ.academie-numerique-preview.pages.dev`; service binding `OPERATIONS_AGENT` limité à Preview. Worker sans `workers.dev`, route publique ou cron.
