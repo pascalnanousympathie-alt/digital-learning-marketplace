@@ -111,6 +111,7 @@ test("does not dispatch when any explicit privacy or processor approval is missi
       if (path === "/api/health") return response({ ok: true });
       if (path === "/api/config") return response({});
       if (path === "/api/products") return response({ items: [] });
+      if (path === "/api/internal/media-scan-readiness") return response(readiness());
       if (path === "/api/internal/media-scan-status") return response(queue());
       throw new Error("unexpected URL");
     }
@@ -132,6 +133,7 @@ test("does not dispatch when any scanner credential is missing", async () => {
       if (path === "/api/health") return response({ ok: true });
       if (path === "/api/config") return response({});
       if (path === "/api/products") return response({ items: [] });
+      if (path === "/api/internal/media-scan-readiness") return response(readiness());
       if (path === "/api/internal/media-scan-status") return response(queue());
       throw new Error("unexpected URL");
     }
