@@ -20,7 +20,7 @@
 - UI Admin en français : diagnostic manuel et historique dans Modération; la route API vérifie Google ID token + rôle Admin. Tests unitaires couvrent refus anonyme et membre (401/403).
 - E2E navigateur/HTTP de l'interface Admin n'est pas encore confirmé : Opera/HTTP indisponible dans cette session. Il faut un vrai Google sign-in + challenge Turnstile avant le test authentifié.
 - Papi Sandbox : BLOCKED, variables Preview absentes et application Sandbox dédiée à créer. Le checkout a déjà un read-back isTestMode===true avant de sauvegarder/retourner le lien et bloque un shop Production; ne pas refaire ce travail.
-- Scanner privé : BLOCKED (service ClamAV/FFprobe et MEDIA_SCAN_DISPATCH/B2 readonly key absents). KYC/payout : BLOCKED (workflow, provider sandbox, policy et limites à valider).
+- Scanner privé : GitHub Actions queue architecture PR #142 Draft; aucun Service Binding permanent requis. Activation BLOCKED par runner/callback secrets, B2 read-only key, Preview runner secret, repository variable gate et privacy/consent review. KYC/payout : BLOCKED (workflow, provider sandbox, policy et limites à valider).
 - Aucun paiement réel, mouvement wallet, payout, modification Production, Paid plan, ni merge effectué. PR #5 seller auto-billing non approuvée.
 
 ---
