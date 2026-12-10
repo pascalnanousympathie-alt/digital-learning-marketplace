@@ -6,7 +6,7 @@ This is a small, deterministic operations agent built as a separate Cloudflare W
 
 The first allowlisted task performs read-only HTTP checks against exactly one active scanner Preview branch alias:
 
-`https://feat-github-actions-private.academie-numerique-preview.pages.dev`
+`https://scan-mainline-preview.academie-numerique-preview.pages.dev`
 
 It requests only:
 
