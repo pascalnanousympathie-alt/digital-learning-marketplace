@@ -20,10 +20,11 @@ It stores a sanitized report and the last 25 audit records in Durable Object sto
 
 - Worker name explicitly ends in `-preview`.
 - `workers_dev = false`; no public `workers.dev` hostname, custom domain, route or cron trigger.
-- The intended invocation path is a Cloudflare Pages **Preview-only Service Binding**.
-- The Pages-facing API must be added behind the existing Admin authentication/RBAC check before enabling the binding. That integration is a separate step; this Worker must not be exposed as a public endpoint.
-- Only the predefined paths, HTTP GET requests and one fixed HTTPS origin are allowed.
-- No D1, R2, KV, AI, external wallet, payment or scanner binding is present.
+- The Pages Service Binding `OPERATIONS_AGENT` is configured under `env.preview` only.
+- `GET /api/admin/operations` reads audit history; `POST /api/admin/operations` triggers the fixed audit.
+- Both routes use the marketplace's existing Google identity verification and Admin-only D1 RBAC. No caller-supplied URL, path, task, method or body is accepted.
+- Only the predefined paths, HTTP GET requests and one fixed HTTPS origin are allowed by the Worker.
+- No D1, R2, KV, AI, payment, external wallet or scanner binding exists in the Agent Worker.
 - No arbitrary SQL, shell, browser control, GitHub write, wallet action, moderation decision, KYC approval, payout or Production operation exists.
 - Failures are sanitized; response bodies and provider error strings are not copied into the audit history.
 
@@ -34,6 +35,13 @@ It stores a sanitized report and the last 25 audit records in Durable Object sto
 
 These paths are not intended for public HTTP routing. Keep `workers_dev = false` and do not add a route or custom domain.
 
+## Admin API (Pages Preview only)
+
+- `GET /api/admin/operations`
+- `POST /api/admin/operations` with an empty body only
+
+The Page Function checks the Google ID token and then verifies the user's role in D1. Admin is required. Unauthorized requests fail before the Service Binding is called. The Service Binding is a private internal call; the Agent has no public workers.dev hostname.
+
 ## Local checks
 
 From the repository root:
@@ -41,16 +49,18 @@ From the repository root:
 ```sh
 node --check ops-agent/src/index.js
 node --check ops-agent/src/readiness-audit.js
+node --check functions/api/admin/operations.js
 node --test ops-agent/tests/*.test.js
+node --test tests/admin-operations.test.mjs
 python3 ops-agent/scripts/verify-config.py
 ```
 
-The CI workflow also runs a Wrangler dry-run bundle. It does not deploy any Worker.
+CI also runs the root application suite, SQLite invariants, build, plus a Wrangler dry-run bundle. It does not deploy the Worker.
 
 ## Free-tier constraints
 
-This uses a SQLite-backed Durable Object and makes only three outbound GET requests per audit. Keep its use within the currently documented Workers Free and Durable Objects Free daily quotas. Exceeding Free quotas can cause operations to be rejected; do not enable a Paid plan, paid Containers, auto-recharge or overage billing for this project.
+This uses a SQLite-backed Durable Object and makes only three outbound GET requests per audit. Keep its use within currently documented Workers Free and Durable Objects Free daily quotas. Exceeding Free quotas can cause operations to be rejected; do not enable a Paid plan, paid Containers, auto-recharge or overage billing for this project.
 
-## Not yet activated
+## Deployment state
 
-No Worker or Durable Object has been deployed from this branch. No Pages Service Binding has been added. The Pages admin route and its RBAC test must be implemented before enabling the Preview binding. Production remains out of scope.
+The dedicated Preview Worker has been created from the PR branch source. Its Durable Object binding is present and its public workers.dev/preview subdomains are disabled. The Pages Service Binding and Admin route are defined in this PR branch and require a successful Pages Preview deployment before they are considered active. No Production Worker, Pages setting or D1 resource was changed.
