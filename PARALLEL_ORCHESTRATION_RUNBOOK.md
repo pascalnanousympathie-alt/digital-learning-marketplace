@@ -413,3 +413,9 @@ Avant toute nouvelle action scanner, relire ce registre et le code du poller/cla
 - Current scanner activation remains blocked: dedicated B2 read-only key/secrets are absent; privacy notice/seller consent and hosted-runner processor review/owner approval are not verified. Do not set the three gates to true until those prerequisites are actually complete.
 - The Agent does not handle OAuth consent, bypass CAPTCHA/Turnstile, retrieve passwords/OTPs, control arbitrary browser sessions, access Production, make payments or publish content.
 - No deployment, merge, B2 object read, private-media transfer, payment, wallet or Production change was performed.
+
+### Verification at PR #170 code head 03193df9f1d3ec1136666c36109f755ae0050355
+- Linux CI run 48592702221: **386/386 PASS**, build PASS.
+- Operations Agent CI run 48592702289: **6/6 PASS**, Preview-only config PASS, Wrangler dry-run PASS (8.07 KiB / 2.55 KiB gzip).
+- PR #170 is still Draft/open/unmerged; no Worker deploy was performed. The new scheduled operations workflow will not run until the PR is merged to main and the dedicated status secret is set in Pages Preview and GitHub Actions.
+- Scanner remains fail-closed pending dedicated B2 read-only credentials and documented consent/processor/owner approvals.
