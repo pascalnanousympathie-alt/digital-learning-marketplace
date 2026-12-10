@@ -174,12 +174,33 @@ async function postCallback(claim, scanResult, callbackSecret) {
   if (!response.ok) throw new Error("Preview did not accept the scan attestation.");
 }
 
+async function postFailureCallback(claim, callbackSecret) {
+  const payload = {
+    jobId: claim.jobId,
+    nonce: claim.nonce,
+    leaseToken: claim.leaseToken,
+    mediaId: claim.mediaId,
+    objectKey: claim.objectKey,
+    expiresAt: claim.expiresAt,
+    status: "failed",
+    errorCode: "runner_failed"
+  };
+  const signed = signMediaScanCallback(payload, callbackSecret);
+  const response = await fetch(claim.callbackUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Media-Scan-Signature": signed.signature,
+      "Accept": "application/json"
+    },
+    body: signed.body,
+    signal: AbortSignal.timeout(30_000)
+  });
+  if (!response.ok) throw new Error("Preview did not accept the failure notification.");
+}
+
 async function main() {
   const claimPath = requiredEnv("SCAN_CLAIM_PATH", 1);
-  const callbackSecret = requiredEnv("MEDIA_SCAN_CALLBACK_SECRET", 32);
-  const b2KeyId = requiredEnv("B2_READONLY_KEY_ID", 10);
-  const b2ApplicationKey = requiredEnv("B2_READONLY_APPLICATION_KEY", 20);
-  const bucketName = requiredEnv("B2_READONLY_BUCKET_NAME", 3);
   let claim;
   try {
     claim = JSON.parse(await readFile(claimPath, "utf8"));
@@ -188,8 +209,14 @@ async function main() {
   }
   assertValidScanClaim(claim);
 
-  const directory = await mkdtemp(join(tmpdir(), "academie-media-scan-"));
+  const callbackSecret = requiredEnv("MEDIA_SCAN_CALLBACK_SECRET", 32);
+  let directory;
   try {
+    const b2KeyId = requiredEnv("B2_READONLY_KEY_ID", 10);
+    const b2ApplicationKey = requiredEnv("B2_READONLY_APPLICATION_KEY", 20);
+    const bucketName = requiredEnv("B2_READONLY_BUCKET_NAME", 3);
+    directory = await mkdtemp(join(tmpdir(), "academie-media-scan-"));
+
     const b2Auth = await authorizeB2(b2KeyId, b2ApplicationKey, bucketName, claim.objectKey);
     const downloaded = await downloadAndHash(claim, b2Auth, bucketName, directory);
     const clam = await runCommand("clamscan", [
@@ -201,7 +228,7 @@ async function main() {
       "--max-recursion=16",
       downloaded.filePath
     ]);
-    const clamOutput = `${clam.stdout || ""}\n${clam.stderr || ""}`;
+    const clamOutput = `${clam.stdout || ""}\\n${clam.stderr || ""}`;
     const status = interpretClamAvResult(clam.code ?? 0, clamOutput);
     const versionResult = await runCommand("clamscan", ["--version"], 15_000);
     const versions = parseClamAvVersion(versionResult.stdout);
@@ -214,9 +241,13 @@ async function main() {
       bytesScanned: downloaded.bytesScanned,
       ...mediaMetadata
     }, callbackSecret);
-    process.stdout.write(`Private media scan attestation accepted: status=${status}, bytes=${downloaded.bytesScanned}.\n`);
+    process.stdout.write(`Private media scan attestation accepted: status=${status}, bytes=${downloaded.bytesScanned}.\\n`);
+  } catch {
+    // Release the lease promptly on scanner-side failures without leaking diagnostics.
+    try { await postFailureCallback(claim, callbackSecret); } catch { /* TTL/expiry recovery remains the fallback. */ }
+    throw new Error("Private media scan failed closed.");
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    if (directory) await rm(directory, { recursive: true, force: true });
   }
 }
 
