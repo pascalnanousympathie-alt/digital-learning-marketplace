@@ -31,6 +31,7 @@ function makeEnv({ media, entitled = true } = {}) {
       return {
         sql,
         bind(...values) { args = values; return this; },
+        async run() { return { meta: { changes: 0 } }; },
         async first() {
           if (sql.includes("FROM users")) {
             return { id: "buyer-1", displayName: "Buyer", role: "member", kycStatus: "not_started" };
