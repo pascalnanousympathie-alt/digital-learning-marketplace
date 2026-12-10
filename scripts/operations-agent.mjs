@@ -16,7 +16,8 @@ const REQUIRED_APPROVALS = [
   "PRIVATE_MEDIA_SCAN_CONSENT_APPROVED",
   "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED",
   "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED",
-  "PRIVATE_MEDIA_SCAN_OWNER_APPROVED"
+  "PRIVATE_MEDIA_SCAN_OWNER_APPROVED",
+  "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED"
 ];
 
 async function getJson(fetchImpl, url, headers = {}) {
@@ -193,9 +194,21 @@ export async function runOperationsAgent({
   const readinessUrl = new URL("/api/internal/media-scan-readiness", origin);
   try {
     const readinessResponse = await getJson(fetchImpl, readinessUrl, authHeaders);
+    const manifest = readinessResponse.body?.policy;
+    const manifestValid =
+      manifest?.id === "academie-private-media-scan" &&
+      manifest?.version === 1 &&
+      manifest?.environment === "preview" &&
+      manifest?.target?.bucket === "academie-numerique-private" &&
+      manifest?.target?.prefix === "products/" &&
+      Array.isArray(manifest?.target?.permissions) &&
+      manifest.target.permissions.length === 1 &&
+      manifest.target.permissions[0] === "readFiles" &&
+      manifest?.safety?.credentialsReturnedByApi === false &&
+      manifest?.safety?.scanEnabledByDefault === false;
     if (!readinessResponse.ok || readinessResponse.body?.schemaVersion !== 1 ||
         typeof readinessResponse.body?.ready !== "boolean" ||
-        !Array.isArray(readinessResponse.body?.blockers)) {
+        !Array.isArray(readinessResponse.body?.blockers) || !manifestValid) {
       report.status = "blocked";
       report.blockers.push("scanner_readiness_manifest_unavailable");
       await writeSummary(env, report);
