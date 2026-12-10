@@ -4,6 +4,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { verifyGoogleIdToken, AuthTokenError } from "../functions/_shared/google-auth.js";
 import { hasAnyRole } from "../functions/_shared/rbac.js";
 import { authenticateRequest } from "../functions/_shared/rbac.js";
+import { TurnstileTokenError } from "../functions/_shared/turnstile.js";
 
 const CLIENT_ID = "marketplace-test.apps.googleusercontent.com";
 const NOW = 1_800_000_000_000;
@@ -358,7 +359,7 @@ test("Turnstile failure happens before any account bootstrap or D1 write", async
         },
         { requireTurnstile: true, turnstileAction: "seller_submission" }
       ),
-      error => error.name === "TurnstileTokenError"
+      error => error instanceof TurnstileTokenError
     );
     assert.deepEqual(prepared, []);
   } finally {
