@@ -125,7 +125,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (!job) {
-    return json({ error: "Aucune tâche de scan en attente." }, 404);
+    return requestedJobId
+      ? json({ error: "Tâche déjà réservée, expirée ou introuvable." }, 409)
+      : json({ error: "Aucune tâche de scan en attente." }, 404);
   }
 
   const expiryMs = Date.parse(job.expires_at);
