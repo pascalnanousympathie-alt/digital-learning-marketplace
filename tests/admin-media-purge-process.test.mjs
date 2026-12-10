@@ -124,6 +124,8 @@ test("eligible purge job deletes the private object and atomically marks metadat
 test("purge processor deletes extensionless and EPUB/MOBI private object keys", async () => withKeys(async () => {
   const cases = [
     { mimeType: "application/pdf", objectKeyValue: `products/${productId}/${mediaId}` },
+    { mimeType: "application/epub+zip", objectKeyValue: `products/${productId}/${mediaId}` },
+    { mimeType: "application/x-mobipocket-ebook", objectKeyValue: `products/${productId}/${mediaId}` },
     { mimeType: "application/epub+zip", objectKeyValue: `products/${productId}/${mediaId}.epub` },
     { mimeType: "application/x-mobipocket-ebook", objectKeyValue: `products/${productId}/${mediaId}.mobi` }
   ];
