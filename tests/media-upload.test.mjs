@@ -229,6 +229,21 @@ async function withKeys(fn) {
 const params = { id:productId };
 const route = "/api/products/" + productId + "/media";
 
+test("multipart create refuses upload when the seller has not explicitly accepted scan processing", async () => withKeys(async () => {
+  const env = makeEnv();
+  const res = await onRequestPost({
+    request:request("POST",route,JSON.stringify({
+      action:"create",filename:"lesson.pdf",mimeType:"application/pdf",
+      totalSize:pdf.length,scanConsentAccepted:false,
+      noticeVersion:"draft-1",consentVersion:"draft-1"
+    }),{"Content-Type":"application/json"}),
+    env, params
+  });
+  assert.equal(res.status,400);
+  assert.equal(env.state.objects.size,0);
+  assert.equal(env.state.upload,null);
+}));
+
 test("multipart upload creates private upload state and records audit", async () => withKeys(async () => {
   const env = makeEnv();
   const res = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
@@ -241,6 +256,12 @@ test("multipart upload creates private upload state and records audit", async ()
   assert.equal(env.state.upload.completion_state,"open");
   assert.equal(env.state.upload.completion_token,null);
   assert.equal(env.state.upload.last_activity_at,"created");
+  assert.equal(env.state.upload.scan_consent_accepted,1);
+  assert.equal(env.state.upload.scan_consent_notice_version,"draft-1");
+  assert.equal(env.state.upload.scan_consent_version,"draft-1");
+  assert.match(env.state.upload.scan_consent_notice_sha256,/^[0-9a-f]{64}$/);
+  assert.match(env.state.upload.scan_consent_text_sha256,/^[0-9a-f]{64}$/);
+  assert.ok(env.state.upload.scan_consent_accepted_at);
   assert.equal(env.state.audits[0].action,"seller_media_upload_started");
 }));
 
