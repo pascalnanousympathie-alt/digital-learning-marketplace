@@ -3,7 +3,8 @@ name: Private Media Scan (Preview)
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/30 * * * *"
+    # Conserve les minutes Actions du dépôt privé GitHub Free.
+    - cron: "0 * * * *"
 
 permissions:
   contents: read
