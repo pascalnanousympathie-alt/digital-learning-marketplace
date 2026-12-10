@@ -118,3 +118,8 @@ Recovery is intentionally narrow and idempotent: only already-expired queue jobs
 - The notice and consent text remain draft versions. The GitHub processor review and Madagascar cross-border transfer review are not approved; see `docs/PRIVATE_MEDIA_SCAN_GOVERNANCE_FR.md`.
 - The claim endpoint requires the central policy and every governance record to be approved, six environment approvals, evidence references and the exact Preview B2 scope. It returns 503 while any prerequisite is missing.
 - No scan is dispatched while the policy is draft. Do not change approval variables merely to make the agent green.
+
+
+### Production scanner limitation
+
+The GitHub Actions scanner workflow is not approved for production seller uploads under the current public GitHub Additional Product Terms, which restrict Actions to development and testing. The central policy marks processor review as `blocked`; do not dispatch scans of real seller files unless GitHub confirms this use in writing or a permitted alternative processor is implemented.
