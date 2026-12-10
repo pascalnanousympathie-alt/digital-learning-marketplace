@@ -141,7 +141,8 @@ async function detectMediaMetadata(filePath, mimeType, status) {
       filePath
     ], 60_000);
     if (probe.code !== 0) {
-      throw new Error("Media metadata could not be verified.");
+      if (storedAsVideo) throw new Error("Video metadata could not be verified.");
+      return { detectedMediaType: "document", durationSeconds: 0 };
     }
     let metadata;
     try { metadata = JSON.parse(probe.stdout); } catch {
