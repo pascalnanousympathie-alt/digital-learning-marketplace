@@ -124,9 +124,9 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
             uploaded_parts_json:"[]", status:"uploading", last_activity_at:"created",
             cleanup_state:"active", completion_state:"open",
             completion_token:null, completion_lease_until:null,
-            scan_consent_accepted:a[10], scan_consent_notice_version:a[11],
-            scan_consent_version:a[12], scan_consent_notice_sha256:a[13],
-            scan_consent_text_sha256:a[14], scan_consent_accepted_at:a[15]
+            scan_consent_accepted:1, scan_consent_notice_version:a[10],
+            scan_consent_version:a[11], scan_consent_notice_sha256:a[12],
+            scan_consent_text_sha256:a[13], scan_consent_accepted_at:a[14]
           };
         } else if (statement.sql.includes("INSERT INTO media_assets")) {
           state.media.push({ id:a[0], product_id:a[1], media_type:a[2], private_object_key:a[3], original_filename:a[4], mime_type:a[5], byte_size:a[6], review_status:"pending" });
