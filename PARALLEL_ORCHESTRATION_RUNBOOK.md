@@ -419,3 +419,5 @@ Avant toute nouvelle action scanner, relire ce registre et le code du poller/cla
 - Operations Agent CI run 48592702289: **6/6 PASS**, Preview-only config PASS, Wrangler dry-run PASS (8.07 KiB / 2.55 KiB gzip).
 - PR #170 is still Draft/open/unmerged; no Worker deploy was performed. The new scheduled operations workflow will not run until the PR is merged to main and the dedicated status secret is set in Pages Preview and GitHub Actions.
 - Scanner remains fail-closed pending dedicated B2 read-only credentials and documented consent/processor/owner approvals.
+
+- Added HTTP E2E smoke coverage to the scheduled Agent: `GET /` must return HTML 200; anonymous `GET /api/me` and `GET /api/admin/moderation` must return 401. This checks the public entry point and anonymous RBAC boundary, not an authenticated browser session. Full logged-in Admin E2E remains blocked on the owner-controlled Google OAuth origin/consent and real Turnstile challenge.
