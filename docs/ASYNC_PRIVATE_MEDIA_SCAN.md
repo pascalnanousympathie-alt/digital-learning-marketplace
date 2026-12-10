@@ -151,3 +151,11 @@ Ces preuves valident les tests, le build et les métadonnées de déploiement. E
 - Three separate GitHub repository variables are required and must all equal `true` before scanner claim: `PRIVATE_MEDIA_SCAN_ENABLED`, `PRIVATE_MEDIA_SCAN_CONSENT_APPROVED`, `PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED`. The workflow and claim script both enforce them.
 - Dedicated `MEDIA_SCAN_STATUS_SECRET` must be set independently in Pages Preview and GitHub Actions. Never reuse the runner or callback secret.
 - Current activation remains blocked until the dedicated B2 read-only key/secrets are configured and the privacy notice, seller consent, processor review and owner approval are complete. Do not enable the three gates merely to make CI green.
+
+
+## Central governance manifest and readiness API — 10 December 2026
+
+- `config/private-media-scan-policy.js` is the single central policy file. It contains the exact B2 bucket/prefix/permission, secret *names* (never values), required approval flags, draft privacy notice, draft seller consent, processor-review checklist and owner-approval record requirements.
+- Authenticated Preview endpoint: `GET /api/internal/media-scan-readiness`. It serves this manifest and computes checks from Preview environment metadata. It requires the dedicated `MEDIA_SCAN_STATUS_SECRET` and Preview-only `OPERATIONS_AGENT` binding; responses are `no-store` and contain no credential values.
+- The Operations Agent validates the manifest identity and exact B2 scope before queue access. The scanner workflow and claim script independently enforce privacy publication, consent, processor review, owner approval, per-file consent enforcement, evidence references and the exact read-only B2 scope.
+- All governance records remain draft/pending. The manifest explicitly records that per-file seller consent enforcement is not implemented. Therefore the API reports `ready=false`, and both scheduled and manual scanner runs remain blocked. No secrets, B2 objects or approval variables were changed.
