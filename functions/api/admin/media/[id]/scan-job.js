@@ -8,7 +8,7 @@ import { MAX_SCANNABLE_MEDIA_BYTES } from "../../../../_shared/media-limits.js";
 import { isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../../_shared/media-types.js";
 import { deriveMediaScanToken, isValidMediaScanRunnerSecret, sha256Hex } from "../../../../_shared/media-scan-auth.js";
 
-const JOB_TTL_MS = 90 * 60 * 1000;
+const JOB_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_ADMIN_JOBS_PER_WINDOW = 10;
 const RATE_WINDOW_MINUTES = 15;
 
@@ -20,24 +20,6 @@ function json(data, status = 200) {
       "X-Content-Type-Options": "nosniff"
     }
   });
-}
-
-async function failDispatchedJob(env, jobId, inspectionId, code) {
-  const now = new Date().toISOString();
-  await env.DB.batch([
-    env.DB.prepare(`
-      UPDATE media_scan_jobs
-      SET status = 'failed', error_code = ?, updated_at = ?
-      WHERE id = ? AND status IN ('pending','running')
-        AND callback_received_at IS NULL
-    `).bind(code, now, jobId),
-    env.DB.prepare(`
-      UPDATE media_inspections
-      SET status = 'error', lease_token = NULL, lease_until = NULL,
-          last_error_code = ?, updated_at = ?
-      WHERE id = ? AND status IN ('pending','error')
-    `).bind(code, now, inspectionId)
-  ]);
 }
 
 async function expireStaleScanState(env, adminId, media, nowIso) {
@@ -101,15 +83,12 @@ export async function onRequestPost({ request, env, params }) {
   if (!env?.DB || typeof env.DB.batch !== "function") {
     return json({ error: "Base de données indisponible." }, 503);
   }
-  const dispatchToken = env.GITHUB_SCAN_DISPATCH_TOKEN;
   const runnerSecret = env.MEDIA_SCAN_RUNNER_SECRET;
   const callbackSecret = env.MEDIA_SCAN_CALLBACK_SECRET;
-  if (typeof dispatchToken !== "string" || dispatchToken.length < 20 ||
-      /[\r\n\0]/.test(dispatchToken) ||
-      !isValidMediaScanRunnerSecret(runnerSecret) ||
+  if (!isValidMediaScanRunnerSecret(runnerSecret) ||
       typeof callbackSecret !== "string" || callbackSecret.length < 32 ||
       /[\r\n\0]/.test(callbackSecret)) {
-    return json({ error: "Dispatch GitHub Actions ou secrets scanner Preview non configurés; le média reste privé." }, 503);
+    return json({ error: "Configuration du scanner GitHub Actions absente; le média reste privé." }, 503);
   }
   if (request.headers.get("content-length") &&
       (!/^\d+$/.test(request.headers.get("content-length")) ||
@@ -233,38 +212,7 @@ export async function onRequestPost({ request, env, params }) {
     return json({ error: "Création du job impossible; le média reste privé." }, 503);
   }
 
-  const dispatchUrl = "https://api.github.com/repos/pascalnanousympathie-alt/digital-learning-marketplace/actions/workflows/private-media-scan.yml/dispatches";
-  let dispatchResponse;
-  try {
-    dispatchResponse = await fetch(dispatchUrl, {
-      method: "POST",
-      headers: {
-        "Accept": "application/vnd.github+json",
-        "Authorization": `Bearer ${dispatchToken}`,
-        "Content-Type": "application/json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "academie-numerique-preview"
-      },
-      body: JSON.stringify({
-        ref: "main",
-        inputs: { job_id: jobId }
-      }),
-      signal: AbortSignal.timeout(15_000)
-    });
-    if (dispatchResponse.status !== 204) {
-      try { await dispatchResponse.body?.cancel(); } catch { /* Fail closed on dispatch errors. */ }
-      throw new Error("github_workflow_dispatch_rejected");
-    }
-  } catch {
-    try {
-      await failDispatchedJob(env, jobId, media.inspection_id, "github_scan_dispatch_failed");
-    } catch {
-      // The lease expiry and pending state keep the media private if reconciliation also fails.
-    }
-    return json({ error: "GitHub Actions n'a pas accepté le job; le média reste privé." }, 503);
-  }
-
-  // The one-time claim endpoint moves the durable job from pending to running.
-  // Only the opaque job ID is sent to GitHub; scan tokens and object metadata stay in D1.
-  return json({ ok: true, jobId, status: "accepted", expiresAt }, 202);
+  // The GitHub-hosted Actions queue worker claims this durable job on its
+  // scheduled run. No host, PAT, object locator, nonce or file is sent to GitHub.
+  return json({ ok: true, jobId, status: "queued", expiresAt }, 202);
 }
