@@ -1,17 +1,17 @@
-# Checkpoint opérationnel — 10 décembre 2026, 07:48 UTC
+# Checkpoint opérationnel — 10 décembre 2026, 07:52 UTC
 
 > Ce snapshot prévaut sur les notes historiques plus bas. Voir `PROJECT_STATUS.md`, `CHATGPT_PROJECT_INSTRUCTIONS.md` et `PARALLEL_ORCHESTRATION_RUNBOOK.md` pour les preuves détaillées et l'ordre d'exécution.
 
-- **GitHub main** inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Branche scanner dédiée : `feat/github-actions-private-media-scan-20261210`; HEAD au checkpoint : `edbc0c7607b80de9dc3c5aa6e5baa582808cb90b`; 60 commits ahead, 0 behind au dernier compare; pas mergée.
-- **GitHub Actions Linux CI #1883 / run `48498751850`**, SHA `edbc0c7607b80de9dc3c5aa6e5baa582808cb90b`: **336/336 tests PASS**, 0 fail; SQLite/ledger, JS syntax checks et build success.
-- **Cloudflare Preview** deployment `9e9526ab-c847-4d62-b832-387ece126e6d`, `https://9e9526ab.academie-numerique-preview.pages.dev`, code commit `efe3eff...`, all five stages `success`. The later `edbc0c7...` commit changes documentation only; CI #1883 passed on that HEAD. Pas de Production change; authenticated E2E et scanner B2 réel non testés.
+- **GitHub main** inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Branche scanner dédiée : `feat/github-actions-private-media-scan-20261210`; HEAD au checkpoint : `64907ea3f358d19ac397e9f0aa7fab666d950cf9`; 64 commits ahead, 0 behind; PR #142 OPEN/Draft, mergeable, non mergée.
+- **GitHub Actions Linux CI #1887 push et #1888 pull_request**, SHA `64907ea3f358d19ac397e9f0aa7fab666d950cf9`: **336/336 tests PASS**, 0 fail pour les deux; SQLite/ledger, JS syntax checks et build success.
+- **Cloudflare Preview** deployment `05e2c548-4327-4790-8ab6-67dc07c14c54`, `https://05e2c548.academie-numerique-preview.pages.dev`, commit `64907ea...`, all five stages `success`. Pas de Production change; authenticated E2E et scanner B2 réel non testés. Pas de Production change; authenticated E2E et scanner B2 réel non testés.
 - **Scanner:** GitHub Actions hosted ephemeral runner + D1 queue + authenticated one-time claim + ClamAV/FFprobe + SHA-256/bytes + existing HMAC callback. B2 v4 `apiInfo.storageApi.allowed/downloadUrl` parsing is fixed; dedicated read-only key scope is enforced. **Aucun scanner host/service Binding/PAT ilaina**. Schedule hourly + manual dispatch, gated par `PRIVATE_MEDIA_SCAN_ENABLED=true` sur `main`; variable non activée.
 - **Owner setup pas encore confirmé:** Preview runner secret, Actions secrets (runner secret, callback secret existant, B2 dedicated read-only key ID/application key/bucket), repository variable. Ne jamais coller les valeurs dans chat.
 - **Quota:** hourly = environ 720 déclenchements schedule/mois; les minutes dépendent de chaque exécution. Aucun paid runner, auto-recharge ou dépense additionnelle.
 - **Privacy/legal gate:** aucun média vendeur privé envoyé à GitHub Actions; GitHub est un processeur tiers. Notice/terms, consentement vendeur, processor review et approval explicite requis avant tout transfert réel.
 - **Déjà résolu et non répétable:** PR #37 EICAR test (remplacée par #50), PR #50 scan-job/callback HMAC/nonce/lease + migration 0013, PR #117 2 GiB scan alignment, PR #121 expired lease recovery, PR #134 universal upload/MIME/video metadata/callback contract.
 - D1 Preview reste inchangée par cette branche; 0 scan jobs/inspections au dernier audit SELECT-only. Aucun B2 object read, D1 write, secret access, paiement réel, wallet move, payout, merge ou Production deploy.
-- PR #140/#141 sy PR #5 dia tsy novaina.
+- PR #142 reste Draft/open et non mergée; PR #140/#141 sy PR #5 tsy novaina.
 
 ---
 

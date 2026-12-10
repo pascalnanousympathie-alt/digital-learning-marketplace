@@ -1,15 +1,15 @@
-# Checkpoint vérifié — 10 décembre 2026, 07:48 UTC — GitHub Actions private scan queue
+# Checkpoint vérifié — 10 décembre 2026, 07:52 UTC — GitHub Actions private scan queue
 
 > Ce checkpoint prévaut sur les anciens snapshots ci-dessous pour le code scanner, le workflow d'exécution, les tests CI et le Preview de cette branche. Les anciens états historiques restent conservés mais ne doivent pas être traités comme l'architecture choisie.
 
 ## Git / branche / CI
 
 - Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` vérifié : `a9c68a2b68b5a4a496521a391a5f84148ff53881`, inchangé.
-- Branche dédiée : `feat/github-actions-private-media-scan-20261210`; base exacte main SHA ci-dessus; branche isolée, pas merge. HEAD courant au checkpoint : `edbc0c7607b80de9dc3c5aa6e5baa582808cb90b`; 60 commits ahead, 0 behind par rapport à main.
-- GitHub Actions Linux CI #1883 / run `48498751850` sur SHA exact `edbc0c7607b80de9dc3c5aa6e5baa582808cb90b`: **336 tests, 336 pass, 0 fail**. Migration/ledger invariants, syntax checks for browser/API/scanner runner and build all SUCCESS; `Build OK`.
-- Preview Pages deployment `9e9526ab-c847-4d62-b832-387ece126e6d`, URL `https://9e9526ab.academie-numerique-preview.pages.dev`, branch scanner, code commit `efe3eff...`; all five stages `deploy/success`. Le commit `edbc0c7...` ne change que les documents; CI #1883 vérifie le HEAD documentaire. C'est un déploiement **Preview**, pas Production, et pas encore un E2E authentifié.
+- Branche dédiée : `feat/github-actions-private-media-scan-20261210`; base exacte main SHA ci-dessus; branche isolée, pas merge. HEAD courant au checkpoint : `64907ea3f358d19ac397e9f0aa7fab666d950cf9`; 64 commits ahead, 0 behind par rapport à main. PR #142 est OPEN/Draft, base `main`, mergeable=true, non fusionnée.
+- GitHub Actions Linux CI #1887 / run `48498972162` (push) et #1888 / run `48499027197` (pull_request), SHA exact `64907ea3f358d19ac397e9f0aa7fab666d950cf9`: **336 tests, 336 pass, 0 fail** pour les deux; migration/ledger invariants, syntax checks for browser/API/scanner runner and build all SUCCESS; `Build OK`.
+- Preview PR deployment `05e2c548-4327-4790-8ab6-67dc07c14c54`, URL `https://05e2c548.academie-numerique-preview.pages.dev`, branch scanner, exact commit `64907ea...`; queued/initialize/clone_repo/build/deploy = tous SUCCESS. C'est un déploiement **Preview**, pas Production; aucun E2E authentifié.
 - Le run scanner workflow sans job des SHA antérieurs provenait du contexte `runner.temp` placé au niveau `job.env`; il a été déplacé dans le `step.env` du runner au commit `c10a494...`. Aucun nouveau run scanner en échec/no-job n'a été observé pour ce commit; son run commit-specific comprend Linux CI success uniquement.
-- PR pour cette branche pas encore créée au moment de cette écriture. PR #140 et #141 restent ouvertes/Draft et inchangées. PR #5 seller-storage billing reste non approuvée.
+- PR #142 (`feat(media): queue private scans on GitHub Actions`) est OPEN/Draft, base main, mergeable=true, HEAD `64907ea...`; non fusionnée. PR #140/#141 restent OPEN/Draft; PR #5 seller-storage billing reste non approuvée.
 
 ## Scanner — architecture choisie, aucun host nécessaire
 

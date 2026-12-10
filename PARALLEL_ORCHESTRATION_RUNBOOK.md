@@ -2,13 +2,13 @@
 
 **Mis à jour le 10 décembre 2026.** Ce document est le runbook opérationnel du dépôt; il ne remplace ni `PROJECT_STATUS.md` (état vérifié) ni les contrats de sécurité du code.
 
-## Checkpoint vérifié — scanner GitHub Actions, 10 décembre 2026, 07:48 UTC
+## Checkpoint vérifié — scanner GitHub Actions, 10 décembre 2026, 07:52 UTC
 
-- Main demeure au SHA `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Branche dédiée `feat/github-actions-private-media-scan-20261210`, HEAD `edbc0c7607b80de9dc3c5aa6e5baa582808cb90b`, 60 commits ahead et 0 behind; travail non fusionné.
-- GitHub Actions Linux CI #1883 / run `48498751850`, SHA `edbc0c7607b80de9dc3c5aa6e5baa582808cb90b`: **336/336 tests PASS**, 0 fail; vérification SQLite migration/financial reversal invariants, syntax-check routes/runner et build SUCCESS.
-- Cloudflare Pages Preview `academie-numerique-preview`: deployment `9e9526ab-c847-4d62-b832-387ece126e6d`, URL `https://9e9526ab.academie-numerique-preview.pages.dev`, code commit `efe3eff...`, cinq étapes `deploy/success`. Le commit documentaire ultérieur `edbc0c7...` a également passé CI #1883; aucun E2E Google/Turnstile ni scan réel effectué.
+- Main demeure au SHA `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Branche dédiée `feat/github-actions-private-media-scan-20261210`, HEAD `64907ea3f358d19ac397e9f0aa7fab666d950cf9`, 64 commits ahead et 0 behind; PR #142 OPEN/Draft, mergeable, non fusionnée.
+- GitHub Actions Linux CI #1887 push et #1888 pull_request, SHA `64907ea3f358d19ac397e9f0aa7fab666d950cf9`: **336/336 tests PASS**, 0 fail pour les deux; vérification SQLite migration/financial reversal invariants, syntax-check routes/runner et build SUCCESS.
+- Cloudflare Pages Preview PR deployment `05e2c548-4327-4790-8ab6-67dc07c14c54`, URL `https://05e2c548.academie-numerique-preview.pages.dev`, commit `64907ea...`, cinq étapes `deploy/success`; aucun E2E Google/Turnstile ni scan réel effectué.
 - Scanner queue code livré dans la branche, mais non activé: repository variable `PRIVATE_MEDIA_SCAN_ENABLED` et Actions secrets nécessaires non confirmés configurés. Ne pas activer cron/scan tant que configuration owner et privacy gate ne sont pas terminés.
-- Aucun média privé transféré, aucun objet B2 lu, aucune attestation créée, aucune donnée D1 écrite par cette intégration. PR #140/#141 et PR #5 inchangées. Aucun merge, Production deploy, paiement, wallet movement ou payout.
+- Aucun média privé transféré, aucun objet B2 lu, aucune attestation créée, aucune donnée D1 écrite par cette intégration. PR #142 OPEN/Draft, mergeable, non fusionnée; PR #140/#141 et PR #5 inchangées. Aucun merge, Production deploy, paiement, wallet movement ou payout.
 
 ## Correction critique — déploiement Production-labelled existant (9 décembre 2026, 18:36 UTC)
 
