@@ -43,6 +43,11 @@ test("scan claim accepts EPUB and MOBI keys only with their matching stored MIME
       objectKey: `products/${productId}/${mediaId}.${extension}`,
       mimeType
     }), true);
+    assert.equal(assertValidScanClaim({
+      ...claim,
+      objectKey: `products/${productId}/${mediaId}`,
+      mimeType
+    }), true);
   }
   assert.throws(() => assertValidScanClaim({
     ...claim,
