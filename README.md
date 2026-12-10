@@ -462,3 +462,15 @@ Les observations d'infrastructure de cette date sont conservées dans `PROJECT_S
 - La PR #9 exige une attestation complète du scanner (`scanComplete=true`, `limitsExceeded=false`, `bytesScanned` exact, SHA-256 et versions). Le binding `MEDIA_SCANNER` est absent; l'inspection échoue fermée et les médias restent privés/pending. Aucun média privé n'a été envoyé à un scanner tiers.
 - `BSC_CHECKOUT_ENABLED=false`; aucun achat réel, transfert wallet, retrait, remboursement externe, activation de facturation vendeur, migration Production ou paiement live n'a été effectué. Le login Google est désactivé en attente d'un Client ID dédié; le téléchargement après un achat réellement payé reste à valider.
 - La politique de frais vendeur de PR #5 (débit automatique MGA et diversion de commission) n'est pas approuvée; ne pas fusionner #5/#6 ni activer la facturation. Voir `PROJECT_STATUS.md` et `MEDIA_SECURITY_OPERATIONS.md` pour l'historique et les preuves détaillées.
+
+
+## Dernier checkpoint — 10 décembre 2026, PR #170
+
+Ce checkpoint prévaut sur les snapshots historiques ci-dessus. Le commit `main` vérifié comme base de PR #170 est `fbc4f4c636b1e325186c299e53b2c95fbe7c4567`. La branche de travail est `fix/ops-agent-current-preview-origin-20261210`, HEAD `41d6e9cad3f450bf30e6e324d505a7f21954e346`; PR #170 reste Open/Draft/Unmerged.
+
+- Linux CI run `48610913070`: **387/387 tests PASS**, 0 failure; invariants SQLite/ledger, syntax JS et build PASS.
+- Preview Pages deployment `4db6037c-20cc-4bc3-a84e-011570af2f8e` pour ce HEAD: dernier stage SUCCESS; URL `https://4db6037c.academie-numerique-preview.pages.dev`. C'est un déploiement Preview Pages, pas un déploiement du Worker ni Production.
+- Le CLI Operations Agent retourne maintenant exit code 1 si son rapport est `blocked` ou `degraded`; le test d'intégration confirme le comportement sans réseau.
+- Le Worker Operations Agent n'a pas été redéployé par PR #170. `MEDIA_SCAN_STATUS_SECRET` reste absent de Pages Preview et GitHub Actions; les secrets B2 read-only dédiés ne sont pas configurés. Les approvals privacy/consent/processor/owner ne sont pas établis. Le scanner reste désactivé.
+- Aucun accès B2, scan privé, écriture D1, merge, Production, paiement, wallet ou retrait n'a eu lieu pendant ce checkpoint.
+- Product scope: le Notification System est prévu dans une phase distincte; Social Network Service est différé. Aucun des deux n'est ajouté à PR #170.
