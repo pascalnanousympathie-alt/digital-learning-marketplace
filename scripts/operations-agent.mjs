@@ -36,6 +36,22 @@ function safeCount(value) {
   return Number.isSafeInteger(number) && number >= 0 ? number : null;
 }
 
+async function getStatus(fetchImpl, url) {
+  const response = await fetchImpl(url, {
+    method: "GET",
+    headers: { Accept: "text/html, application/json" },
+    cache: "no-store",
+    credentials: "omit",
+    redirect: "error",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  });
+  return {
+    status: response.status,
+    ok: response.ok,
+    contentType: response.headers.get("content-type") || ""
+  };
+}
+
 async function writeSummary(env, report) {
   const path = env.GITHUB_STEP_SUMMARY;
   if (typeof path !== "string" || !path) return;
@@ -133,10 +149,13 @@ export async function runOperationsAgent({
 
   let health, config, catalogue;
   try {
-    [health, config, catalogue] = await Promise.all([
+    [health, config, catalogue, home, memberAuth, adminAuth] = await Promise.all([
       getJson(fetchImpl, new URL("/api/health", origin)),
       getJson(fetchImpl, new URL("/api/config", origin)),
-      getJson(fetchImpl, new URL("/api/products?limit=1&offset=0", origin))
+      getJson(fetchImpl, new URL("/api/products?limit=1&offset=0", origin)),
+      getStatus(fetchImpl, new URL("/", origin)),
+      getStatus(fetchImpl, new URL("/api/me", origin)),
+      getStatus(fetchImpl, new URL("/api/admin/moderation", origin))
     ]);
   } catch {
     report.status = "degraded";
@@ -145,11 +164,20 @@ export async function runOperationsAgent({
     return report;
   }
 
-  report.checks.push(`health_http_${health.status}`, `config_http_${config.status}`,
-    `catalogue_http_${catalogue.status}`);
+  report.checks.push(
+    `health_http_${health.status}`,
+    `config_http_${config.status}`,
+    `catalogue_http_${catalogue.status}`,
+    `home_http_${home.status}`,
+    `anonymous_member_http_${memberAuth.status}`,
+    `anonymous_admin_http_${adminAuth.status}`
+  );
   if (!health.ok || health.body?.ok !== true) report.blockers.push("health_endpoint_unavailable");
   if (!config.ok || !config.body || typeof config.body !== "object") report.blockers.push("config_endpoint_unavailable");
   if (!catalogue.ok || !Array.isArray(catalogue.body?.items)) report.blockers.push("catalogue_endpoint_unavailable");
+  if (home.status !== 200 || !home.contentType.includes("text/html")) report.blockers.push("preview_homepage_smoke_failed");
+  if (memberAuth.status !== 401) report.blockers.push("anonymous_member_auth_gate_unexpected");
+  if (adminAuth.status !== 401) report.blockers.push("anonymous_admin_auth_gate_unexpected");
 
   const statusSecret = env.MEDIA_SCAN_STATUS_SECRET;
   if (typeof statusSecret !== "string" || statusSecret.length < 32) {
