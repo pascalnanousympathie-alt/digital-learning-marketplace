@@ -39,7 +39,26 @@ export const PRIVATE_MEDIA_SCAN_POLICY = Object.freeze({
       version: "draft-1",
       versionVariable: "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION",
       publishedVariable: "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED",
-      draftFr: "Projet de notice — contrôle antivirus des fichiers privés. Finalité : détecter les fichiers malveillants et vérifier les métadonnées techniques des médias soumis à la marketplace. Les fichiers concernés restent privés et ne sont accessibles qu'aux personnes et systèmes autorisés pour la modération et le contrôle de sécurité. Pour l'analyse automatisée, le fichier peut être transféré temporairement à un runner GitHub Actions hébergé par GitHub, puis supprimé à la fin du traitement. Les résultats techniques, empreintes et événements nécessaires à l'audit peuvent être conservés selon une durée à définir. Aucun fichier n'est publié automatiquement à la suite d'un résultat propre. Le vendeur doit être informé de la finalité, du destinataire technique, des durées de conservation, des droits applicables et du moyen de contact du responsable avant toute activation. Responsable, coordonnées, durées et base juridique : à compléter et valider avant publication."
+      draftFr: `NOTICE PROVISOIRE — CONTRÔLE DE SÉCURITÉ DES FICHIERS VENDEURS
+
+Responsable du traitement : [IDENTITÉ JURIDIQUE / NOM DU RESPONSABLE À COMPLÉTER].
+Contact vie privée : [ADRESSE E-MAIL ET ADRESSE POSTALE À COMPLÉTER].
+
+Finalités : (1) détecter les fichiers malveillants avant modération; (2) vérifier les métadonnées techniques nécessaires à la sécurité et à la compatibilité; (3) conserver une preuve minimale du contrôle et de son résultat. Le scan ne décide jamais de la publication : toute publication reste soumise à une décision humaine distincte.
+
+Données traitées : contenu binaire du fichier soumis, nom du fichier, taille, type MIME détecté, identifiants techniques du média et du produit, identifiant du compte vendeur, empreinte SHA-256, résultat antivirus, versions du scanner et de sa base de signatures, dates de soumission et de contrôle. Ne déposez pas de données sensibles ou de documents contenant des données personnelles de tiers sans base juridique et autorisation appropriées.
+
+Destinataires et sous-traitants envisagés : l'hébergement privé Backblaze B2; Cloudflare Pages/D1 pour les métadonnées et preuves; GitHub Actions hosted runners pour l'analyse automatisée. GitHub indique que ses services peuvent traiter des données dans plusieurs lieux, notamment aux États-Unis et dans d'autres pays où GitHub, ses affiliés et sous-traitants opèrent. Le lieu exact d'exécution d'un runner et l'applicabilité du Data Protection Agreement au compte utilisé doivent être confirmés avant activation.
+
+Transfert international : un transfert hors de Madagascar est envisagé lorsque le fichier est envoyé au runner GitHub. L'article 20 de la loi malagasy n° 2014-038 encadre les transferts vers les États étrangers. Le niveau de protection applicable, les garanties contractuelles et, si nécessaire, l'autorisation de la CMIL doivent être vérifiés. Aucune conclusion de conformité ni autorisation de transfert n'est revendiquée par cette version provisoire. Aucun fichier vendeur ne sera envoyé au runner tant que ces vérifications ne sont pas terminées.
+
+Base juridique : [BASE LÉGALE ET ANALYSE À VALIDER, notamment consentement explicite et règles applicables aux données de tiers]. Le consentement du vendeur ne remplace pas automatiquement la base juridique requise pour les données personnelles d'autres personnes éventuellement contenues dans le fichier.
+
+Durées : les fichiers de travail sont destinés à être traités sur un runner éphémère détruit après le job; les journaux GitHub du workflow peuvent être conservés séparément selon les paramètres du dépôt et les règles GitHub. Durée exacte des médias, résultats, empreintes et journaux : [DURÉES ET POLITIQUE DE PURGE À COMPLÉTER]. Aucun contenu de fichier ne doit être écrit dans les logs ou artifacts.
+
+Droits : droits d'information, d'accès, de rectification et d'opposition selon la loi applicable. Modalités d'exercice : [PROCÉDURE ET CONTACT À COMPLÉTER].
+
+Statut : BROUILLON NON PUBLIÉ. Ne pas utiliser comme notice finale ni activer le transfert avant validation du responsable et de la conformité juridique.`
     }),
     sellerConsent: Object.freeze({
       status: "draft",
@@ -48,7 +67,15 @@ export const PRIVATE_MEDIA_SCAN_POLICY = Object.freeze({
       evidenceReferenceVariable: "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF",
       perJobEnforcementRequired: true,
       perJobEnforcementImplemented: true,
-      draftFr: "Projet de consentement vendeur — J'autorise, pour le fichier que je soumets et uniquement aux fins de contrôle de sécurité et de modération, son transfert temporaire vers un runner GitHub Actions hébergé par GitHub afin d'effectuer une analyse antivirus et, lorsque pertinent, une vérification de métadonnées. Je comprends que le fichier reste privé, qu'un résultat positif ne publie pas le produit et qu'un échec ou une analyse incomplète ne vaut pas validation. Version de la notice et preuve du consentement à enregistrer par vendeur et par fichier avant toute analyse."
+      draftFr: `CONSENTEMENT PROVISOIRE PAR FICHIER — NON ACTIVÉ
+
+Pour le fichier que je soumets, j'ai été informé que son contenu binaire et ses métadonnées pourraient être transférés temporairement depuis le stockage privé vers un runner GitHub Actions hébergé par GitHub, potentiellement traité aux États-Unis ou dans d'autres pays où GitHub et ses sous-traitants opèrent, afin d'effectuer une analyse antivirus et une vérification technique. Je comprends que le fichier reste privé, qu'un résultat « propre » ne publie pas le produit et qu'un résultat infecté, incomplet ou en erreur ne vaut pas validation.
+
+Je comprends que le transfert international est soumis à la loi malagasy n° 2014-038, notamment son article 20, et que les garanties, la base juridique et les éventuelles formalités auprès de la CMIL doivent être vérifiées avant le premier transfert. Je ne soumets pas, dans ce cadre, de fichier contenant des données sensibles ou des données personnelles de tiers sans base juridique distincte et autorisation appropriée.
+
+Ce consentement doit être libre, spécifique, informé, versionné et enregistré séparément pour chaque fichier. Il peut être retiré pour les traitements futurs selon une procédure à définir; un retrait ne peut pas annuler un transfert déjà commencé. Les modalités de retrait, le contact du responsable et la durée de conservation doivent être complétés avant activation.
+
+Statut : BROUILLON. Cette acceptation technique n'autorise aucun scan tant que la notice finale, les garanties de transfert, la revue du sous-traitant et l'approbation formelle ne sont pas établies.`
     }),
     processorReview: Object.freeze({
       status: "pending",
@@ -56,7 +83,9 @@ export const PRIVATE_MEDIA_SCAN_POLICY = Object.freeze({
       approvalVariable: "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED",
       referenceVariable: "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID",
       checklist: Object.freeze([
+        "Vérifier que le GitHub Data Protection Agreement s'applique réellement au plan et au compte utilisés.",
         "Vérifier les conditions et engagements de traitement applicables au compte.",
+        "Vérifier l'article 20 de la loi malagasy 2014-038, la destination du transfert et les garanties ou formalités CMIL requises.",
         "Vérifier la région, les transferts internationaux et les sous-traitants pertinents.",
         "Vérifier la durée de présence du fichier sur le runner éphémère et sa suppression.",
         "Vérifier l'absence de médias dans les logs, artifacts et caches.",
