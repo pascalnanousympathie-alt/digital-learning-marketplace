@@ -1,11 +1,11 @@
-## État vérifié — 10 décembre 2026, après PR #151
+## État vérifié — 10 décembre 2026, après PR #153
 
 > Ce checkpoint prévaut sur les anciens snapshots. Les déclenchements automatiques Production sont désactivés, mais un ancien déploiement ad_hoc marqué Production existe; il n'est pas fonctionnel et ne doit pas être modifié.
 
 ### Git, intégration et Preview
-- `main`: `3f69d0db0de4c7ced99eeb3529d3df8fe66fb741`.
+- `main`: `87e2244dcec889e68d128840cc8d411818ca2983`.
 - PR #142 scanner, #143 Operations Agent, #144 migration 0009/docs, #145 catalogue fail-closed, #146 EPUB/MOBI, #147/#149/#150 documentation et #148 HTTP smoke sont fusionnées. PR #140 et #141 sont fermées comme Drafts obsolètes/supersédés.
-- CI main après PR #151, run `48536276169`: **351/351 tests PASS**, 0 fail; invariants SQLite/ledger PASS; syntaxe JS PASS; build OK. HTTP smoke Preview PR #148 run `48532140505`: 4/4 PASS.
+- CI main après PR #153, run `48537977687`: **354/354 tests PASS**, 0 fail; invariants SQLite/ledger PASS; syntaxe JS PASS; build OK. HTTP smoke Preview PR #148 run `48532140505`: 4/4 PASS.
 - Preview EPUB/MOBI: `https://fix-ebook-mime-detection-202.academie-numerique-preview.pages.dev`, deployment `76e079b8-de7e-4f0e-b9c7-a36f2a9b414b`, cinq étapes SUCCESS.
 - Operations Agent Preview: alias `https://feat-ops-agent-preview-integ.academie-numerique-preview.pages.dev`; service binding `OPERATIONS_AGENT` limité à Preview. Worker sans `workers.dev`, route publique ou cron.
 - Cloudflare: les nouveaux déploiements automatiques Production sont désactivés (`skip_reason=production_deployments_disabled`). Un ancien canonical deployment ad_hoc marqué Production existe: `https://da1f1528.academie-numerique-preview.pages.dev`, créé le 8 décembre 2026 à 05:46 UTC depuis `3dba2b9d137fa176200b96386d9702408f7da067`, cinq étapes SUCCESS. Il n'a pas de binding D1 ni de service Operations Agent; l'audit HTTP historique signalait `/api/products` en 503 faute de DB. Ne pas le supprimer, modifier ou redéployer sans décision distincte.
@@ -14,6 +14,7 @@
 - Le fallback fictif `seedProducts` a été supprimé: si l'API D1 échoue, l'interface affiche un état indisponible et ne présente aucun produit de démonstration comme réel.
 - EPUB: détection du ZIP local header + première entrée `mimetype`; MOBI: signature `BOOKMOBI` à l'offset 60. Ces formats sont stockés et classés `ebook`; le runner conserve cette catégorie après ClamAV. EPUB/MOBI restent en téléchargement attachment, jamais inline.
 - Le multipart upload examine maintenant 80 octets initiaux pour détecter MOBI. La taille totale et les statistiques catalogue proviennent des métadonnées réelles D1, pas de compteurs manuels.
+- Les object keys actuels sont liés aux UUID produit/média et restent sans extension; la validation commune accepte aussi les anciens suffixes PDF/MP4/WebM et EPUB/MOBI uniquement avec le MIME correspondant. La demande et le processeur de purge Admin acceptent désormais les clés réelles sans extension; la purge reste conditionnée à Admin, produit/média rejetés, absence d'achat payé et confirmation explicite. Aucun objet B2 n'a été supprimé.
 - API catalogue public: seuls les produits approuvés sont retournés. Modération Admin: pending/private; le scan clean ne publie jamais automatiquement.
 - D1 Preview, lecture API read-only du 10 décembre: migrations `0001`–`0019` enregistrées; 27 tables applicatives/système visibles dans `sqlite_master`; 2 users; 1 produit rejected; 1 média rejected (PDF, 695 bytes); 0 scan jobs; 0 achats; 1 referral code; 0 seller storage accounts/invoices; 0 wallet transactions; 0 retraits. Toutes les requêtes: `rows_written=0`, `changed_db=false`.
 - Les comptes et médias sont persistants dans D1/B2 Preview, mais ces données ne prouvent pas encore un achat réel, une approbation ou un catalogue public.
