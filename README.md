@@ -1,9 +1,9 @@
 # Checkpoint vérifié — 10 décembre 2026, 04:50 UTC
 
-- Main inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`; PR #140 reste Draft; dernier commit documentaire observé `700e318...`.
+- Main inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`; PR #140 reste Draft; dernier commit documentaire observé `3218f185907804e2106ee384eb3f680f1e0d95dd`.
 - Instructions anti-duplication sauvegardées sur la branche PR #140. OAuth settings déjà confirmés par l'utilisateur (Issue #38, 7 décembre) : Web Client existant, External, Published/In production, Preview origins configurés. Ne pas redemander de réglage OAuth ni créer un client.
-- CI #1788 / run `48474600756` : 322/322 PASS, 0 fail; schema/ledger, JS syntax, build SUCCESS.
-- Preview deployment `227dffdc-9e75-450b-b1e5-9dbef14e192a` for commit `700e318...` : SUCCESS.
+- CI #1788 / run `48474600756` sur le code inchangé : 322/322 PASS, 0 fail; schema/ledger, JS syntax, build SUCCESS. Les derniers commits sont des mises à jour documentaires uniquement.
+- Dernier Preview confirmé SUCCESS : `227dffdc-9e75-450b-b1e5-9dbef14e192a` (commit `700e318...`). Le déploiement du dernier checkpoint documentaire était encore `active` au dernier relevé.
 - Turnstile implementation is already in main (login + seller widgets, public sitekey only, server-side Siteverify/action/hostname fail-closed). Issue #41 remains open only for human challenge, Google sign-in and authenticated RBAC E2E.
 - Preview contains `GOOGLE_CLIENT_ID` and existing Turnstile configuration; no Papi Sandbox credentials. No duplicate Turnstile widget or OAuth origin.
 - D1 migration 0009 drift remains documented; no rollback/write. No approved product, no live scan service/B2 read-only key; KYC/payout not configured.
