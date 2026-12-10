@@ -105,10 +105,10 @@ export async function onRequestPost({ request, env, params }) {
   const runnerSecret = env.MEDIA_SCAN_RUNNER_SECRET;
   const callbackSecret = env.MEDIA_SCAN_CALLBACK_SECRET;
   if (typeof dispatchToken !== "string" || dispatchToken.length < 20 ||
-      /[\\r\\n\\0]/.test(dispatchToken) ||
+      /[\r\n\0]/.test(dispatchToken) ||
       !isValidMediaScanRunnerSecret(runnerSecret) ||
       typeof callbackSecret !== "string" || callbackSecret.length < 32 ||
-      /[\\r\\n\\0]/.test(callbackSecret)) {
+      /[\r\n\0]/.test(callbackSecret)) {
     return json({ error: "Dispatch GitHub Actions ou secrets scanner Preview non configurés; le média reste privé." }, 503);
   }
   if (request.headers.get("content-length") &&
