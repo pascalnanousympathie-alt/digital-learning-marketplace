@@ -53,7 +53,7 @@ La loi malagasy n° 2014-038 du 9 janvier 2015 :
 6. Vérifier la chaîne d'actions utilisée, les permissions minimales, les secrets, le réseau sortant, les journaux et la suppression du fichier temporaire.
 7. Conserver l'évaluation, le contrat applicable, la décision et sa référence dans le registre d'audit.
 
-**Statut : PENDING.** Les informations publiques ne suffisent pas à démontrer l'applicabilité contractuelle au compte ni la conformité du transfert depuis Madagascar.
+**Statut : BLOCKED pour le scan de fichiers vendeurs en production.** Les conditions publiques additionnelles de GitHub indiquent que GitHub Actions ne peut être utilisé que pour développer et tester des applications. L'analyse antivirus de fichiers vendeurs réels constitue un traitement opérationnel/production, pas un simple test. Il faut une confirmation contractuelle écrite de GitHub autorisant explicitement cet usage, ou choisir un autre processeur. En outre, l'applicabilité du DPA au compte/plan et la conformité du transfert depuis Madagascar ne sont pas démontrées. Aucune donnée vendeur réelle ne doit être envoyée à GitHub Actions.
 
 ## 5. Consentement vendeur par fichier
 
