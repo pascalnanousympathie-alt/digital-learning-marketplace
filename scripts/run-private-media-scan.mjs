@@ -228,7 +228,7 @@ async function main() {
       "--max-recursion=16",
       downloaded.filePath
     ]);
-    const clamOutput = `${clam.stdout || ""}\\n${clam.stderr || ""}`;
+    const clamOutput = `${clam.stdout || ""}\n${clam.stderr || ""}`;
     const status = interpretClamAvResult(clam.code ?? 0, clamOutput);
     const versionResult = await runCommand("clamscan", ["--version"], 15_000);
     const versions = parseClamAvVersion(versionResult.stdout);
@@ -241,7 +241,7 @@ async function main() {
       bytesScanned: downloaded.bytesScanned,
       ...mediaMetadata
     }, callbackSecret);
-    process.stdout.write(`Private media scan attestation accepted: status=${status}, bytes=${downloaded.bytesScanned}.\\n`);
+    process.stdout.write(`Private media scan attestation accepted: status=${status}, bytes=${downloaded.bytesScanned}.\n`);
   } catch {
     // Release the lease promptly on scanner-side failures without leaking diagnostics.
     try { await postFailureCallback(claim, callbackSecret); } catch { /* TTL/expiry recovery remains the fallback. */ }
