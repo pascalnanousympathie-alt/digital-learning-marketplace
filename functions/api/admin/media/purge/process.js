@@ -6,6 +6,7 @@ import {
 } from "../../../../_shared/rbac.js";
 import { getMediaBucket } from "../../../../_shared/b2-storage.js";
 import { readBoundedJson } from "../../../../_shared/http.js";
+import { isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../../_shared/media-types.js";
 
 const MAX_BATCH = 10;
 const LEASE_MS = 5 * 60 * 1000;
@@ -17,13 +18,9 @@ function json(data, status = 200) {
   });
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const EXTENSION_BY_MIME = Object.freeze({ "application/pdf": "pdf", "video/mp4": "mp4", "video/webm": "webm" });
-
 function validObjectKey(value, productId, mediaId, mimeType) {
-  const extension = EXTENSION_BY_MIME[mimeType];
-  return Boolean(extension && UUID.test(productId || "") && UUID.test(mediaId || "") &&
-    value === `products/${productId}/${mediaId}.${extension}`);
+  return isStoredMediaMimeType(mimeType) &&
+    isSafeMediaObjectKey(productId, mediaId, value, mimeType);
 }
 async function markJob(env, job, token, status, code, actorId) {
   const action = status === "orphan_review" ? "rejected_media_purge_held" : "rejected_media_purge_retry";
