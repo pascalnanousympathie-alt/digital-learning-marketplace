@@ -1,0 +1,251 @@
+import { appendFile } from "node:fs/promises";
+
+export const PREVIEW_ORIGIN =
+  "https://scan-mainline-preview.academie-numerique-preview.pages.dev";
+
+const REQUEST_TIMEOUT_MS = 10_000;
+const SCANNER_SECRET_NAMES = [
+  "MEDIA_SCAN_RUNNER_SECRET",
+  "MEDIA_SCAN_CALLBACK_SECRET",
+  "B2_READONLY_KEY_ID",
+  "B2_READONLY_APPLICATION_KEY",
+  "B2_READONLY_BUCKET_NAME"
+];
+const REQUIRED_APPROVALS = [
+  "PRIVATE_MEDIA_SCAN_ENABLED",
+  "PRIVATE_MEDIA_SCAN_CONSENT_APPROVED",
+  "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED"
+];
+
+async function getJson(fetchImpl, url, headers = {}) {
+  const response = await fetchImpl(url, {
+    method: "GET",
+    headers: { Accept: "application/json", ...headers },
+    cache: "no-store",
+    credentials: "omit",
+    redirect: "error",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  });
+  let body = null;
+  try { body = await response.json(); } catch { /* Report status only. */ }
+  return { ok: response.ok, status: response.status, body };
+}
+
+function safeCount(value) {
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number >= 0 ? number : null;
+}
+
+async function writeSummary(env, report) {
+  const path = env.GITHUB_STEP_SUMMARY;
+  if (typeof path !== "string" || !path) return;
+  const lines = [
+    "## Académie Numérique Operations Agent",
+    "",
+    `- Status: **${report.status}**`,
+    `- Preview: ${PREVIEW_ORIGIN}`,
+    `- Checked: ${report.checkedAt}`,
+    "",
+    "### Diagnostics",
+    ...report.checks.map(item => `- ${item}`),
+    "",
+    "### Scanner queue",
+    report.queue
+      ? `- pending=${report.queue.pending}, running=${report.queue.running}, completed=${report.queue.completed}, failed=${report.queue.failed}, expired=${report.queue.expired}, staleRunning=${report.queue.staleRunning}`
+      : "- Queue status unavailable; no scanner job was dispatched.",
+    `- Recovery: ${report.recovery}`,
+    `- Scanner dispatch: ${report.dispatch}`,
+    "",
+    "### Blockers",
+    ...(report.blockers.length ? report.blockers.map(item => `- ${item}`) : ["- None observed."]),
+    ""
+  ];
+  await appendFile(path, lines.join("\n"), { encoding: "utf8" });
+}
+
+async function dispatchPrivateScanner({ fetchImpl, env }) {
+  const token = env.GITHUB_TOKEN;
+  const repository = env.GITHUB_REPOSITORY;
+  if (typeof token !== "string" || !token || typeof repository !== "string" ||
+      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    return { dispatched: false, reason: "github_dispatch_credentials_unavailable" };
+  }
+  const headers = {
+    Accept: "application/vnd.github+json",
+    Authorization: `Bearer ${token}`,
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+  const base = `https://api.github.com/repos/${repository}/actions/workflows/private-media-scan.yml/runs`;
+  for (const status of ["queued", "in_progress"]) {
+    const active = await getJson(fetchImpl, `${base}?branch=main&status=${status}&per_page=10`, headers);
+    if (!active.ok || !Array.isArray(active.body?.workflow_runs)) {
+      return { dispatched: false, reason: "scanner_workflow_state_unavailable" };
+    }
+    if (active.body.workflow_runs.length > 0) {
+      return { dispatched: false, reason: "scanner_workflow_already_active" };
+    }
+  }
+  const response = await fetchImpl(
+    `https://api.github.com/repos/${repository}/actions/workflows/private-media-scan.yml/dispatches`,
+    {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: "main" }),
+      redirect: "error",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    }
+  );
+  return response.status === 204
+    ? { dispatched: true, reason: "pending_queue_dispatched" }
+    : { dispatched: false, reason: "scanner_dispatch_rejected" };
+}
+
+/**
+ * Deterministic, Preview-only operations cycle:
+ * - read health/config/catalogue,
+ * - read aggregate private scan queue status,
+ * - expire only already-expired scan leases,
+ * - dispatch the existing scanner workflow only after all explicit gates.
+ * No browser login, arbitrary shell, secret retrieval or production action.
+ */
+export async function runOperationsAgent({
+  env = process.env,
+  fetchImpl = fetch,
+  dispatchWorkflow = dispatchPrivateScanner
+} = {}) {
+  const report = {
+    checkedAt: new Date().toISOString(),
+    status: "ok",
+    checks: [],
+    blockers: [],
+    queue: null,
+    recovery: "not-needed",
+    dispatch: "not-eligible"
+  };
+
+  const origin = env.OPS_AGENT_PREVIEW_ORIGIN || PREVIEW_ORIGIN;
+  if (origin !== PREVIEW_ORIGIN) {
+    report.status = "blocked";
+    report.blockers.push("preview_origin_not_allowlisted");
+    await writeSummary(env, report);
+    return report;
+  }
+
+  let health, config, catalogue;
+  try {
+    [health, config, catalogue] = await Promise.all([
+      getJson(fetchImpl, new URL("/api/health", origin)),
+      getJson(fetchImpl, new URL("/api/config", origin)),
+      getJson(fetchImpl, new URL("/api/products?limit=1&offset=0", origin))
+    ]);
+  } catch {
+    report.status = "degraded";
+    report.blockers.push("preview_diagnostics_network_failure");
+    await writeSummary(env, report);
+    return report;
+  }
+
+  report.checks.push(`health_http_${health.status}`, `config_http_${config.status}`,
+    `catalogue_http_${catalogue.status}`);
+  if (!health.ok || health.body?.ok !== true) report.blockers.push("health_endpoint_unavailable");
+  if (!config.ok || !config.body || typeof config.body !== "object") report.blockers.push("config_endpoint_unavailable");
+  if (!catalogue.ok || !Array.isArray(catalogue.body?.items)) report.blockers.push("catalogue_endpoint_unavailable");
+
+  const statusSecret = env.MEDIA_SCAN_STATUS_SECRET;
+  if (typeof statusSecret !== "string" || statusSecret.length < 32) {
+    report.status = "blocked";
+    report.blockers.push("scanner_status_secret_missing");
+    await writeSummary(env, report);
+    return report;
+  }
+
+  const statusUrl = new URL("/api/internal/media-scan-status", origin);
+  const authHeaders = { Authorization: `Bearer ${statusSecret}` };
+  try {
+    const queueResponse = await getJson(fetchImpl, statusUrl, authHeaders);
+    if (!queueResponse.ok || !queueResponse.body?.counts) {
+      report.status = "blocked";
+      report.blockers.push("scanner_queue_status_unavailable");
+      await writeSummary(env, report);
+      return report;
+    }
+    const counts = queueResponse.body.counts;
+    report.queue = Object.fromEntries(
+      ["pending", "running", "completed", "failed", "expired", "staleRunning"]
+        .map(key => [key, safeCount(counts[key])])
+    );
+    if (Object.values(report.queue).some(value => value === null)) {
+      report.queue = null;
+      report.status = "blocked";
+      report.blockers.push("scanner_queue_counts_invalid");
+      await writeSummary(env, report);
+      return report;
+    }
+
+    if (report.queue.staleRunning > 0) {
+      const recovered = await fetchImpl(statusUrl, {
+        method: "POST",
+        headers: { ...authHeaders, Accept: "application/json" },
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      });
+      const recoveryBody = await recovered.json().catch(() => null);
+      if (!recovered.ok || !recoveryBody ||
+          safeCount(recoveryBody.expiredJobs) === null ||
+          safeCount(recoveryBody.releasedLeases) === null) {
+        report.status = "degraded";
+        report.recovery = "failed";
+        report.blockers.push("scanner_expired_lease_recovery_failed");
+      } else {
+        report.recovery = `expired_${recoveryBody.expiredJobs}_jobs_released_${recoveryBody.releasedLeases}_leases`;
+        const refreshed = await getJson(fetchImpl, statusUrl, authHeaders);
+        if (refreshed.ok && refreshed.body?.counts) {
+          report.queue = Object.fromEntries(
+            ["pending", "running", "completed", "failed", "expired", "staleRunning"]
+              .map(key => [key, safeCount(refreshed.body.counts[key])])
+          );
+        }
+      }
+    }
+  } catch {
+    report.status = "blocked";
+    report.blockers.push("scanner_queue_status_network_failure");
+    await writeSummary(env, report);
+    return report;
+  }
+
+  if (report.queue?.pending > 0) {
+    const missingApprovals = REQUIRED_APPROVALS.filter(name => env[name] !== "true");
+    const missingSecrets = SCANNER_SECRET_NAMES.filter(name =>
+      typeof env[name] !== "string" || env[name].length === 0
+    );
+    if (missingApprovals.length || missingSecrets.length) {
+      report.dispatch = "blocked_by_explicit_gates";
+      report.blockers.push(...missingApprovals.map(name => `approval_missing:${name}`));
+      report.blockers.push(...missingSecrets.map(name => `scanner_secret_missing:${name}`));
+    } else {
+      const result = await dispatchWorkflow({ fetchImpl, env });
+      report.dispatch = result.dispatched ? "dispatched" : result.reason;
+    }
+  } else {
+    report.dispatch = "no_pending_jobs";
+  }
+
+  if (report.blockers.length && report.status === "ok") report.status = "degraded";
+  await writeSummary(env, report);
+  return report;
+}
+
+const isDirectExecution = process.argv[1] &&
+  new URL(import.meta.url).pathname === new URL(`file://${process.argv[1]}`).pathname;
+
+if (isDirectExecution) {
+  runOperationsAgent().then(report => {
+    process.stdout.write(JSON.stringify(report) + "\n");
+  }).catch(() => {
+    process.stderr.write("Operations Agent cycle failed closed.\n");
+    process.exitCode = 1;
+  });
+}
