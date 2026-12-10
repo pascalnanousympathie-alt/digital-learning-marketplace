@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { verifyGoogleIdToken, AuthTokenError } from "../functions/_shared/google-auth.js";
+import { verifyGoogleIdToken, AuthTokenError, AuthProviderUnavailableError } from "../functions/_shared/google-auth.js";
 import { hasAnyRole } from "../functions/_shared/rbac.js";
 import { authenticateRequest } from "../functions/_shared/rbac.js";
 import { TurnstileTokenError } from "../functions/_shared/turnstile.js";
@@ -365,4 +365,87 @@ test("Turnstile failure happens before any account bootstrap or D1 write", async
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("rejects an identity token from an untrusted issuer", async () => {
+  await assert.rejects(
+    verifyGoogleIdToken(makeToken({ iss: "https://attacker.example" }), {
+      clientId: CLIENT_ID,
+      fetchImpl: fetchKeys,
+      now: NOW
+    }),
+    AuthTokenError
+  );
+});
+
+test("rejects a mismatched authorized party claim", async () => {
+  await assert.rejects(
+    verifyGoogleIdToken(makeToken({ azp: "another-client.apps.googleusercontent.com" }), {
+      clientId: CLIENT_ID,
+      fetchImpl: fetchKeys,
+      now: NOW
+    }),
+    AuthTokenError
+  );
+});
+
+test("rejects identity tokens issued too far in the future", async () => {
+  await assert.rejects(
+    verifyGoogleIdToken(makeToken({ iat: Math.floor(NOW / 1000) + 120 }), {
+      clientId: CLIENT_ID,
+      fetchImpl: fetchKeys,
+      now: NOW
+    }),
+    AuthTokenError
+  );
+});
+
+test("rejects identity tokens with an excessive lifetime", async () => {
+  await assert.rejects(
+    verifyGoogleIdToken(makeToken({
+      iat: Math.floor(NOW / 1000),
+      exp: Math.floor(NOW / 1000) + 3901
+    }), {
+      clientId: CLIENT_ID,
+      fetchImpl: fetchKeys,
+      now: NOW
+    }),
+    AuthTokenError
+  );
+});
+
+test("rejects identity tokens without a subject", async () => {
+  await assert.rejects(
+    verifyGoogleIdToken(makeToken({ sub: "" }), {
+      clientId: CLIENT_ID,
+      fetchImpl: fetchKeys,
+      now: NOW
+    }),
+    AuthTokenError
+  );
+});
+
+test("rejects an unrecognized Google signing key identifier", async () => {
+  const parts = makeToken().split(".");
+  parts[0] = encode({ alg: "RS256", typ: "JWT", kid: "rotated-unknown-key" });
+  await assert.rejects(
+    verifyGoogleIdToken(parts.join("."), {
+      clientId: CLIENT_ID,
+      fetchImpl: fetchKeys,
+      now: NOW
+    }),
+    AuthTokenError
+  );
+});
+
+test("classifies Google signing-key fetch failures as provider unavailable", async () => {
+  await assert.rejects(
+    verifyGoogleIdToken(makeToken(), {
+      clientId: CLIENT_ID,
+      fetchImpl: async () => { throw new Error("network unavailable"); },
+      now: NOW
+    }),
+    AuthProviderUnavailableError
+  );
 });
