@@ -2,11 +2,11 @@
 
 **Mis à jour le 10 décembre 2026.** Ce document est le runbook opérationnel du dépôt; il ne remplace ni `PROJECT_STATUS.md` (état vérifié) ni les contrats de sécurité du code.
 
-## Checkpoint vérifié — scanner GitHub Actions, 10 décembre 2026, 07:52 UTC
+## Checkpoint vérifié — scanner GitHub Actions, 10 décembre 2026, 07:56 UTC
 
-- Main demeure au SHA `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Branche dédiée `feat/github-actions-private-media-scan-20261210`, HEAD `64907ea3f358d19ac397e9f0aa7fab666d950cf9`, 64 commits ahead et 0 behind; PR #142 OPEN/Draft, mergeable, non fusionnée.
-- GitHub Actions Linux CI #1887 push et #1888 pull_request, SHA `64907ea3f358d19ac397e9f0aa7fab666d950cf9`: **336/336 tests PASS**, 0 fail pour les deux; vérification SQLite migration/financial reversal invariants, syntax-check routes/runner et build SUCCESS.
-- Cloudflare Pages Preview PR deployment `05e2c548-4327-4790-8ab6-67dc07c14c54`, URL `https://05e2c548.academie-numerique-preview.pages.dev`, commit `64907ea...`, cinq étapes `deploy/success`; aucun E2E Google/Turnstile ni scan réel effectué.
+- Main demeure au SHA `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Branche dédiée `feat/github-actions-private-media-scan-20261210`, HEAD `b5d1ad8ce448b55426e5264c88a0093f509dffd4`, 65 commits ahead et 0 behind; PR #142 OPEN/Draft, mergeable, non fusionnée.
+- GitHub Actions Linux CI #1889 push et #1890 pull_request, SHA `b5d1ad8ce448b55426e5264c88a0093f509dffd4`: **336/336 tests PASS**, 0 fail pour les deux; vérification SQLite migration/financial reversal invariants, syntax-check routes/runner et build SUCCESS.
+- Cloudflare Pages Preview deployment `8b5656e9-4c63-467d-a7b2-9de44d764a2c`, URL `https://8b5656e9.academie-numerique-preview.pages.dev`, commit `b5d1ad8...`, cinq étapes `deploy/success`; aucun smoke HTTP authentifié, E2E Google/Turnstile ni scan réel effectué.
 - Scanner queue code livré dans la branche, mais non activé: repository variable `PRIVATE_MEDIA_SCAN_ENABLED` et Actions secrets nécessaires non confirmés configurés. Ne pas activer cron/scan tant que configuration owner et privacy gate ne sont pas terminés.
 - Aucun média privé transféré, aucun objet B2 lu, aucune attestation créée, aucune donnée D1 écrite par cette intégration. PR #142 OPEN/Draft, mergeable, non fusionnée; PR #140/#141 et PR #5 inchangées. Aucun merge, Production deploy, paiement, wallet movement ou payout.
 
@@ -150,7 +150,7 @@ Ce registre prévaut sur les anciennes étapes historiques lorsqu'elles décrive
 - **Secret callback Preview : déjà présent.** L'audit Cloudflare en lecture seule confirme MEDIA_SCAN_CALLBACK_SECRET de type secret_text dans Preview. Ne pas le recréer, le lire, l'afficher ou le faire tourner sans preuve nouvelle d'absence/compromission. Sa présence ne crée pas le service de scan.
 - **Scanner GitHub Actions queue implémenté dans la branche dédiée, pas encore fusionné/activé.** Il remplace le projet de Service Binding/service ClamAV permanent: aucun host scanner distinct ne doit être recherché.
 - **Code livré dans la branche:** route Admin de création durable du job; endpoint runner claim protégé; workflow planifié/manual; exécution ClamAV/FFprobe; SHA-256/byte count; callback HMAC réutilisant le contrat existant. Aucun fichier dans workflow inputs/artifacts/cache.
-- **Tests courants:** Linux CI #1883 / run `48498751850` sur `edbc0c7...`, 336/336 tests PASS, 0 fail; syntax/build/migration ledger SUCCESS. Preview deployment `9e9526ab...` pour le code SHA `efe3eff...`, cinq stages success.
+- **Tests courants:** Linux CI #1889 / run `48499774353` et #1890 / run `48499783232` sur `b5d1ad8...`, 336/336 tests PASS pour push et pull_request; syntax/build/migration ledger SUCCESS. Preview deployment `8b5656e9...` pour le même SHA, cinq stages success.
 - **Configuration owner encore requise:** Preview `MEDIA_SCAN_RUNNER_SECRET`; Actions Secrets portant les mêmes runner secret, existing callback secret, dedicated B2 read-only key ID/application key et bucket name; repository variable `PRIVATE_MEDIA_SCAN_ENABLED=true`. Ces valeurs ne doivent jamais être lues/affichées ni fournies dans chat. Aucune configuration de ce type n'est confirmée comme terminée ici.
 - **Clé B2 scanner:** séparée, un seul bucket privé, prefix `products/`, readFiles only; Master key et upload keys interdites.
 - **Privacy gate:** aucun média privé utilisateur ne doit être transféré à GitHub-hosted runners avant notice/terms, consentement vendeur/contrat, revue du sous-traitant et approbation du propriétaire. Aucun objet réel n'a été téléchargé/scanné. EICAR PR #37 déjà terminée et remplacée par PR #50; ne pas la répéter comme preuve du scan B2.
