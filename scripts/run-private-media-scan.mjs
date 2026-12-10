@@ -33,12 +33,13 @@ function requiredEnv(name, minLength = 1) {
 
 async function runCommand(command, args, timeout = COMMAND_TIMEOUT_MS) {
   try {
-    return await execFileAsync(command, args, {
+    const result = await execFileAsync(command, args, {
       timeout,
       maxBuffer: 2 * 1024 * 1024,
       windowsHide: true,
       encoding: "utf8"
     });
+    return { code: 0, stdout: result.stdout || "", stderr: result.stderr || "" };
   } catch (error) {
     if (typeof error?.code === "number") {
       return { code: error.code, stdout: error.stdout || "", stderr: error.stderr || "" };
@@ -140,8 +141,7 @@ async function detectMediaMetadata(filePath, mimeType, status) {
       filePath
     ], 60_000);
     if (probe.code !== 0) {
-      if (storedAsVideo) throw new Error("Video metadata could not be verified.");
-      return { detectedMediaType: "document", durationSeconds: 0 };
+      throw new Error("Media metadata could not be verified.");
     }
     let metadata;
     try { metadata = JSON.parse(probe.stdout); } catch {
