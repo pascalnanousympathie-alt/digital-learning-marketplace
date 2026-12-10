@@ -23,7 +23,7 @@ function makeEnv({ fail = false } = {}) {
           state.selectCalls++;
           state.selectSql = sql;
           if (fail) throw new Error("private SQL error must not escape");
-          return { pending: 2, running: 1, completed: 4, failed: 1, expired: 3, staleRunning: 1 };
+          return { pending: 2, running: 1, completed: 4, failed: 1, expired: 3, staleJobs: 1 };
         }
       };
     },
@@ -65,7 +65,7 @@ test("queue status returns aggregate counts only and uses a read-only SELECT", a
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.deepEqual(body.counts, {
-    pending: 2, running: 1, completed: 4, failed: 1, expired: 3, staleRunning: 1
+    pending: 2, running: 1, completed: 4, failed: 1, expired: 3, staleJobs: 1
   });
   assert.match(state.selectSql, /^\s*SELECT/i);
   assert.doesNotMatch(state.selectSql, /INSERT|UPDATE|DELETE|object_key|media_id|seller|email/i);
@@ -83,7 +83,7 @@ test("queue status sanitizes database failures", async () => {
 test("queue status rejects invalid aggregate values", async () => {
   const { env } = makeEnv();
   env.DB.prepare = () => ({ bind() { return this; }, async first() {
-    return { pending: -1, running: 0, completed: 0, failed: 0, expired: 0, staleRunning: 0 };
+    return { pending: -1, running: 0, completed: 0, failed: 0, expired: 0, staleJobs: 0 };
   }});
   const response = await onRequestGet({ request: request(), env });
   assert.equal(response.status, 503);
