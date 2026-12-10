@@ -1,0 +1,75 @@
+name: Private Media Scan (Preview)
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Conserve les minutes Actions du dépôt privé GitHub Free.
+    - cron: "0 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-media-scan-queue
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main' && vars.PRIVATE_MEDIA_SCAN_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout scanner code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Claim one pending private media job
+        id: claim
+        env:
+          MEDIA_SCAN_RUNNER_SECRET: ${{ secrets.MEDIA_SCAN_RUNNER_SECRET }}
+          MEDIA_SCAN_CALLBACK_SECRET: ${{ secrets.MEDIA_SCAN_CALLBACK_SECRET }}
+          B2_READONLY_KEY_ID: ${{ secrets.B2_READONLY_KEY_ID }}
+          B2_READONLY_APPLICATION_KEY: ${{ secrets.B2_READONLY_APPLICATION_KEY }}
+          B2_READONLY_BUCKET_NAME: ${{ secrets.B2_READONLY_BUCKET_NAME }}
+        run: node scripts/claim-private-media-scan.mjs
+
+      - name: Install ClamAV and FFprobe
+        id: install_scanner
+        if: steps.claim.outputs.has_job == 'true'
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y clamav ffmpeg
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam --stdout --verbose
+
+      - name: Release scan lease if scanner setup fails
+        if: failure() && steps.claim.outputs.has_job == 'true' && steps.install_scanner.outcome == 'failure'
+        env:
+          MEDIA_SCAN_CALLBACK_SECRET: ${{ secrets.MEDIA_SCAN_CALLBACK_SECRET }}
+          SCAN_CLAIM_PATH: ${{ runner.temp }}/academie-media-scan-claim.json
+        run: node scripts/release-private-media-scan.mjs
+
+      - name: Download, scan and attest the private Preview media job
+        if: steps.claim.outputs.has_job == 'true'
+        env:
+          MEDIA_SCAN_CALLBACK_SECRET: ${{ secrets.MEDIA_SCAN_CALLBACK_SECRET }}
+          B2_READONLY_KEY_ID: ${{ secrets.B2_READONLY_KEY_ID }}
+          B2_READONLY_APPLICATION_KEY: ${{ secrets.B2_READONLY_APPLICATION_KEY }}
+          B2_READONLY_BUCKET_NAME: ${{ secrets.B2_READONLY_BUCKET_NAME }}
+          SCAN_CLAIM_PATH: ${{ runner.temp }}/academie-media-scan-claim.json
+        run: node scripts/run-private-media-scan.mjs
+
+      - name: Remove temporary private scan data
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/academie-media-scan-claim.json"
+          find "$RUNNER_TEMP" -maxdepth 1 -type d -name 'academie-media-scan-*' -exec rm -rf -- {} +

@@ -1,0 +1,161 @@
+import { createHmac } from "node:crypto";
+
+export const MAX_SCANNABLE_MEDIA_BYTES = 2 * 1024 * 1024 * 1024;
+export const PREVIEW_CALLBACK_URL =
+  "https://feat-github-actions-private.academie-numerique-preview.pages.dev/api/internal/media-scan-callback";
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+
+export function validatePrivateScanPrerequisites(env) {
+  const requirements = [
+    ["MEDIA_SCAN_RUNNER_SECRET", 32],
+    ["MEDIA_SCAN_CALLBACK_SECRET", 32],
+    ["B2_READONLY_KEY_ID", 10],
+    ["B2_READONLY_APPLICATION_KEY", 20],
+    ["B2_READONLY_BUCKET_NAME", 3]
+  ];
+  for (const [name, minLength] of requirements) {
+    const value = env?.[name];
+    if (typeof value !== "string" || value.length < minLength ||
+        /[\r\n\0]/.test(value)) {
+      throw new Error("Required private scanner configuration is unavailable.");
+    }
+  }
+  if (!/^[a-z0-9][a-z0-9.-]{1,62}[a-z0-9]$/i.test(env.B2_READONLY_BUCKET_NAME)) {
+    throw new Error("Private scanner bucket name is invalid.");
+  }
+  return true;
+}
+
+export function assertValidScanClaim(claim) {
+  if (!claim || typeof claim !== "object" || Array.isArray(claim)) {
+    throw new Error("Invalid scan claim.");
+  }
+  const idPattern = new RegExp("^" + UUID + "$", "i");
+  if (!idPattern.test(claim.jobId) || !idPattern.test(claim.mediaId) ||
+      !idPattern.test(claim.productId)) {
+    throw new Error("Invalid scan claim identifiers.");
+  }
+  const objectKeyPattern = new RegExp(
+    "^products/" + claim.productId + "/" + claim.mediaId + "(?:\.(?:pdf|mp4|webm))?$",
+    "i"
+  );
+  if (typeof claim.objectKey !== "string" || !objectKeyPattern.test(claim.objectKey)) {
+    throw new Error("Invalid private object key.");
+  }
+  if (!Number.isSafeInteger(claim.objectSize) || claim.objectSize <= 0 ||
+      claim.objectSize > MAX_SCANNABLE_MEDIA_BYTES) {
+    throw new Error("Object size is outside the full-scan limit.");
+  }
+  if (typeof claim.mimeType !== "string" || claim.mimeType.length > 128) {
+    throw new Error("Invalid stored media type.");
+  }
+  if (typeof claim.nonce !== "string" || !/^[a-f0-9]{64}$/.test(claim.nonce) ||
+      typeof claim.leaseToken !== "string" || !/^[a-f0-9]{64}$/.test(claim.leaseToken)) {
+    throw new Error("Invalid one-time scan authorization.");
+  }
+  const expiry = Date.parse(claim.expiresAt);
+  if (!Number.isFinite(expiry) || expiry <= Date.now()) {
+    throw new Error("Scan claim expired.");
+  }
+  const callback = new URL(claim.callbackUrl);
+  if (callback.href !== PREVIEW_CALLBACK_URL || callback.username || callback.password ||
+      callback.search || callback.hash) {
+    throw new Error("Callback URL is not the canonical Preview endpoint.");
+  }
+  return true;
+}
+
+export function buildScanFailureCallbackPayload(claim) {
+  assertValidScanClaim(claim);
+  return {
+    jobId: claim.jobId,
+    nonce: claim.nonce,
+    leaseToken: claim.leaseToken,
+    mediaId: claim.mediaId,
+    objectKey: claim.objectKey,
+    expiresAt: claim.expiresAt,
+    status: "failed",
+    errorCode: "runner_failed"
+  };
+}
+
+export function assertReadOnlyB2Authorization(auth, bucketName, objectKey) {
+  // B2 Native API v4 nests bucket restrictions and downloadUrl under apiInfo.storageApi.
+  const storage = auth?.apiInfo?.storageApi;
+  const allowed = storage?.allowed;
+  if (!allowed || !Array.isArray(allowed.capabilities) ||
+      allowed.capabilities.length !== 1 || allowed.capabilities[0] !== "readFiles") {
+    throw new Error("B2 key must have only the readFiles capability.");
+  }
+  if (!Array.isArray(allowed.buckets) || allowed.buckets.length !== 1 ||
+      allowed.buckets[0]?.name !== bucketName) {
+    throw new Error("B2 key is not restricted to the expected bucket.");
+  }
+  if (allowed.namePrefix !== "products/" || !objectKey.startsWith("products/")) {
+    throw new Error("B2 key is not restricted to the products/ prefix.");
+  }
+  const authorizationToken = auth?.authorizationToken;
+  const downloadUrl = storage?.downloadUrl;
+  if (typeof authorizationToken !== "string" ||
+      typeof downloadUrl !== "string") {
+    throw new Error("B2 authorization response is incomplete.");
+  }
+  const download = new URL(downloadUrl);
+  if (download.protocol !== "https:" ||
+      !download.hostname.endsWith(".backblazeb2.com") ||
+      download.username || download.password) {
+    throw new Error("Unexpected B2 download endpoint.");
+  }
+  return { authorizationToken, downloadUrl };
+}
+
+export function buildB2DownloadUrl(downloadUrl, bucketName, objectKey) {
+  if (typeof bucketName !== "string" ||
+      !/^[a-z0-9][a-z0-9.-]{1,62}[a-z0-9]$/i.test(bucketName) ||
+      typeof objectKey !== "string" || objectKey.startsWith("/") ||
+      objectKey.split("/").some(part => !part || part === "." || part === "..")) {
+    throw new Error("Invalid B2 object locator.");
+  }
+  const base = new URL(downloadUrl);
+  if (base.protocol !== "https:" ||
+      !base.hostname.endsWith(".backblazeb2.com") ||
+      base.username || base.password) {
+    throw new Error("Unexpected B2 download endpoint.");
+  }
+  const encodedKey = objectKey.split("/").map(encodeURIComponent).join("/");
+  return `${base.origin}/file/${encodeURIComponent(bucketName)}/${encodedKey}`;
+}
+
+export function interpretClamAvResult(exitCode, output) {
+  const text = String(output || "");
+  if (/Heuristics\.Limits\.Exceeded|Heuristics\.Encrypted/i.test(text)) {
+    throw new Error("ClamAV could not inspect all content within configured limits.");
+  }
+  if (exitCode === 0 && !/\bFOUND\b/i.test(text)) return "clean";
+  if (exitCode === 1 && /\bFOUND\b/i.test(text)) return "infected";
+  throw new Error("ClamAV returned an incomplete or invalid result.");
+}
+
+export function parseClamAvVersion(output) {
+  const match = String(output || "").trim().match(/^ClamAV\s+([^/\s]+)\/(\d+)\/(.+)$/);
+  if (!match) throw new Error("ClamAV signature database version is unavailable.");
+  const updatedAt = new Date(match[3]);
+  if (!Number.isFinite(updatedAt.getTime()) ||
+      Date.now() - updatedAt.getTime() > 24 * 60 * 60 * 1000) {
+    throw new Error("ClamAV signatures are missing or older than 24 hours.");
+  }
+  return {
+    scannerVersion: match[1],
+    signatureDatabaseVersion: `${match[2]}@${updatedAt.toISOString()}`
+  };
+}
+
+export function signMediaScanCallback(payload, secret) {
+  if (typeof secret !== "string" || secret.length < 32) {
+    throw new Error("Callback signing secret is not configured.");
+  }
+  const body = JSON.stringify(payload);
+  const signature = createHmac("sha256", secret).update(body, "utf8").digest("hex");
+  return { body, signature: `sha256=${signature}` };
+}

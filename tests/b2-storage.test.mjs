@@ -138,9 +138,16 @@ test("B2 adapter rejects unsafe endpoints and incomplete configuration", () => {
   assert.equal(getMediaBucket({ ...config, B2_APPLICATION_KEY: "" }), null);
 });
 
-test("existing Cloudflare R2 binding remains the preferred compatible storage binding", () => {
-  const r2 = { get: async () => null };
-  assert.equal(getMediaBucket({ MEDIA_BUCKET: r2, ...config }), r2);
+test("configured Backblaze B2 takes precedence over a legacy MEDIA_BUCKET binding", () => {
+  const legacy = { get: async () => null };
+  const storage = getMediaBucket({ MEDIA_BUCKET: legacy, ...config });
+  assert.notEqual(storage, legacy);
+  assert.equal(typeof storage.createMultipartUpload, "function");
+});
+
+test("legacy MEDIA_BUCKET is only a fallback when B2 credentials are unavailable", () => {
+  const legacy = { get: async () => null };
+  assert.equal(getMediaBucket({ MEDIA_BUCKET: legacy }), legacy);
 });
 
 test("B2 adapter accepts extensionless UUID-bound media object keys", async () => {

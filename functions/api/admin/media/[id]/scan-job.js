@@ -6,8 +6,9 @@ import {
 } from "../../../../_shared/rbac.js";
 import { MAX_SCANNABLE_MEDIA_BYTES } from "../../../../_shared/media-limits.js";
 import { isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../../_shared/media-types.js";
+import { deriveMediaScanToken, isValidMediaScanRunnerSecret, sha256Hex } from "../../../../_shared/media-scan-auth.js";
 
-const JOB_TTL_MS = 30 * 60 * 1000;
+const JOB_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_ADMIN_JOBS_PER_WINDOW = 10;
 const RATE_WINDOW_MINUTES = 15;
 
@@ -19,35 +20,6 @@ function json(data, status = 200) {
       "X-Content-Type-Options": "nosniff"
     }
   });
-}
-
-function randomToken() {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
-}
-
-async function sha256Hex(value) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
-}
-
-async function failDispatchedJob(env, jobId, inspectionId, code) {
-  const now = new Date().toISOString();
-  await env.DB.batch([
-    env.DB.prepare(`
-      UPDATE media_scan_jobs
-      SET status = 'failed', error_code = ?, updated_at = ?
-      WHERE id = ? AND status IN ('pending','running')
-        AND callback_received_at IS NULL
-    `).bind(code, now, jobId),
-    env.DB.prepare(`
-      UPDATE media_inspections
-      SET status = 'error', lease_token = NULL, lease_until = NULL,
-          last_error_code = ?, updated_at = ?
-      WHERE id = ? AND status IN ('pending','error')
-    `).bind(code, now, inspectionId)
-  ]);
 }
 
 async function expireStaleScanState(env, adminId, media, nowIso) {
@@ -111,13 +83,35 @@ export async function onRequestPost({ request, env, params }) {
   if (!env?.DB || typeof env.DB.batch !== "function") {
     return json({ error: "Base de données indisponible." }, 503);
   }
-  if (!env.MEDIA_SCAN_DISPATCH || typeof env.MEDIA_SCAN_DISPATCH.fetch !== "function") {
-    return json({ error: "Service de scan asynchrone non configuré; le média reste privé." }, 503);
+  const runnerSecret = env.MEDIA_SCAN_RUNNER_SECRET;
+  const callbackSecret = env.MEDIA_SCAN_CALLBACK_SECRET;
+  if (!isValidMediaScanRunnerSecret(runnerSecret) ||
+      typeof callbackSecret !== "string" || callbackSecret.length < 32 ||
+      /[\r\n\0]/.test(callbackSecret)) {
+    return json({ error: "Configuration du scanner GitHub Actions absente; le média reste privé." }, 503);
   }
-  if (request.headers.get("content-length") &&
-      (!/^\d+$/.test(request.headers.get("content-length")) ||
-       Number(request.headers.get("content-length")) > 0)) {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null &&
+      (!/^\d+$/.test(declaredLength) || Number(declaredLength) > 0)) {
+    try { await request.body?.cancel(); } catch { /* Reject unexpected request bodies. */ }
     return json({ error: "Cette opération n'accepte aucun corps de requête." }, 400);
+  }
+  if (request.body !== null) {
+    const reader = request.body.getReader();
+    try {
+      const first = await reader.read();
+      if (!first.done && first.value?.byteLength > 0) {
+        try { await reader.cancel(); } catch { /* Reject unexpected request bodies. */ }
+        return json({ error: "Cette opération n'accepte aucun corps de requête." }, 400);
+      }
+      // The stream may exist even when it carries zero bytes (Content-Length: 0).
+      // Consume only enough to prove emptiness; no payload is persisted or parsed.
+    } catch {
+      try { await reader.cancel(); } catch { /* Reject uninspectable request bodies. */ }
+      return json({ error: "Corps de requête impossible à vérifier." }, 400);
+    } finally {
+      try { reader.releaseLock(); } catch { /* Stream already cancelled. */ }
+    }
   }
 
   const mediaId = params?.id || "";
@@ -176,12 +170,20 @@ export async function onRequestPost({ request, env, params }) {
   }
   const expiresAt = new Date(now.getTime() + JOB_TTL_MS).toISOString();
   const jobId = crypto.randomUUID();
-  const nonce = randomToken();
-  const leaseToken = randomToken();
-  const [nonceDigest, leaseDigest] = await Promise.all([
-    sha256Hex(nonce),
-    sha256Hex(leaseToken)
-  ]);
+  let nonce, leaseToken;
+  let nonceDigest, leaseDigest;
+  try {
+    [nonce, leaseToken] = await Promise.all([
+      deriveMediaScanToken(runnerSecret, "nonce", jobId),
+      deriveMediaScanToken(runnerSecret, "lease", jobId)
+    ]);
+    [nonceDigest, leaseDigest] = await Promise.all([
+      sha256Hex(nonce),
+      sha256Hex(leaseToken)
+    ]);
+  } catch {
+    return json({ error: "Autorisation du runner indisponible; le média reste privé." }, 503);
+  }
   const attempt = Math.max(0, Number(media.inspection_attempts) || 0) + 1;
 
   try {
@@ -228,40 +230,7 @@ export async function onRequestPost({ request, env, params }) {
     return json({ error: "Création du job impossible; le média reste privé." }, 503);
   }
 
-  const callbackPath = "/api/internal/media-scan-callback";
-  let dispatchResponse;
-  try {
-    dispatchResponse = await env.MEDIA_SCAN_DISPATCH.fetch(
-      new Request("https://media-scan-dispatch.internal/jobs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jobId, nonce, leaseToken, mediaId: media.id,
-          productId: media.product_id, objectKey: media.private_object_key,
-          objectSize, mimeType: media.mime_type, expiresAt, callbackPath,
-          callbackUrl: new URL(callbackPath, request.url).toString()
-        })
-      })
-    );
-    if (!dispatchResponse.ok) throw new Error("dispatch_rejected");
-  } catch {
-    try {
-      await failDispatchedJob(env, jobId, media.inspection_id, "scanner_dispatch_failed");
-    } catch {
-      // The lease expiry and pending status keep the media private if cleanup also fails.
-    }
-    return json({ error: "Le service antivirus n'a pas accepté le job; le média reste privé." }, 503);
-  }
-
-  try {
-    await env.DB.prepare(`
-      UPDATE media_scan_jobs
-      SET status = 'running', updated_at = ?
-      WHERE id = ? AND status = 'pending' AND callback_received_at IS NULL
-    `).bind(new Date().toISOString(), jobId).run();
-  } catch {
-    // A fast scanner callback may already have completed the job; never overwrite it.
-  }
-
-  return json({ ok: true, jobId, status: "accepted", expiresAt }, 202);
+  // The GitHub-hosted Actions queue worker claims this durable job on its
+  // scheduled run. No host, PAT, object locator, nonce or file is sent to GitHub.
+  return json({ ok: true, jobId, status: "queued", expiresAt }, 202);
 }

@@ -1,3 +1,78 @@
+## Audit noms de secrets Cloudflare Preview — 10 décembre 2026, 08:34 UTC
+
+- Configuration Preview vérifiée par noms/types seulement : `B2_KEY_ID`, `B2_APPLICATION_KEY`, `MEDIA_SCAN_CALLBACK_SECRET`, `TURNSTILE_SECRET_KEY` sont présents en `secret_text`; `B2_BUCKET` et `B2_S3_ENDPOINT` sont présents en variables publiques.
+- `MEDIA_SCAN_RUNNER_SECRET` est absent de la liste Preview. Aucun secret value n'a été lu, affiché, copié ou modifié.
+- Les clés B2 présentes sont celles de l'intégration storage applicative; leur scope/capabilities n'a pas été vérifié. **Ne pas les réutiliser pour le scanner.** Le scanner exige sa propre Application Key B2 dédiée, limitée à `readFiles`, bucket privé unique et préfixe `products/`.
+- Les GitHub Actions secrets/variables ne sont pas inspectables via la connexion GitHub disponible; l'existence de `MEDIA_SCAN_RUNNER_SECRET`, `MEDIA_SCAN_CALLBACK_SECRET` et des trois secrets B2 read-only côté Actions reste non confirmée.
+- Preview Pages : D1 binding `DB` présent, aucun R2 binding. Production Pages : aucun D1 binding. BSC checkout reste `false`; aucune configuration Papi Sandbox n'apparaît dans les variables Preview inspectées.
+- Aucun B2 object read, D1 write, scan réel, transfert média, paiement ou payout n'a eu lieu.
+
+---
+
+# État GitHub/Preview courant — 10 décembre 2026, 08:14 UTC
+
+## Checkpoint vérifié — 10 décembre 2026, 08:14 UTC
+
+- **Main** inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`. HEAD applicatif vérifié de `feat/github-actions-private-media-scan-20261210` : `1c74a4fdbf5a267513ec0892695a3c45c0bb5597`, 86 commits ahead / 0 behind. PR #142 OPEN/Draft, mergeable, non fusionnée.
+- **CI exact HEAD** : Linux CI #1927 push (run `48502748932`) et #1928 pull_request (run `48502758708`) : **341/341 tests PASS, 0 fail** sur les deux. SQLite migration/financial reversal invariants, JS syntax checks et build SUCCESS; `Build OK`.
+- **Cloudflare Preview exact HEAD** : deployment `d1df8370-9bc8-4e68-814a-6026c325895e`, URL `https://d1df8370.academie-numerique-preview.pages.dev`; all five stages SUCCESS. Alias `https://feat-github-actions-private.academie-numerique-preview.pages.dev` est attaché à ce deployment dans les métadonnées Cloudflare. Aucun Production deploy.
+- **Preview routing** : l'ancien `https://preview.academie-numerique-preview.pages.dev` correspond à la branche `preview`, HEAD `66f59f8d129d53bf1d072c56693d95d56eaf8b36` (8 décembre), ancien code sans les endpoints scanner. Claim/callback/tests et Papi checkout allowlist utilisent maintenant l'alias scanner. Ne pas supprimer la branche scanner tant que le runner dépend de cet alias.
+- **E2E HTTP** : alias confirmé par métadonnées Cloudflare, pas par HTTP. Browser Rendering API 429 (attente annoncée 57 101 secondes; ne pas réessayer avant expiration), Opera Browser Connector timeout 30 s, web.open inaccessible. Aucun smoke HTTP revendiqué.
+- **B2 least privilege** : code/tests imposent exactement `readFiles`, un bucket privé et préfixe `products/`; permissions supplémentaires refusées.
+- **Runner preflight** : cinq prérequis (runner secret, callback secret, B2 key ID, B2 application key, bucket name) validés avant claim D1; configuration incomplète ne réserve aucun job.
+- **Recovery** : si ClamAV/FFprobe/freshclam setup échoue après claim, callback HMAC dédié libère le lease sans télécharger le média; runner normal utilise aussi callback signé.
+- **Papi Preview** : l'allowlist HTTPS `normalizePapiPublicBaseUrl` inclut maintenant l'alias scanner; regression test ajouté. Checkout reste Sandbox-only avec read-back `isTestMode=true` obligatoire avant de transmettre un lien.
+- **Root cause corrigée** : regex CR/LF/NUL sur-échappé détecté par CI #1912, corrigé dans `ad67134f...`; CI #1927/#1928 passe ensuite 341/341.
+- **Scanner réel** : workflow gated par `PRIVATE_MEDIA_SCAN_ENABLED=true` sur main; activation non vérifiée. GitHub Actions secrets et Preview runner secret/B2 read-only non confirmés configurés. Aucun job D1 créé, aucun B2 object lu, aucun média vendeur transféré, aucune attestation réelle.
+- **Privacy/legal** : GitHub-hosted runner est un processeur tiers. Privacy notice/terms, seller consent/contract, processor review et owner approval explicites requis avant tout transfert privé.
+- **Auth** : Google OAuth configuration déjà confirmée par le propriétaire pour l'ancien Preview origin; la couverture de l'alias scanner n'est pas vérifiée. Ne pas créer de client ni modifier/demander de modifier les Authorized JavaScript origins sans décision explicite. Admin E2E reste bloqué jusqu'à alignement Preview autorisé; human sign-in/Turnstile restent requis.
+- **Autres gates** : Papi Sandbox app/secrets et produit test approuvé; KYC/compliance/payout policy/provider/limits. PR #140/#141 Draft; PR #5 seller storage billing non approuvée.
+- **Safety** : aucun secret lu/affiché, aucun D1 write, B2 object access, private-media transfer, payment, wallet movement, payout, Production config/deploy, paid service ou merge.
+- **Next** : (1) HTTP smoke via un canal non rate-limited; (2) owner Google origin/login/Turnstile; (3) secrets + privacy gates puis synthetic/controlled scan; (4) poursuivre Auth, Papi Sandbox, persistent catalogue/moderation et ledger sans activer finance live.
+
+---
+
+# État GitHub/Preview courant — 10 décembre 2026, 08:12 UTC
+
+## Checkpoint vérifié — 10 décembre 2026, 08:12 UTC
+
+- **Main** inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`. HEAD applicatif vérifié de la branche `feat/github-actions-private-media-scan-20261210` : `e48e5460940ba098fb1a34503dcf2ab0c116bf0f`, 84 commits ahead / 0 behind. PR #142 OPEN/Draft, mergeable, non fusionnée.
+- **CI exact HEAD** : Linux CI #1923 push (run `48502408389`) et #1924 pull_request (run `48502419059`) : **341/341 tests PASS, 0 fail** sur les deux. SQLite migration/financial reversal invariants, JS syntax checks et build SUCCESS; `Build OK`.
+- **Cloudflare Preview exact HEAD** : deployment `d1514b4e-61cb-4d34-bf84-b294d095d24a`, URL `https://d1514b4e.academie-numerique-preview.pages.dev`; all five stages SUCCESS. Cloudflare deployment metadata associe l'alias `https://feat-github-actions-private.academie-numerique-preview.pages.dev` au branch courant. Aucun Production deploy.
+- **Correction de routage Preview** : l'ancien `https://preview.academie-numerique-preview.pages.dev` correspond à la branche `preview`, dont le HEAD est `66f59f8d129d53bf1d072c56693d95d56eaf8b36` (8 décembre) et qui ne contient pas les nouveaux endpoints scanner. Les constantes claim/callback/tests utilisent désormais l'alias de la branche scanner. Ne pas supprimer cette branche tant que le runner utilise son alias.
+- **Limite E2E** : l'alias scanner est confirmé dans les métadonnées Cloudflare, pas par HTTP. Browser Rendering API a répondu 429 avec attente annoncée de 57 101 secondes; ne pas réessayer avant expiration. Opera Browser Connector timeout 30 s et web.open ne peut pas accéder à ce Preview. Aucun smoke HTTP n'est revendiqué.
+- **B2 least privilege** : code + tests imposent exactement `readFiles`, un seul bucket privé et le préfixe `products/`; les permissions read supplémentaires sont refusées.
+- **Runner preflight** : cinq prérequis (runner secret, callback secret, B2 key ID, B2 application key, bucket name) validés avant la claim D1. Configuration incomplète = aucun job réservé.
+- **Recovery** : si l'installation ClamAV/FFprobe ou la mise à jour signatures échoue après claim, un callback HMAC dédié libère le lease sans télécharger le média. Les erreurs du runner normal libèrent aussi via callback signé.
+- **Root cause corrigée** : CI #1912 a révélé le regex CR/LF/NUL sur-échappé; commit `ad67134f...` l'a corrigé. Le HEAD actuel ajoute aussi la correction d'origine Preview et la récupération de lease.
+- **Scanner réel** : workflow gated par `PRIVATE_MEDIA_SCAN_ENABLED=true` sur main; activation non vérifiée. GitHub Actions secrets et Preview runner secret/B2 read-only non confirmés configurés. Aucun job D1 créé, aucun B2 object lu, aucun média vendeur transféré, aucune attestation réelle.
+- **Privacy/legal** : GitHub-hosted runner est un processeur tiers. Privacy notice/terms, seller consent/contract, processor review et owner approval explicites requis avant tout transfert privé.
+- **Auth** : efa voamarina tamin'ny tompony ny Google OAuth ho an'ilay Preview origin taloha; mbola tsy voamarina ny coverage an'ilay alias scanner. Aza mamorona client vaovao na manova/mangataka fanovana Authorized JavaScript origins raha tsy misy fanapahan-kevitry ny tompony. Mbola BLOCKED ny Admin E2E mandra-pisy alignement Preview nahazoana alalana.
+- **Autres gates** : human Google sign-in/Turnstile; Papi Sandbox app/secrets + approved product; KYC/compliance/payout policy/provider/limits. PR #140/#141 Draft; PR #5 seller storage billing non approuvée.
+- **Safety** : tsy nisy secret novakiana na aseho; tsy nisy D1 write, B2 object access, private-media transfer, payment, wallet movement, payout, Production config, paid service na merge.
+- **Next** : (1) smoke HTTP rehefa afaka ny rate limit; (2) owner Google origin/login/Turnstile; (3) secrets + privacy gates vao synthetic/controlled scan; (4) tohizana Auth, Papi Sandbox, persistent catalogue/moderation ary ledger tsy mampandeha finance live.
+
+---
+
+# État GitHub/Preview courant — 10 décembre 2026, 08:07 UTC
+
+## Checkpoint vérifié — 10 décembre 2026, 08:07 UTC
+
+- **Main** inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Branche scanner `feat/github-actions-private-media-scan-20261210`, HEAD `ad67134f58a26465b9464033a04e7a3b472c806b`, 81 commits ahead / 0 behind. PR #142 OPEN/Draft, base main, mergeable=true, non fusionnée.
+- **CI exact HEAD** : Linux CI #1917 push (run `48501511089`) et #1918 pull_request (run `48501520826`) : **340/340 tests PASS, 0 fail** sur les deux. SQLite migration/financial reversal invariants, JS syntax checks et build SUCCESS; `Build OK`.
+- **Cloudflare Preview exact HEAD** : deployment `408fa1af-4af1-4c19-8b3c-cf9c1b67a0b1`, `https://408fa1af.academie-numerique-preview.pages.dev`, commit `ad67134f58a26465b9464033a04e7a3b472c806b`; queued, initialize, clone_repo, build, deploy = SUCCESS. Aucun Production deploy.
+- **B2 scanner scope** : le code impose maintenant exactement une capability `readFiles`, un bucket privé et le préfixe `products/`; les permissions read supplémentaires sont refusées. Test de régression ajouté.
+- **Runner preflight** : les cinq secrets/prérequis (runner, callback, B2 key ID, B2 application key, bucket name) sont validés avant la claim D1. Une configuration manquante n'immobilise donc pas un job.
+- **Root cause corrigée** : CI #1912 a échoué car le regex CR/LF/NUL de validation était sur-échappé et rejetait des valeurs valides. Commit `ad67134f58a26465b9464033a04e7a3b472c806b` corrige le regex; les deux CI suivants passent 340/340.
+- **HTTP/browser smoke** : non vérifié. Cloudflare Browser Rendering API a retourné HTTP 429 (rate limit, attente annoncée 57 101 secondes); ne pas réessayer avant expiration. Opera Browser Connector a expiré à 30 secondes et web.open n'a pas pu accéder au Preview. Le déploiement success ne vaut pas preuve HTTP.
+- **Scanner réel** : workflow toujours gated par `PRIVATE_MEDIA_SCAN_ENABLED=true` sur main; aucune activation vérifiée. Secrets Actions/B2 read-only et Preview runner secret non confirmés configurés. Aucun job D1 créé, aucun B2 object lu, aucun média vendeur transféré, aucune attestation réelle.
+- **Privacy/legal** : GitHub-hosted runner dia processor tiers; privacy notice/terms, seller consent/contract, processor review et owner approval explicites mbola ilaina alohan'ny handefasana média privé.
+- **Autres gates** : Google OAuth setup efa voamarina; mbola ilaina ny human sign-in/Turnstile E2E. Papi Sandbox app/secrets sy produit approuvé mbola tsy voamarina. KYC/compliance/payout mbola mila policy/provider/limits. PR #140/#141 Draft; PR #5 seller storage billing non approuvée.
+- **Safety** : tsy nisy secret novakiana na aseho; tsy nisy D1 write, B2 object access, private-media transfer, payment, wallet movement, payout, Production config, paid service na merge.
+- **Next** : (1) review/fix any remaining scanner runner failure paths and tests; (2) wait for a permitted browser smoke path; (3) owner-only setup of secrets/consent gates; (4) continue Auth, Papi Sandbox, moderation/storage and ledger integration without activating live finance.
+
+---
+
 # Toromarika fototra — Académie Numérique
 
 Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketplace fivarotana formations sy contenus digitaux. Aza afangaro amin'ny LudoMada, mega-project-apps, Nanoumada, Nanou Browser, Mada Commander, PC-Free, RamiMada, LotoMada na DominoMada.
@@ -19,29 +94,30 @@ Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketpl
 - Patch kely sy voafetra; branch misaraka; targeted/regression tests; save, reopen, inspect diff, verify commit sy CI SHA marina. Aza merge na deploy raha tsy nahazoana alalana mazava.
 - Raha mifanohitra ny README, instructions, runbook na resaka taloha, ny code + migrations + CI + Cloudflare/D1 evidence daté ao amin'ny `PROJECT_STATUS.md` no ianteherana. Ahitsio ny documentation mba hifanaraka; aza mamerina ny asa efa voavaha.
 
-## 3. Etat courant vérifié — 9 décembre 2026, 20:06 UTC
-- GitHub main au début de ce checkpoint : HEAD 1c275fd7f32dec9d916045aa6fe8aa5262363d09. PR #137 et #138 sont fusionnées; PR #138 a consolidé les instructions/status/README post-merge.
-- GitHub Actions #1758 / run 48393264536 sur main SHA 1c275... : 322/322 tests PASS, 0 fail; migrations/ledger invariants, browser JS syntax et build OK.
-- Dernier Preview applicatif vérifié : https://be565a61.academie-numerique-preview.pages.dev, branche docs/chatgpt-project-instructions-refresh-20261209, SHA 0ed9208... . Le commit main 1c275... est documentation-only; son nouveau deployment Preview est en cours de build et n'est pas encore validé.
-- Cloudflare projet academie-numerique-preview : production_deployments_enabled=false. Les entrées main précédentes marquées environment=production sont queued/idle, dont b163e7ff; aucun déploiement Production exécuté par cette session. L'ancien da1f1528 non-configuré reste intouché.
-- Browser Run Free smoke, 9 décembre 2026 vers 20:05–20:06 UTC, sur Preview be565a61 : homepage HTTP 200/title Académie Numérique; /api/health HTTP 200 avec database= configured, storage= configured (B2), mediaScanner=not-configured, mediaScanDispatch=not-configured, payments=disabled; /api/products HTTP 200 avec items=[]; /api/me HTTP 401; /api/admin/moderation HTTP 401; /api/config HTTP 200 avec papiSandboxPaymentsEnabled=false et bscCheckoutEnabled=false. Tsy authenticated E2E ireo valiny 401.
-- D1 Preview migrations 0001–0019; users 2, KYC not_started; product 1 rejected; media 1 rejected; inspections/scan jobs/purchases/Papi attempts/wallet transactions/withdrawals = 0. Latest audit was SELECT-only, changed_db=false, rows_written=0.
-- Papi Sandbox variables PAPI_SANDBOX_ONLY, PAPI_SANDBOX_API_KEY ary PAPI_SANDBOX_SIGNING_SECRET absent; tsy misy product approved fixture. Auth E2E, Papi Sandbox E2E, KYC/compliance/payout ary private scanner mbola BLOCKED.
-- PR #5 seller storage billing mbola Draft/non-mergeable ary misy automatic wallet MGA debit sy commission diversion tsy mbola nekena; aza merge/deploy/activate.
-- Nisy Browser Run session ephemeral, domain allowlist fotsiny ho an'ny Preview Académie Numérique, accounts.google.com, google.com, gstatic.com, googleusercontent.com ary challenges.cloudflare.com; Live View link 5 minitra. Tsy voatahiry ao amin'ny Git/docs ny token URL. Human sign-in/consent sy Turnstile mbola mila ataon'ilay olona mampiasa ny kaonty.
-- Mada Commander personal plugin mbola not_installed tao ChatGPT; tsy misy mada_* tools. Desktop Commander Pascal online device dia Android/Termux ka tsy nampiasaina. Opera page-content tool mbola timeout.
-- Tsy nisy secret novakiana, D1 write, private media transfer, real payment, wallet movement, payout, plan payant na Production config change.
+## 3. Etat courant vérifié — 10 décembre 2026, 08:01 UTC
 
-## 4. Fitaovana sy workflow — tsy mampiasa téléphone
-- **GitHub Actions no ampiasaina** amin'ny CI, unit/regression tests, migrations SQLite, JS syntax, build ary security checks. Aza mampiasa Honor/Android/Termux ho build host, scanner host na workflow dependency.
-- Cloudflare Preview + D1 Preview no environment hanaovana API/integration tests; Production dia tsy azo kitihina raha tsy nahazoana alalana mazava.
-- **Mada Commander Remote (personal MCP):** misy plugin privé an'ny user, fa tamin'ny 2026-12-09 dia tsy installed tao amin'ny ChatGPT session ary tsy nisy `mada_*` tools tao amin'ny tool registry. Ampiasao ihany rehefa tena miseho sy authenticated ny actions; araho `mada_agent_status` sy `mada_list_projects`, fidio ny project ID marina Académie Numérique, ary aza mamorona ID/tool names. Raha tsy miseho, BLOCKED fa aza manao HTTP/MCP tool invention.
-- **Cloudflare Agent:** ny Agents SDK dia ahafahana manangana Worker Agent miaraka amin'ny Durable Object state; azo atao amin'ny free quota ny prototype voafetra. Tsy manome Google consent, Papi application/keys, KYC/legal decisions na scanner CPU/storage ho azy izy. Aza manangana agent afaka manangona credentials na misolo tena olona; ampiasao secret bindings server-side, tool allowlist, audit ary approval gates. Aza mampiditra credentials ao amin'ny prompt/chat/logs.
-- **Desktop Commander:** fidio foana ny compte **Pascal**, fa tsy Mercia, rehefa ampiasaina. Ny device online farany voamarina tao amin'ny Pascal dia Android/Termux; noho ny fitsipika tsy mampiasa téléphone dia aza mampandeha commande, build, scanner na mutation amin'io device io. Ampiasao ihany ny DC raha misy device non-Android online sy voamarina; aza restart noVNC/Opera.
-- GitHub-hosted Actions runners dia ephemeral CI runners, **tsy service scanner maharitra**. Aza mandefa private seller files any amin'ny GitHub-hosted runner na scanner public/third-party raha tsy misy fanapahan-kevitra sy fanekena manokana momba ny privacy.
-- Aza manangana self-hosted runner amin'ny téléphone. Raha ilaina ny scanner maharitra dia diniho aloha ny safidy private host/service tena misy, ny fahafaha-manao, ny fiarovana, ny uptime ary ny vidiny; aza mamorona service/URL/credentials tsy voamarina.
-- Replit Agent dia nesorina noho ny quota; aza averina ampiasaina. Aza mampiasa na manova Railway. Aza mampifangaro Supabase, Cloudflare, D1, B2 na secrets amin'ny tetikasa hafa.
-- Aleo free tier sy plugins efa mifandray; aza manampy abonnement, paid plan, auto-recharge na service mandoa vola raha tsy nahazoana alalana.
+- Dépôt privé : `pascalnanousympathie-alt/digital-learning-marketplace`; branche de référence `main` au SHA `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Le travail scanner présenté ici est isolé sur `feat/github-actions-private-media-scan-20261210`, sans merge.
+- HEAD de la branche scanner : `da937b712e799cfd8f9a6b16ff407e33cf975a67`. Comparaison GitHub : 66 commits ahead, 0 behind par rapport à main; aucun changement main. PR #142 est OPEN/Draft, base main, mergeable=true, non fusionnée.
+- GitHub Actions Linux CI #1891 push et #1892 pull_request, SHA exact `da937b712e799cfd8f9a6b16ff407e33cf975a67` : **336/336 tests PASS**, 0 fail pour les deux; migration/financial reversal invariants, navigateur/API/scanner syntax et build SUCCESS (`Build OK`).
+- Cloudflare Preview deployment `55b56bc9-f19b-48fe-b3dc-6e2af33c08ce`, URL `https://55b56bc9.academie-numerique-preview.pages.dev`, commit `da937b7...`; all five stages SUCCESS. No authenticated HTTP E2E is claimed.
+- GitHub Actions scanner workflow est défini pour hébergé/éphémère, schedule hourly + workflow_dispatch manuel, mais ne démarre que sur `main` lorsque la variable de repository `PRIVATE_MEDIA_SCAN_ENABLED=true`. Cette variable n'a pas été activée par cette session. Les runs de validation initiaux ont échoué avant la création de jobs à cause du contexte `runner.temp` placé au niveau du job; il a été déplacé dans l'environnement du step. Le commit suivant `c10a494...` ne produit plus de run scanner invalide; aucun scan B2 réel n'a été lancé.
+- D1 Preview contrôlé précédemment en SELECT-only : migrations 0001–0019; users=2 (admin + member, KYC not_started), products=1 rejected, media_assets=1 rejected; inspections=0, scan jobs=0, purchases=0, Papi attempts=0, wallet transactions=0, withdrawals=0. Aucune fixture ou écriture D1 créée pendant cette branche.
+- Scanner privé réel reste en attente des secrets/variables configurés par le propriétaire et du gate privacy/consentement : aucun fichier vendeur réel n'a été transféré à GitHub Actions, aucun objet B2 lu, aucune attestation ajoutée.
+- PR #140 et #141 restent OPEN/Draft et inchangées; PR #5 seller-storage billing reste non approuvée. Aucun merge, Production deploy, live payment, wallet movement, payout ou changement Production effectué.
+- Google OAuth settings restent VERIFIED_DONE (Issue #38, confirmation explicite du 7 décembre); ne pas demander ou créer un client à nouveau. Turnstile widget/domain est déjà configuré; le human challenge et Auth E2E restent distincts.
+
+## 4. Fitaovana sy workflow — GitHub-first, tsy mitaky scanner host
+
+- GitHub Actions hosted runner no execution environment fototra ho an'ny CI/tests/build/security checks ary scanner ClamAV/FFprobe. **Tsy mitaky scanner host maharitra, service Binding scanner, self-hosted runner, PC, Android/Termux na Desktop Commander.** Aza manoro ny user hitady host scanner.
+- Scanner workflow: `.github/workflows/private-media-scan.yml`; schedule hourly sy workflow_dispatch manual. Tsy mandeha amin'ny push/branch tests; ny job dia voafetra amin'ny `main` ary mila repository variable `PRIVATE_MEDIA_SCAN_ENABLED=true`. Tazomy OFF mandra-pahavitan'ny secrets sy privacy approval.
+- Queue flow: Admin POST `/api/admin/media/:id/scan-job` dia manoratra job durable ao D1 ary mamerina `queued`; GitHub Actions runner maka ny asa tranainy indrindra amin'ny `/api/internal/media-scan-claim` amin'ny `MEDIA_SCAN_RUNNER_SECRET`, manao one-time claim nonce/lease, maka objet B2 tsy public amin'ny dedicated read-only key, ClamAV+FFprobe, SHA-256 + byte count amin'ny stream feno, ary callback HMAC amin'ny route efa misy. Ny scan-job/callback contracts PR #50 dia ampiasaina fa tsy averina noforonina.
+- Tsy misy object key, URL signé, fichier, nonce, lease token na secret ao amin'ny GitHub workflow inputs, event payloads, artifacts/cache/logs. Claim file mode 0600 ao amin'ny `RUNNER_TEMP`, fafana avy hatrany rehefa voavaky; temporary media files fafana ao amin'ny `finally` sy cleanup step. Fail-closed amin'ny timeout, scan partial, signature obsolete, B2 mismatch, missing secret, replay/lease expiry na callback failure.
+- Secrets ilaina rehefa ekena: Cloudflare Preview `MEDIA_SCAN_RUNNER_SECRET` (mifanaraka amin'ny GitHub Actions Secret mitovy anarana), existing Preview `MEDIA_SCAN_CALLBACK_SECRET` (atao kopia mivantana ao amin'ny GitHub Actions Secret, tsy vakina ao amin'ny chat), ary Actions Secrets `B2_READONLY_KEY_ID`, `B2_READONLY_APPLICATION_KEY`, `B2_READONLY_BUCKET_NAME`. Ny B2 key dia tsy maintsy dedicated, iray bucket ihany, prefix `products/`, capability `readFiles` read-only; **aza mampiasa Master Key na application upload key**. Tsy voatery na tsy ilaina intsony ny `GITHUB_SCAN_DISPATCH_TOKEN`, `MEDIA_SCAN_DISPATCH` Service Binding na scanner host.
+- Anti-duplication: EICAR ClamAV self-test efa vita (PR #37 nosoloina PR #50); PR #50 async scan job + callback HMAC/nonce/lease + migration 0013; PR #117 2 GiB scan/upload alignment; PR #121 expired lease recovery; PR #134 universal media MIME/upload/video metadata + callback contract; ireo rehetra ireo merged ao amin'ny main, aza averina. Ny 336/336 CI vaovao dia manamarina ny fanampiny fa tsy manaporofo scan B2.
+- Privacy gate mandatory: GitHub-hosted runner dia third-party processor. Aza maka/mandefa private seller media réel raha tsy voamarina ny privacy notice/terms, seller consent/contract, processor review ary owner approval mazava. Mandra-pahatongan'izany, synthetic tests ihany; aza mamorona attestation clean na manamaivana media access. Ny user request hampiasa GitHub Actions dia tsy manala ny fitakiana privacy/consent ara-dalàna.
+- Desktop Commander Pascal dia Online (10 Dec 2026), fa Android/Termux ARM64 ary quota kely sisa; tsy source of truth, tsy build/scanner host, tsy mila restart noVNC/Opera. Read-only diagnosis ihany raha ilaina. Replit Agent nesorina noho quota; aza miverina mampiasa azy. Aza mampiasa na manova Railway.
+- Cloudflare Preview + D1 Preview no integration target. GitHub Actions CI/Preview deployment tsy midika fa scanner queue active na private media scanned. Production auto-deploy disabled; aza kitihina Production.
+- Tazomy zero-cost; aza manampy paid plan, paid runners, auto-recharge na subscriptions. GitHub-hosted Actions minutes/quota dia voafetra; schedule hourly no default mba hitahiry quota; aza mampitombo frequency raha tsy ilaina.
 
 ## 5. Filaharan'asa raikitra (execution roadmap)
 Ataovy amin'ity filaharana ity ny gates. Azo atao parallèle ny asa tsy miankina, fa aza mandingana prerequisite na manambara dingana vita tsy misy porofo.
@@ -69,12 +145,18 @@ Ataovy amin'ity filaharana ity ny gates. Azo atao parallèle ny asa tsy miankina
 - Amboary secure KYC case/document workflow (private storage, encryption, least-privilege admin access, audit, retention) sy risk holds.
 - Test reservation/approval/payout sandbox/failure/release/reconciliation. **Tsy misy automatic payout, real withdrawal na custody** mandra-pahazoana compliance sign-off sy alalana mazava.
 
-### Phase 4 — Scanner privé
-- Mila scanner tena izy (ClamAV + FFprobe ho an'ny video), service private, Service Binding `MEDIA_SCAN_DISPATCH`, dedicated B2 Application Key read-only voafetra amin'ny bucket/prefix, HMAC callback ary validation feno.
-- GitHub Actions no manao unit/integration tests amin'ny synthetic fixtures ihany; tsy mandefa private uploads amin'ny runner.
-- Ny callback HMAC/scan-job/lease/upload validation dia tsy antivirus engine. Ny EICAR test amin'ny runner efa vita dia tsy scan ny B2 object.
-- Ny media dia mijanona private/pending mandra-pahazoana scan attestation feno sy moderation approval. Timeout, partial scan, signature stale, mismatch hash/bytes na limit exceeded = fail closed.
-- Raha tsy misy private host/service azo antoka sy maharitra ao anatin'ny budget ekena, tazomy **BLOCKED**; aza mampiasa téléphone na mamorona vahaolana sandoka.
+### Phase 4 — Scanner privé via GitHub Actions (tsy mila host maharitra)
+- Vahaolana nofidina sy ampiharina amin'ny branch `feat/github-actions-private-media-scan-20261210`: GitHub Actions hosted ephemeral runners; tsy ilaina intsony ny service scanner private host, Service Binding `MEDIA_SCAN_DISPATCH`, na PAT avy amin'ny Worker.
+- Admin route `POST /api/admin/media/:id/scan-job` mamorona D1 queue job durable 24h, nonce/lease digest, audit record ary status `queued`. Ny workflow `.github/workflows/private-media-scan.yml` dia poller isan'ora + manual dispatch, ary ny job dia gated amin'ny branch main + repository variable `PRIVATE_MEDIA_SCAN_ENABLED=true`.
+- Runner claim authenticated amin'ny `MEDIA_SCAN_RUNNER_SECRET`, maka ny job oldest pending amin'ny `/api/internal/media-scan-claim`, manao one-time atomic transition `pending -> running`, ary mamerina nonce/lease sy B2 object metadata. Ny replays/concurrent claims/expired jobs dia refused; tsy misy object locator/nonce/lease ao amin'ny workflow inputs.
+- Scan: B2 authorization checked for exactly one private bucket, `readFiles` only, prefix `products/`; no write/delete capability. Download by B2 file name with redirect disabled; exact content-length, bytes and file size check; SHA-256 on complete stream; ClamAV full scan and fresh signatures (<=24h); FFprobe metadata for videos; HMAC callback route efa misy. Temporary claim/media files dia mode 0600/fafàna, tsy artifacts/cache.
+- Config required but not yet owner-provisioned: Preview `MEDIA_SCAN_RUNNER_SECRET`, GitHub Actions same secret, existing Preview `MEDIA_SCAN_CALLBACK_SECRET` copied directly as Actions secret, Actions secrets `B2_READONLY_KEY_ID`, `B2_READONLY_APPLICATION_KEY`, `B2_READONLY_BUCKET_NAME`, and repository variable `PRIVATE_MEDIA_SCAN_ENABLED=true`. Tsy misy secret novakiana na noforonina tamin'ity implementation branch ity. Owner input only, dashboard-to-dashboard; never paste into chat.
+- B2 Native API v4 auth response: `allowed` sy `downloadUrl` dia ao `apiInfo.storageApi`; `authorizationToken` dia root-level. Ny code sy tests dia mampiasa io response shape tena izy io. B2 key dedicated, single bucket, prefix `products/`, `readFiles` only; no Master Key or general upload credential.
+- Tests PR HEAD `da937b7...`: GitHub Actions Linux CI #1891 push and #1892 pull_request, both 336/336 PASS; Preview deployment `55b56bc9...` all five stages success. No private file/real B2 object scanned; no scan job persisted in D1.
+- Already completed and must not be repeated: EICAR runner self-test PR #37 (superseded by PR #50); PR #50 scan-job/callback HMAC/nonce/lease + migration 0013; PR #117 2 GiB full scan/upload alignment; PR #121 expired lease recovery; PR #134 universal upload/MIME/video metadata/callback contract. These are main-merged.
+- Privacy gate: actual seller private objects stay BLOCKED until privacy notice/terms, seller consent/contract, third-party processor review and explicit owner approval are recorded. GitHub-hosted runner is third-party processing. Synthetic-only tests until all requirements are met. No private media was transferred.
+- Fail closed: missing secrets, quota, timeout, failed B2 auth, size/hash mismatch, incomplete ClamAV/FFprobe result, old signatures, callback failure/replay, or lease expiry leaves media private/pending/error. Scan-clean does not auto-approve product; Admin moderation remains separate.
+- Do not call this an operational real scanner until owner config is read-back verified, a synthetic queue smoke passes, and only after privacy gate, a controlled approved real object returns persisted HMAC attestation.
 
 ### Phase 5 — Production readiness (farany ihany)
 - Rehefa vita sy voaporofo ny Auth, payment sandbox, ledger/reversal, KYC/compliance, payout sandbox, scanner, moderation, backup/recovery, monitoring, privacy/security review ary operational runbook.

@@ -256,7 +256,12 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
 }
 
 export function getMediaBucket(env) {
+  // Backblaze B2 is the configured source of truth for this marketplace.
+  // Prefer it whenever its dedicated credentials are present; retain the
+  // legacy binding fallback only for isolated tests/older preview setups.
+  if (env?.B2_S3_ENDPOINT && env?.B2_BUCKET && env?.B2_KEY_ID && env?.B2_APPLICATION_KEY) {
+    try { return createBackblazeB2Storage(env); } catch { return null; }
+  }
   if (env?.MEDIA_BUCKET) return env.MEDIA_BUCKET;
-  if (!env?.B2_S3_ENDPOINT || !env?.B2_BUCKET || !env?.B2_KEY_ID || !env?.B2_APPLICATION_KEY) return null;
-  try { return createBackblazeB2Storage(env); } catch { return null; }
+  return null;
 }

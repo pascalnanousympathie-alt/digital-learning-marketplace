@@ -1,51 +1,117 @@
-## Reprise des jobs asynchrones expirés — 2026-12-09
+## Correctif de vérification — secrets scanner Preview (10 décembre 2026)
 
-PR #121 ajoute un traitement de récupération au moment où un administrateur demande une nouvelle inspection :
+Ce correctif remplace uniquement les constats antérieurs sur les noms des secrets; il ne modifie aucune valeur secrète ni n'active le scanner.
 
-- Les jobs `pending`/`running` non consommés dont `expires_at` est atteint (TTL initial de 30 minutes) et dont l'identité média/objet/taille correspond exactement passent à `expired`.
-- L'inspection ne repasse à `error` et ne libère son lease que si le lease est lui-même expiré et qu'aucun job `pending`/`running` ne subsiste.
-- Un événement d'audit `media_scan_job_expired` est écrit sans révéler de clé d'objet ni de secret.
-- Un lease toujours valide reste protégé; une nouvelle demande concurrente perd sa réservation conditionnelle et ne peut pas dispatcher un second job.
-- Les jobs terminalisés sont immuables selon les triggers de migration 0013. Aucun changement de migration n'est nécessaire.
+- Cloudflare Pages Preview : la relecture des métadonnées du projet confirme maintenant les noms `MEDIA_SCAN_RUNNER_SECRET` et `MEDIA_SCAN_CALLBACK_SECRET` en `secret_text`. Les valeurs n'ont pas été lues.
+- GitHub Actions : les noms `MEDIA_SCAN_RUNNER_SECRET` et `MEDIA_SCAN_CALLBACK_SECRET` ont été ajoutés puis vérifiés dans la liste des secrets du dépôt. Leurs valeurs n'ont pas été lues ni affichées.
+- B2 scanner : la clé dédiée n'est **pas créée**. La demande de création d'une Application Key strictement limitée à un seul bucket privé, au préfixe `products/` et à la seule capability `readFiles` est bloquée par le contrôle de sécurité en attente d'approbation. Aucun Master/Application Key général n'est réutilisé.
+- Les secrets B2 `B2_READONLY_KEY_ID` et `B2_READONLY_APPLICATION_KEY`, ainsi que `B2_READONLY_BUCKET_NAME`, ne sont donc pas encore configurés/confirmés dans GitHub Actions.
+- `PRIVATE_MEDIA_SCAN_ENABLED` reste désactivé/non activé. Aucun job D1 n'a été créé, aucun objet B2 n'a été lu, aucun média vendeur n'a été transféré et aucun scan réel/callback n'a eu lieu.
+- Le workflow demeure fail-closed; aucune modification Production, paiement, wallet, retrait ou service payant.
 
-Tests de régression ajoutés : retry après job expiré, récupération d'un lease expiré sans job actif, et refus de libérer un lease encore valide. CI #1507/#1508 : **301/301 tests PASS**; build et contrôles migration/ledger SUCCESS.
+# Scanner privé asynchrone — GitHub Actions
 
-Limite : cette récupération s'exécute lors d'une nouvelle demande admin; elle ne remplace pas un ordonnanceur, ne démarre aucun scanner et ne crée aucune attestation `clean`. En l'absence de binding/dispatch, la route reste HTTP 503 et le média reste privé.
+## État courant — 10 décembre 2026
 
----
+L'architecture retenue pour l'exécution des scans est **GitHub Actions hosted runners éphémères**. Aucun scanner host permanent, VPS, self-hosted runner, service ClamAV public, `MEDIA_SCAN_DISPATCH` Service Binding ou GitHub PAT dans le Worker n'est requis.
 
-# Asynchronous private-media scanning
+La mise en œuvre est isolée dans la PR #142 (Draft, non fusionnée). Le code ne lance aucun scan réel tant que les gates de secrets, privacy/consentement et activation ne sont pas satisfaites.
 
-## État vérifié — 2026-12-08
+### Origine Preview utilisée par le runner
 
-Le code inclut une API de création de tâches de scan asynchrones réservée à l'admin, un callback HMAC à usage unique et les contraintes D1 qui lient chaque tâche au média, à la clé d'objet, à la taille, au nonce et au lease exacts.
+- Origine active du scanner : `https://feat-github-actions-private.academie-numerique-preview.pages.dev`.
+- Cette URL est l'alias de la branche `feat/github-actions-private-media-scan-20261210`; ne pas supprimer cette branche tant que le workflow utilise cet alias.
+- L'ancien `https://preview.academie-numerique-preview.pages.dev` pointe vers la branche `preview` (HEAD ancien du 8 décembre) et ne contient pas les nouveaux endpoints claim/callback. Ne pas l'utiliser pour le runner scanner.
+- L'alias courant est confirmé par les métadonnées Cloudflare Pages. Le smoke HTTP reste non vérifié à cause du rate-limit Browser Rendering et du timeout Opera.
 
-La taille maximale acceptée lors de l'initialisation d'un upload vendeur est alignée sur la même limite de scan intégral (**2 GiB**) : les fichiers au-delà sont refusés avant la création d'un objet multipart B2. Cela évite d'accepter des médias qui resteraient nécessairement pending parce que le scanner ne pourrait pas les attester. Les fichiers de 26 MiB et plus restent pris en charge; il ne s'agit pas d'un retour à l'ancien plafond de 25 MiB.
+## Flux et responsabilités
 
-La migration `0013_async_media_scan_jobs.sql` a été appliquée au D1 Preview `digital-learning-marketplace-preview` le **2026-12-08 à 09:41:27 UTC** et apparaît dans `d1_migrations`. La table `media_scan_jobs` existe. L'audit D1 en lecture seule a trouvé **0 scan job** et **0 inspection**. Cette migration n'installe pas un moteur antivirus et ne signifie pas qu'un fichier a été scanné.
+1. Un Admin authentifié demande l'inspection d'un média depuis l'interface de modération.
+2. `POST /api/admin/media/:id/scan-job` crée atomiquement un job D1 `pending`, lie l'identité du média à son object key, sa taille et son MIME, réserve un lease HMAC-derived, crée un nonce à usage unique, écrit l'audit et renvoie `queued`. La réponse ne prétend pas que le runner a démarré.
+3. Le workflow `.github/workflows/private-media-scan.yml` est déclenché par schedule horaire ou `workflow_dispatch`. Le job ne s'exécute que sur `main` et seulement si la repository variable `PRIVATE_MEDIA_SCAN_ENABLED=true`.
+4. Avant toute claim D1, `scripts/claim-private-media-scan.mjs` valide les cinq prérequis de configuration : runner secret, callback secret, B2 read-only key ID, B2 read-only application key et bucket name. Si l'un manque, le job n'est pas réservé.
+5. `POST /api/internal/media-scan-claim` réclame atomiquement un job à usage unique. Le Worker vérifie l'autorisation du runner, le statut/expiration, l'identité média, object key, taille, MIME, nonce et lease. Une absence de job renvoie un résultat vide; aucun object key, fichier, secret ou lease n'est passé dans les workflow inputs.
+6. Le runner télécharge exactement l'objet attendu depuis le bucket B2 privé, avec une Application Key dédiée en lecture seule. Il vérifie la taille et calcule SHA-256 sur le fichier téléchargé.
+7. ClamAV inspecte le fichier complet; FFprobe vérifie les métadonnées des vidéos prises en charge. Les limites sont alignées sur 2 GiB. Timeout, téléchargement incomplet, signature indisponible/obsolète, erreur, fichier chiffré ou dépassement ne produisent jamais `clean`.
+8. Le résultat est transmis exclusivement au callback Preview `POST /api/internal/media-scan-callback`, signé HMAC-SHA256. Le callback vérifie nonce à usage unique, digest/identité du lease, job, média, object key, taille, expiration et flags de scan complet.
+9. Si l'installation ClamAV/FFprobe ou `freshclam` échoue après claim, `scripts/release-private-media-scan.mjs` envoie un callback HMAC d'échec sans télécharger le média. Le runner normal envoie aussi un callback d'échec signé.
+10. Le média reste privé et pending/rejected tant qu'une décision de modération Admin distincte n'a pas été prise. Une attestation `clean` ne publie jamais automatiquement un produit.
 
-Les bindings `MEDIA_SCANNER` et `MEDIA_SCAN_DISPATCH`, le service scanner et une clé B2 dédiée lecture seule au scanner ne sont pas configurés. Le secret Preview `MEDIA_SCAN_CALLBACK_SECRET` est déjà présent (type `secret_text`, confirmé par audit Cloudflare en lecture seule); sa valeur n'a pas été lue. La présence des secrets B2 généraux de l'application ne prouve ni leur portée scanner ni leur droit de lecture seule. Sans le binding de dispatch, la route admin échoue fermée avant de lire/transmettre le média; pending/rejected restent privés et ne peuvent pas être approuvés.
+## Endpoints et fichiers
 
-## Service scanner de confiance requis
+| Élément | Rôle |
+|---|---|
+| `POST /api/admin/media/:id/scan-job` | Créer le job Admin |
+| `POST /api/internal/media-scan-claim` | Claim atomique runner |
+| `POST /api/internal/media-scan-callback` | Callback HMAC à usage unique |
+| `functions/_shared/media-scan-auth.js` | Auth runner et validation HMAC |
+| `scripts/claim-private-media-scan.mjs` | Préflight + claim |
+| `scripts/run-private-media-scan.mjs` | B2 download + ClamAV/FFprobe + callback |
+| `scripts/release-private-media-scan.mjs` | Libération HMAC si setup scanner échoue |
+| `scripts/private-media-scan-lib.mjs` | Validation B2/claim, hashing et signatures |
+| `.github/workflows/private-media-scan.yml` | Schedule/manual workflow |
 
-1. Accepter exclusivement la requête interne liée au job; vérifier job, object key, taille, MIME, nonce, lease et expiration.
-2. Lire exactement l'objet attendu depuis le bucket B2 privé avec une **clé dédiée en lecture seule**, limitée au bucket et au préfixe requis. Ne jamais réutiliser le Master Application Key ni la clé d'upload de l'application.
-3. Passer le flux complet dans ClamAV et calculer SHA-256 ainsi que le nombre d'octets à partir du même flux. Ne jamais faire confiance à un hash fourni par le navigateur ou à de simples métadonnées.
-4. Respecter la limite maximale actuelle de 2 GiB ainsi que les limites explicites de temps et mémoire. Timeout, flux incomplet, signatures obsolètes, erreur scanner ou limite dépassée ne doivent jamais produire `clean`.
-5. Retourner le résultat exclusivement à `POST /api/internal/media-scan-callback`, signé HMAC-SHA256 avec le secret partagé Preview. Le callback vérifie le nonce à usage unique, le digest du lease, l'identité exacte de l'objet, la taille exacte, l'expiration et les indicateurs de scan complet.
-6. Ne conserver aucun fichier utilisateur après le scan, ne publier aucune copie et ne pas confondre attestation antivirus et décision de modération. L'approbation admin reste séparée.
+Le lease initial a un TTL de 24 h. Les jobs terminalisés restent immuables; une inspection expirée est récupérée par la logique de retry Admin. Si un callback ne peut pas être livré, l'expiration reste le mécanisme de récupération final.
 
-## Configuration Preview encore nécessaire
+## Permissions B2 minimales
 
-- `MEDIA_SCAN_DISPATCH` : Service Binding Cloudflare interne vers le scanner de confiance.
-- `MEDIA_SCAN_CALLBACK_SECRET` : secret chiffré Preview d'au moins 32 caractères, partagé avec le signataire du callback.
-- Clé B2 dédiée read-only limitée au bucket privé et au préfixe des médias; aucun secret Master.
-- Infrastructure scanner capable d'exécuter ClamAV de façon fiable dans les limites de taille/temps sans plan payant, transfert public ou sous-traitance non approuvée.
+- Un seul bucket privé, limité au préfixe `products/`.
+- Capability B2 acceptée par le code : **`readFiles` uniquement**. Toute permission supplémentaire (même read-only) est rejetée.
+- Application Key dédiée scanner, séparée de la Master Application Key et de la clé générale d'upload.
+- Ne jamais mettre Master Key, clé d'upload, seed phrase ou secret dans le chat, les logs, les workflow inputs, les artifacts ou le cache.
+- Le runner ne crée, ne supprime et ne modifie aucun objet B2.
 
-La migration 0013 est déjà appliquée; **ne pas la réexécuter**. Ne pas configurer ces éléments en Production pendant le développement.
+## Secrets et activation — gates non réalisés
+## Audit des noms de secrets Preview (10 décembre 2026)
 
-## Contraintes de confidentialité et de coût
+La configuration Cloudflare Pages Preview expose les noms/types suivants : `B2_KEY_ID`, `B2_APPLICATION_KEY`, `MEDIA_SCAN_CALLBACK_SECRET`, `TURNSTILE_SECRET_KEY` en `secret_text`, et `B2_BUCKET`/`B2_S3_ENDPOINT` en variables publiques. `MEDIA_SCAN_RUNNER_SECRET` est absent. Les valeurs n'ont pas été lues ni modifiées.
 
-Ne pas envoyer de média privé aux runners GitHub, aux scanners publics ou à un tiers sans décision spécifique de confidentialité, de sous-traitance et de coût. Un test EICAR sur un runner vérifie uniquement son installation ClamAV; il ne prouve pas qu'un objet B2 privé a été inspecté. Ne pas utiliser hash seul, YARA seul, scan partiel ou découpage arbitraire d'une vidéo comme substitut à un scan complet.
+Les clés B2 applicatives ne sont pas considérées comme la clé scanner; leur scope n'est pas vérifié. Le scanner a besoin d'une Application Key séparée, `readFiles` uniquement. Les GitHub Actions secrets/variables ne sont pas inspectables via le connecteur disponible; leur configuration reste non confirmée. Preview possède le binding D1 `DB`, sans R2; Production n'a pas de binding D1.
 
-Tant qu'un scanner privé réel n'est pas raccordé et éprouvé, l'API doit rester fail-closed, aucune attestation `clean` ne doit être simulée et les médias pending/rejected doivent rester privés.
+
+Les valeurs ne doivent être saisies que directement dans les dashboards sécurisés; elles ne doivent jamais être copiées dans GitHub issues, PR, logs ou conversation.
+
+**Cloudflare Pages Preview**
+- `MEDIA_SCAN_RUNNER_SECRET` : secret aléatoire fort partagé avec GitHub Actions.
+- `MEDIA_SCAN_CALLBACK_SECRET` : secret HMAC Preview existant. Sa valeur n'a pas été lue ni tournée.
+
+**GitHub Actions Secrets**
+- `MEDIA_SCAN_RUNNER_SECRET` (même valeur que Preview).
+- `MEDIA_SCAN_CALLBACK_SECRET` (même valeur que Preview).
+- `B2_READONLY_KEY_ID`.
+- `B2_READONLY_APPLICATION_KEY`.
+- `B2_READONLY_BUCKET_NAME`.
+
+**GitHub repository variable**
+- `PRIVATE_MEDIA_SCAN_ENABLED=true` uniquement après l'approbation explicite du propriétaire et la validation des gates privacy/legal. Tant qu'elle est absente ou false, schedule/manual job ne démarre pas.
+
+L'état actuel ne prouve pas que ces secrets Actions/B2 sont configurés. Aucun job scanner réel n'a été créé, aucun objet B2 lu et aucun média vendeur transféré.
+
+## Confidentialité, sous-traitance et coût
+
+GitHub-hosted runners impliquent le traitement temporaire d'un média par GitHub en tant que tiers. Avant le transfert d'un média vendeur réel, il faut :
+- privacy notice et conditions de traitement à jour;
+- seller consent/contract couvrant ce traitement;
+- processor/subprocessor review;
+- approbation explicite du propriétaire;
+- tests contrôlés/synthétiques avant le premier média réel.
+
+Le workflow n'enregistre aucun média dans artifact/cache/logs. Le claim temporaire est protégé en permissions restrictives; les fichiers temporaires sont supprimés même après échec. Le runner est éphémère. Les quotas GitHub Actions Free doivent être surveillés; aucune capacité illimitée ni service payant n'est promise.
+
+## Vérifications CI et limites de preuve
+
+Sur le code HEAD `1c74a4f...` :
+- Linux CI push #1927 et pull_request #1928 : **341/341 tests PASS**, 0 fail.
+- SQLite migration/ledger invariants, JavaScript syntax checks et production build : SUCCESS.
+- Cloudflare Pages Preview code deployment : `d1df8370-9bc8-4e68-814a-6026c325895e`, stages SUCCESS.
+- Documentation-only commit suivant : `a5ddc6a...`; Pages Preview deployment `7c88f004-5b48-45e4-859c-09730f276b81`, alias scanner attaché.
+
+Ces preuves valident les tests, le build et les métadonnées de déploiement. Elles ne prouvent pas un HTTP smoke, une authentification Admin, une lecture B2, un scan réel, un callback/attestation réel ni l'activation du workflow. Le Browser Rendering API a répondu 429 avec une attente annoncée de 57 101 secondes; ne pas réessayer avant expiration. Opera Browser Connector a expiré.
+
+## Règles à conserver
+
+- Ne pas réexécuter la migration 0013 déjà appliquée.
+- Ne pas ajouter un scanner host permanent ou un Service Binding dispatcher.
+- Ne pas utiliser Master Key B2 ni élargir les permissions.
+- Ne pas contourner Google sign-in, Turnstile, RBAC, privacy consent ou l'approbation Admin.
+- Ne pas fusionner la PR, activer le workflow, effectuer un vrai scan, déployer en Production ou activer paiement/wallet/payout sans autorisation explicite.

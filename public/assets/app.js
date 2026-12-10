@@ -1032,15 +1032,16 @@ function renderModeration() {
     api("/api/admin/moderation"),
     api("/api/health").catch(() => null)
   ]).then(([{ items = [] }, health]) => {
-    const scannerState = health?.mediaScanner === "configured" ? "configured" : "not-configured";
+    const scannerState = ["github-actions-queue", "configured"].includes(health?.mediaScanDispatch)
+      ? "configured" : "not-configured";
     if (scannerWarning && scannerWarningText) {
       scannerWarning.hidden = false;
       if (!health) {
-        scannerWarningText.textContent = "Le statut du scanner antivirus est indisponible. Par prudence, l’approbation des propositions avec fichiers est désactivée dans cette interface.";
+        scannerWarningText.textContent = "Le statut de la file GitHub Actions est indisponible. Par prudence, les fichiers restent privés et l’approbation est bloquée.";
       } else if (scannerState !== "configured") {
-        scannerWarningText.textContent = "Scanner antivirus non configuré : les fichiers restent privés et les propositions qui en contiennent ne peuvent pas être approuvées. Le serveur applique également ce blocage.";
+        scannerWarningText.textContent = "File GitHub Actions non configurée : les fichiers restent privés. Configurez le secret Runner et le secret callback Preview avant de mettre une analyse en file.";
       } else {
-        scannerWarningText.textContent = "Le binding du scanner est détecté. Chaque fichier doit néanmoins disposer d’une inspection clean durable avant toute approbation; le serveur vérifie cette condition.";
+        scannerWarningText.textContent = "File d’analyse GitHub Actions configurée côté Preview. L’activation du workflow et ses Secrets GitHub doivent encore être vérifiés. Les fichiers restent privés jusqu’à l’attestation antivirus et à la modération.";
       }
     }
     document.querySelector("#pending-count").textContent = items.length;
@@ -1052,10 +1053,25 @@ function renderModeration() {
         const label = file.mimeType === "application/pdf" ? "PDF" : file.mimeType === "video/mp4" ? "Vidéo MP4" : file.mimeType === "video/webm" ? "Vidéo WebM" : "Fichier non prévisualisable";
         const filename = escapeHtml(file.filename || "Fichier sans nom");
         const size = formatBytes(Number(file.byteSize) || 0);
-        const action = safe
+        const jobState = file.scanJobStatus || "";
+        const inspectionState = file.scanStatus || "";
+        const scanLabel = jobState === "running" ? "Analyse en cours"
+          : jobState === "pending" ? "En attente GitHub Actions"
+          : inspectionState === "clean" ? "Analyse clean"
+          : inspectionState === "infected" ? "Fichier infecté"
+          : inspectionState === "error" ? "Échec — à relancer"
+          : "Pas encore analysé";
+        const canQueueScan = currentUser?.role === "admin" &&
+          scannerState === "configured" && file.reviewStatus === "pending" &&
+          ["", "pending", "error"].includes(inspectionState) &&
+          !["pending", "running"].includes(jobState);
+        const scanAction = canQueueScan
+          ? '<button class="btn-small" data-media-scan="1" data-media-id="' + escapeHtml(file.id) + '">Analyser via GitHub Actions</button>'
+          : "";
+        const previewAction = safe
           ? '<button class="btn-small media-preview" data-media-preview="1" data-media-id="' + escapeHtml(file.id) + '" data-media-type="' + escapeHtml(file.mimeType) + '">Voir le fichier</button>'
           : '<button class="btn-small" data-media-download="1" data-media-id="' + escapeHtml(file.id) + '" data-filename="' + filename + '">Télécharger pour examen</button>';
-        return '<div class="review-media"><span><strong>' + escapeHtml(label) + '</strong> · ' + filename + ' · ' + size + '</span>' + action + '</div>';
+        return '<div class="review-media"><span><strong>' + escapeHtml(label) + '</strong> · ' + filename + ' · ' + size + '<br><small>' + escapeHtml(scanLabel) + '</small></span>' + previewAction + scanAction + '</div>';
       }).join("");
       const approvalTitle = canApprove
         ? "L’approbation reste soumise à une inspection clean durable vérifiée par le serveur."
@@ -1526,6 +1542,28 @@ document.querySelector("#media-preview-dialog").addEventListener("close", () => 
 });
 
 document.querySelector("#moderation-list").addEventListener("click", async event => {
+  const scan = event.target.closest("[data-media-scan]");
+  if (scan) {
+    const mediaId = scan.dataset.mediaId;
+    if (!mediaId || !idToken || currentUser?.role !== "admin") {
+      notify("Action réservée à un administrateur authentifié.");
+      return;
+    }
+    scan.disabled = true;
+    try {
+      const result = await api(`/api/admin/media/${encodeURIComponent(mediaId)}/scan-job`, {
+        method: "POST"
+      });
+      notify(result.status === "queued"
+        ? "Analyse enregistrée dans la file D1. Le runner GitHub Actions doit être activé sur main et disposer de ses Secrets; le fichier reste privé jusqu’à l’attestation et à la modération."
+        : "La demande d’analyse n’a pas été mise en file.");
+      await renderModeration();
+    } catch (error) {
+      notify(error.message);
+      scan.disabled = false;
+    }
+    return;
+  }
   const download = event.target.closest("[data-media-download]");
   if (download) { await downloadModerationMedia(download); return; }
   const preview = event.target.closest("[data-media-preview]");

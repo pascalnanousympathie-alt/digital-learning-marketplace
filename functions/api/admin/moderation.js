@@ -39,13 +39,25 @@ export async function onRequestGet({ request, env }) {
 
     const placeholders = products.map(() => "?").join(",");
     const mediaResult = await env.DB.prepare(`
-      SELECT product_id AS productId, id, media_type AS mediaType,
-        original_filename AS filename, mime_type AS mimeType,
-        byte_size AS byteSize, duration_seconds AS durationSeconds,
-        review_status AS reviewStatus
-      FROM media_assets
-      WHERE product_id IN (${placeholders})
-      ORDER BY created_at ASC
+      SELECT m.product_id AS productId, m.id, m.media_type AS mediaType,
+        m.original_filename AS filename, m.mime_type AS mimeType,
+        m.byte_size AS byteSize, m.duration_seconds AS durationSeconds,
+        m.review_status AS reviewStatus,
+        i.status AS scanStatus, i.scanned_at AS scannedAt,
+        i.scanner_name AS scannerName, i.scan_complete AS scanComplete,
+        i.bytes_scanned AS bytesScanned,
+        j.status AS scanJobStatus
+      FROM media_assets m
+      LEFT JOIN media_inspections i ON i.media_id = m.id
+      LEFT JOIN media_scan_jobs j ON j.id = (
+        SELECT latest.id
+        FROM media_scan_jobs latest
+        WHERE latest.media_id = m.id
+        ORDER BY latest.created_at DESC
+        LIMIT 1
+      )
+      WHERE m.product_id IN (${placeholders})
+      ORDER BY m.created_at ASC
     `).bind(...products.map((product) => product.id)).all();
 
     const mediaByProduct = new Map();

@@ -85,6 +85,122 @@ async function verifySignature(body, signatureHeader, secret) {
   return constantTimeEqual(expected, supplied);
 }
 
+async function handleFailureCallback(payload, env) {
+  const {
+    jobId, nonce, leaseToken, mediaId, objectKey, expiresAt, errorCode
+  } = payload;
+  if (!validText(jobId, 80) || !validText(nonce, 256) ||
+      !validText(leaseToken, 256) || !validText(mediaId, 80) ||
+      !validText(objectKey, 1024) || !validText(expiresAt, 40) ||
+      errorCode !== "runner_failed") {
+    return json({ error: "Échec du scan invalide." }, 422);
+  }
+
+  const expiryMs = Date.parse(expiresAt);
+  if (!Number.isFinite(expiryMs) || expiryMs <= Date.now()) {
+    return json({ error: "Callback expiré." }, 409);
+  }
+
+  let job;
+  try {
+    job = await env.DB.prepare(`
+      SELECT j.id, j.inspection_id, j.media_id, j.object_key,
+             j.nonce_sha256, j.lease_token_sha256, j.expires_at,
+             j.status, j.callback_received_at, j.object_size,
+             m.review_status, m.private_object_key, m.byte_size,
+             i.status AS inspection_status,
+             i.lease_token AS inspection_lease_token,
+             i.lease_until AS inspection_lease_until
+      FROM media_scan_jobs j
+      JOIN media_assets m ON m.id = j.media_id
+      JOIN media_inspections i ON i.id = j.inspection_id AND i.media_id = m.id
+      WHERE j.id = ?
+      LIMIT 1
+    `).bind(jobId).first();
+  } catch {
+    return json({ error: "État du job de scan indisponible." }, 503);
+  }
+
+  if (!job || job.status !== "running" || job.callback_received_at ||
+      job.expires_at !== expiresAt || job.media_id !== mediaId ||
+      job.object_key !== objectKey || job.private_object_key !== objectKey ||
+      Number(job.object_size) !== Number(job.byte_size) ||
+      job.review_status !== "pending" ||
+      !["pending", "error"].includes(job.inspection_status) ||
+      job.inspection_lease_until !== expiresAt) {
+    return json({ error: "Job non éligible, déjà consommé ou lease invalide." }, 409);
+  }
+
+  let nonceDigest, leaseDigest;
+  try {
+    nonceDigest = await sha256Hex(new TextEncoder().encode(nonce));
+    leaseDigest = await sha256Hex(new TextEncoder().encode(leaseToken));
+  } catch {
+    return json({ error: "Vérification du job impossible." }, 503);
+  }
+  if (!constantTimeEqual(new TextEncoder().encode(nonceDigest), new TextEncoder().encode(job.nonce_sha256)) ||
+      !constantTimeEqual(new TextEncoder().encode(leaseDigest), new TextEncoder().encode(job.lease_token_sha256)) ||
+      !constantTimeEqual(new TextEncoder().encode(leaseToken), new TextEncoder().encode(job.inspection_lease_token))) {
+    return json({ error: "Nonce ou lease invalide." }, 409);
+  }
+
+  const failedAt = new Date().toISOString();
+  try {
+    const results = await env.DB.batch([
+      env.DB.prepare(`
+        UPDATE media_scan_jobs
+        SET status = 'failed', error_code = ?, callback_received_at = ?, updated_at = ?
+        WHERE id = ? AND status = 'running' AND callback_received_at IS NULL
+          AND nonce_sha256 = ? AND lease_token_sha256 = ? AND expires_at = ?
+          AND julianday(expires_at) > julianday(?)
+          AND EXISTS (
+            SELECT 1 FROM media_assets
+            WHERE id = ? AND review_status = 'pending'
+              AND private_object_key = ?
+          )
+      `).bind(
+        errorCode, failedAt, failedAt, jobId, nonceDigest, leaseDigest,
+        expiresAt, failedAt, mediaId, objectKey
+      ),
+      env.DB.prepare(`
+        UPDATE media_inspections
+        SET status = 'error', lease_token = NULL, lease_until = NULL,
+            last_error_code = ?, updated_at = ?
+        WHERE id = ? AND media_id = ?
+          AND status IN ('pending', 'error')
+          AND lease_token = ? AND lease_until = ?
+          AND EXISTS (
+            SELECT 1 FROM media_scan_jobs
+            WHERE id = ? AND status = 'failed'
+              AND callback_received_at = ? AND error_code = ?
+          )
+      `).bind(
+        errorCode, failedAt, job.inspection_id, mediaId,
+        leaseToken, expiresAt, jobId, failedAt, errorCode
+      ),
+      env.DB.prepare(`
+        INSERT INTO audit_log (
+          id, actor_user_id, action, resource_type, resource_id, metadata_json
+        )
+        SELECT lower(hex(randomblob(16))), NULL, 'media_scan_job_failed',
+               'media_asset', ?, json_object('scanJobId', ?, 'errorCode', ?)
+        WHERE EXISTS (
+          SELECT 1 FROM media_scan_jobs
+          WHERE id = ? AND status = 'failed'
+            AND callback_received_at = ? AND error_code = ?
+        )
+      `).bind(mediaId, jobId, errorCode, jobId, failedAt, errorCode)
+    ]);
+    if (results.some(result => Number(result?.meta?.changes || 0) !== 1)) {
+      return json({ error: "Le job n'a pas pu être libéré; le média reste privé." }, 503);
+    }
+  } catch {
+    return json({ error: "Échec du scan non enregistré; le média reste privé." }, 503);
+  }
+
+  return json({ ok: true, mediaId, status: "failed", errorCode, failedAt });
+}
+
 export async function onRequestPost({ request, env }) {
   if (!env?.DB || typeof env.DB.prepare !== "function") {
     return json({ error: "Base de données indisponible." }, 503);
@@ -122,6 +238,9 @@ export async function onRequestPost({ request, env }) {
   }
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     return json({ error: "Structure du callback invalide." }, 400);
+  }
+  if (payload.status === "failed") {
+    return handleFailureCallback(payload, env);
   }
 
   const {

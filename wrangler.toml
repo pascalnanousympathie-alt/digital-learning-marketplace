@@ -21,7 +21,7 @@ TURNSTILE_ALLOWED_HOSTNAME = "academie-numerique-preview.pages.dev"
 NODE_VERSION = "24"
 AI_GATEWAY_ID = "academie-numerique-preview"
 
-# Add the MEDIA_BUCKET R2 binding here only after the private bucket exists.
+# Backblaze B2 is authoritative for private media; do not add a Cloudflare R2 binding here.
 # Workers AI binding is enabled for Preview only; no Production binding is configured.
 [env.preview.ai]
 binding = "AI"
