@@ -43,6 +43,7 @@ function makeEnv({
       return {
         sql,
         bind(...values) { this.args = values; return this; },
+        async run() { return { meta: { changes: 1 } }; },
         async first() {
           if (sql.includes("SELECT id, display_name AS displayName")) {
             return { id: "admin-1", displayName: "Admin", role, kycStatus: "not_started" };
