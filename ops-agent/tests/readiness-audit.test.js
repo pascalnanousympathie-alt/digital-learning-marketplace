@@ -52,11 +52,9 @@ test("runs only fixed GET checks against the canonical Preview origin", async ()
   }
   assert.equal(report.status, "degraded");
   assert.equal(report.checks.health.databaseBinding, "configured");
-  assert.equal(report.checks.health.mediaScannerBinding, "not-configured");
-  assert.equal(report.checks.health.mediaScanDispatchBinding, "not-configured");
+  assert.equal(report.checks.health.mediaScanMode, "not-configured");
   assert.equal(report.checks.catalogue.publicProductCount, 0);
-  assert.ok(report.blockers.includes("media_scanner_binding_missing"));
-  assert.ok(report.blockers.includes("media_scan_dispatch_binding_missing"));
+  assert.ok(report.blockers.includes("media_scan_runner_not_configured"));
   assert.ok(report.blockers.includes("catalogue_empty"));
   assert.ok(report.notes.includes("papi_sandbox_disabled"));
   assert.ok(!JSON.stringify(report).includes("must-not-be-recorded"));
@@ -82,8 +80,8 @@ test("rejects URL credentials, paths, query strings, and non-HTTPS origins", asy
   for (const origin of [
     "http://preview.academie-numerique-preview.pages.dev",
     "https://user:pass@preview.academie-numerique-preview.pages.dev",
-    "https://preview.academie-numerique-preview.pages.dev/other",
-    "https://preview.academie-numerique-preview.pages.dev?redirect=https://attacker.example"
+    "https://feat-github-actions-private.academie-numerique-preview.pages.dev/other",
+    "https://feat-github-actions-private.academie-numerique-preview.pages.dev?redirect=https://attacker.example"
   ]) {
     const report = await runReadinessAudit({
       origin,
@@ -103,8 +101,7 @@ test("reports reachable only when every readiness gate is satisfied", async () =
       database: "configured",
       storage: "configured",
       storageProvider: "b2",
-      mediaScanner: "configured",
-      mediaScanDispatch: "configured",
+      mediaScanDispatch: "github-actions-queue",
       payments: "disabled"
     }],
     ["/api/config", {

@@ -4,9 +4,9 @@
 
 This is a small, deterministic operations agent built as a separate Cloudflare Worker with a SQLite-backed Durable Object. It does **not** replace the Pages application and does not use an LLM or call arbitrary tools.
 
-The first allowlisted task performs read-only HTTP checks against exactly one host:
+The first allowlisted task performs read-only HTTP checks against exactly one active scanner Preview branch alias:
 
-`https://preview.academie-numerique-preview.pages.dev`
+`https://feat-github-actions-private.academie-numerique-preview.pages.dev`
 
 It requests only:
 
@@ -24,7 +24,7 @@ It stores a sanitized report and the last 25 audit records in Durable Object sto
 - `GET /api/admin/operations` reads audit history; `POST /api/admin/operations` triggers the fixed audit.
 - Both routes use the marketplace's existing Google identity verification and Admin-only D1 RBAC. No caller-supplied URL, path, task, method or body is accepted.
 - Only the predefined paths, HTTP GET requests and one fixed HTTPS origin are allowed by the Worker.
-- No D1, R2, KV, AI, payment, external wallet or scanner binding exists in the Agent Worker.
+- No D1, R2, KV, AI, payment, external wallet or scanner binding exists in the Agent Worker. The marketplace health endpoint reports scanner readiness through `mediaScanDispatch`; `github-actions-queue` is the expected valid mode, so no `MEDIA_SCAN_DISPATCH` Service Binding is required.
 - No arbitrary SQL, shell, browser control, GitHub write, wallet action, moderation decision, KYC approval, payout or Production operation exists.
 - Failures are sanitized; response bodies and provider error strings are not copied into the audit history.
 

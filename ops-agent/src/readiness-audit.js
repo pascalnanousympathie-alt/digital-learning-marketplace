@@ -1,4 +1,4 @@
-export const PREVIEW_ORIGIN = "https://preview.academie-numerique-preview.pages.dev";
+export const PREVIEW_ORIGIN = "https://feat-github-actions-private.academie-numerique-preview.pages.dev";
 
 const ALLOWED_ORIGIN = PREVIEW_ORIGIN;
 const REQUEST_TIMEOUT_MS = 6_000;
@@ -88,8 +88,7 @@ export async function runReadinessAudit({
     databaseBinding: safeEnum(healthBody?.database, ["configured", "not-configured"]),
     storage: safeEnum(healthBody?.storage, ["configured", "not-configured"]),
     storageProvider: safeEnum(healthBody?.storageProvider, ["b2", "r2"]),
-    mediaScannerBinding: safeEnum(healthBody?.mediaScanner, ["configured", "not-configured"]),
-    mediaScanDispatchBinding: safeEnum(healthBody?.mediaScanDispatch, ["configured", "not-configured"]),
+    mediaScanMode: safeEnum(healthBody?.mediaScanDispatch, ["github-actions-queue", "configured", "not-configured"]),
     paymentsMode: safeEnum(healthBody?.payments, ["disabled", "enabled"])
   };
 
@@ -118,11 +117,8 @@ export async function runReadinessAudit({
   if (!health.endpointOk) blockers.push("health_endpoint_unavailable");
   if (health.databaseBinding === "not-configured") blockers.push("database_binding_missing");
   if (health.storage === "not-configured") blockers.push("storage_binding_missing");
-  if (health.mediaScannerBinding !== "configured") {
-    blockers.push("media_scanner_binding_missing");
-  }
-  if (health.mediaScanDispatchBinding !== "configured") {
-    blockers.push("media_scan_dispatch_binding_missing");
+  if (health.mediaScanMode !== "github-actions-queue" && health.mediaScanMode !== "configured") {
+    blockers.push("media_scan_runner_not_configured");
   }
   if (!catalogue.endpointOk) blockers.push("catalogue_endpoint_unavailable");
   if (catalogue.publicProductCount === 0) blockers.push("catalogue_empty");

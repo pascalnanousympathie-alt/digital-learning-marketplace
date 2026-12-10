@@ -29,7 +29,7 @@ assert migrations == [{
 variables = config.get("vars", {})
 assert variables.get("AGENT_MODE") == "preview"
 assert variables.get("APP_PREVIEW_ORIGIN") == (
-    "https://preview.academie-numerique-preview.pages.dev"
+    "https://feat-github-actions-private.academie-numerique-preview.pages.dev"
 )
 
 for forbidden_binding in ("d1_databases", "r2_buckets", "kv_namespaces", "ai", "services"):

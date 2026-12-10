@@ -1,3 +1,13 @@
+## Integration correction — 10 décembre 2026
+
+- The stable `preview.academie-numerique-preview.pages.dev` branch is stale (branch `preview`, HEAD `66f59f8d...`). The active scanner Preview is `https://feat-github-actions-private.academie-numerique-preview.pages.dev`, currently backed by PR #142 branch `feat/github-actions-private-media-scan-20261210`. Keep that branch until the scanner runner is moved to another stable origin.
+- The Operations Agent readiness audit now targets that active Preview alias. Its scanner readiness check accepts `mediaScanDispatch: "github-actions-queue"`; the GitHub Actions architecture does not require a permanent `MEDIA_SCANNER` or `MEDIA_SCAN_DISPATCH` Service Binding.
+- PR #142 code HEAD `1c74a4f...`: push and PR Linux CI #1927/#1928 both 341/341 PASS; Cloudflare Preview deployment `d1df8370-9bc8-4e68-814a-6026c325895e` all stages SUCCESS. HTTP smoke remains unverified due Browser Rendering 429 and Opera timeout.
+- This PR #141 remains Draft. The Worker runtime still has the previously deployed origin/config until an explicitly approved Preview redeployment; this code/test update does not deploy the Worker.
+- Google OAuth Authorized JavaScript origin for the active scanner alias must be verified by the owner before authenticated Admin E2E. No OAuth client or secrets are created here.
+
+---
+
 # Checkpoint opérationnel — 10 décembre 2026, 05:23 UTC
 
 > Ce checkpoint prévaut sur les snapshots ci-dessous. Détails dans PROJECT_STATUS.md.
