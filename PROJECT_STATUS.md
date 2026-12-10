@@ -1765,3 +1765,13 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Scanner remains blocked by missing dedicated `MEDIA_SCAN_STATUS_SECRET` in Pages Preview + GitHub Actions, missing B2 read-only scanner secrets, and unverified privacy notice/seller consent/processor review/owner approval. Keep all scanner approval variables false/unset.
 - No merge, Worker deploy, Production change, B2 object access, private-media transfer, D1 write, payment, wallet, payout or scanner dispatch.
 - Product scope decision: implement marketplace notifications in a separate phase; defer Social Network Service. Neither feature belongs in this Operations Agent PR.
+
+
+## Checkpoint — per-file scan consent and governance review (10 December 2026)
+
+- Added migration `0020_media_scan_per_file_consent.sql`: explicit per-file seller consent evidence is stored in D1 with seller/media binding, notice/consent versions, SHA-256 hashes and accepted timestamp. Evidence is immutable; scan-job insertion is blocked without an active consent record.
+- Seller upload UI now shows a provisional cross-border processing notice and requires a separate checkbox for each selected file. Upload API refuses multipart creation without the exact consent flag and draft versions; consent evidence is committed atomically with the media row and audit events.
+- Scanner claim API now requires an approved central policy, all six governance approvals, evidence references and exact Preview B2 bucket/prefix/permission metadata before reading the queue. Workflow claim script also refuses a draft policy.
+- `docs/PRIVATE_MEDIA_SCAN_GOVERNANCE_FR.md` records the French notice/consent draft and processor-review evidence. It explicitly records the Madagascar Law 2014-038 Art. 20 international-transfer question.
+- **Still blocked:** `MEDIA_SCAN_STATUS_SECRET` is absent from Cloudflare Pages Preview; GitHub repository secrets cannot be written through the currently connected GitHub toolset. Dedicated B2 read-only key has not been created or verified. The legal controller/contact, legal basis, retention and rights contact remain placeholders. GitHub DPA applicability and any CMIL transfer formalities remain unverified. Owner approval is pending; the user's request authorized implementation work, not a false attestation or actual transfer of seller files.
+- Scanner stays disabled. No B2 object was read, no media was sent to GitHub Actions, no Production change, merge or Worker deployment occurred.
