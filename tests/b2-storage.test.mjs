@@ -160,6 +160,29 @@ test("B2 adapter accepts extensionless UUID-bound media object keys", async () =
   assert.equal(upload.uploadId, "extensionless-upload");
   await storage.delete(key);
 });
+test("B2 adapter accepts EPUB and MOBI legacy suffixes for private object operations", async () => {
+  const keys = [
+    "products/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.epub",
+    "products/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.mobi"
+  ];
+  const calls = [];
+  const storage = createBackblazeB2Storage(config, async (url, init) => {
+    calls.push({ url: String(url), method: init.method });
+    if (init.method === "POST") return response("<InitiateMultipartUploadResult><UploadId>ebook-upload</UploadId></InitiateMultipartUploadResult>");
+    if (init.method === "GET") return response("ebook", 200, { "content-length": "5" });
+    if (init.method === "DELETE") return response("", 204);
+    throw new Error("Unexpected B2 request");
+  });
+  for (const key of keys) {
+    const upload = await storage.createMultipartUpload(key);
+    assert.equal(upload.uploadId, "ebook-upload");
+    const object = await storage.get(key);
+    assert.equal(await new Response(object.body).text(), "ebook");
+    await storage.delete(key);
+  }
+  assert.deepEqual(calls.map(call => call.method), ["POST", "GET", "DELETE", "POST", "GET", "DELETE"]);
+});
+
 test("B2 adapter refuses non-product object keys and invalid multipart manifests", async () => {
   const storage = createBackblazeB2Storage(config, async () => response("<InitiateMultipartUploadResult><UploadId>x</UploadId></InitiateMultipartUploadResult>"));
   await assert.rejects(storage.createMultipartUpload("../public/file.pdf"), /Invalid private object key/);
