@@ -1,13 +1,13 @@
-# Checkpoint vérifié — 10 décembre 2026, 07:34 UTC — GitHub Actions scanner queue
+# Checkpoint vérifié — 10 décembre 2026, 07:44 UTC — GitHub Actions private scan queue
 
 > Ce checkpoint prévaut sur les anciens snapshots ci-dessous pour le code scanner, le workflow d'exécution, les tests CI et le Preview de cette branche. Les anciens états historiques restent conservés mais ne doivent pas être traités comme l'architecture choisie.
 
 ## Git / branche / CI
 
 - Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` vérifié : `a9c68a2b68b5a4a496521a391a5f84148ff53881`, inchangé.
-- Branche dédiée : `feat/github-actions-private-media-scan-20261210`; base exacte main SHA ci-dessus; branche isolée, pas merge. Dernier commit avant ce checkpoint documentaire : `e3caf0631858505efbf406fbd4894d9589a624e7`.
-- GitHub Actions Linux CI #1864 / run `48496317609` sur SHA `c10a49496fc11ad6e32a2d92d973ab20c9838067`: **336 tests, 336 pass, 0 fail**. Migration/ledger invariants, syntax checks for browser/API/scanner runner and build all SUCCESS; `Build OK`.
-- Preview Pages deployment `10dbefa6-44a7-4c61-8272-a6cd54548975`, URL `https://10dbefa6.academie-numerique-preview.pages.dev`, branch scanner, commit `4df317880960db4c85bf6842705e2f0229dd92bd`; latest stage `deploy/success`. C'est un déploiement **Preview**, pas Production, et pas encore un E2E authentifié.
+- Branche dédiée : `feat/github-actions-private-media-scan-20261210`; base exacte main SHA ci-dessus; branche isolée, pas merge. HEAD courant au checkpoint : `efe3eff9e47ba975b7dcdf864655687cc654d1fa`; 55 commits ahead, 0 behind par rapport à main.
+- GitHub Actions Linux CI #1878 / run `48498135930` sur SHA exact `efe3eff9e47ba975b7dcdf864655687cc654d1fa`: **336 tests, 336 pass, 0 fail**. Migration/ledger invariants, syntax checks for browser/API/scanner runner and build all SUCCESS; `Build OK`.
+- Preview Pages deployment `9e9526ab-c847-4d62-b832-387ece126e6d`, URL `https://9e9526ab.academie-numerique-preview.pages.dev`, branch scanner, commit `efe3eff9e47ba975b7dcdf864655687cc654d1fa`; all five stages `deploy/success`. C'est un déploiement **Preview**, pas Production, et pas encore un E2E authentifié.
 - Le run scanner workflow sans job des SHA antérieurs provenait du contexte `runner.temp` placé au niveau `job.env`; il a été déplacé dans le `step.env` du runner au commit `c10a494...`. Aucun nouveau run scanner en échec/no-job n'a été observé pour ce commit; son run commit-specific comprend Linux CI success uniquement.
 - PR pour cette branche pas encore créée au moment de cette écriture. PR #140 et #141 restent ouvertes/Draft et inchangées. PR #5 seller-storage billing reste non approuvée.
 
@@ -15,9 +15,11 @@
 
 - **GitHub Actions hosted ephemeral runner** est le runtime du scanner. Ne pas rechercher/demander un permanent scanner host, private ClamAV host, Service Binding `MEDIA_SCAN_DISPATCH`, self-hosted runner ou téléphone/PC. Le Worker ne fait pas d'appel GitHub API et n'utilise pas de PAT/`GITHUB_SCAN_DISPATCH_TOKEN`.
 - Admin `POST /api/admin/media/:id/scan-job` crée un scan job D1 durable, nonce/lease HMAC-derived, TTL 24 h, audit entry et statut `queued`.
-- `.github/workflows/private-media-scan.yml` est un poller schedule 30 min + manual workflow_dispatch. Le job est strictement limité à `main` et à la variable repository `PRIVATE_MEDIA_SCAN_ENABLED=true`. Cette variable n'a pas été activée dans cette session.
+- `.github/workflows/private-media-scan.yml` est un poller schedule horaire + manual workflow_dispatch. Le job est strictement limité à `main` et à la variable repository `PRIVATE_MEDIA_SCAN_ENABLED=true`. Cette variable n'a pas été activée dans cette session.
 - `scripts/claim-private-media-scan.mjs` utilise le Preview runner secret pour demander le plus vieux pending job via `/api/internal/media-scan-claim`; endpoint effectue one-time atomic claim et valide media, object key/size, nonce/lease, status, expiry. Aucune donnée privée ou token n'entre dans workflow inputs.
 - `scripts/run-private-media-scan.mjs` utilise dedicated B2 read-only key, ClamAV et FFprobe, compare full byte count, SHA-256, version/signature freshness, puis callback HMAC au endpoint déjà existant. Pas d'artifacts/cache, secrets ou object keys dans logs; claim/media temp files supprimés.
+- **Correction B2 v4 importante :** `b2_authorize_account` place `allowed` et `downloadUrl` sous `apiInfo.storageApi`; le code lit maintenant ces champs et garde `authorizationToken` au niveau root. Les tests vérifient la structure v4 et rejettent write capabilities, bucket multiple, préfixe incorrect et endpoint non-HTTPS.
+- **Quota GitHub Free :** polling horaire représente environ 720 invocations programmées/mois; les minutes réellement consommées dépendent du runtime. Pas de paid runners ni auto-recharge.
 - functions/api/health.js montre `github-actions-queue` uniquement lorsque runner et callback secret strings sont configurés. La présence du status ne prouve ni runner actif ni fichier scanné.
 - functions/api/admin/moderation.js renvoie scan job/inspection status; Admin UI affiche queue/scan status et bouton `Analyser via GitHub Actions`. Product approval reste bloqué jusqu'à inspection clean durable et approbation Admin distincte.
 
