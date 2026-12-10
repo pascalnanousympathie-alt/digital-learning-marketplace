@@ -1,0 +1,28 @@
+name: Preview HTTP smoke
+
+on:
+  pull_request:
+    paths:
+      - "scripts/smoke-preview-http.mjs"
+      - ".github/workflows/preview-http-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview-http-smoke:
+    name: Read-only Preview HTTP smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check public Preview endpoints and unauthenticated Admin rejection
+        run: node scripts/smoke-preview-http.mjs
+        env:
+          PREVIEW_BASE_URL: https://fix-ebook-mime-detection-202.academie-numerique-preview.pages.dev
