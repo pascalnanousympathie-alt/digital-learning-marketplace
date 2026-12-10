@@ -10,9 +10,9 @@ export async function onRequestGet({ env }) {
   const runnerSecret = env?.MEDIA_SCAN_RUNNER_SECRET;
   const callbackSecret = env?.MEDIA_SCAN_CALLBACK_SECRET;
   const runnerReady = typeof runnerSecret === "string" && runnerSecret.length >= 32 &&
-    !/[\\r\\n\\0]/.test(runnerSecret);
+    !/[\r\n\0]/.test(runnerSecret);
   const callbackReady = typeof callbackSecret === "string" && callbackSecret.length >= 32 &&
-    !/[\\r\\n\\0]/.test(callbackSecret);
+    !/[\r\n\0]/.test(callbackSecret);
   const legacyDispatch = typeof env?.MEDIA_SCAN_DISPATCH?.fetch === "function";
   const mediaScanDispatch = runnerReady && callbackReady
     ? "github-actions-queue"
