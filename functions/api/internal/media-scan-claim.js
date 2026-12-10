@@ -108,6 +108,7 @@ export async function onRequestPost({ request, env }) {
       FROM media_scan_jobs j
       JOIN media_assets m ON m.id = j.media_id
       JOIN media_inspections i ON i.id = j.inspection_id AND i.media_id = m.id
+      JOIN media_scan_consents c ON c.media_id = m.id AND c.revoked_at IS NULL
       WHERE j.status = 'pending' AND j.callback_received_at IS NULL
         AND julianday(j.expires_at) > julianday(?)
         AND m.review_status = 'pending'
@@ -187,10 +188,14 @@ export async function onRequestPost({ request, env }) {
           WHERE id = ? AND review_status = 'pending'
             AND private_object_key = ? AND byte_size = ?
         )
+        AND EXISTS (
+          SELECT 1 FROM media_scan_consents
+          WHERE media_id = ? AND revoked_at IS NULL
+        )
     `).bind(
       nowIso, job.id, job.expires_at, nowIso, nonceDigest, leaseDigest,
       job.inspection_id, job.media_id, leaseToken, job.expires_at,
-      job.media_id, job.object_key, objectSize
+      job.media_id, job.object_key, objectSize, job.media_id
     ).run();
   } catch {
     return json({ error: "Réservation du scan impossible." }, 503);
