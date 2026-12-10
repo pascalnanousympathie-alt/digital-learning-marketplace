@@ -53,4 +53,3 @@ jobs:
           PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED: ${{ vars.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
