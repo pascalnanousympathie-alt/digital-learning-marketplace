@@ -1,11 +1,11 @@
-## État vérifié — 10 décembre 2026, après PR #160
+## État vérifié — 10 décembre 2026, après PR #164
 
 > Ce checkpoint prévaut sur les anciens snapshots. Les déclenchements automatiques Production sont désactivés, mais un ancien déploiement ad_hoc marqué Production existe; il n'est pas fonctionnel et ne doit pas être modifié.
 
 ### Git, intégration et Preview
-- `main` code: `5372631b732171a09dbf3b034d6350060a614daa` (PR #160 merged).
-- PR #142 scanner, #143 Operations Agent, #144 migration 0009/docs, #145 catalogue fail-closed, #146 EPUB/MOBI, #148 HTTP smoke, #153 purge/object-key fix, #155 buyer e-book tests, #156 B2 suffix fix, #159 catalogue aggregate regression tests et #160 auth/RBAC regression tests sont fusionnées; checkpoints documentaires #147/#149/#150/#151/#152/#154/#157/#158 sont aussi intégrés. PR #140 et #141 sont fermées comme Drafts obsolètes/supersédés.
-- CI main après PR #160, run `48555623657`: **362/362 tests PASS**, 0 fail; invariants SQLite/ledger PASS; syntaxe JS PASS; build OK. HTTP smoke Preview PR #148 run `48532140505`: 4/4 PASS.
+- `main` code: `f6592258c7715996bf46a4f646cae9acdedc7bb7` (PR #164 merged).
+- PR #142 scanner, #143 Operations Agent, #144 migration 0009/docs, #145 catalogue fail-closed, #146 EPUB/MOBI, #148 HTTP smoke, #153 purge/object-key fix, #155 buyer e-book tests, #156 B2 suffix fix, #159 catalogue aggregate regression tests, #160 auth/RBAC regression tests et #164 scanner mainline Preview alignment sont fusionnées; checkpoints documentaires #147/#149/#150/#151/#152/#154/#157/#158/#161 sont aussi intégrés. PR #140 et #141 sont fermées comme Drafts obsolètes/supersédés.
+- CI main après PR #164, run `48559320017`: **362/362 tests PASS**, 0 fail; invariants SQLite/ledger PASS; syntaxe JS PASS; build OK. HTTP smoke Preview PR #148 run `48532140505`: 4/4 PASS.
 - Preview EPUB/MOBI: `https://fix-ebook-mime-detection-202.academie-numerique-preview.pages.dev`, deployment `76e079b8-de7e-4f0e-b9c7-a36f2a9b414b`, cinq étapes SUCCESS.
 - Operations Agent Preview: alias `https://feat-ops-agent-preview-integ.academie-numerique-preview.pages.dev`; service binding `OPERATIONS_AGENT` limité à Preview. Worker sans `workers.dev`, route publique ou cron.
 - Cloudflare: les nouveaux déploiements automatiques Production sont désactivés (`skip_reason=production_deployments_disabled`). Un ancien canonical deployment ad_hoc marqué Production existe: `https://da1f1528.academie-numerique-preview.pages.dev`, créé le 8 décembre 2026 à 05:46 UTC depuis `3dba2b9d137fa176200b96386d9702408f7da067`, cinq étapes SUCCESS. Il n'a pas de binding D1 ni de service Operations Agent; l'audit HTTP historique signalait `/api/products` en 503 faute de DB. Ne pas le supprimer, modifier ou redéployer sans décision distincte.
@@ -41,6 +41,7 @@
 - Ces tests automatisés ne remplacent pas un vrai parcours Google sign-in + Turnstile dans le navigateur.
 
 ### Gates humains restants
+- Google OAuth origin du nouvel alias `scan-mainline-preview.academie-numerique-preview.pages.dev` non vérifié/confirmé; ne pas supposer que Google Sign-In fonctionnera. Le propriétaire doit ajouter cet origin au client OAuth existant puis effectuer le vrai login + Turnstile; ne pas créer un nouveau client.
 - Authenticated Admin E2E non vérifié: Google sign-in et Turnstile réels requis. Aucun bypass OAuth/Turnstile; le smoke HTTP public ne remplace pas cette validation.
 - HTTP smoke read-only du Preview: **4/4 PASS** via GitHub Actions run `48532140505` (health, config, catalogue, Admin sans token = 401).
 - PR #140 et #141 sont fermées comme branches divergentes remplacées par #143/#144; PR #5 reste Draft/non approuvée et son auto-débit vendeur reste désactivé.
