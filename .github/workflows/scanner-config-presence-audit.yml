@@ -1,9 +1,9 @@
 name: Scanner Configuration Presence Audit
 
 on:
-  push:
-    branches:
-      - audit/scanner-config-presence-20261210
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
@@ -24,7 +24,7 @@ jobs:
           PRIVATE_MEDIA_SCAN_ENABLED: ${{ vars.PRIVATE_MEDIA_SCAN_ENABLED }}
         run: |
           check() {
-            if [ -n "$1" ]; then printf '%s=present\n' "$2"; else printf '%s=missing\n' "$2"; fi
+            if [ -n "$1" ]; then printf '%s=present\\n' "$2"; else printf '%s=missing\\n' "$2"; fi
           }
           check "$MEDIA_SCAN_RUNNER_SECRET" MEDIA_SCAN_RUNNER_SECRET
           check "$MEDIA_SCAN_CALLBACK_SECRET" MEDIA_SCAN_CALLBACK_SECRET
@@ -44,34 +44,36 @@ jobs:
           fi
 
       - name: Verify B2 key restrictions without listing or downloading objects
-        if: ${{ secrets.B2_READONLY_KEY_ID != '' && secrets.B2_READONLY_APPLICATION_KEY != '' && secrets.B2_READONLY_BUCKET_NAME != '' }}
         env:
           B2_READONLY_KEY_ID: ${{ secrets.B2_READONLY_KEY_ID }}
           B2_READONLY_APPLICATION_KEY: ${{ secrets.B2_READONLY_APPLICATION_KEY }}
           B2_READONLY_BUCKET_NAME: ${{ secrets.B2_READONLY_BUCKET_NAME }}
         run: |
+          if [ -z "$B2_READONLY_KEY_ID" ] || [ -z "$B2_READONLY_APPLICATION_KEY" ] || [ -z "$B2_READONLY_BUCKET_NAME" ]; then
+            echo "B2_SCOPE=NOT_CHECKED_MISSING_SECRET"
+            exit 0
+          fi
           node --input-type=module <<'NODE'
           const keyId = process.env.B2_READONLY_KEY_ID;
           const key = process.env.B2_READONLY_APPLICATION_KEY;
           const expectedBucket = "academie-numerique-private";
-          const configuredBucket = process.env.B2_READONLY_BUCKET_NAME;
-          if (configuredBucket !== expectedBucket) {
+          if (process.env.B2_READONLY_BUCKET_NAME !== expectedBucket) {
             console.log("B2_SCOPE=FAIL_BUCKET_NAME_MISMATCH");
             process.exit(0);
           }
-          const auth = await fetch("https://api.backblazeb2.com/b2api/v4/b2_authorize_account", {
+          const response = await fetch("https://api.backblazeb2.com/b2api/v4/b2_authorize_account", {
             headers: {
               Authorization: "Basic " + Buffer.from(keyId + ":" + key, "utf8").toString("base64"),
               Accept: "application/json"
             },
             signal: AbortSignal.timeout(20000)
           });
-          if (!auth.ok) {
+          if (!response.ok) {
             console.log("B2_SCOPE=AUTH_FAILED");
             process.exit(0);
           }
-          const data = await auth.json();
-          const allowed = data?.apiInfo?.storageApi?.allowed;
+          const auth = await response.json();
+          const allowed = auth?.apiInfo?.storageApi?.allowed;
           const capsOk = Array.isArray(allowed?.capabilities) &&
             allowed.capabilities.length === 1 &&
             allowed.capabilities[0] === "readFiles";
