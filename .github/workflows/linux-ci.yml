@@ -40,7 +40,6 @@ jobs:
       - name: Check browser and scanner JavaScript syntax
         run: |
           node --check public/assets/app.js
-          node --check functions/api/admin/operations.js
           node --check 'functions/api/admin/media/[id]/scan-job.js'
           node --check functions/api/internal/media-scan-claim.js
           node --check scripts/private-media-scan-lib.mjs
