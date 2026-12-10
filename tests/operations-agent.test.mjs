@@ -6,6 +6,18 @@ function response(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+function smokeResponse(path) {
+  if (path === "/") {
+    return new Response("<!doctype html><html></html>", {
+      status: 200, headers: { "content-type": "text/html; charset=utf-8" }
+    });
+  }
+  if (path === "/api/me" || path === "/api/admin/moderation") {
+    return response({ error: "Unauthorized" }, 401);
+  }
+  return null;
+}
+
 function baseEnv(overrides = {}) {
   return {
     OPS_AGENT_PREVIEW_ORIGIN: PREVIEW_ORIGIN,
@@ -42,6 +54,8 @@ test("runs fixed Preview diagnostics and dispatches only when queue and all gate
     fetchImpl: async (url, init = {}) => {
       const path = new URL(url).pathname;
       calls.push({ path, method: init.method || "GET" });
+      const smoke = smokeResponse(path);
+      if (smoke) return smoke;
       if (path === "/api/health") return response({ ok: true });
       if (path === "/api/config") return response({ payments: "disabled" });
       if (path === "/api/products") return response({ items: [] });
@@ -53,7 +67,8 @@ test("runs fixed Preview diagnostics and dispatches only when queue and all gate
   assert.equal(report.dispatch, "dispatched");
   assert.equal(dispatches, 1);
   assert.deepEqual(calls.map(x => x.path), [
-    "/api/health", "/api/config", "/api/products", "/api/internal/media-scan-status"
+    "/api/health", "/api/config", "/api/products", "/", "/api/me",
+    "/api/admin/moderation", "/api/internal/media-scan-status"
   ]);
   assert.ok(calls.every(x => x.method === "GET"));
 });
@@ -65,6 +80,8 @@ test("does not dispatch when any explicit privacy or processor approval is missi
     dispatchWorkflow: async () => { dispatches++; return { dispatched: true }; },
     fetchImpl: async url => {
       const path = new URL(url).pathname;
+      const smoke = smokeResponse(path);
+      if (smoke) return smoke;
       if (path === "/api/health") return response({ ok: true });
       if (path === "/api/config") return response({});
       if (path === "/api/products") return response({ items: [] });
@@ -84,6 +101,8 @@ test("does not dispatch when any scanner credential is missing", async () => {
     dispatchWorkflow: async () => { dispatches++; return { dispatched: true }; },
     fetchImpl: async url => {
       const path = new URL(url).pathname;
+      const smoke = smokeResponse(path);
+      if (smoke) return smoke;
       if (path === "/api/health") return response({ ok: true });
       if (path === "/api/config") return response({});
       if (path === "/api/products") return response({ items: [] });
@@ -138,6 +157,8 @@ test("fails closed when queue status secret is unavailable", async () => {
     env: baseEnv({ MEDIA_SCAN_STATUS_SECRET: "" }),
     fetchImpl: async url => {
       const path = new URL(url).pathname;
+      const smoke = smokeResponse(path);
+      if (smoke) return smoke;
       if (path === "/api/health") return response({ ok: true });
       if (path === "/api/config") return response({});
       if (path === "/api/products") return response({ items: [] });
