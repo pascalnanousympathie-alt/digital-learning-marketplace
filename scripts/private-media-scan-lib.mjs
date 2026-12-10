@@ -49,14 +49,9 @@ export function assertReadOnlyB2Authorization(auth, bucketName, objectKey) {
   // B2 Native API v4 nests bucket restrictions and downloadUrl under apiInfo.storageApi.
   const storage = auth?.apiInfo?.storageApi;
   const allowed = storage?.allowed;
-  const allowedReadCapabilities = new Set([
-    "readFiles", "listFiles", "readBuckets", "readBucketEncryption",
-    "readBucketRetentions", "readFileRetentions", "readFileLegalHolds"
-  ]);
   if (!allowed || !Array.isArray(allowed.capabilities) ||
-      !allowed.capabilities.includes("readFiles") ||
-      allowed.capabilities.some(capability => !allowedReadCapabilities.has(capability))) {
-    throw new Error("B2 key is not read-only or lacks readFiles capability.");
+      allowed.capabilities.length !== 1 || allowed.capabilities[0] !== "readFiles") {
+    throw new Error("B2 key must have only the readFiles capability.");
   }
   if (!Array.isArray(allowed.buckets) || allowed.buckets.length !== 1 ||
       allowed.buckets[0]?.name !== bucketName) {
