@@ -36,16 +36,18 @@ export const PRIVATE_MEDIA_SCAN_POLICY = Object.freeze({
   records: Object.freeze({
     privacyNotice: Object.freeze({
       status: "draft",
+      version: "draft-1",
       versionVariable: "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION",
       publishedVariable: "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED",
       draftFr: "Projet de notice — contrôle antivirus des fichiers privés. Finalité : détecter les fichiers malveillants et vérifier les métadonnées techniques des médias soumis à la marketplace. Les fichiers concernés restent privés et ne sont accessibles qu'aux personnes et systèmes autorisés pour la modération et le contrôle de sécurité. Pour l'analyse automatisée, le fichier peut être transféré temporairement à un runner GitHub Actions hébergé par GitHub, puis supprimé à la fin du traitement. Les résultats techniques, empreintes et événements nécessaires à l'audit peuvent être conservés selon une durée à définir. Aucun fichier n'est publié automatiquement à la suite d'un résultat propre. Le vendeur doit être informé de la finalité, du destinataire technique, des durées de conservation, des droits applicables et du moyen de contact du responsable avant toute activation. Responsable, coordonnées, durées et base juridique : à compléter et valider avant publication."
     }),
     sellerConsent: Object.freeze({
       status: "draft",
+      version: "draft-1",
       versionVariable: "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION",
       evidenceReferenceVariable: "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF",
       perJobEnforcementRequired: true,
-      perJobEnforcementImplemented: false,
+      perJobEnforcementImplemented: true,
       draftFr: "Projet de consentement vendeur — J'autorise, pour le fichier que je soumets et uniquement aux fins de contrôle de sécurité et de modération, son transfert temporaire vers un runner GitHub Actions hébergé par GitHub afin d'effectuer une analyse antivirus et, lorsque pertinent, une vérification de métadonnées. Je comprends que le fichier reste privé, qu'un résultat positif ne publie pas le produit et qu'un échec ou une analyse incomplète ne vaut pas validation. Version de la notice et preuve du consentement à enregistrer par vendeur et par fichier avant toute analyse."
     }),
     processorReview: Object.freeze({
@@ -71,6 +73,7 @@ export const PRIVATE_MEDIA_SCAN_POLICY = Object.freeze({
   safety: Object.freeze({
     credentialsReturnedByApi: false,
     scanEnabledByDefault: false,
+    perFileConsentPersistedInD1: true,
     sellerConsentRequiredPerJob: true,
     cleanResultPublishesProduct: false,
     productionAllowed: false
