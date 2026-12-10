@@ -1,3 +1,16 @@
+## État après merge PR #142 — 10 décembre 2026
+
+- PR #142 fusionnée dans `main` au commit `64da3ad50b0faab0989986867e1a4a068657c7bb`.
+- Workflow GitHub Actions gated par `PRIVATE_MEDIA_SCAN_ENABLED=true`; l'activation n'est pas confirmée et demeure inactive.
+- Cloudflare Preview contient les noms secrets runner/callback; les valeurs ne sont jamais lues. Les noms Actions runner/callback sont confirmés par le dernier audit consigné.
+- La clé B2 scanner dédiée `readFiles` (bucket unique, préfixe `products/`) n'est pas créée; les secrets B2 read-only Actions ne sont pas configurés/confirmés.
+- Aucun scan réel, B2 object read, callback d'attestation ou transfert de média vendeur n'a eu lieu.
+- GitHub-hosted runner est un processeur tiers: privacy notice/terms, seller consent/contract, processor review et owner approval requis avant tout média réel.
+- Le résultat antivirus ne remplace jamais la modération Admin. Un scan clean ne publie pas le produit.
+- Ne jamais réutiliser Master Key B2, clé générale d'upload ou secrets applicatifs.
+
+---
+
 ## Correctif de vérification — secrets scanner Preview (10 décembre 2026)
 
 Ce correctif remplace uniquement les constats antérieurs sur les noms des secrets; il ne modifie aucune valeur secrète ni n'active le scanner.
