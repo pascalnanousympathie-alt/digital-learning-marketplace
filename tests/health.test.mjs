@@ -75,3 +75,17 @@ test("health reports async media scan dispatch binding presence without exposing
   assert.equal(serialized.includes("MEDIA_SCAN_DISPATCH"), false);
   assert.equal(serialized.includes("fetch"), false);
 });
+
+test("health reports GitHub Actions queue readiness without exposing scanner secrets", async () => {
+  const absent = await readHealth({});
+  assert.equal(absent.mediaScanDispatch, "not-configured");
+  const env = {
+    MEDIA_SCAN_RUNNER_SECRET: "runner-secret-test-value-with-at-least-32-characters",
+    MEDIA_SCAN_CALLBACK_SECRET: "callback-secret-test-value-with-at-least-32-characters"
+  };
+  const present = await readHealth(env);
+  assert.equal(present.mediaScanDispatch, "github-actions-queue");
+  const serialized = JSON.stringify(present);
+  assert.equal(serialized.includes(env.MEDIA_SCAN_RUNNER_SECRET), false);
+  assert.equal(serialized.includes(env.MEDIA_SCAN_CALLBACK_SECRET), false);
+});
