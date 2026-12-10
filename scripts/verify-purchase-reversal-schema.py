@@ -440,6 +440,14 @@ db.execute(
        VALUES ('inspection-2', 'media-2', 'pending')"""
 )
 db.execute(
+    """INSERT INTO media_scan_consents
+       (id, media_id, seller_user_id, notice_version, consent_version,
+        notice_text_sha256, consent_text_sha256, accepted_at)
+       VALUES ('consent-2', 'media-2', 'seller-1', 'v1', 'v1',
+        '""" + "a" * 64 + """', '""" + "b" * 64 + """',
+        '2026-12-07T00:00:00.000Z')"""
+)
+db.execute(
     """INSERT INTO media_scan_jobs
        (id, inspection_id, media_id, object_key, object_size, attempt,
         nonce_sha256, lease_token_sha256, expires_at)
@@ -475,6 +483,14 @@ db.execute(
 db.execute(
     """INSERT INTO media_inspections (id, media_id, status)
        VALUES ('inspection-3', 'media-3', 'pending')"""
+)
+db.execute(
+    """INSERT INTO media_scan_consents
+       (id, media_id, seller_user_id, notice_version, consent_version,
+        notice_text_sha256, consent_text_sha256, accepted_at)
+       VALUES ('consent-3', 'media-3', 'seller-1', 'v1', 'v1',
+        '""" + "a" * 64 + """', '""" + "b" * 64 + """',
+        '2026-12-07T00:00:00.000Z')"""
 )
 expect_media_integrity_error(
     """INSERT INTO media_scan_jobs
