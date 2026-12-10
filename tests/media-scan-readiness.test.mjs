@@ -54,7 +54,7 @@ test("returns central policy, B2 scope and governance records without credential
   assert.equal(body.policy.target.prefix, "products/");
   assert.deepEqual(body.policy.target.permissions, ["readFiles"]);
   assert.equal(body.policy.records.privacyNotice.status, "draft");
-  assert.equal(body.policy.records.sellerConsent.perJobEnforcementImplemented, false);
+  assert.equal(body.policy.records.sellerConsent.perJobEnforcementImplemented, true);
   assert.equal(body.policy.records.processorReview.status, "pending");
   assert.equal(body.policy.records.ownerApproval.status, "pending");
   assert.equal(body.checks.b2BucketExact, true);
