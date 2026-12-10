@@ -46,7 +46,7 @@ La mise en œuvre est isolée dans la PR #142 (Draft, non fusionnée). Le code n
 
 ### Origine Preview utilisée par le runner
 
-- Origine active du scanner : `https://feat-github-actions-private.academie-numerique-preview.pages.dev`.
+- Origine active du scanner : `https://scan-mainline-preview.academie-numerique-preview.pages.dev`.
 - Cette URL est l'alias de la branche `feat/github-actions-private-media-scan-20261210`; ne pas supprimer cette branche tant que le workflow utilise cet alias.
 - L'ancien `https://preview.academie-numerique-preview.pages.dev` pointe vers la branche `preview` (HEAD ancien du 8 décembre) et ne contient pas les nouveaux endpoints claim/callback. Ne pas l'utiliser pour le runner scanner.
 - L'alias courant est confirmé par les métadonnées Cloudflare Pages. Le smoke HTTP reste non vérifié à cause du rate-limit Browser Rendering et du timeout Opera.

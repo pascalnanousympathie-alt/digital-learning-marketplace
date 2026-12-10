@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 
 export const MAX_SCANNABLE_MEDIA_BYTES = 2 * 1024 * 1024 * 1024;
 export const PREVIEW_CALLBACK_URL =
-  "https://feat-github-actions-private.academie-numerique-preview.pages.dev/api/internal/media-scan-callback";
+  "https://scan-mainline-preview.academie-numerique-preview.pages.dev/api/internal/media-scan-callback";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 
