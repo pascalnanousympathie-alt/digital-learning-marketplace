@@ -1785,3 +1785,10 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Pages Preview deployment `1e6638d9-d93d-4301-a25d-67d7b7f4e126` for exact HEAD completed all five stages successfully. URL: `https://1e6638d9.academie-numerique-preview.pages.dev`. HTTP smoke remains unverified because DNS resolution from this runtime failed.
 - Preview D1 migration `0020_media_scan_per_file_consent.sql` applied. Verified migration row = 1, consent table = 1, four consent triggers = 4, existing consent rows = 0.
 - No private file or B2 object was read/transferred. Scanner remains disabled.
+
+
+### Additional compliance finding — GitHub Actions is not approved as production scanner
+
+- GitHub's current public Additional Product Terms state that GitHub Actions may only be used to develop and test applications. A production service that scans real seller uploads is not approved under that wording without written GitHub authorization.
+- Processor review status changed to **BLOCKED** in the central manifest. The scanner must remain disabled even after the technical consent and B2 work is complete, unless GitHub confirms this production use in writing or a different processor is selected.
+- Official terms: https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features
