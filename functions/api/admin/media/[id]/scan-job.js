@@ -96,9 +96,22 @@ export async function onRequestPost({ request, env, params }) {
     try { await request.body?.cancel(); } catch { /* Reject unexpected request bodies. */ }
     return json({ error: "Cette opération n'accepte aucun corps de requête." }, 400);
   }
-  if (declaredLength === null && request.body !== null) {
-    try { await request.body.cancel(); } catch { /* Reject chunked or unknown-length bodies. */ }
-    return json({ error: "Cette opération n'accepte aucun corps de requête." }, 400);
+  if (request.body !== null) {
+    const reader = request.body.getReader();
+    try {
+      const first = await reader.read();
+      if (!first.done && first.value?.byteLength > 0) {
+        try { await reader.cancel(); } catch { /* Reject unexpected request bodies. */ }
+        return json({ error: "Cette opération n'accepte aucun corps de requête." }, 400);
+      }
+      // The stream may exist even when it carries zero bytes (Content-Length: 0).
+      // Consume only enough to prove emptiness; no payload is persisted or parsed.
+    } catch {
+      try { await reader.cancel(); } catch { /* Reject uninspectable request bodies. */ }
+      return json({ error: "Corps de requête impossible à vérifier." }, 400);
+    } finally {
+      try { reader.releaseLock(); } catch { /* Stream already cancelled. */ }
+    }
   }
 
   const mediaId = params?.id || "";
