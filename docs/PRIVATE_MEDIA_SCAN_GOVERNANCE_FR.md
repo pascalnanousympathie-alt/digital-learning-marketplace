@@ -84,7 +84,7 @@ Les preuves actuelles sont en version `draft-1`. Elles ne constituent pas une au
 | Notice finale avec responsable, contact, base juridique, durées et droits | DRAFT |
 | Information complète sur transfert international et garanties Art. 20 | BLOCKED |
 | Consentement explicite versionné par fichier | Implémenté en D1, version DRAFT |
-| Revue contractuelle GitHub/DPA et sécurité du runner | PENDING |
+| Revue contractuelle GitHub/DPA et sécurité du runner | BLOCKED — conditions Actions dev/test uniquement; confirmation écrite requise |
 | Clé B2 dédiée et preuve de scope exact | NON VÉRIFIÉ |
 | Approbation du propriétaire après revue complète | PENDING |
 | Activation du scanner | DISABLED |
