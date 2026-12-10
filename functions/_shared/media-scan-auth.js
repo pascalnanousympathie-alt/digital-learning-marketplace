@@ -3,7 +3,7 @@ const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9
 
 export function isValidMediaScanRunnerSecret(secret) {
   return typeof secret === "string" && secret.length >= 32 &&
-    !/[\\r\\n\\0]/.test(secret);
+    !/[\r\n\0]/.test(secret);
 }
 
 export async function deriveMediaScanToken(secret, purpose, jobId) {
