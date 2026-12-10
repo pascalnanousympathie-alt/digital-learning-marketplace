@@ -15,4 +15,4 @@ new_sqlite_classes = ["OperationsAgent"]
 
 [vars]
 AGENT_MODE = "preview"
-APP_PREVIEW_ORIGIN = "https://feat-github-actions-private.academie-numerique-preview.pages.dev"
+APP_PREVIEW_ORIGIN = "https://scan-mainline-preview.academie-numerique-preview.pages.dev"
