@@ -457,3 +457,21 @@ GitHub's public Additional Product Terms state that Actions may only be used to 
 - GitHub Actions Additional Product Terms limit Actions to development/testing. Do not use GitHub-hosted runners to process real seller uploads as a production service without written GitHub authorization; choose an approved alternative processor if authorization is unavailable.
 - Legal/privacy and owner approvals remain BLOCKED. Continue independent engineering/documentation work without claiming readiness for real-media scanning.
 - Android local checkout remains clean on the separate `work/commission-ledger-bsc` branch; do not mix it into PR #170.
+
+## Checkpoint d'exécution — 10 décembre 2026 — PR #170, HEAD `0028fb56b3c4103a3b124921394bef7b32c41821`
+
+- Code HEAD PR #170: `0028fb56b3c4103a3b124921394bef7b32c41821`; PR OPEN/DRAFT/non fusionnée. `main`: `fbc4f4c636b1e325186c299e53b2c95fbe7c4567`.
+- CI: Linux `48636104386` (**398/398 PASS**, build et invariants PASS); Operations Agent `48636104262` (**6/6 PASS**, Preview-only config et Wrangler dry-run PASS).
+- Pages Preview correspondant à ce HEAD: `https://bf871d81.academie-numerique-preview.pages.dev`, déploiement `bf871d81-9d4a-4008-a267-9701e0e55138`, cinq étapes SUCCESS.
+- Smoke navigateur/User-Agent: health/config/products/home = HTTP 200; Admin non authentifié = 401; readiness non authentifiée = 401. Ces deux 401 sont les refus attendus, pas une validation d'authentification réelle.
+- Cloudflare indique `production_deployments_enabled=false`; aucun Production deployment.
+- Termux Android ARM64: `b2 bucket list --json` PASS; bucket `academie-numerique-private` unique et `allPrivate`. Ceci confirme que le contexte B2 CLI peut lister le bucket, sans prouver le type exact du credential et sans lire d'objet.
+- ClamAV `clamscan` 1.5.5 installé; la détection EICAR de cette session n'a pas produit de résultat final vérifiable.
+- Pages Preview contient les noms status/runner/callback secrets et des noms B2 génériques, mais aucune variable de scope scanner ni approval flag n'est configurée. Le scope requis reste bucket unique `academie-numerique-private`, préfixe `products/`, `readFiles` uniquement; la vérification manuelle est false/absente.
+- Le texte PR mentionne les six noms de GitHub Actions secrets; ne jamais en déduire que leur valeur est valide ou que le scope B2 est prouvé.
+- Notice de confidentialité et consentement vendeur encore en brouillon; revue processeur, transfert international/Loi malagasy 2014-038 Art. 20/CMIL et approbation du propriétaire en attente.
+- GitHub Actions est contractuellement réservé au développement et aux tests (Terms for Additional Products and Features, version effective 27 août 2026). Pas de traitement de vrais fichiers vendeurs sur GitHub-hosted runner sans autorisation écrite GitHub; retenir un processeur autorisé pour l'usage réel.
+- **BLOCKED**: aucun dispatch scanner, lecture d'objet B2, téléchargement ou transfert de média vendeur. Ne pas activer les six gates. Le Master Key reste dans Termux; ne pas le transférer vers GitHub/Cloudflare et ne pas créer un autre key sans instruction distincte.
+- Piste technique hors du périmètre déjà implémenté: étudier un runner local Termux utilisant le credential existant, après sécurisation du polling/callback et validation juridique/consentement. Ce runner n'est pas présent ni testé aujourd'hui.
+- Aucun merge, Production, paiement, mouvement wallet, retrait, payout, purge ou mutation de média.
+

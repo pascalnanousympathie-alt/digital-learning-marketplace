@@ -1808,3 +1808,32 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Privacy notice/consent finalization, processor/legal review (including Madagascar Law 2014-038 Art. 20), and owner approval remain BLOCKED. Do not fabricate evidence or set approval flags.
 - Local Android checkout remains on `work/commission-ledger-bsc`, HEAD `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, clean; it was not changed or mixed with PR #170.
 - No merge, Production deployment, payment, wallet, withdrawal, payout, B2 object transfer, or destructive operation was performed.
+
+## Revalidation fraîche — 10 décembre 2026 — PR #170, code HEAD `0028fb56b3c4103a3b124921394bef7b32c41821`
+
+> Ce checkpoint prévaut sur les instantanés opérationnels plus anciens ci-dessus. Il décrit le code testé avant le commit documentaire ajouté pour ce checkpoint.
+
+### Git et CI
+- `main` reste à `fbc4f4c636b1e325186c299e53b2c95fbe7c4567`. PR #170 reste OPEN/DRAFT, mergeable, non fusionnée; branche `fix/ops-agent-current-preview-origin-20261210`, HEAD `0028fb56b3c4103a3b124921394bef7b32c41821`.
+- Linux CI run `48636104386`: **398/398 tests PASS**, 0 échec; migrations SQLite, invariants financiers, syntaxe JS et build PASS.
+- Operations Agent CI run `48636104262`: **6/6 tests PASS**, configuration Preview-only vérifiée, bundle Wrangler dry-run PASS; aucun déploiement Worker par ce job.
+- Aucun clone `digital-learning-marketplace` n'a été trouvé dans le HOME Termux jusqu'à la profondeur 3 lors de cette vérification. Aucun working-tree local n'est donc déclaré propre ou modifié; aucune opération Git locale n'a été faite.
+
+### Cloudflare Pages Preview
+- Projet `academie-numerique-preview`; dernier déploiement correspondant à ce code HEAD: `bf871d81-9d4a-4008-a267-9701e0e55138`, URL `https://bf871d81.academie-numerique-preview.pages.dev`, branche PR, cinq étapes de déploiement SUCCESS.
+- Smoke HTTP frais avec User-Agent de navigateur: `/api/health` 200; `/api/config` 200; `/api/products` 200 (champ `items` tableau); `/` 200; `/api/admin/moderation` sans authentification 401 attendu; `/api/internal/media-scan-readiness` sans token 401 attendu. Le 401 de readiness confirme seulement le contrôle d'accès, pas la disponibilité opérationnelle du scanner.
+- `papiSandboxPaymentsEnabled=false`; `production_deployments_enabled=false`. Aucun déploiement Production.
+
+### Termux, B2 et ClamAV
+- Sur le Termux Android ARM64, `b2 bucket list --json` a terminé avec code 0; un seul bucket correspond au nom `academie-numerique-private`, de type `allPrivate`. Cela prouve que le contexte d'autorisation B2 déjà configuré dans le CLI peut lister le bucket; cela ne prouve pas à lui seul que le credential actif est exactement le Master Key. Aucun objet B2 n'a été listé ou téléchargé.
+- `clamscan` est installé, version **1.5.5**. La détection EICAR n'a pas obtenu de résultat final vérifiable lors de cette session; ne pas déclarer le scan antivirus E2E PASS.
+
+### Secrets et gates du scanner
+- Cloudflare Pages Preview expose les noms de secrets `MEDIA_SCAN_STATUS_SECRET`, `MEDIA_SCAN_RUNNER_SECRET`, `MEDIA_SCAN_CALLBACK_SECRET`; les noms génériques `B2_KEY_ID` et `B2_APPLICATION_KEY` existent aussi, mais ne prouvent pas un scope read-only dédié au scanner. Aucune valeur de secret n'a été lue.
+- Les variables Preview `PRIVATE_MEDIA_SCAN_ENABLED`, les cinq autres drapeaux d'approbation, `PRIVATE_MEDIA_SCAN_B2_BUCKET_NAME`, `PRIVATE_MEDIA_SCAN_B2_PREFIX`, `PRIVATE_MEDIA_SCAN_B2_PERMISSIONS` et `PRIVATE_MEDIA_SCAN_B2_READONLY_SCOPE_VERIFIED` sont absentes/non configurées; le scope B2 du scanner n'est pas vérifié.
+- Le corps actuel de PR #170 consigne la présence des noms GitHub Actions `MEDIA_SCAN_STATUS_SECRET`, `MEDIA_SCAN_RUNNER_SECRET`, `MEDIA_SCAN_CALLBACK_SECRET`, `B2_READONLY_KEY_ID`, `B2_READONLY_APPLICATION_KEY` et `B2_READONLY_BUCKET_NAME`. Les valeurs ne sont pas lisibles par le connecteur et cette mention ne prouve pas l'autorisation B2 réelle.
+- Le manifeste reste `draft_pending_approvals`: notice de confidentialité et consentement vendeur `draft`; revue processeur et approbation propriétaire `pending`. Les informations du responsable, base légale, durées, contact des droits et examen du transfert international/Madagascar Law 2014-038 Art. 20/CMIL restent à finaliser.
+- Les GitHub Terms for Additional Products and Features, effectifs au 27 août 2026, indiquent que GitHub Actions ne peut être utilisé que pour développer et tester les applications. Ne pas employer les runners GitHub pour analyser en production des fichiers vendeurs réels sans autorisation écrite de GitHub; choisir autrement un processeur compatible. [Source officielle](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features).
+- **BLOCKED — aucun scan réel**: aucun scan job dispatché, aucun objet vendeur B2 lu, aucun média envoyé à GitHub, aucun callback réel. Garder les six gates désactivées. Le Master Key reste dans Termux et n'est ni copié dans GitHub Actions ni lié au Worker; aucun nouveau B2 key n'a été créé. Un futur runner local Termux est une piste d'architecture à étudier séparément, pas une capacité actuellement vérifiée.
+- Aucun merge, paiement, wallet, retrait, payout, décision de modération, suppression B2 ou changement Production.
+
