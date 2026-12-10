@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -17,8 +17,6 @@ import {
 } from "./private-media-scan-lib.mjs";
 
 const execFileAsync = promisify(execFile);
-const PREVIEW_ORIGIN = "https://preview.academie-numerique-preview.pages.dev";
-const CLAIM_URL = `${PREVIEW_ORIGIN}/api/internal/media-scan-claim`;
 const MAX_DOWNLOAD_MS = 15 * 60 * 1000;
 const COMMAND_TIMEOUT_MS = 20 * 60 * 1000;
 
@@ -48,24 +46,6 @@ async function runCommand(command, args, timeout = COMMAND_TIMEOUT_MS) {
   }
 }
 
-async function requestClaim(jobId, runnerSecret) {
-  const response = await fetch(CLAIM_URL, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${runnerSecret}`,
-      "Content-Type": "application/json",
-      "Accept": "application/json"
-    },
-    body: JSON.stringify({ jobId }),
-    signal: AbortSignal.timeout(15_000)
-  });
-  if (response.status === 409) return null;
-  if (!response.ok) throw new Error("The Preview scan claim was rejected.");
-  const claim = await response.json();
-  assertValidScanClaim(claim);
-  return claim;
-}
-
 async function authorizeB2(keyId, applicationKey, bucketName, objectKey) {
   const response = await fetch("https://api.backblazeb2.com/b2api/v4/b2_authorize_account", {
     method: "GET",
@@ -85,7 +65,7 @@ async function downloadAndHash(claim, b2Auth, bucketName, directory) {
   const url = buildB2DownloadUrl(b2Auth.downloadUrl, bucketName, claim.objectKey);
   const response = await fetch(url, {
     headers: { "Authorization": b2Auth.authorizationToken },
-    redirect: "follow",
+    redirect: "error",
     signal: AbortSignal.timeout(MAX_DOWNLOAD_MS)
   });
   if (!response.ok || !response.body) {
@@ -196,17 +176,18 @@ async function postCallback(claim, scanResult, callbackSecret) {
 }
 
 async function main() {
-  const jobId = requiredEnv("SCAN_JOB_ID", 36);
-  const runnerSecret = requiredEnv("MEDIA_SCAN_RUNNER_SECRET", 32);
+  const claimPath = requiredEnv("SCAN_CLAIM_PATH", 1);
   const callbackSecret = requiredEnv("MEDIA_SCAN_CALLBACK_SECRET", 32);
   const b2KeyId = requiredEnv("B2_READONLY_KEY_ID", 10);
   const b2ApplicationKey = requiredEnv("B2_READONLY_APPLICATION_KEY", 20);
   const bucketName = requiredEnv("B2_READONLY_BUCKET_NAME", 3);
-  const claim = await requestClaim(jobId, runnerSecret);
-  if (!claim) {
-    process.stdout.write("Private media scan was not claimed (already claimed or expired).\n");
-    return;
+  let claim;
+  try {
+    claim = JSON.parse(await readFile(claimPath, "utf8"));
+  } finally {
+    await rm(claimPath, { force: true });
   }
+  assertValidScanClaim(claim);
 
   const directory = await mkdtemp(join(tmpdir(), "academie-media-scan-"));
   try {
