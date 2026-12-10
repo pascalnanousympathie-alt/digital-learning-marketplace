@@ -1,26 +1,26 @@
 ## État vérifié — 10 décembre 2026, après PR #146
 
-> Ce checkpoint prévaut sur les anciens snapshots de ce document. Le déploiement Production reste désactivé.
+> Ce checkpoint prévaut sur les anciens snapshots. Les déclenchements automatiques Production sont désactivés, mais un ancien déploiement ad_hoc marqué Production existe; il n'est pas fonctionnel et ne doit pas être modifié.
 
 ### Git, intégration et Preview
-- `main` au début de ce checkpoint: `23963324662dd5d9603e67467b36ad6566265e6b`.
-- PR #142 scanner, #143 Operations Agent, #144 migration 0009/docs, #145 catalogue fail-closed, #146 EPUB/MOBI, #147 checkpoint documentaire et #148 HTTP smoke sont fusionnées.
-- PR #148 Linux CI run `48532140478`: **351/351 tests PASS**, 0 fail; SQLite/ledger invariants PASS; syntaxe JS PASS; build OK. Le CI post-merge main run `48532318388`: **351/351 tests PASS**, 0 fail; build OK.
+- `main`: `f81903fd7157bd85c71f70c114fd992d28c1e317`.
+- PR #142 scanner, #143 Operations Agent, #144 migration 0009/docs, #145 catalogue fail-closed, #146 EPUB/MOBI, #147/#149/#150 documentation et #148 HTTP smoke sont fusionnées. PR #140 et #141 sont fermées comme Drafts obsolètes/supersédés.
+- CI main après PR #150, run `48532851395`: **351/351 tests PASS**, 0 fail; invariants SQLite/ledger PASS; syntaxe JS PASS; build OK. HTTP smoke Preview PR #148 run `48532140505`: 4/4 PASS.
 - Preview EPUB/MOBI: `https://fix-ebook-mime-detection-202.academie-numerique-preview.pages.dev`, deployment `76e079b8-de7e-4f0e-b9c7-a36f2a9b414b`, cinq étapes SUCCESS.
 - Operations Agent Preview: alias `https://feat-ops-agent-preview-integ.academie-numerique-preview.pages.dev`; service binding `OPERATIONS_AGENT` limité à Preview. Worker sans `workers.dev`, route publique ou cron.
-- Cloudflare `production_deployments_enabled=false`; aucun binding Production ni déploiement Production.
+- Cloudflare: les nouveaux déploiements automatiques Production sont désactivés (`skip_reason=production_deployments_disabled`). Un ancien canonical deployment ad_hoc marqué Production existe: `https://da1f1528.academie-numerique-preview.pages.dev`, créé le 8 décembre 2026 à 05:46 UTC depuis `3dba2b9d137fa176200b96386d9702408f7da067`, cinq étapes SUCCESS. Il n'a pas de binding D1 ni de service Operations Agent; l'audit HTTP historique signalait `/api/products` en 503 faute de DB. Ne pas le supprimer, modifier ou redéployer sans décision distincte.
 
 ### Catalogue, médias et modération
 - Le fallback fictif `seedProducts` a été supprimé: si l'API D1 échoue, l'interface affiche un état indisponible et ne présente aucun produit de démonstration comme réel.
 - EPUB: détection du ZIP local header + première entrée `mimetype`; MOBI: signature `BOOKMOBI` à l'offset 60. Ces formats sont stockés et classés `ebook`; le runner conserve cette catégorie après ClamAV. EPUB/MOBI restent en téléchargement attachment, jamais inline.
 - Le multipart upload examine maintenant 80 octets initiaux pour détecter MOBI. La taille totale et les statistiques catalogue proviennent des métadonnées réelles D1, pas de compteurs manuels.
 - API catalogue public: seuls les produits approuvés sont retournés. Modération Admin: pending/private; le scan clean ne publie jamais automatiquement.
-- D1 Preview, lectures SELECT/PRAGMA: 2 users; 1 produit rejected; 1 média rejected (PDF, 695 bytes); 0 inspections; 0 scan jobs; 0 achats; 1 referral code.
+- D1 Preview, lecture API read-only du 10 décembre: migrations `0001`–`0019` enregistrées; 27 tables applicatives/système visibles dans `sqlite_master`; 2 users; 1 produit rejected; 1 média rejected (PDF, 695 bytes); 0 scan jobs; 0 achats; 1 referral code; 0 seller storage accounts/invoices; 0 wallet transactions; 0 retraits. Toutes les requêtes: `rows_written=0`, `changed_db=false`.
 - Les comptes et médias sont persistants dans D1/B2 Preview, mais ces données ne prouvent pas encore un achat réel, une approbation ou un catalogue public.
 
 ### Scanner privé
 - PR #142 est fusionnée: queue D1, claim atomique, runner GitHub Actions éphémère, ClamAV/FFprobe, callback HMAC; le scan ne déclenche jamais la publication.
-- Cloudflare Preview: noms `MEDIA_SCAN_RUNNER_SECRET` et `MEDIA_SCAN_CALLBACK_SECRET` présents en secret_text; aucune valeur lue. Le dernier audit consigné indique les noms runner/callback Actions ajoutés et vérifiés.
+- Cloudflare Preview: noms `MEDIA_SCAN_RUNNER_SECRET` et `MEDIA_SCAN_CALLBACK_SECRET` présents en secret_text; aucune valeur lue. Les noms/valeurs des secrets GitHub Actions et `PRIVATE_MEDIA_SCAN_ENABLED` ne sont pas vérifiables via le connecteur GitHub disponible; les traiter comme non confirmés/non activés.
 - Clé B2 dédiée `readFiles` (bucket unique `academie-numerique-private`, préfixe `products/`) non créée; secrets B2 read-only Actions non configurés/confirmés; `PRIVATE_MEDIA_SCAN_ENABLED` non activé selon le dernier état consigné.
 - Aucun scan B2 réel, aucun objet B2 lu et aucun média vendeur transféré. Avant transfert: privacy notice/terms, seller consent/contract, processor review et owner approval. Ne jamais utiliser la Master Key.
 
@@ -35,7 +35,7 @@
 ### Gates humains restants
 - Authenticated Admin E2E non vérifié: Google sign-in et Turnstile réels requis. Aucun bypass OAuth/Turnstile; le smoke HTTP public ne remplace pas cette validation.
 - HTTP smoke read-only du Preview: **4/4 PASS** via GitHub Actions run `48532140505` (health, config, catalogue, Admin sans token = 401).
-- PR #140 et #141 restent d'anciens Drafts divergents; ne pas fusionner ces branches. PR #5 reste non approuvée.
+- PR #140 et #141 sont fermées comme branches divergentes remplacées par #143/#144; PR #5 reste Draft/non approuvée et son auto-débit vendeur reste désactivé.
 
 ### Prochaine séquence
 1. Terminer l'E2E Auth/RBAC avec une session humaine Google + Turnstile; corriger uniquement les défauts prouvés.
