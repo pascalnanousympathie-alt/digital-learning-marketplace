@@ -50,10 +50,12 @@ test("runs only fixed GET checks against the canonical Preview origin", async ()
     assert.equal(call.init.credentials, "omit");
     assert.match(call.url, /^https:\/\/preview\.academie-numerique-preview\.pages\.dev\//);
   }
-  assert.equal(report.status, "reachable");
+  assert.equal(report.status, "degraded");
   assert.equal(report.checks.health.databaseBinding, "configured");
+  assert.equal(report.checks.health.mediaScannerBinding, "not-configured");
   assert.equal(report.checks.health.mediaScanDispatchBinding, "not-configured");
   assert.equal(report.checks.catalogue.publicProductCount, 0);
+  assert.ok(report.blockers.includes("media_scanner_binding_missing"));
   assert.ok(report.blockers.includes("media_scan_dispatch_binding_missing"));
   assert.ok(report.blockers.includes("catalogue_empty"));
   assert.ok(report.notes.includes("papi_sandbox_disabled"));
@@ -91,6 +93,37 @@ test("rejects URL credentials, paths, query strings, and non-HTTPS origins", asy
     });
     assert.equal(report.status, "blocked");
   }
+});
+
+
+test("reports reachable only when every readiness gate is satisfied", async () => {
+  const payloads = new Map([
+    ["/api/health", {
+      ok: true,
+      database: "configured",
+      storage: "configured",
+      storageProvider: "b2",
+      mediaScanner: "configured",
+      mediaScanDispatch: "configured",
+      payments: "disabled"
+    }],
+    ["/api/config", {
+      papiSandboxPaymentsEnabled: false,
+      bscCheckoutEnabled: false
+    }],
+    ["/api/products?limit=1&offset=0", { items: [{ id: "approved-preview-product" }] }]
+  ]);
+
+  const report = await runReadinessAudit({
+    origin: PREVIEW_ORIGIN,
+    fetchImpl: async (url) => {
+      const path = new URL(url).pathname + new URL(url).search;
+      return jsonResponse(payloads.get(path));
+    }
+  });
+
+  assert.equal(report.status, "reachable");
+  assert.deepEqual(report.blockers, []);
 });
 
 test("sanitizes network and malformed JSON failures", async () => {
