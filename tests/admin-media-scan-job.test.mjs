@@ -23,11 +23,14 @@ function token() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 
+let currentDispatchState = null;
+
 function makeEnv({
   role = "admin", recentJobs = 0, reviewStatus = "pending",
   inspectionStatus = "pending", byteSize = 8, mimeType = "application/pdf",
-  privateObjectKey = objectKey, dispatchStatus = 202, dispatchThrows = false,
-  missingDispatch = false, staleJobExpired = false, staleLeaseExpired = false,
+  privateObjectKey = objectKey, dispatchStatus = 204, dispatchThrows = false,
+  missingDispatchToken = false, missingRunnerSecret = false, missingCallbackSecret = false,
+  staleJobExpired = false, staleLeaseExpired = false,
   activeLease = false, leaseClaimChanges = 1
 } = {}) {
   const leaseUntil = staleJobExpired || staleLeaseExpired
@@ -35,9 +38,11 @@ function makeEnv({
     : activeLease ? new Date(Date.now() + 10 * 60_000).toISOString() : null;
   const state = {
     batchCalls: 0, expiryBatchCalls: 0, creationBatchCalls: 0, runCalls: 0,
-    dispatchCalls: 0, dispatchPayload: null, staleJobExpired: false,
-    staleLeaseCleared: false, failed: false, audit: [], leaseUntil
+    dispatchCalls: 0, dispatchRequest: null, dispatchStatus, dispatchThrows,
+    staleJobExpired: false, staleLeaseCleared: false, failed: false,
+    audit: [], leaseUntil
   };
+  currentDispatchState = state;
   const DB = {
     prepare(sql) {
       let args = [];
@@ -97,35 +102,41 @@ function makeEnv({
       return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
     }
   };
-  const MEDIA_SCAN_DISPATCH = {
-    async fetch(request) {
-      state.dispatchCalls++;
-      assert.equal(request.url, "https://media-scan-dispatch.internal/jobs");
-      assert.equal(request.method, "POST");
-      const payload = await request.json();
-      state.dispatchPayload = payload;
-      assert.equal(payload.mediaId, mediaId);
-      assert.equal(payload.objectKey, privateObjectKey);
-      assert.equal(payload.objectSize, byteSize);
-      assert.equal(payload.callbackPath, "/api/internal/media-scan-callback");
-      assert.equal(payload.callbackUrl, "https://marketplace.test/api/internal/media-scan-callback");
-      assert.equal(typeof payload.nonce, "string");
-      assert.equal(typeof payload.leaseToken, "string");
-      return new Response("accepted", { status: dispatchStatus });
-    }
+  const env = {
+    DB,
+    GOOGLE_CLIENT_ID: clientId,
+    GITHUB_SCAN_DISPATCH_TOKEN: "github_pat_test_dispatch_token_with_sufficient_length",
+    MEDIA_SCAN_RUNNER_SECRET: "runner-secret-used-only-for-one-time-claim-tests",
+    MEDIA_SCAN_CALLBACK_SECRET: "callback-secret-used-only-for-hmac-tests",
+    state
   };
-  const env = { DB, GOOGLE_CLIENT_ID: clientId, MEDIA_SCAN_DISPATCH, state };
-  if (missingDispatch) delete env.MEDIA_SCAN_DISPATCH;
-  if (dispatchThrows) env.MEDIA_SCAN_DISPATCH.fetch = async () => { state.dispatchCalls++; throw new Error("unavailable"); };
+  if (missingDispatchToken) delete env.GITHUB_SCAN_DISPATCH_TOKEN;
+  if (missingRunnerSecret) delete env.MEDIA_SCAN_RUNNER_SECRET;
+  if (missingCallbackSecret) delete env.MEDIA_SCAN_CALLBACK_SECRET;
   return env;
 }
 
 async function withKeys(fn) {
-  globalThis.fetch = async url => {
-    assert.equal(url, "https://www.googleapis.com/oauth2/v3/certs");
-    return new Response(JSON.stringify({ keys: [jwk] }), {
-      headers: { "cache-control": "public, max-age=300" }
-    });
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    if (url === "https://www.googleapis.com/oauth2/v3/certs") {
+      return new Response(JSON.stringify({ keys: [jwk] }), {
+        headers: { "cache-control": "public, max-age=300" }
+      });
+    }
+    if (url === "https://api.github.com/repos/pascalnanousympathie-alt/digital-learning-marketplace/actions/workflows/private-media-scan.yml/dispatches") {
+      const state = currentDispatchState;
+      state.dispatchCalls++;
+      state.dispatchRequest = {
+        url,
+        method: init.method,
+        body: JSON.parse(init.body),
+        headers: init.headers
+      };
+      if (state.dispatchThrows) throw new Error("synthetic dispatch transport failure");
+      return new Response(null, { status: state.dispatchStatus });
+    }
+    throw new Error("Unexpected external request in test.");
   };
   try { return await fn(); } finally { globalThis.fetch = originalFetch; }
 }
@@ -139,16 +150,22 @@ function request(contentLength = null) {
   });
 }
 
-test("scan-job creation is admin-only and fails closed without a dispatch binding", async () => withKeys(async () => {
+test("scan-job creation is Admin-only and fails closed without GitHub or runner secrets", async () => withKeys(async () => {
   const member = makeEnv({ role: "member" });
   assert.equal((await onRequestPost({ request: request(), env: member, params: { id: mediaId } })).status, 403);
-  const missing = makeEnv({ missingDispatch: true });
-  assert.equal((await onRequestPost({ request: request(), env: missing, params: { id: mediaId } })).status, 503);
-  assert.equal(missing.state.batchCalls, 0);
-  assert.equal(missing.state.dispatchCalls, 0);
+  for (const options of [
+    { missingDispatchToken: true },
+    { missingRunnerSecret: true },
+    { missingCallbackSecret: true }
+  ]) {
+    const missing = makeEnv(options);
+    assert.equal((await onRequestPost({ request: request(), env: missing, params: { id: mediaId } })).status, 503);
+    assert.equal(missing.state.batchCalls, 0);
+    assert.equal(missing.state.dispatchCalls, 0);
+  }
 }));
 
-test("admin creates a nonce-bound job and dispatches only to the internal service", async () => withKeys(async () => {
+test("Admin dispatches only an opaque job ID to the fixed GitHub Actions workflow", async () => withKeys(async () => {
   const env = makeEnv();
   const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
   assert.equal(response.status, 202, await response.clone().text());
@@ -160,16 +177,23 @@ test("admin creates a nonce-bound job and dispatches only to the internal servic
   assert.equal(env.state.creationBatchCalls, 1);
   assert.equal(env.state.dispatchCalls, 1);
   assert.deepEqual(env.state.audit, ["media_scan_job_requested"]);
-  assert.equal(env.state.dispatchPayload.jobId, result.jobId);
-  assert.equal(env.state.dispatchPayload.nonce.length, 64);
-  assert.equal(env.state.dispatchPayload.leaseToken.length, 64);
+  assert.equal(env.state.dispatchRequest.url, "https://api.github.com/repos/pascalnanousympathie-alt/digital-learning-marketplace/actions/workflows/private-media-scan.yml/dispatches");
+  assert.equal(env.state.dispatchRequest.method, "POST");
+  assert.deepEqual(env.state.dispatchRequest.body, {
+    ref: "main",
+    inputs: { job_id: result.jobId }
+  });
+  assert.deepEqual(Object.keys(env.state.dispatchRequest.body.inputs), ["job_id"]);
+  assert.equal(JSON.stringify(env.state.dispatchRequest.body).includes(objectKey), false);
+  assert.equal(JSON.stringify(env.state.dispatchRequest.body).includes("nonce"), false);
+  assert.equal(JSON.stringify(env.state.dispatchRequest.body).includes("leaseToken"), false);
 }));
 
 test("scan-job accepts the exact complete-scan byte ceiling", async () => withKeys(async () => {
   const env = makeEnv({ byteSize: MAX_SCANNABLE_MEDIA_BYTES });
   const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
   assert.equal(response.status,202);
-  assert.equal(env.state.dispatchPayload.objectSize,MAX_SCANNABLE_MEDIA_BYTES);
+  assert.equal(env.state.dispatchRequest.body.inputs.job_id.length, 36);
 }));
 
 test("scan-job accepts opaque unknown formats when stored under an extensionless private key", async () => withKeys(async () => {
@@ -177,7 +201,7 @@ test("scan-job accepts opaque unknown formats when stored under an extensionless
   const env = makeEnv({ mimeType:"application/octet-stream", privateObjectKey:extensionlessKey });
   const response = await onRequestPost({ request:request(), env, params:{ id:mediaId } });
   assert.equal(response.status,202);
-  assert.equal(env.state.dispatchPayload.objectKey,extensionlessKey);
+  assert.equal(env.state.dispatchRequest.body.inputs.job_id.length, 36);
 }));
 test("scan-job request enforces media state, MIME type, size and admin rate limit", async () => withKeys(async () => {
   for (const options of [
@@ -197,13 +221,15 @@ test("scan-job request enforces media state, MIME type, size and admin rate limi
   }
 }));
 
-test("failed dispatch marks the durable job failed and the inspection retryable", async () => withKeys(async () => {
-  const env = makeEnv({ dispatchThrows: true });
-  const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
-  assert.equal(response.status, 503);
-  assert.equal(env.state.dispatchCalls, 1);
-  assert.equal(env.state.batchCalls, 3);
-  assert.equal(env.state.failed, true);
+test("failed GitHub workflow dispatch marks the durable job failed and retryable", async () => withKeys(async () => {
+  for (const options of [{ dispatchThrows: true }, { dispatchStatus: 403 }]) {
+    const env = makeEnv(options);
+    const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+    assert.equal(response.status, 503);
+    assert.equal(env.state.dispatchCalls, 1);
+    assert.equal(env.state.batchCalls, 3);
+    assert.equal(env.state.failed, true);
+  }
 }));
 
 test("scan-job accepts an explicit empty body and rejects a declared non-empty body", async () => withKeys(async () => {
