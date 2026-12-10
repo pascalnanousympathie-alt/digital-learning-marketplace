@@ -3,9 +3,9 @@
 > Ce checkpoint prévaut sur les anciens snapshots de ce document. Le déploiement Production reste désactivé.
 
 ### Git, intégration et Preview
-- `main`: `26fda75f8ac1f2cf4b34e2cdcde13b49653e6e95`.
-- PR #142 scanner, #143 Operations Agent, #144 migration 0009/docs, #145 catalogue fail-closed et #146 EPUB/MOBI sont fusionnées.
-- CI post-merge #48531580056: **351/351 tests PASS**, 0 fail; SQLite/ledger invariants PASS; syntaxe JS PASS; build OK.
+- `main` au début de ce checkpoint: `23963324662dd5d9603e67467b36ad6566265e6b`.
+- PR #142 scanner, #143 Operations Agent, #144 migration 0009/docs, #145 catalogue fail-closed, #146 EPUB/MOBI, #147 checkpoint documentaire et #148 HTTP smoke sont fusionnées.
+- PR #148 Linux CI run `48532140478`: **351/351 tests PASS**, 0 fail; SQLite/ledger invariants PASS; syntaxe JS PASS; build OK. Le CI post-merge main `48532318388` est en cours de vérification.
 - Preview EPUB/MOBI: `https://fix-ebook-mime-detection-202.academie-numerique-preview.pages.dev`, deployment `76e079b8-de7e-4f0e-b9c7-a36f2a9b414b`, cinq étapes SUCCESS.
 - Operations Agent Preview: alias `https://feat-ops-agent-preview-integ.academie-numerique-preview.pages.dev`; service binding `OPERATIONS_AGENT` limité à Preview. Worker sans `workers.dev`, route publique ou cron.
 - Cloudflare `production_deployments_enabled=false`; aucun binding Production ni déploiement Production.
@@ -33,8 +33,8 @@
 - BSC checkout désactivé. Aucun paiement réel, mouvement wallet, retrait, payout, auto-recharge ou service payant.
 
 ### Gates humains restants
-- Authenticated Admin HTTP/browser E2E non vérifié: Google sign-in et Turnstile réels requis; Opera connector a expiré. Aucun bypass OAuth/Turnstile.
-- HTTP smoke du Preview n'a pas été établi; les métadonnées Cloudflare et CI ne remplacent pas une requête HTTP.
+- Authenticated Admin E2E non vérifié: Google sign-in et Turnstile réels requis. Aucun bypass OAuth/Turnstile; le smoke HTTP public ne remplace pas cette validation.
+- HTTP smoke read-only du Preview: **4/4 PASS** via GitHub Actions run `48532140505` (health, config, catalogue, Admin sans token = 401).
 - PR #140 et #141 restent d'anciens Drafts divergents; ne pas fusionner ces branches. PR #5 reste non approuvée.
 
 ### Prochaine séquence
@@ -59,7 +59,7 @@
 - Pages Preview alias de l'intégration: `https://feat-ops-agent-preview-integ.academie-numerique-preview.pages.dev`; deployment `a455b086-7c68-4338-ac84-2dac43f11a8d`, commit `25f76cc13098862045c55cdc1c2a5ca56652b5ab`, cinq étapes SUCCESS.
 - Worker `academie-numerique-ops-agent-preview` déployé avec Durable Object SQLite `OperationsAgent`; `workers.dev=false`, aucun route/domain/cron public.
 - Pages Service Binding `OPERATIONS_AGENT` configuré dans Preview seulement. Production n'a aucun service binding; `production_deployments_enabled=false`. Aucun déploiement Production effectué.
-- HTTP/browser smoke authentifié non vérifié: l'ouverture web a été refusée et Opera Browser Connector a expiré. Les métadonnées de déploiement et les tests ne remplacent pas une preuve HTTP ni un vrai login.
+- HTTP smoke read-only: **4/4 PASS** via run `48532140505`; l'authentification Admin réelle Google/Turnstile reste à valider séparément.
 
 ### D1 Preview et catalogue
 - D1 `digital-learning-marketplace-preview`: migrations 0001–0019 appliquées.
