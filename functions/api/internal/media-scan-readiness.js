@@ -22,7 +22,9 @@ function constantTimeEqual(left, right) {
 
 function present(value) {
   return typeof value === "string" && value.trim().length > 0 &&
-    !/[\\r\\n\\0]/.test(value);
+    !value.includes(String.fromCharCode(10)) &&
+    !value.includes(String.fromCharCode(13)) &&
+    !value.includes(String.fromCharCode(0));
 }
 
 /**
