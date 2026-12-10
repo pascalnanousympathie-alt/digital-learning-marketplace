@@ -86,14 +86,16 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Requête de réservation invalide." }, 400);
   }
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      Object.keys(payload).length !== 1 || typeof payload.jobId !== "string" ||
-      !UUID.test(payload.jobId)) {
+      Object.keys(payload).some(key => key !== "jobId") ||
+      (Object.keys(payload).length === 1 &&
+        (typeof payload.jobId !== "string" || !UUID.test(payload.jobId)))) {
     return json({ error: "Identifiant de tâche invalide." }, 400);
   }
 
+  const requestedJobId = payload.jobId || null;
   let job;
   try {
-    job = await env.DB.prepare(`
+    const baseQuery = `
       SELECT
         j.id, j.inspection_id, j.media_id, j.object_key, j.object_size,
         j.nonce_sha256, j.lease_token_sha256, j.expires_at, j.status,
@@ -106,17 +108,24 @@ export async function onRequestPost({ request, env }) {
       FROM media_scan_jobs j
       JOIN media_assets m ON m.id = j.media_id
       JOIN media_inspections i ON i.id = j.inspection_id AND i.media_id = m.id
-      WHERE j.id = ?
+      WHERE j.status = 'pending' AND j.callback_received_at IS NULL
+        AND julianday(j.expires_at) > julianday(?)
+        AND m.review_status = 'pending'
+        AND i.status IN ('pending', 'error')
+        ${requestedJobId ? "AND j.id = ?" : ""}
+      ORDER BY j.created_at ASC
       LIMIT 1
-    `).bind(payload.jobId).first();
+    `;
+    const statement = env.DB.prepare(baseQuery);
+    job = await (requestedJobId
+      ? statement.bind(new Date().toISOString(), requestedJobId)
+      : statement.bind(new Date().toISOString())).first();
   } catch {
     return json({ error: "Tâche de scan indisponible." }, 503);
   }
 
-  if (!job || job.status !== "pending" || job.callback_received_at ||
-      job.review_status !== "pending" ||
-      !["pending", "error"].includes(job.inspection_status)) {
-    return json({ error: "Tâche absente, déjà réservée ou non éligible." }, 409);
+  if (!job) {
+    return json({ error: "Aucune tâche de scan en attente." }, 404);
   }
 
   const expiryMs = Date.parse(job.expires_at);
