@@ -3,6 +3,7 @@ import { getMediaBucket } from "../../../_shared/b2-storage.js";
 import { readBoundedBytes, readBoundedJson } from "../../../_shared/http.js";
 import { MAX_SCANNABLE_MEDIA_BYTES } from "../../../_shared/media-limits.js";
 import { classifyMediaType, detectMediaMimeType } from "../../../_shared/media-types.js";
+import { PRIVATE_MEDIA_SCAN_POLICY } from "../../../config/private-media-scan-policy.js";
 
 const MAX_MEDIA_PER_PRODUCT = 30;
 const MIN_PART_SIZE = 8 * 1024 * 1024;
@@ -13,6 +14,11 @@ function choosePartSize(totalSize) {
   return Math.ceil(required / (1024 * 1024)) * 1024 * 1024;
 }
 const FALLBACK_MIME_TYPE = "application/octet-stream";
+
+async function sha256Text(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
 
 function json(data, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
@@ -40,7 +46,7 @@ async function contextFor({ request, env, productId }) {
   return { user, product, mediaBucket };
 }
 async function uploadRecord(env, uploadId, userId, productId) {
-  return env.DB.prepare(`SELECT id, product_id, owner_user_id, media_id, object_key, upload_id, original_filename, mime_type, total_size, part_size, uploaded_parts_json, status, last_activity_at, cleanup_state, completion_state, completion_token, completion_lease_until FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1`).bind(uploadId, userId, productId).first();
+  return env.DB.prepare(`SELECT id, product_id, owner_user_id, media_id, object_key, upload_id, original_filename, mime_type, total_size, part_size, uploaded_parts_json, status, last_activity_at, cleanup_state, completion_state, completion_token, completion_lease_until, scan_consent_accepted, scan_consent_notice_version, scan_consent_version, scan_consent_notice_sha256, scan_consent_text_sha256, scan_consent_accepted_at FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1`).bind(uploadId, userId, productId).first();
 }
 
 async function markCompletionRetry(env, record, completionToken, errorCode) {
@@ -68,6 +74,24 @@ export async function onRequestPost({ request, env, params }) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Objet JSON requis." }, 400);
 
   if (body.action === "create") {
+    const notice = PRIVATE_MEDIA_SCAN_POLICY.records.privacyNotice;
+    const consent = PRIVATE_MEDIA_SCAN_POLICY.records.sellerConsent;
+    if (body.scanConsentAccepted !== true ||
+        body.noticeVersion !== notice.version ||
+        body.consentVersion !== consent.version) {
+      return json({ error: "Acceptez la notice de confidentialité et le contrôle de sécurité pour chaque fichier avant son transfert." }, 400);
+    }
+    const acceptedAt = new Date().toISOString();
+    let noticeTextSha256;
+    let consentTextSha256;
+    try {
+      [noticeTextSha256, consentTextSha256] = await Promise.all([
+        sha256Text(notice.draftFr),
+        sha256Text(consent.draftFr)
+      ]);
+    } catch {
+      return json({ error: "Preuve de consentement indisponible." }, 503);
+    }
     const declaredMimeType = validDeclaredMimeType(body.mimeType) ? body.mimeType.toLowerCase() : FALLBACK_MIME_TYPE;
     const mimeType = FALLBACK_MIME_TYPE;
     const filename = safeFilename(body.filename);
@@ -92,7 +116,18 @@ export async function onRequestPost({ request, env, params }) {
         customMetadata: { productId, mediaId }
       });
       await env.DB.batch([
-        env.DB.prepare(`INSERT INTO media_multipart_uploads (id, product_id, owner_user_id, media_id, object_key, upload_id, original_filename, mime_type, total_size, part_size, uploaded_parts_json, status, last_activity_at, cleanup_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'uploading', strftime('%Y-%m-%dT%H:%M:%fZ','now'), 'active')`).bind(crypto.randomUUID(), productId, ctx.user.id, mediaId, objectKey, multipart.uploadId, filename, mimeType, totalSize, partSize),
+        env.DB.prepare(`INSERT INTO media_multipart_uploads (
+          id, product_id, owner_user_id, media_id, object_key, upload_id,
+          original_filename, mime_type, total_size, part_size, uploaded_parts_json,
+          status, last_activity_at, cleanup_state, scan_consent_accepted,
+          scan_consent_notice_version, scan_consent_version,
+          scan_consent_notice_sha256, scan_consent_text_sha256, scan_consent_accepted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'uploading',
+          strftime('%Y-%m-%dT%H:%M:%fZ','now'), 'active', 1, ?, ?, ?, ?, ?)`).bind(
+          crypto.randomUUID(), productId, ctx.user.id, mediaId, objectKey,
+          multipart.uploadId, filename, mimeType, totalSize, partSize,
+          notice.version, consent.version, noticeTextSha256, consentTextSha256, acceptedAt
+        ),
         env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_media_upload_started', 'media_asset', ?, ?)`).bind(crypto.randomUUID(), ctx.user.id, mediaId, JSON.stringify({ productId, declaredMimeType, totalSize, partSize }))
       ]);
     } catch {
@@ -107,6 +142,13 @@ export async function onRequestPost({ request, env, params }) {
     const uploadId = typeof body.uploadId === "string" ? body.uploadId : "";
     const record = await uploadRecord(env, uploadId, ctx.user.id, productId);
     if (!record || record.status !== "uploading") return json({ error: "Transfert introuvable ou expiré." }, 404);
+    if (record.scan_consent_accepted !== 1 ||
+        record.scan_consent_notice_version !== PRIVATE_MEDIA_SCAN_POLICY.records.privacyNotice.version ||
+        record.scan_consent_version !== PRIVATE_MEDIA_SCAN_POLICY.records.sellerConsent.version ||
+        !record.scan_consent_notice_sha256 || !record.scan_consent_text_sha256 ||
+        !record.scan_consent_accepted_at) {
+      return json({ error: "Le consentement explicite pour ce fichier est absent ou invalide. Recommencez le transfert et acceptez la notice." }, 409);
+    }
     if (record.cleanup_state && record.cleanup_state !== "active") return json({ error: "Transfert en cours de réconciliation." }, 409);
     if (record.completion_state !== "open") return json({ error: "Finalisation ou annulation déjà en cours." }, 409);
 
@@ -147,12 +189,26 @@ export async function onRequestPost({ request, env, params }) {
       const writes = await env.DB.batch([
         env.DB.prepare(`INSERT INTO media_assets (id, product_id, media_type, private_object_key, original_filename, mime_type, byte_size, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`).bind(record.media_id, productId, type.mediaType, record.object_key, record.original_filename, record.mime_type, record.total_size),
         env.DB.prepare(`INSERT INTO media_inspections (id, media_id, status) VALUES (?, ?, 'pending')`).bind(crypto.randomUUID(), record.media_id),
+        env.DB.prepare(`INSERT INTO media_scan_consents (
+          id, media_id, seller_user_id, notice_version, consent_version,
+          notice_text_sha256, consent_text_sha256, accepted_at, source
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'seller_upload_ui')`).bind(
+          crypto.randomUUID(), record.media_id, ctx.user.id,
+          record.scan_consent_notice_version, record.scan_consent_version,
+          record.scan_consent_notice_sha256, record.scan_consent_text_sha256,
+          record.scan_consent_accepted_at
+        ),
+        env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_media_scan_consent_accepted', 'media_asset', ?, ?)`).bind(
+          crypto.randomUUID(), ctx.user.id, record.media_id,
+          JSON.stringify({ productId, noticeVersion: record.scan_consent_notice_version, consentVersion: record.scan_consent_version, acceptedAt: record.scan_consent_accepted_at })
+        ),
         env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_media_uploaded', 'media_asset', ?, ?)`).bind(crypto.randomUUID(), ctx.user.id, record.media_id, JSON.stringify({ productId, mimeType: record.mime_type, byteSize: record.total_size, multipart: true, inspection: 'pending' })),
         env.DB.prepare("DELETE FROM media_multipart_uploads WHERE id = ? AND upload_id = ? AND owner_user_id = ? AND completion_token = ? AND completion_state = 'claimed'").bind(record.id, uploadId, ctx.user.id, completionToken)
       ]);
       if (Number(writes?.[0]?.meta?.changes || 0) !== 1 ||
           Number(writes?.[1]?.meta?.changes || 0) !== 1 ||
-          Number(writes?.[3]?.meta?.changes || 0) !== 1) {
+          Number(writes?.[2]?.meta?.changes || 0) !== 1 ||
+          Number(writes?.[4]?.meta?.changes || 0) !== 1) {
         throw new Error("Multipart finalization did not commit all expected rows.");
       }
     } catch {
@@ -175,12 +231,13 @@ export async function onRequestPost({ request, env, params }) {
         let object;
         try {
           inspection = await env.DB.prepare("SELECT id FROM media_inspections WHERE media_id = ? LIMIT 1").bind(referenced.id).first();
+          const consentEvidence = await env.DB.prepare("SELECT id FROM media_scan_consents WHERE media_id = ? AND seller_user_id = ? AND revoked_at IS NULL LIMIT 1").bind(referenced.id, ctx.user.id).first();
           object = await ctx.mediaBucket.get(record.object_key);
         } catch {
           await markCompletionRetry(env, record, completionToken, "completion_reference_unverified");
           return json({ error: "Média enregistré mais vérification finale indisponible; objet conservé." }, 503);
         }
-        if (inspection && object) {
+        if (inspection && consentEvidence && object) {
           try {
             await env.DB.prepare("DELETE FROM media_multipart_uploads WHERE id = ? AND completion_token = ? AND completion_state = 'claimed'").bind(record.id, completionToken).run();
           } catch {
