@@ -37,11 +37,23 @@ export function assertValidScanClaim(claim) {
     throw new Error("Invalid scan claim identifiers.");
   }
   const objectKeyPattern = new RegExp(
-    "^products/" + claim.productId + "/" + claim.mediaId + "(?:\.(?:pdf|mp4|webm))?$",
+    "^products/" + claim.productId + "/" + claim.mediaId + "(?:\.(pdf|mp4|webm|epub|mobi))?$",
     "i"
   );
-  if (typeof claim.objectKey !== "string" || !objectKeyPattern.test(claim.objectKey)) {
-    throw new Error("Invalid private object key.");
+  const objectKeyMatch = typeof claim.objectKey === "string"
+    ? claim.objectKey.match(objectKeyPattern)
+    : null;
+  if (!objectKeyMatch) throw new Error("Invalid private object key.");
+  const extensionByMime = {
+    "application/pdf": "pdf",
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+    "application/epub+zip": "epub",
+    "application/x-mobipocket-ebook": "mobi"
+  };
+  if (objectKeyMatch[1] &&
+      extensionByMime[claim.mimeType] !== objectKeyMatch[1].toLowerCase()) {
+    throw new Error("Private object extension does not match its stored MIME type.");
   }
   if (!Number.isSafeInteger(claim.objectSize) || claim.objectSize <= 0 ||
       claim.objectSize > MAX_SCANNABLE_MEDIA_BYTES) {

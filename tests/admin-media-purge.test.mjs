@@ -111,6 +111,23 @@ test("eligible rejected media creates a durable purge job but performs no deleti
   assert.match(env.state.batches[0][1].sql, /rejected_media_purge_requested/);
 }));
 
+test("purge queue accepts current extensionless uploads and EPUB/MOBI object keys", async () => withKeys(async () => {
+  const cases = [
+    { mimeType: "application/pdf", objectKeyValue: `products/${productId}/${mediaId}` },
+    { mimeType: "application/epub+zip", objectKeyValue: `products/${productId}/${mediaId}` },
+    { mimeType: "application/x-mobipocket-ebook", objectKeyValue: `products/${productId}/${mediaId}` },
+    { mimeType: "application/epub+zip", objectKeyValue: `products/${productId}/${mediaId}.epub` },
+    { mimeType: "application/x-mobipocket-ebook", objectKeyValue: `products/${productId}/${mediaId}.mobi` }
+  ];
+  for (const options of cases) {
+    const env = makeEnv(options);
+    const response = await onRequestPost({ request: request(), env, params: { id: mediaId } });
+    assert.equal(response.status, 202, JSON.stringify(options));
+    assert.equal(env.state.jobCreated, true);
+    assert.equal(env.state.deleteCalls, 0);
+  }
+}));
+
 test("purge request rejects an object key with another media ID even when its shape is valid", async () => withKeys(async () => {
   const mismatched = makeEnv({ objectKeyValue: `products/${productId}/33333333-3333-4333-8333-333333333333.pdf` });
   const response = await onRequestPost({ request: request(), env: mismatched, params: { id: mediaId } });

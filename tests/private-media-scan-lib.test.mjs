@@ -33,6 +33,29 @@ test("scan claim validates its IDs, exact object binding, size, tokens and canon
   assert.throws(() => assertValidScanClaim({ ...claim, nonce: "short" }));
 });
 
+test("scan claim accepts EPUB and MOBI keys only with their matching stored MIME", () => {
+  for (const [extension, mimeType] of [
+    ["epub", "application/epub+zip"],
+    ["mobi", "application/x-mobipocket-ebook"]
+  ]) {
+    assert.equal(assertValidScanClaim({
+      ...claim,
+      objectKey: `products/${productId}/${mediaId}.${extension}`,
+      mimeType
+    }), true);
+    assert.equal(assertValidScanClaim({
+      ...claim,
+      objectKey: `products/${productId}/${mediaId}`,
+      mimeType
+    }), true);
+  }
+  assert.throws(() => assertValidScanClaim({
+    ...claim,
+    objectKey: `products/${productId}/${mediaId}.epub`,
+    mimeType: "application/pdf"
+  }));
+});
+
 test("setup failure callback is bound to the exact one-time claim", () => {
   assert.deepEqual(buildScanFailureCallbackPayload(claim), {
     jobId,

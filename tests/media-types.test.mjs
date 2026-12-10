@@ -74,7 +74,12 @@ test("media object keys are bound to product and media UUIDs and support legacy 
   const productId = "11111111-1111-4111-8111-111111111111";
   const mediaId = "22222222-2222-4222-8222-222222222222";
   assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}`), true);
-  assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}.pdf`), true);
+  assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}.pdf`, "application/pdf"), true);
+  assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}.epub`, "application/epub+zip"), true);
+  assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}.mobi`, "application/x-mobipocket-ebook"), true);
+  assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}`, "application/epub+zip"), true);
+  assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}`, "application/x-mobipocket-ebook"), true);
+  assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}.epub`, "application/pdf"), false);
   assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/other.pdf`), false);
   assert.equal(isSafeMediaObjectKey(productId, mediaId, "../public/file.pdf"), false);
 });
