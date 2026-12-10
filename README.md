@@ -1,3 +1,15 @@
+## Mise à jour architecture scanner — 10 décembre 2026
+
+PR #142 (Draft, non fusionnée) remplace l'ancien plan `MEDIA_SCAN_DISPATCH`/scanner Service Binding par un workflow GitHub Actions hosted runner éphémère. Aucun host permanent ni Service Binding dispatcher n'est requis. Le workflow est limité à `main`, schedule/manual, gated par `PRIVATE_MEDIA_SCAN_ENABLED=true`; les cinq prérequis runner/callback/B2 sont vérifiés avant claim. B2 accepte exactement `readFiles`, un bucket privé et le préfixe `products/`. Un callback HMAC libère le lease si l'installation ClamAV/FFprobe échoue. `scan clean` ne publie pas le produit.
+
+L'origine active du scanner est `https://feat-github-actions-private.academie-numerique-preview.pages.dev`, alias de la branche PR #142. L'ancien alias `preview.academie-numerique-preview.pages.dev` correspond à la branche `preview` obsolète (HEAD `66f59f8d...`, 8 décembre). Ne pas supprimer la branche scanner tant que le runner utilise son alias. Cloudflare metadata confirme l'alias; HTTP smoke reste non vérifié à cause du Browser Rendering 429 et Opera timeout.
+
+CI sur le code PR #142 : Linux push/PR #1927/#1928, **341/341 PASS**; Cloudflare Preview deployment `d1df8370-9bc8-4e68-814a-6026c325895e` SUCCESS. Aucun job D1, objet B2 ou média privé transféré; aucun scan réel. Secrets, seller consent, privacy/processor review et activation restent BLOCKED.
+
+Les anciennes mentions historiques ci-dessous de `MEDIA_SCAN_DISPATCH`/host scanner décrivent les audits antérieurs; elles ne sont plus des exigences de l'architecture retenue. La migration 0009 D1 drift reste séparée et non réconciliée; ne pas re-appliquer ni supprimer une migration.
+
+---
+
 # Checkpoint vérifié — 10 décembre 2026, 04:50 UTC
 
 - Main inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`; PR #140 reste Draft; dernier commit documentaire observé `3218f185907804e2106ee384eb3f680f1e0d95dd`.
@@ -104,7 +116,7 @@
 - Pages Preview : `https://62e5b883.academie-numerique-preview.pages.dev`, cinq étapes Cloudflare SUCCESS. Smoke HTTP Termux le 9 décembre à 18:30 UTC : home 200, health 200, products 200 (`items=[]`), routes privées sans identité 401. Ce n'est pas un E2E authentifié.
 - Cloudflare project `academie-numerique-preview` : source GitHub correcte, Preview activé, `production_deployments_enabled=false`. Aucun déploiement Production autorisé.
 - D1 Preview `digital-learning-marketplace-preview`, migrations 0001–0019. 2 users (KYC not_started), 1 product rejected, 1 media rejected; 0 inspections, scan jobs, multipart uploads, purchases, Papi attempts, wallet transactions et withdrawals. Foreign-key check vide; SELECT-only, 0 écritures.
-- Scanner réel **BLOCKED** : pas de binding `MEDIA_SCAN_DISPATCH`, service privé ClamAV/FFprobe ni clé B2 scanner dédiée read-only. Le callback HMAC n'est pas un moteur antivirus; pending/rejected restent privés.
+- Scanner réel : PR #142 implémente une queue GitHub Actions éphémère sans binding `MEDIA_SCAN_DISPATCH` ni host ClamAV permanent. Activation **BLOCKED** par les secrets runner/callback/B2 read-only, la Preview runner secret, le repository gate et privacy/seller consent. Aucun scan B2 réel; pending/rejected restent privés.
 - Auth E2E **BLOCKED** : code OIDC/Turnstile testé, mais login/consentement/challenge humain non exécuté.
 - Paiement E2E **BLOCKED** : intégration Papi Sandbox et tests synthétiques présents, mais compte/credentials sandbox manquants; BNB désactivé, paiements réels désactivés.
 - Retraits **BLOCKED** : KYC non commencé, limites/compliance/payout sandbox absents; aucun payout automatique ou réel.

@@ -1,3 +1,15 @@
+## Mise à jour architecture scanner — 10 décembre 2026
+
+PR #142 (Draft, non fusionnée) remplace l'ancien plan `MEDIA_SCAN_DISPATCH`/scanner Service Binding par un workflow GitHub Actions hosted runner éphémère. Aucun host permanent ni Service Binding dispatcher n'est requis. Le workflow est limité à `main`, schedule/manual, gated par `PRIVATE_MEDIA_SCAN_ENABLED=true`; les cinq prérequis runner/callback/B2 sont vérifiés avant claim. B2 accepte exactement `readFiles`, un bucket privé et le préfixe `products/`. Un callback HMAC libère le lease si l'installation ClamAV/FFprobe échoue. `scan clean` ne publie pas le produit.
+
+L'origine active du scanner est `https://feat-github-actions-private.academie-numerique-preview.pages.dev`, alias de la branche PR #142. L'ancien alias `preview.academie-numerique-preview.pages.dev` correspond à la branche `preview` obsolète (HEAD `66f59f8d...`, 8 décembre). Ne pas supprimer la branche scanner tant que le runner utilise son alias. Cloudflare metadata confirme l'alias; HTTP smoke reste non vérifié à cause du Browser Rendering 429 et Opera timeout.
+
+CI sur le code PR #142 : Linux push/PR #1927/#1928, **341/341 PASS**; Cloudflare Preview deployment `d1df8370-9bc8-4e68-814a-6026c325895e` SUCCESS. Aucun job D1, objet B2 ou média privé transféré; aucun scan réel. Secrets, seller consent, privacy/processor review et activation restent BLOCKED.
+
+Les anciennes mentions historiques ci-dessous de `MEDIA_SCAN_DISPATCH`/host scanner décrivent les audits antérieurs; elles ne sont plus des exigences de l'architecture retenue. La migration 0009 D1 drift reste séparée et non réconciliée; ne pas re-appliquer ni supprimer une migration.
+
+---
+
 # Checkpoint opérationnel vérifié — 10 décembre 2026, 04:50 UTC
 
 > Ce checkpoint prévaut sur les snapshots historiques inférieurs. Les confirmations explicites déjà faites par l'utilisateur sont enregistrées dans les issues; elles ne doivent pas être redemandées.
@@ -36,7 +48,7 @@
 - Requerêtes D1 API SELECT-only directes : `users` = 1 admin + 1 member, les deux KYC `not_started`; `products` = 1 rejected; `media_assets` = 1 rejected PDF. Chaque appel a retourné `changed_db=false`, `rows_written=0`.
 - `d1_migrations` confirme exactement 0001–0019, avec `0009_seller_storage_billing.sql` toujours enregistré au 2026-12-05 15:19:56. Aucun écrit ni migration exécutée.
 - Un compte Admin existe dans Preview, mais aucune session Admin authentifiée n'a été créée; le rôle n'a pas été modifié. Le produit existant reste rejected et n'est pas réutilisé pour checkout/modération.
-- Scanner actual service BLOCKED: no `MEDIA_SCAN_DISPATCH` binding, no private ClamAV/FFprobe scanner service and no separate B2 read-only scanner key. Historical EICAR GitHub runner self-test, scan job/lease and HMAC callback code do not prove a B2 object was scanned. No user media sent to runners/public scanners.
+- Scanner réel : architecture GitHub Actions hosted runner implémentée dans PR #142 (Draft), sans `MEDIA_SCAN_DISPATCH` Service Binding ni host ClamAV permanent. Activation BLOCKED tant que runner/callback secrets, B2 Application Key `readFiles`-only, Preview runner secret, repository variable gate et privacy/seller consent ne sont pas vérifiés. Aucun objet B2 lu, aucun média vendeur transféré; EICAR historique ne prouve pas un scan B2.
 - KYC/payout BLOCKED: both Preview users KYC not_started; no verified KYC workflow, payout provider sandbox, legal classification, retention policy or validated limits. Withdrawal review remains hold/reject only; no payout action.
 - Public catalogue BLOCKED: no approved product. Pending/rejected media remain private. Do not fake purchase, approve rejected content or write fixture data without a safe, isolated test-fixture route.
 - PR #140 corrective comment `7575393035` explicitly supersedes the stale request in the PR description: Google OAuth origin is already user-confirmed; do not repeat.
