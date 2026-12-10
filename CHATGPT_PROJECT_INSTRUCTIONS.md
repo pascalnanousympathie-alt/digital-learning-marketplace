@@ -2,7 +2,7 @@
 
 - Code `main` après PR #160 : `5372631b732171a09dbf3b034d6350060a614daa`; CI post-merge `48555623657` : 362/362 PASS, build et invariants SQLite/ledger PASS.
 - Auth/RBAC tests PR #160 : D1 seul fait autorité sur les rôles; Turnstile invalide avant bootstrap D1. Le vrai Google sign-in + challenge humain reste à effectuer par le propriétaire.
-- Preview scanner aligné sur le code mainline : `https://scan-mainline-preview.academie-numerique-preview.pages.dev`, deployment `9fca14b8-01a9-4576-b733-537293946636`, commit `a882b9422982fc9283c0936de5b0c94d0eeeb197`, cinq stages SUCCESS; `/api/health` HTTP 200 via Opera. Claim/callback, B2 MIME allowlist et Papi Sandbox allowlist utilisent maintenant ce Preview. Aucun scan B2 réel.
+- Preview scanner aligné sur le code mainline : `https://scan-mainline-preview.academie-numerique-preview.pages.dev`, deployment `bc85cdd6-6d89-4b3f-a0e5-52c1f3d4bfbb`, commit `aaf20c4752f5e7419e3f5e1dbc5829883aead0ca`, cinq stages SUCCESS; `/api/health` HTTP 200 via Opera. Claim/callback, B2 MIME allowlist et Papi Sandbox allowlist utilisent maintenant ce Preview. Aucun scan B2 réel.
 - D1 Preview, SELECT-only : 2 users, 1 produit rejected, 1 média rejected PDF, 0 scan jobs, 0 achats, 1 referral code, 0 wallet transactions et 0 retraits. D1 Studio a listé 26 tables; aucun write.
 - B2 scanner reste BLOCKED : clé dédiée `readFiles` bucket unique + préfixe `products/` non créée; secrets B2 read-only Actions et `PRIVATE_MEDIA_SCAN_ENABLED` non confirmés/activés; privacy notice, seller consent/contract, processor review et owner approval requis.
 - Paiements désactivés; Papi Sandbox et BSC non activés; aucun paiement live, mouvement wallet, payout, retrait, Production change ou service payant.
