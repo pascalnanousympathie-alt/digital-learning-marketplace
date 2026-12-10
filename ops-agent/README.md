@@ -95,7 +95,7 @@ Do not reuse the runner or callback secret. The Preview status/recovery route al
 The existing scanner secrets remain required:
 `MEDIA_SCAN_RUNNER_SECRET`, `MEDIA_SCAN_CALLBACK_SECRET`, `B2_READONLY_KEY_ID`, `B2_READONLY_APPLICATION_KEY`, `B2_READONLY_BUCKET_NAME`.
 
-The three approval variables must remain unset/false until the privacy notice and seller consent are in force, GitHub-hosted runner processor review is complete, and the owner explicitly approves the processing. This Agent never performs OAuth consent, bypasses Turnstile/CAPTCHA, retrieves passwords/OTPs, or opens Production. It uses no browser session and no arbitrary shell commands.
+All six governance variables must remain unset/false until the privacy notice and seller consent are in force, per-file consent is enforced, GitHub-hosted runner processor review is complete, and the owner explicitly approves processing. This Agent never performs OAuth consent, bypasses Turnstile/CAPTCHA, retrieves passwords/OTPs, or opens Production. It uses no browser session and no arbitrary shell commands.
 
 ### Recovery limits
 
