@@ -218,9 +218,20 @@ export async function runOperationsAgent({
 
   if (report.queue?.pending > 0) {
     const missingApprovals = REQUIRED_APPROVALS.filter(name => env[name] !== "true");
+    const minimumLengths = {
+      MEDIA_SCAN_RUNNER_SECRET: 32,
+      MEDIA_SCAN_CALLBACK_SECRET: 32,
+      B2_READONLY_KEY_ID: 10,
+      B2_READONLY_APPLICATION_KEY: 20,
+      B2_READONLY_BUCKET_NAME: 3
+    };
     const missingSecrets = SCANNER_SECRET_NAMES.filter(name =>
-      typeof env[name] !== "string" || env[name].length === 0
+      typeof env[name] !== "string" || env[name].length < minimumLengths[name] ||
+      /[\\r\\n\\0]/.test(env[name])
     );
+    if (env.B2_READONLY_BUCKET_NAME !== "academie-numerique-private") {
+      missingSecrets.push("B2_READONLY_BUCKET_NAME");
+    }
     if (missingApprovals.length || missingSecrets.length) {
       report.dispatch = "blocked_by_explicit_gates";
       report.blockers.push(...missingApprovals.map(name => `approval_missing:${name}`));
