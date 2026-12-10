@@ -439,3 +439,8 @@ Avant toute nouvelle action scanner, relire ce registre et le code du poller/cla
 - The privacy notice and consent are now detailed French drafts, not published legal documents. The processor review dossier identifies GitHub-hosted runners, DPA applicability, logs retention and cross-border transfer questions under Madagascar Law 2014-038 Art. 20.
 - Claim API and runner claim script fail closed unless the central policy and all six approvals are formally approved.
 - Do not mark processor review, owner approval, B2 scope or privacy notice as complete without actual evidence. Do not transfer seller media to GitHub Actions until the international-transfer and legal basis review is completed.
+
+
+## GitHub Actions production-use restriction — 10 Dec 2026
+
+GitHub's public Additional Product Terms state that Actions may only be used to develop and test applications. Therefore GitHub Actions is not approved as a production scanner for real seller-uploaded files unless GitHub gives written authorization. Processor review is recorded as BLOCKED in the central policy. Do not enable the scanner for seller files based solely on technical gates or consent; choose a permitted production processor or obtain written vendor authorization first.
