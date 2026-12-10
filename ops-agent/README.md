@@ -35,12 +35,14 @@ It stores a sanitized report and the last 25 audit records in Durable Object sto
 
 These paths are not intended for public HTTP routing. Keep `workers_dev = false` and do not add a route or custom domain.
 
-## Admin API (Pages Preview only)
+## Admin UI and API (Pages Preview only)
+
+The Moderation page displays an Admin-only Operations Agent panel with two manual actions: load the last 25 audit records, or trigger a read-only Preview audit. It never starts an audit automatically on page load.
 
 - `GET /api/admin/operations`
 - `POST /api/admin/operations` with an empty body only
 
-The Page Function checks the Google ID token and then verifies the user's role in D1. Admin is required. Unauthorized requests fail before the Service Binding is called. The Service Binding is a private internal call; the Agent has no public workers.dev hostname.
+The Page Function checks the Google ID token and then verifies the user's role in D1. Admin is required. Unauthorized requests fail before the Service Binding is called. The Service Binding is private; the Agent has no public workers.dev hostname.
 
 ## Local checks
 
