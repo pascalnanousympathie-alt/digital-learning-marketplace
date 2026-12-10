@@ -57,8 +57,14 @@ export async function onRequestGet({ request, env }) {
     b2ScopeManuallyVerified: env.PRIVATE_MEDIA_SCAN_B2_READONLY_SCOPE_VERIFIED === "true",
     privacyNoticeVersionPresent: present(env.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION),
     sellerConsentVersionPresent: present(env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION),
-    sellerConsentCaptureAttested: env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_CAPTURED === "true",
+    privacyNoticePublished: env.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED === "true",
+    sellerConsentPolicyVersionPresent: present(env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION),
+    sellerConsentEvidenceReferencePresent: present(env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF),
+    // Per-seller consent is not yet persisted and enforced on each scan job.
+    sellerConsentPerJobEnforcementImplemented: false,
+    processorReviewApproved: env.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED === "true",
     processorReviewReferencePresent: present(env.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID),
+    ownerApprovalGranted: env.PRIVATE_MEDIA_SCAN_OWNER_APPROVED === "true",
     ownerApprovalReferencePresent: present(env.PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID),
     scannerEnabled: env.PRIVATE_MEDIA_SCAN_ENABLED === "true"
   };
@@ -78,6 +84,8 @@ export async function onRequestGet({ request, env }) {
         ? env.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION : null,
       sellerConsentVersion: present(env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION)
         ? env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION : null,
+      sellerConsentEvidenceRef: present(env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF)
+        ? env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF : null,
       processorReviewId: present(env.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID)
         ? env.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID : null,
       ownerApprovalId: present(env.PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID)
