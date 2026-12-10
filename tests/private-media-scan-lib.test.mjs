@@ -56,6 +56,16 @@ test("B2 authorization must be read-only scoped to exactly one bucket and matchi
     downloadUrl: "https://f001.backblazeb2.com",
     allowed: { capabilities: ["writeFiles"], buckets: [{ id: "bucket-1", name: "private-bucket" }], namePrefix: null }
   }, "private-bucket", claim.objectKey));
+  assert.throws(() => assertReadOnlyB2Authorization({
+    authorizationToken: "opaque",
+    downloadUrl: "https://f001.backblazeb2.com",
+    allowed: { capabilities: ["readFiles", "writeFiles"], buckets: [{ id: "bucket-1", name: "private-bucket" }], namePrefix: "products/" }
+  }, "private-bucket", claim.objectKey));
+  assert.throws(() => assertReadOnlyB2Authorization({
+    authorizationToken: "opaque",
+    downloadUrl: "https://f001.backblazeb2.com",
+    allowed: { capabilities: ["readFiles"], buckets: [{ id: "bucket-1", name: "private-bucket" }], namePrefix: "other/" }
+  }, "private-bucket", claim.objectKey));
 });
 
 test("ClamAV results are clean or infected only when the process completed within all limits", () => {
