@@ -114,6 +114,8 @@ test("eligible rejected media creates a durable purge job but performs no deleti
 test("purge queue accepts current extensionless uploads and EPUB/MOBI object keys", async () => withKeys(async () => {
   const cases = [
     { mimeType: "application/pdf", objectKeyValue: `products/${productId}/${mediaId}` },
+    { mimeType: "application/epub+zip", objectKeyValue: `products/${productId}/${mediaId}` },
+    { mimeType: "application/x-mobipocket-ebook", objectKeyValue: `products/${productId}/${mediaId}` },
     { mimeType: "application/epub+zip", objectKeyValue: `products/${productId}/${mediaId}.epub` },
     { mimeType: "application/x-mobipocket-ebook", objectKeyValue: `products/${productId}/${mediaId}.mobi` }
   ];
