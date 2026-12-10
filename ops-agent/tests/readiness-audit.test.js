@@ -121,6 +121,7 @@ test("reports reachable only when every readiness gate is satisfied", async () =
 
   assert.equal(report.status, "reachable");
   assert.deepEqual(report.blockers, []);
+  assert.ok(report.notes.includes("media_scan_runner_preflight_not_observable"));
 });
 
 test("sanitizes network and malformed JSON failures", async () => {

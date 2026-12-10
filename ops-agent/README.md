@@ -24,7 +24,7 @@ It stores a sanitized report and the last 25 audit records in Durable Object sto
 - `GET /api/admin/operations` reads audit history; `POST /api/admin/operations` triggers the fixed audit.
 - Both routes use the marketplace's existing Google identity verification and Admin-only D1 RBAC. No caller-supplied URL, path, task, method or body is accepted.
 - Only the predefined paths, HTTP GET requests and one fixed HTTPS origin are allowed by the Worker.
-- No D1, R2, KV, AI, payment, external wallet or scanner binding exists in the Agent Worker. The marketplace health endpoint reports scanner readiness through `mediaScanDispatch`; `github-actions-queue` is the expected valid mode, so no `MEDIA_SCAN_DISPATCH` Service Binding is required.
+- No D1, R2, KV, AI, payment, external wallet or scanner binding exists in the Agent Worker. The marketplace health endpoint reports scanner readiness through `mediaScanDispatch`; `github-actions-queue` is the expected valid mode, so no `MEDIA_SCAN_DISPATCH` Service Binding is required. The readiness report also states that GitHub Actions B2 secrets/preflight are not observable from Pages health; `reachable` does not mean a real scan has passed.
 - No arbitrary SQL, shell, browser control, GitHub write, wallet action, moderation decision, KYC approval, payout or Production operation exists.
 - Failures are sanitized; response bodies and provider error strings are not copied into the audit history.
 

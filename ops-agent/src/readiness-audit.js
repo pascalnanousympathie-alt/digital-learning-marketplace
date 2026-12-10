@@ -126,6 +126,9 @@ export async function runReadinessAudit({
   // These disabled flags are expected Preview safety gates, not configuration failures.
   if (configuration.papiSandboxPaymentsEnabled === false) notes.push("papi_sandbox_disabled");
   if (configuration.bscCheckoutEnabled === false) notes.push("bsc_checkout_disabled");
+  if (health.mediaScanMode === "github-actions-queue") {
+    notes.push("media_scan_runner_preflight_not_observable");
+  }
   if (health.paymentsMode === "disabled") notes.push("payments_disabled");
 
   const allEndpointsReachable =
