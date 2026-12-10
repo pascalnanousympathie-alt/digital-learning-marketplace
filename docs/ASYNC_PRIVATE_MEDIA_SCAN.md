@@ -51,6 +51,12 @@ Le lease initial a un TTL de 24 h. Les jobs terminalisés restent immuables; une
 - Le runner ne crée, ne supprime et ne modifie aucun objet B2.
 
 ## Secrets et activation — gates non réalisés
+## Audit des noms de secrets Preview (10 décembre 2026)
+
+La configuration Cloudflare Pages Preview expose les noms/types suivants : `B2_KEY_ID`, `B2_APPLICATION_KEY`, `MEDIA_SCAN_CALLBACK_SECRET`, `TURNSTILE_SECRET_KEY` en `secret_text`, et `B2_BUCKET`/`B2_S3_ENDPOINT` en variables publiques. `MEDIA_SCAN_RUNNER_SECRET` est absent. Les valeurs n'ont pas été lues ni modifiées.
+
+Les clés B2 applicatives ne sont pas considérées comme la clé scanner; leur scope n'est pas vérifié. Le scanner a besoin d'une Application Key séparée, `readFiles` uniquement. Les GitHub Actions secrets/variables ne sont pas inspectables via le connecteur disponible; leur configuration reste non confirmée. Preview possède le binding D1 `DB`, sans R2; Production n'a pas de binding D1.
+
 
 Les valeurs ne doivent être saisies que directement dans les dashboards sécurisés; elles ne doivent jamais être copiées dans GitHub issues, PR, logs ou conversation.
 
