@@ -3,7 +3,7 @@
 > Ce checkpoint supersède les anciens états Git/CI ci-dessous lorsqu'ils divergent. Il ne modifie pas les anciennes preuves Preview/Production ni les gates humains.
 
 ### Git et intégration
-- Branche par défaut: `main`; HEAD vérifié: `d06b90b06f3851f2e2f3d51f3425f992ef9b18ab`.
+- Branche par défaut: `main`; code HEAD avant les mises à jour documentaires: `d06b90b06f3851f2e2f3d51f3425f992ef9b18ab`. Le runbook a ensuite été actualisé par le commit documentaire `ed65ea5d14be2b9e6f6fe54d74e7f9f202e085bc`; le présent checkpoint est lui aussi documentaire.
 - PR #167 — tests d'intégration SQLite du catalogue: MERGED, squash commit `af50c8be6c453653ea64fb3621301f0092142171`.
 - PR #168 — tests supplémentaires des claims Google ID token: MERGED, squash commit `d06b90b06f3851f2e2f3d51f3425f992ef9b18ab`.
 - Pour synchroniser #168 après #167, un merge commit non forcé `2e12ca045c3dcab86951bcfd451b96e585460854` a intégré le commit #167 dans sa branche; compare GitHub indiquait ensuite `ahead_by=2`, `behind_by=0`. Aucun reset, force-push ou rebase.
