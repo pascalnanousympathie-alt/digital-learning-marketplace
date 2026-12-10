@@ -1,6 +1,14 @@
 # PARALLEL_ORCHESTRATION_RUNBOOK — Académie Numérique
 
-**Établi le 9 décembre 2026.** Ce document est le runbook opérationnel du dépôt; il ne remplace ni `PROJECT_STATUS.md` (état vérifié) ni les contrats de sécurité du code.
+**Mis à jour le 10 décembre 2026.** Ce document est le runbook opérationnel du dépôt; il ne remplace ni `PROJECT_STATUS.md` (état vérifié) ni les contrats de sécurité du code.
+
+## Checkpoint vérifié — scanner GitHub Actions, 10 décembre 2026, 07:34 UTC
+
+- Main demeure au SHA `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Branche dédiée `feat/github-actions-private-media-scan-20261210`, HEAD `4df317880960db4c85bf6842705e2f0229dd92bd`, 41 commits ahead et 0 behind; travail non fusionné.
+- GitHub Actions Linux CI #1864 / run `48496317609`, SHA `c10a49496fc11ad6e32a2d92d973ab20c9838067`: **336/336 tests PASS**, 0 fail; vérification SQLite migration/financial reversal invariants, syntax-check routes/runner et build SUCCESS.
+- Cloudflare Pages Preview `academie-numerique-preview`: deployment `10dbefa6-44a7-4c61-8272-a6cd54548975`, URL `https://10dbefa6.academie-numerique-preview.pages.dev`, commit `4df3178...`, dernière étape `deploy/success`. Preview non-authentifié; aucun E2E Google/Turnstile ni scan réel effectué.
+- Scanner queue code livré dans la branche, mais non activé: repository variable `PRIVATE_MEDIA_SCAN_ENABLED` et Actions secrets nécessaires non confirmés configurés. Ne pas activer cron/scan tant que configuration owner et privacy gate ne sont pas terminés.
+- Aucun média privé transféré, aucun objet B2 lu, aucune attestation créée, aucune donnée D1 écrite par cette intégration. PR #140/#141 et PR #5 inchangées. Aucun merge, Production deploy, paiement, wallet movement ou payout.
 
 ## Correction critique — déploiement Production-labelled existant (9 décembre 2026, 18:36 UTC)
 
@@ -78,8 +86,21 @@ Sur toute PR applicative :
 - Limite d'upload et de scan complet actuellement alignée à **2 GiB**; les fichiers au-delà sont refusés avant création d'un multipart B2.
 - Un média reste `pending` et privé jusqu'à une attestation serveur complète et une décision de modération distincte. Un résultat `clean` exige identité/version du scanner, version de signatures, SHA-256 calculé sur le flux complet, nombre exact d'octets, `scanComplete=true` et `limitsExceeded=false`.
 - Tout timeout, erreur, signature obsolète, flux incomplet ou limite dépassée doit échouer fermé. Ne jamais remplacer le scan par SHA-256 seul, YARA seul, inspection partielle ou service antivirus public non approuvé.
-- Les jobs asynchrones utilisent nonce/lease/HMAC et TTL 30 minutes. Une reprise ne peut expirer que des jobs non consommés dont le TTL est atteint; un lease actif doit rester protégé. Les jobs terminaux sont immuables.
+- Le contrat historique PR #50 fournit nonce/lease/HMAC; la récupération des jobs expirés PR #121 est déjà mergeée. Dans la nouvelle intégration GitHub Actions de la branche dédiée, les jobs queue ont un TTL de 24 h pour supporter le poller planifié toutes les 30 minutes. Les jobs non consommés expirés peuvent être réessayés; les jobs actifs/terminaux restent protégés.
 - Aucune purge d'objet B2 sans demande admin explicite, statut rejeté, absence d'entitlement/achat payé, tâche durable et audit.
+
+### 6.1 Scanner privé — GitHub Actions queue, aucun host distinct
+
+- Runtime choisi : GitHub-hosted Actions runner éphémère. **Ne pas chercher, demander ou configurer un scanner host permanent**, un service Binding scanner, un self-hosted runner, un PC ou Android/Termux.
+- Route Admin `POST /api/admin/media/:id/scan-job` crée le scan job durable dans D1, avec dérivation HMAC du nonce/lease à partir de `MEDIA_SCAN_RUNNER_SECRET`; le Worker ne fait pas d'appel GitHub API et ne nécessite pas de PAT/`GITHUB_SCAN_DISPATCH_TOKEN`.
+- Workflow `.github/workflows/private-media-scan.yml`: `schedule` toutes les 30 minutes + `workflow_dispatch` manuel. Le job n'exécute que sur `main` et si la variable repository `PRIVATE_MEDIA_SCAN_ENABLED=true`; elle doit rester désactivée tant que les gates owner/privacy/secrets ne sont pas validées.
+- Le runner appelle `/api/internal/media-scan-claim` avec Bearer `MEDIA_SCAN_RUNNER_SECRET`, réclame un seul job pending (ou un ID spécifique), fait l'atomic one-time claim `pending -> running`, puis obtient nonce/lease et les métadonnées de l'objet privé depuis D1. Replay, lease invalide, objet non-pending ou taille/MIME/key inattendue sont refusés.
+- B2: application key distincte de celle de l'application, limitée à un seul bucket privé, préfixe `products/` et capability `readFiles` seulement. Le runner refuse les droits write/delete, bucket multiples, préfixe différent ou endpoint non-HTTPS B2. Ne jamais utiliser Master Key ni key générale d'upload.
+- Scan: download by name, redirect disabled, vérification content-length + byte count, SHA-256 sur le flux complet, ClamAV full scan avec signatures fraîches (max 24h), FFprobe pour vidéo, callback HMAC vers le endpoint existant. Aucun fichier dans workflow inputs, logs, artifact ou cache. Temp files en mode 0600 et cleanup.
+- Secrets requis: Preview `MEDIA_SCAN_RUNNER_SECRET` + GitHub Actions Secret de même valeur; Preview `MEDIA_SCAN_CALLBACK_SECRET` existant copié directement dans GitHub Actions Secrets; `B2_READONLY_KEY_ID`, `B2_READONLY_APPLICATION_KEY`, `B2_READONLY_BUCKET_NAME` dans Actions Secrets. Aucun secret lu, affiché ou commité. Owner configure directement les secrets dans les dashboards; ne pas demander de les coller dans le chat.
+- Privacy gate obligatoire: GitHub est un processeur tiers. Ne pas transférer d'objet vendeur privé avant privacy notice/terms, seller consent/contract, processor review et owner approval explicites. Jusqu'à là, aucun scan réel de média vendeur; les tests CI/synthetic uniquement.
+- `scan clean` ne publie pas le produit: l'attestation persistée complète reste nécessaire, puis Admin moderation est séparée. Pending/rejected restent privés. Toute erreur/limite/replay/timeout/callback failure = fail-closed.
+
 
 ## 7. Authentification et autorisations
 
@@ -126,7 +147,14 @@ Ce registre prévaut sur les anciennes étapes historiques lorsqu'elles décrive
 - **PR #134 : déjà fusionnée dans main le 9 décembre.** Elle livre l'upload de tous les types jusqu'à 2 GiB, le MIME par signature, les clés UUID, le callback HMAC et les métadonnées vidéo, avec migrations 0018/0019. Les CI main #1720 et PR pré-merge ont validé 322/322 tests; ne pas refaire le même travail ni confondre le contrat de callback avec un scanner réel.
 - **PR #121 : correctif de récupération des jobs expirés fusionné dans main.** CI PR #1507/#1508 : 301/301 tests PASS; check-run post-merge #48330405862 SUCCESS. Son périmètre est le retry des leases expirés; ce n'est pas un moteur antivirus. Ne pas dupliquer le correctif.
 - **Secret callback Preview : déjà présent.** L'audit Cloudflare en lecture seule confirme MEDIA_SCAN_CALLBACK_SECRET de type secret_text dans Preview. Ne pas le recréer, le lire, l'afficher ou le faire tourner sans preuve nouvelle d'absence/compromission. Sa présence ne crée pas le service de scan.
-- **Vrais prérequis encore absents au dernier audit :** Service Binding MEDIA_SCAN_DISPATCH, service scanner privé, et clé B2 distincte limitée en lecture au bucket privé. Les clés B2 générales de l'application ne doivent pas être réutilisées. L'audit Cloudflare confirme qu'aucun service binding Preview n'est configuré.
-- **Confidentialité :** aucun média utilisateur ne doit être transféré à GitHub-hosted runners, à un scanner public ou a un tiers sans décision/consentement explicite et revue de confidentialité. Le test EICAR synthétique déjà réalisé n'autorise pas ce transfert et ne remplace pas un scan B2.
+- **Scanner GitHub Actions queue implémenté dans la branche dédiée, pas encore fusionné/activé.** Il remplace le projet de Service Binding/service ClamAV permanent: aucun host scanner distinct ne doit être recherché.
+- **Code livré dans la branche:** route Admin de création durable du job; endpoint runner claim protégé; workflow planifié/manual; exécution ClamAV/FFprobe; SHA-256/byte count; callback HMAC réutilisant le contrat existant. Aucun fichier dans workflow inputs/artifacts/cache.
+- **Tests courants:** Linux CI #1864 / run `48496317609` sur `c10a494...`, 336/336 tests PASS, 0 fail; syntax/build/migration ledger SUCCESS. Preview deployment `10dbefa6...` pour le dernier commit documentaire `4df3178...` SUCCESS.
+- **Configuration owner encore requise:** Preview `MEDIA_SCAN_RUNNER_SECRET`; Actions Secrets portant les mêmes runner secret, existing callback secret, dedicated B2 read-only key ID/application key et bucket name; repository variable `PRIVATE_MEDIA_SCAN_ENABLED=true`. Ces valeurs ne doivent jamais être lues/affichées ni fournies dans chat. Aucune configuration de ce type n'est confirmée comme terminée ici.
+- **Clé B2 scanner:** séparée, un seul bucket privé, prefix `products/`, readFiles only; Master key et upload keys interdites.
+- **Privacy gate:** aucun média privé utilisateur ne doit être transféré à GitHub-hosted runners avant notice/terms, consentement vendeur/contrat, revue du sous-traitant et approbation du propriétaire. Aucun objet réel n'a été téléchargé/scanné. EICAR PR #37 déjà terminée et remplacée par PR #50; ne pas la répéter comme preuve du scan B2.
+- **Correctifs déjà fusionnés dans main et non répétables:** PR #50 (scan-job/callback HMAC/nonce/lease + migration 0013), #117 (2 GiB alignment), #121 (expired lease recovery), #134 (universal upload/MIME/video metadata/callback contract).
+- **Root cause du no-job workflow check historique:** `runner.temp` était référencé dans job-level `env`; déplacé dans scanner step-level `env` au commit `c10a494...`. Aucun nouveau scan-workflow failure/no-job run observé après ce correctif; Linux CI SUCCESS.
+- **Confidentialité:** aucun média privé transféré, aucun B2 objet lu, aucun secret lu, aucun D1 write, aucun vrai scan ni attestation créée.
 
-Avant toute nouvelle action scanner, relire ce registre, PROJECT_STATUS.md et docs/ASYNC_PRIVATE_MEDIA_SCAN.md; vérifier les bindings/variables par métadonnées sans lire les valeurs secrètes. N'ouvrir une nouvelle PR que pour une root cause nouvelle, prouvée et non déjà corrigée.
+Avant toute nouvelle action scanner, relire ce registre et le code du poller/claim; vérifier les Actions Secrets et repository variable par métadonnées sans lire ny mamoaka ny valeurs. Ne jamais demander un scanner host.
