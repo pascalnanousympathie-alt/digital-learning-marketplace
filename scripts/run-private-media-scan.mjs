@@ -15,6 +15,7 @@ import {
   parseClamAvVersion,
   signMediaScanCallback
 } from "./private-media-scan-lib.mjs";
+import { classifyMediaType } from "../functions/_shared/media-types.js";
 
 const execFileAsync = promisify(execFile);
 const MAX_DOWNLOAD_MS = 15 * 60 * 1000;
@@ -105,10 +106,11 @@ async function downloadAndHash(claim, b2Auth, bucketName, directory) {
 }
 
 async function detectMediaMetadata(filePath, mimeType, status) {
-  if (mimeType === "application/pdf") {
-    return { detectedMediaType: "pdf", durationSeconds: 0 };
+  const storedMediaType = classifyMediaType(mimeType);
+  if (storedMediaType === "pdf" || storedMediaType === "ebook") {
+    return { detectedMediaType: storedMediaType, durationSeconds: 0 };
   }
-  const storedAsVideo = typeof mimeType === "string" && mimeType.startsWith("video/");
+  const storedAsVideo = storedMediaType === "video";
   if (status === "infected" && storedAsVideo) {
     return { detectedMediaType: "video", durationSeconds: 0 };
   }
