@@ -95,6 +95,7 @@ Les preuves actuelles sont en version `draft-1`. Elles ne constituent pas une au
 - GitHub — Secure use / hardening GitHub-hosted runners: https://docs.github.com/en/actions/reference/security/secure-use
 - GitHub — retention of workflow logs and artifacts: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository
 - GitHub — Data Protection Agreement: https://github.com/customer-terms/blob/main/data-protection-agreement.md
+- GitHub — Additional Product Terms (Actions: development/testing only): https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features
 - GitHub — Subprocessors: https://docs.github.com/en/site-policy/privacy-policies/github-subprocessors
 - Backblaze — Application key capabilities: https://www.backblaze.com/docs/cloud-storage-application-key-capabilities
 - Backblaze — Create and manage application keys: https://www.backblaze.com/docs/cloud-storage-create-and-manage-app-keys
