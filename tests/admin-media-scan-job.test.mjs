@@ -179,6 +179,8 @@ test("Admin dispatches only an opaque job ID to the fixed GitHub Actions workflo
   assert.deepEqual(env.state.audit, ["media_scan_job_requested"]);
   assert.equal(env.state.dispatchRequest.url, "https://api.github.com/repos/pascalnanousympathie-alt/digital-learning-marketplace/actions/workflows/private-media-scan.yml/dispatches");
   assert.equal(env.state.dispatchRequest.method, "POST");
+  assert.equal(env.state.dispatchRequest.headers.Authorization, "Bearer github_pat_test_dispatch_token_with_sufficient_length");
+  assert.equal(env.state.dispatchRequest.headers["X-GitHub-Api-Version"], "2022-11-28");
   assert.deepEqual(env.state.dispatchRequest.body, {
     ref: "main",
     inputs: { job_id: result.jobId }
