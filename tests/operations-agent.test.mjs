@@ -31,6 +31,12 @@ function baseEnv(overrides = {}) {
     PRIVATE_MEDIA_SCAN_ENABLED: "true",
     PRIVATE_MEDIA_SCAN_CONSENT_APPROVED: "true",
     PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED: "true",
+    PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED: "true",
+    PRIVATE_MEDIA_SCAN_OWNER_APPROVED: "true",
+    PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED: "true",
+    B2_READONLY_PREFIX: "products/",
+    B2_READONLY_PERMISSIONS: "readFiles",
+    B2_READONLY_SCOPE_VERIFIED: "true",
     GITHUB_TOKEN: "test-token",
     GITHUB_REPOSITORY: "owner/repo",
     ...overrides
@@ -46,6 +52,23 @@ function queue(counts = {}) {
   };
 }
 
+function readiness(overrides = {}) {
+  return {
+    schemaVersion: 1,
+    ready: true,
+    blockers: [],
+    policy: {
+      id: "academie-private-media-scan",
+      version: 1,
+      environment: "preview",
+      target: { bucket: "academie-numerique-private", prefix: "products/", permissions: ["readFiles"] },
+      safety: { credentialsReturnedByApi: false, scanEnabledByDefault: false },
+      ...overrides
+    }
+  };
+}
+
+
 test("runs fixed Preview diagnostics and dispatches only when queue and all gates are ready", async () => {
   const calls = [];
   let dispatches = 0;
@@ -60,6 +83,8 @@ test("runs fixed Preview diagnostics and dispatches only when queue and all gate
       if (path === "/api/health") return response({ ok: true });
       if (path === "/api/config") return response({ payments: "disabled" });
       if (path === "/api/products") return response({ items: [] });
+      if (path === "/api/internal/media-scan-readiness") return response(readiness());
+      if (path === "/api/internal/media-scan-readiness") return response(readiness());
       if (path === "/api/internal/media-scan-status") return response(queue());
       throw new Error("unexpected URL");
     }
@@ -69,7 +94,7 @@ test("runs fixed Preview diagnostics and dispatches only when queue and all gate
   assert.equal(dispatches, 1);
   assert.deepEqual(calls.map(x => x.path), [
     "/api/health", "/api/config", "/api/products", "/", "/api/me",
-    "/api/admin/moderation", "/api/internal/media-scan-status"
+    "/api/admin/moderation", "/api/internal/media-scan-readiness", "/api/internal/media-scan-status"
   ]);
   assert.ok(calls.every(x => x.method === "GET"));
 });
@@ -129,6 +154,7 @@ test("recovers expired pending/running jobs and refreshes queue counts", async (
       if (path === "/api/health") return response({ ok: true });
       if (path === "/api/config") return response({});
       if (path === "/api/products") return response({ items: [] });
+      if (path === "/api/internal/media-scan-readiness") return response(readiness());
       if (path === "/api/internal/media-scan-status" && init.method === "POST") {
         return response({ expiredJobs: 1, releasedLeases: 1 });
       }
@@ -170,6 +196,55 @@ test("fails closed when queue status secret is unavailable", async () => {
   });
   assert.equal(report.status, "blocked");
   assert.ok(report.blockers.includes("scanner_status_secret_missing"));
+});
+
+test("does not read queue or dispatch when the central policy API reports a blocker", async () => {
+  let queueReads = 0;
+  let dispatches = 0;
+  const report = await runOperationsAgent({
+    env: baseEnv(),
+    dispatchWorkflow: async () => { dispatches++; return { dispatched: true }; },
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      const smoke = smokeResponse(path);
+      if (smoke) return smoke;
+      if (path === "/api/health") return response({ ok: true });
+      if (path === "/api/config") return response({});
+      if (path === "/api/products") return response({ items: [] });
+      if (path === "/api/internal/media-scan-readiness") {
+        return response({ ...readiness(), ready: false, blockers: ["sellerConsentPerJobEnforcementImplemented"] });
+      }
+      if (path === "/api/internal/media-scan-status") { queueReads++; return response(queue()); }
+      throw new Error("unexpected URL");
+    }
+  });
+  assert.equal(queueReads, 0);
+  assert.equal(dispatches, 0);
+  assert.equal(report.status, "blocked");
+  assert.ok(report.blockers.includes("readiness_blocked:sellerConsentPerJobEnforcementImplemented"));
+});
+
+test("rejects a policy manifest with an expanded B2 permission scope", async () => {
+  let queueReads = 0;
+  const report = await runOperationsAgent({
+    env: baseEnv(),
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      const smoke = smokeResponse(path);
+      if (smoke) return smoke;
+      if (path === "/api/health") return response({ ok: true });
+      if (path === "/api/config") return response({});
+      if (path === "/api/products") return response({ items: [] });
+      if (path === "/api/internal/media-scan-readiness") {
+        return response(readiness({ target: { bucket: "academie-numerique-private", prefix: "products/", permissions: ["readFiles", "listBuckets"] } }));
+      }
+      if (path === "/api/internal/media-scan-status") { queueReads++; return response(queue()); }
+      throw new Error("unexpected URL");
+    }
+  });
+  assert.equal(queueReads, 0);
+  assert.equal(report.status, "blocked");
+  assert.ok(report.blockers.includes("scanner_readiness_manifest_unavailable"));
 });
 
 test("CLI exits non-zero when the operations cycle is blocked", () => {
