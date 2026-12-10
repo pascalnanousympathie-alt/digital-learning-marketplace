@@ -66,6 +66,8 @@ function updateAuthUI() {
   if (loginChallenge) loginChallenge.hidden = Boolean(currentUser);
   const aiPanel = document.querySelector("#ai-router-panel");
   if (aiPanel) aiPanel.hidden = currentUser?.role !== "admin";
+  const operationsPanel = document.querySelector("#operations-agent-panel");
+  if (operationsPanel) operationsPanel.hidden = currentUser?.role !== "admin";
 }
 function renderTurnstileWidgets() {
   if (!turnstileSiteKey || turnstilePollActive) return;
@@ -1651,6 +1653,67 @@ document.querySelector("#ai-router-form").addEventListener("submit", async event
     submit.disabled = false;
   }
 });
+
+
+function renderOperationsAgentRecords(records = []) {
+  const list = document.querySelector("#operations-agent-results");
+  if (!list) return;
+  if (!records.length) {
+    list.innerHTML = '<div class="empty-state">Aucun diagnostic enregistré pour le moment.</div>';
+    return;
+  }
+  list.innerHTML = records.slice(0, 25).map(record => {
+    const report = record.report && typeof record.report === "object" ? record.report : record;
+    const status = String(record.status || report.status || "unknown");
+    const statusLabel = status === "reachable" ? "Endpoints accessibles"
+      : status === "degraded" ? "État dégradé"
+      : status === "blocked" ? "Diagnostic bloqué"
+      : status === "error" ? "Erreur du diagnostic" : "Statut inconnu";
+    const blockers = Array.isArray(report.blockers) ? report.blockers : [];
+    const notes = Array.isArray(report.notes) ? report.notes : [];
+    const checks = report.checks && typeof report.checks === "object" ? report.checks : {};
+    return `<article class="operations-agent-record">
+      <div class="operations-agent-record-head"><strong>${escapeHtml(statusLabel)}</strong><span>${escapeHtml(record.createdAt || report.checkedAt || "")}</span></div>
+      <p class="operations-agent-record-meta">Référence : ${escapeHtml(record.id || "—")}</p>
+      <p class="operations-agent-record-meta">Blocages : ${blockers.length ? blockers.map(escapeHtml).join(" · ") : "Aucun signal bloquant détecté"}</p>
+      ${notes.length ? `<p class="operations-agent-record-meta">Notes : ${notes.map(escapeHtml).join(" · ")}</p>` : ""}
+      <details><summary>Détails des contrôles</summary><pre>${escapeHtml(JSON.stringify(checks, null, 2))}</pre></details>
+    </article>`;
+  }).join("");
+}
+async function loadOperationsAgentHistory() {
+  const status = document.querySelector("#operations-agent-status");
+  const refresh = document.querySelector("#operations-agent-refresh");
+  if (!status || !refresh) return;
+  if (!idToken || currentUser?.role !== "admin") { status.textContent = "Accès réservé à un administrateur authentifié."; return; }
+  refresh.disabled = true;
+  status.textContent = "Chargement de l’historique sécurisé…";
+  try {
+    const response = await api("/api/admin/operations");
+    const records = Array.isArray(response.items) ? response.items : [];
+    renderOperationsAgentRecords(records);
+    status.textContent = records.length ? `${records.length} diagnostic(s) enregistré(s).` : "Aucun diagnostic n’a encore été exécuté.";
+  } catch (error) { status.textContent = error.message; }
+  finally { refresh.disabled = false; }
+}
+async function runOperationsAgentAudit() {
+  const status = document.querySelector("#operations-agent-status");
+  const runButton = document.querySelector("#operations-agent-run");
+  const refresh = document.querySelector("#operations-agent-refresh");
+  if (!status || !runButton) return;
+  if (!idToken || currentUser?.role !== "admin") { status.textContent = "Accès réservé à un administrateur authentifié."; return; }
+  runButton.disabled = true;
+  if (refresh) refresh.disabled = true;
+  status.textContent = "Diagnostic Preview en cours — trois requêtes HTTP fixes en lecture seule…";
+  try {
+    const record = await api("/api/admin/operations", { method: "POST" });
+    renderOperationsAgentRecords([record]);
+    status.textContent = record.status === "reachable" ? "Diagnostic terminé. Les endpoints contrôlés répondent." : "Diagnostic terminé avec un état à examiner. Consultez les blocages ci-dessous.";
+  } catch (error) { status.textContent = error.message; }
+  finally { runButton.disabled = false; if (refresh) refresh.disabled = false; }
+}
+document.querySelector("#operations-agent-run").addEventListener("click", runOperationsAgentAudit);
+document.querySelector("#operations-agent-refresh").addEventListener("click", loadOperationsAgentHistory);
 
 document.querySelector("#profile-button").addEventListener("click", () => notify(currentUser ? `Connecté : ${currentUser.displayName}` : "Connectez-vous avec Google."));
 
