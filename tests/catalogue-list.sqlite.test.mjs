@@ -6,10 +6,10 @@ import { onRequestGet } from "../functions/api/products.js";
 
 const migrationsDirectory = new URL("../migrations/", import.meta.url);
 const schema = readdirSync(migrationsDirectory)
-  .filter(fileName => /^\\d+.*\\.sql$/.test(fileName))
+  .filter(fileName => /^\d+.*\.sql$/.test(fileName))
   .sort()
   .map(fileName => readFileSync(new URL(fileName, migrationsDirectory), "utf8"))
-  .join("\\n");
+  .join("\n");
 
 // Execute the API's real SQL with Python's standard-library SQLite engine;
 // this avoids adding a native Node dependency to the project.
