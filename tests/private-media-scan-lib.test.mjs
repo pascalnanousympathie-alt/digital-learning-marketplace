@@ -193,7 +193,7 @@ test("scanner prerequisites are validated before claiming any D1 job", () => {
     ...valid, B2_READONLY_BUCKET_NAME: "bad bucket name"
   }));
   assert.throws(() => validatePrivateScanPrerequisites({
-    ...valid, MEDIA_SCAN_RUNNER_SECRET: "x".repeat(40) + "\\n"
+    ...valid, MEDIA_SCAN_RUNNER_SECRET: "x".repeat(40) + "\n"
   }));
 });
 
