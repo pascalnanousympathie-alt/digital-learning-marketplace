@@ -17,7 +17,7 @@ export function validatePrivateScanPrerequisites(env) {
   for (const [name, minLength] of requirements) {
     const value = env?.[name];
     if (typeof value !== "string" || value.length < minLength ||
-        /[\\r\\n\\0]/.test(value)) {
+        /[\r\n\0]/.test(value)) {
       throw new Error("Required private scanner configuration is unavailable.");
     }
   }
