@@ -63,6 +63,11 @@ CI also runs the root application suite, SQLite invariants, build, plus a Wrangl
 
 This uses a SQLite-backed Durable Object and makes only three outbound GET requests per audit. Keep its use within currently documented Workers Free and Durable Objects Free daily quotas. Exceeding Free quotas can cause operations to be rejected; do not enable a Paid plan, paid Containers, auto-recharge or overage billing for this project.
 
-## Deployment state
+## Deployment state — 10 December 2026
 
-The dedicated Preview Worker has been created from the PR branch source. Its Durable Object binding is present and its public workers.dev/preview subdomains are disabled. The Pages Service Binding and Admin route are defined in this PR branch and require a successful Pages Preview deployment before they are considered active. No Production Worker, Pages setting or D1 resource was changed.
+- Dedicated Worker `academie-numerique-ops-agent-preview` is deployed and has a SQLite Durable Object namespace binding for `OperationsAgent`.
+- Cloudflare confirms both `workers.dev` and Worker preview subdomains are disabled. No public custom route or cron trigger was added.
+- Pages Preview deployment for commit `02e9d9cc29b988a0de7d8b33e97edab6329fab52` completed successfully. The Cloudflare Pages project configuration confirms the `OPERATIONS_AGENT` Service Binding points to this dedicated Worker under Preview, alongside the existing `DB` and `AI` bindings.
+- The Admin-only route and Moderation-page panel are included in that Preview deployment. GitHub tests/build and the Agent dry-run CI are green. A direct HTTP/browser end-to-end request to the Preview route has not yet been independently completed in this session; owner login and Admin authorization remain required for the authenticated UI test.
+
+No Production Worker, Production Pages settings, D1 data, payments, wallet balances, seller billing or withdrawal settings were changed.
