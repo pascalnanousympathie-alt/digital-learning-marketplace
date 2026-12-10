@@ -1775,3 +1775,13 @@ No private media was transmitted to an external scanner. No database rows, objec
 - `docs/PRIVATE_MEDIA_SCAN_GOVERNANCE_FR.md` records the French notice/consent draft and processor-review evidence. It explicitly records the Madagascar Law 2014-038 Art. 20 international-transfer question.
 - **Still blocked:** `MEDIA_SCAN_STATUS_SECRET` is absent from Cloudflare Pages Preview; GitHub repository secrets cannot be written through the currently connected GitHub toolset. Dedicated B2 read-only key has not been created or verified. The legal controller/contact, legal basis, retention and rights contact remain placeholders. GitHub DPA applicability and any CMIL transfer formalities remain unverified. Owner approval is pending; the user's request authorized implementation work, not a false attestation or actual transfer of seller files.
 - Scanner stays disabled. No B2 object was read, no media was sent to GitHub Actions, no Production change, merge or Worker deployment occurred.
+
+
+### Verification update — 10 December 2026, 18:39 UTC
+
+- Current PR #170 HEAD: `d68769f4c9f185691f8cc1ad023055285c681e22`; PR remains Draft/open/unmerged, mergeable, 106 commits ahead / 0 behind `main`.
+- Linux CI run `48618682331`: 398/398 tests PASS; SQLite migration and financial invariants PASS; JS syntax PASS; build PASS.
+- Operations Agent CI run `48618681572`: Agent tests PASS; Preview config verification PASS; Worker bundle PASS. Worker not deployed.
+- Pages Preview deployment `1e6638d9-d93d-4301-a25d-67d7b7f4e126` for exact HEAD completed all five stages successfully. URL: `https://1e6638d9.academie-numerique-preview.pages.dev`. HTTP smoke remains unverified because DNS resolution from this runtime failed.
+- Preview D1 migration `0020_media_scan_per_file_consent.sql` applied. Verified migration row = 1, consent table = 1, four consent triggers = 4, existing consent rows = 0.
+- No private file or B2 object was read/transferred. Scanner remains disabled.
