@@ -1,14 +1,10 @@
+import { PRIVATE_MEDIA_SCAN_POLICY } from "../../../config/private-media-scan-policy.js";
+
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer"
 };
-
-const REQUIRED = Object.freeze({
-  bucket: "academie-numerique-private",
-  prefix: "products/",
-  permissions: "readFiles"
-});
 
 function json(data, status = 200) {
   return Response.json(data, { status, headers: NO_STORE_HEADERS });
@@ -26,13 +22,13 @@ function constantTimeEqual(left, right) {
 
 function present(value) {
   return typeof value === "string" && value.trim().length > 0 &&
-    !/[\r\n\0]/.test(value);
+    !/[\\r\\n\\0]/.test(value);
 }
 
 /**
- * Internal Preview readiness manifest for private-media scanning.
- * Never returns credential values. Approval identifiers are opaque references,
- * not the approval documents themselves. All gates default to false.
+ * Authenticated Preview-only readiness API for the central policy manifest.
+ * Returns policy metadata and draft governance text, never credential values.
+ * All approvals remain false until separately evidenced and reviewed.
  */
 export async function onRequestGet({ request, env }) {
   const secret = env?.MEDIA_SCAN_STATUS_SECRET;
@@ -49,23 +45,31 @@ export async function onRequestGet({ request, env }) {
     return json({ error: "Agent Preview indisponible." }, 503);
   }
 
+  const target = PRIVATE_MEDIA_SCAN_POLICY.target;
+  const records = PRIVATE_MEDIA_SCAN_POLICY.records;
   const checks = {
     statusSecretConfigured: true,
-    b2BucketExact: env.PRIVATE_MEDIA_SCAN_B2_BUCKET_NAME === REQUIRED.bucket,
-    b2PrefixExact: env.PRIVATE_MEDIA_SCAN_B2_PREFIX === REQUIRED.prefix,
-    b2ReadOnlyPermissionDeclared: env.PRIVATE_MEDIA_SCAN_B2_PERMISSIONS === REQUIRED.permissions,
-    b2ScopeManuallyVerified: env.PRIVATE_MEDIA_SCAN_B2_READONLY_SCOPE_VERIFIED === "true",
-    privacyNoticeVersionPresent: present(env.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION),
-    sellerConsentVersionPresent: present(env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION),
-    privacyNoticePublished: env.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED === "true",
-    sellerConsentPolicyVersionPresent: present(env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION),
-    sellerConsentEvidenceReferencePresent: present(env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF),
-    // Per-seller consent is not yet persisted and enforced on each scan job.
-    sellerConsentPerJobEnforcementImplemented: false,
-    processorReviewApproved: env.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED === "true",
-    processorReviewReferencePresent: present(env.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID),
-    ownerApprovalGranted: env.PRIVATE_MEDIA_SCAN_OWNER_APPROVED === "true",
-    ownerApprovalReferencePresent: present(env.PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID),
+    b2BucketExact: env.PRIVATE_MEDIA_SCAN_B2_BUCKET_NAME === target.bucket,
+    b2PrefixExact: env.PRIVATE_MEDIA_SCAN_B2_PREFIX === target.prefix,
+    b2ReadOnlyPermissionDeclared:
+      env.PRIVATE_MEDIA_SCAN_B2_PERMISSIONS === target.permissions[0] &&
+      target.permissions.length === 1,
+    b2ScopeManuallyVerified: env[target.manuallyVerifiedVariable] === "true",
+    privacyNoticeVersionPresent: present(env[records.privacyNotice.versionVariable]),
+    privacyNoticePublished: env[records.privacyNotice.publishedVariable] === "true",
+    sellerConsentVersionPresent: present(env[records.sellerConsent.versionVariable]),
+    sellerConsentEvidenceReferencePresent:
+      present(env[records.sellerConsent.evidenceReferenceVariable]),
+    sellerConsentPerJobEnforcementImplemented:
+      records.sellerConsent.perJobEnforcementImplemented === true &&
+      env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED === "true",
+    processorReviewApproved:
+      env[records.processorReview.approvalVariable] === "true",
+    processorReviewReferencePresent:
+      present(env[records.processorReview.referenceVariable]),
+    ownerApprovalGranted: env[records.ownerApproval.approvalVariable] === "true",
+    ownerApprovalReferencePresent:
+      present(env[records.ownerApproval.referenceVariable]),
     scannerEnabled: env.PRIVATE_MEDIA_SCAN_ENABLED === "true"
   };
   const blockers = Object.entries(checks)
@@ -76,20 +80,25 @@ export async function onRequestGet({ request, env }) {
     schemaVersion: 1,
     checkedAt: new Date().toISOString(),
     ready: blockers.length === 0,
-    target: { environment: "preview", bucket: REQUIRED.bucket, prefix: REQUIRED.prefix },
-    requiredB2Permissions: [REQUIRED.permissions],
+    policy: PRIVATE_MEDIA_SCAN_POLICY,
+    target: {
+      environment: PRIVATE_MEDIA_SCAN_POLICY.environment,
+      bucket: target.bucket,
+      prefix: target.prefix
+    },
+    requiredB2Permissions: [...target.permissions],
     checks,
     approvalReferences: {
-      privacyNoticeVersion: present(env.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION)
-        ? env.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION : null,
-      sellerConsentVersion: present(env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION)
-        ? env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION : null,
-      sellerConsentEvidenceRef: present(env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF)
-        ? env.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF : null,
-      processorReviewId: present(env.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID)
-        ? env.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID : null,
-      ownerApprovalId: present(env.PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID)
-        ? env.PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID : null
+      privacyNoticeVersion: present(env[records.privacyNotice.versionVariable])
+        ? env[records.privacyNotice.versionVariable] : null,
+      sellerConsentVersion: present(env[records.sellerConsent.versionVariable])
+        ? env[records.sellerConsent.versionVariable] : null,
+      sellerConsentEvidenceRef: present(env[records.sellerConsent.evidenceReferenceVariable])
+        ? env[records.sellerConsent.evidenceReferenceVariable] : null,
+      processorReviewId: present(env[records.processorReview.referenceVariable])
+        ? env[records.processorReview.referenceVariable] : null,
+      ownerApprovalId: present(env[records.ownerApproval.referenceVariable])
+        ? env[records.ownerApproval.referenceVariable] : null
     },
     blockers
   });
