@@ -228,10 +228,11 @@ export async function onRequestPost({ request, env, params }) {
 
       if (referenced) {
         let inspection;
+        let consentEvidence;
         let object;
         try {
           inspection = await env.DB.prepare("SELECT id FROM media_inspections WHERE media_id = ? LIMIT 1").bind(referenced.id).first();
-          const consentEvidence = await env.DB.prepare("SELECT id FROM media_scan_consents WHERE media_id = ? AND seller_user_id = ? AND revoked_at IS NULL LIMIT 1").bind(referenced.id, ctx.user.id).first();
+          consentEvidence = await env.DB.prepare("SELECT id FROM media_scan_consents WHERE media_id = ? AND seller_user_id = ? AND revoked_at IS NULL LIMIT 1").bind(referenced.id, ctx.user.id).first();
           object = await ctx.mediaBucket.get(record.object_key);
         } catch {
           await markCompletionRetry(env, record, completionToken, "completion_reference_unverified");
