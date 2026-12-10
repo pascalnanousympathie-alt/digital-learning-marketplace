@@ -123,6 +123,8 @@ test("recovers expired running leases and refreshes queue counts", async () => {
     fetchImpl: async (url, init = {}) => {
       const path = new URL(url).pathname;
       methods.push({ path, method: init.method || "GET" });
+      const smoke = smokeResponse(path);
+      if (smoke) return smoke;
       if (path === "/api/health") return response({ ok: true });
       if (path === "/api/config") return response({});
       if (path === "/api/products") return response({ items: [] });
