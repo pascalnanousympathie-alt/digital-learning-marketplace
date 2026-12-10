@@ -8,7 +8,7 @@ import { MAX_SCANNABLE_MEDIA_BYTES } from "../../../../_shared/media-limits.js";
 import { isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../../_shared/media-types.js";
 import { deriveMediaScanToken, isValidMediaScanRunnerSecret, sha256Hex } from "../../../../_shared/media-scan-auth.js";
 
-const JOB_TTL_MS = 30 * 60 * 1000;
+const JOB_TTL_MS = 90 * 60 * 1000;
 const MAX_ADMIN_JOBS_PER_WINDOW = 10;
 const RATE_WINDOW_MINUTES = 15;
 
