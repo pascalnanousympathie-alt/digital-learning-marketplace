@@ -1753,3 +1753,15 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Setup remains blocked on the separate MEDIA_SCAN_STATUS_SECRET in Cloudflare Pages Preview + GitHub Actions and on the B2 read-only scanner key. Privacy/consent/processor/owner gates remain false/unset.
 
 - Added HTTP E2E smoke coverage to the scheduled Agent: `GET /` must return HTML 200; anonymous `GET /api/me` and `GET /api/admin/moderation` must return 401. This checks the public entry point and anonymous RBAC boundary, not an authenticated browser session. Full logged-in Admin E2E remains blocked on the owner-controlled Google OAuth origin/consent and real Turnstile challenge.
+
+
+## 2026-12-10 — PR #170 CLI failure semantics correction
+
+- PR #170 branch `fix/ops-agent-current-preview-origin-20261210`, HEAD `41d6e9cad3f450bf30e6e324d505a7f21954e346`; status Open/Draft/Unmerged. Base `main` HEAD `fbc4f4c636b1e325186c299e53b2c95fbe7c4567`.
+- Root cause: direct CLI execution printed a `blocked`/`degraded` report but exited 0, so GitHub Actions could report success despite incomplete Agent execution.
+- Fix: `scripts/operations-agent.mjs` now sets process exit code 1 for any non-`ok` report; unexpected errors also exit 1. Regression test runs with a deliberately rejected Preview origin and confirms blocked JSON plus exit code 1 without network access.
+- CI run `48610913070`: **387/387 tests PASS**, 0 failures; SQLite financial invariants PASS; JS syntax PASS; `npm run build` PASS.
+- Cloudflare Pages Preview deployment `4db6037c-20cc-4bc3-a84e-011570af2f8e` for the exact HEAD completed successfully. URL: `https://4db6037c.academie-numerique-preview.pages.dev`. This does not deploy the Operations Agent Worker or Production.
+- Scanner remains blocked by missing dedicated `MEDIA_SCAN_STATUS_SECRET` in Pages Preview + GitHub Actions, missing B2 read-only scanner secrets, and unverified privacy notice/seller consent/processor review/owner approval. Keep all scanner approval variables false/unset.
+- No merge, Worker deploy, Production change, B2 object access, private-media transfer, D1 write, payment, wallet, payout or scanner dispatch.
+- Product scope decision: implement marketplace notifications in a separate phase; defer Social Network Service. Neither feature belongs in this Operations Agent PR.
