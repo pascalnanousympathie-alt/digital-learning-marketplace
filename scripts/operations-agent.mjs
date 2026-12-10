@@ -283,6 +283,7 @@ const isDirectExecution = process.argv[1] &&
 if (isDirectExecution) {
   runOperationsAgent().then(report => {
     process.stdout.write(JSON.stringify(report) + "\n");
+    if (report.status !== "ok") process.exitCode = 1;
   }).catch(() => {
     process.stderr.write("Operations Agent cycle failed closed.\n");
     process.exitCode = 1;
