@@ -159,3 +159,11 @@ Ces preuves valident les tests, le build et les métadonnées de déploiement. E
 - Authenticated Preview endpoint: `GET /api/internal/media-scan-readiness`. It serves this manifest and computes checks from Preview environment metadata. It requires the dedicated `MEDIA_SCAN_STATUS_SECRET` and Preview-only `OPERATIONS_AGENT` binding; responses are `no-store` and contain no credential values.
 - The Operations Agent validates the manifest identity and exact B2 scope before queue access. The scanner workflow and claim script independently enforce privacy publication, consent, processor review, owner approval, per-file consent enforcement, evidence references and the exact read-only B2 scope.
 - All governance records remain draft/pending. The manifest explicitly records that per-file seller consent enforcement is not implemented. Therefore the API reports `ready=false`, and both scheduled and manual scanner runs remain blocked. No secrets, B2 objects or approval variables were changed.
+
+
+## Per-file seller consent update — 10 Dec 2026
+
+- Consent is now captured separately for each uploaded file and stored in D1 with versioned text hashes and an audit event. A database trigger rejects scan jobs without an active per-file consent.
+- The consent and privacy notice remain `draft-1`, not approved or published. The app's upload checkbox records the seller's provisional acknowledgement; it does not authorize a scan while the legal/processor gates remain blocked.
+- The current readiness gates include the approved policy status, privacy notice, seller consent, processor review, owner approval, exact B2 scope and the six explicit approval flags.
+- See `docs/PRIVATE_MEDIA_SCAN_GOVERNANCE_FR.md` for the Madagascar Law 2014-038 Art. 20 transfer review and processor checklist.
