@@ -3,7 +3,7 @@ import { getMediaBucket } from "../../../_shared/b2-storage.js";
 import { readBoundedBytes, readBoundedJson } from "../../../_shared/http.js";
 import { MAX_SCANNABLE_MEDIA_BYTES } from "../../../_shared/media-limits.js";
 import { classifyMediaType, detectMediaMimeType } from "../../../_shared/media-types.js";
-import { PRIVATE_MEDIA_SCAN_POLICY } from "../../../config/private-media-scan-policy.js";
+import { PRIVATE_MEDIA_SCAN_POLICY } from "../../../../config/private-media-scan-policy.js";
 
 const MAX_MEDIA_PER_PRODUCT = 30;
 const MIN_PART_SIZE = 8 * 1024 * 1024;
