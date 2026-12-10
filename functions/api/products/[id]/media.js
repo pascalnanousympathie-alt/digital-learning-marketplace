@@ -252,7 +252,7 @@ export async function onRequestPut({ request, env, params }) {
   if (!body.ok) return json({ error: body.error }, body.status);
   const bytes = body.value;
   if (bytes.byteLength !== expectedSize) return json({ error: "Taille du bloc incorrecte." }, 400);
-  const detectedMimeType = partNumber === 1 ? detectMediaMimeType(bytes.subarray(0, 64)) : (record.mime_type || FALLBACK_MIME_TYPE);
+  const detectedMimeType = partNumber === 1 ? detectMediaMimeType(bytes.subarray(0, 80)) : (record.mime_type || FALLBACK_MIME_TYPE);
   let uploadedParts;
   try { uploadedParts = JSON.parse(record.uploaded_parts_json || "[]"); }
   catch { return json({ error: "État du transfert invalide." }, 409); }
