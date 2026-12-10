@@ -18,6 +18,11 @@ function requiredEnv(name, minLength = 1) {
 }
 
 async function main() {
+  if (process.env.PRIVATE_MEDIA_SCAN_ENABLED !== "true" ||
+      process.env.PRIVATE_MEDIA_SCAN_CONSENT_APPROVED !== "true" ||
+      process.env.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED !== "true") {
+    throw new Error("Private media scanning is not enabled by all required privacy and processor approvals.");
+  }
   validatePrivateScanPrerequisites(process.env);
   const runnerSecret = requiredEnv("MEDIA_SCAN_RUNNER_SECRET", 32);
   const runnerTemp = requiredEnv("RUNNER_TEMP", 1);
