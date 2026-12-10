@@ -68,6 +68,7 @@ test("queue status returns aggregate counts only and uses a read-only SELECT", a
     pending: 2, running: 1, completed: 4, failed: 1, expired: 3, staleJobs: 1
   });
   assert.match(state.selectSql, /^\s*SELECT/i);
+  assert.match(state.selectSql, /status IN \('pending','running'\)/);
   assert.doesNotMatch(state.selectSql, /INSERT|UPDATE|DELETE|object_key|media_id|seller|email/i);
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.ok(!JSON.stringify(body).includes("products/"));
