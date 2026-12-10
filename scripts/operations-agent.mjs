@@ -147,7 +147,7 @@ export async function runOperationsAgent({
     return report;
   }
 
-  let health, config, catalogue;
+  let health, config, catalogue, home, memberAuth, adminAuth;
   try {
     [health, config, catalogue, home, memberAuth, adminAuth] = await Promise.all([
       getJson(fetchImpl, new URL("/api/health", origin)),
