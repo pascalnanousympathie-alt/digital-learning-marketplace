@@ -47,17 +47,21 @@ export function assertValidScanClaim(claim) {
 
 export function assertReadOnlyB2Authorization(auth, bucketName, objectKey) {
   const allowed = auth?.allowed;
+  const allowedReadCapabilities = new Set([
+    "readFiles", "listFiles", "readBuckets", "readBucketEncryption",
+    "readBucketRetentions", "readFileRetentions", "readFileLegalHolds"
+  ]);
   if (!allowed || !Array.isArray(allowed.capabilities) ||
-      !allowed.capabilities.includes("readFiles")) {
-    throw new Error("B2 key does not have readFiles capability.");
+      !allowed.capabilities.includes("readFiles") ||
+      allowed.capabilities.some(capability => !allowedReadCapabilities.has(capability))) {
+    throw new Error("B2 key is not read-only or lacks readFiles capability.");
   }
   if (!Array.isArray(allowed.buckets) || allowed.buckets.length !== 1 ||
       allowed.buckets[0]?.name !== bucketName) {
     throw new Error("B2 key is not restricted to the expected bucket.");
   }
-  if (typeof allowed.namePrefix === "string" && allowed.namePrefix.length > 0 &&
-      !objectKey.startsWith(allowed.namePrefix)) {
-    throw new Error("B2 key prefix does not cover this media object.");
+  if (allowed.namePrefix !== "products/" || !objectKey.startsWith("products/")) {
+    throw new Error("B2 key is not restricted to the products/ prefix.");
   }
   if (typeof auth.authorizationToken !== "string" ||
       typeof auth.downloadUrl !== "string") {
@@ -100,7 +104,7 @@ export function interpretClamAvResult(exitCode, output) {
 }
 
 export function parseClamAvVersion(output) {
-  const match = String(output || "").trim().match(/^ClamAV\s+([^/\s]+)\\/(\d+)\\/(.+)$/);
+  const match = String(output || "").trim().match(/^ClamAV\s+([^/\s]+)\/(\d+)\/(.+)$/);
   if (!match) throw new Error("ClamAV signature database version is unavailable.");
   const updatedAt = new Date(match[3]);
   if (!Number.isFinite(updatedAt.getTime()) ||
