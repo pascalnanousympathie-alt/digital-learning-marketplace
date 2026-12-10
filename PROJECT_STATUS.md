@@ -1751,3 +1751,5 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Operations Agent CI run 48592702289: **6/6 tests PASS**, Preview-only configuration PASS, Wrangler dry-run PASS (8.07 KiB / 2.55 KiB gzip). No deploy.
 - PR #170 remains Draft/open/unmerged. The Agent code and scheduled workflow are in the PR branch only; main and the deployed Preview Worker have not been updated by this PR.
 - Setup remains blocked on the separate MEDIA_SCAN_STATUS_SECRET in Cloudflare Pages Preview + GitHub Actions and on the B2 read-only scanner key. Privacy/consent/processor/owner gates remain false/unset.
+
+- Added HTTP E2E smoke coverage to the scheduled Agent: `GET /` must return HTML 200; anonymous `GET /api/me` and `GET /api/admin/moderation` must return 401. This checks the public entry point and anonymous RBAC boundary, not an authenticated browser session. Full logged-in Admin E2E remains blocked on the owner-controlled Google OAuth origin/consent and real Turnstile challenge.
