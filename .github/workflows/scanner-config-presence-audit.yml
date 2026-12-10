@@ -1,0 +1,86 @@
+name: Scanner Configuration Presence Audit
+
+on:
+  push:
+    branches:
+      - audit/scanner-config-presence-20261210
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check required Actions secret names without exposing values
+        env:
+          MEDIA_SCAN_RUNNER_SECRET: ${{ secrets.MEDIA_SCAN_RUNNER_SECRET }}
+          MEDIA_SCAN_CALLBACK_SECRET: ${{ secrets.MEDIA_SCAN_CALLBACK_SECRET }}
+          B2_READONLY_KEY_ID: ${{ secrets.B2_READONLY_KEY_ID }}
+          B2_READONLY_APPLICATION_KEY: ${{ secrets.B2_READONLY_APPLICATION_KEY }}
+          B2_READONLY_BUCKET_NAME: ${{ secrets.B2_READONLY_BUCKET_NAME }}
+          PRIVATE_MEDIA_SCAN_ENABLED: ${{ vars.PRIVATE_MEDIA_SCAN_ENABLED }}
+        run: |
+          check() {
+            if [ -n "$1" ]; then printf '%s=present\n' "$2"; else printf '%s=missing\n' "$2"; fi
+          }
+          check "$MEDIA_SCAN_RUNNER_SECRET" MEDIA_SCAN_RUNNER_SECRET
+          check "$MEDIA_SCAN_CALLBACK_SECRET" MEDIA_SCAN_CALLBACK_SECRET
+          check "$B2_READONLY_KEY_ID" B2_READONLY_KEY_ID
+          check "$B2_READONLY_APPLICATION_KEY" B2_READONLY_APPLICATION_KEY
+          if [ "$B2_READONLY_BUCKET_NAME" = "academie-numerique-private" ]; then
+            echo "B2_READONLY_BUCKET_NAME=matches_expected"
+          elif [ -n "$B2_READONLY_BUCKET_NAME" ]; then
+            echo "B2_READONLY_BUCKET_NAME=mismatch"
+          else
+            echo "B2_READONLY_BUCKET_NAME=missing"
+          fi
+          if [ "$PRIVATE_MEDIA_SCAN_ENABLED" = "true" ]; then
+            echo "PRIVATE_MEDIA_SCAN_ENABLED=true"
+          else
+            echo "PRIVATE_MEDIA_SCAN_ENABLED=not_true"
+          fi
+
+      - name: Verify B2 key restrictions without listing or downloading objects
+        if: ${{ secrets.B2_READONLY_KEY_ID != '' && secrets.B2_READONLY_APPLICATION_KEY != '' && secrets.B2_READONLY_BUCKET_NAME != '' }}
+        env:
+          B2_READONLY_KEY_ID: ${{ secrets.B2_READONLY_KEY_ID }}
+          B2_READONLY_APPLICATION_KEY: ${{ secrets.B2_READONLY_APPLICATION_KEY }}
+          B2_READONLY_BUCKET_NAME: ${{ secrets.B2_READONLY_BUCKET_NAME }}
+        run: |
+          node --input-type=module <<'NODE'
+          const keyId = process.env.B2_READONLY_KEY_ID;
+          const key = process.env.B2_READONLY_APPLICATION_KEY;
+          const expectedBucket = "academie-numerique-private";
+          const configuredBucket = process.env.B2_READONLY_BUCKET_NAME;
+          if (configuredBucket !== expectedBucket) {
+            console.log("B2_SCOPE=FAIL_BUCKET_NAME_MISMATCH");
+            process.exit(0);
+          }
+          const auth = await fetch("https://api.backblazeb2.com/b2api/v4/b2_authorize_account", {
+            headers: {
+              Authorization: "Basic " + Buffer.from(keyId + ":" + key, "utf8").toString("base64"),
+              Accept: "application/json"
+            },
+            signal: AbortSignal.timeout(20000)
+          });
+          if (!auth.ok) {
+            console.log("B2_SCOPE=AUTH_FAILED");
+            process.exit(0);
+          }
+          const data = await auth.json();
+          const allowed = data?.apiInfo?.storageApi?.allowed;
+          const capsOk = Array.isArray(allowed?.capabilities) &&
+            allowed.capabilities.length === 1 &&
+            allowed.capabilities[0] === "readFiles";
+          const bucketsOk = Array.isArray(allowed?.buckets) &&
+            allowed.buckets.length === 1 &&
+            allowed.buckets[0]?.name === expectedBucket;
+          const prefixOk = allowed?.namePrefix === "products/";
+          console.log("B2_CAPABILITY=" + (capsOk ? "PASS" : "FAIL"));
+          console.log("B2_BUCKET_SCOPE=" + (bucketsOk ? "PASS" : "FAIL"));
+          console.log("B2_PREFIX_SCOPE=" + (prefixOk ? "PASS" : "FAIL"));
+          console.log("B2_SCOPE=" + (capsOk && bucketsOk && prefixOk ? "PASS" : "FAIL"));
+          NODE
