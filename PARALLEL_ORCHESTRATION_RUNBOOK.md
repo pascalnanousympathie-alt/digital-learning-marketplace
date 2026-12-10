@@ -72,14 +72,25 @@ Sur toute PR applicative :
 
 ## 6. B2, médias privés et modération
 
-- Garder le bucket B2 privé. Ne jamais activer une ACL publique ou exposer une object key, une clé d'accès, une URL signée ou le corps d'un fichier dans les logs.
-- Les clés B2 générales de l'application ne prouvent pas qu'une clé scanner dédiée est read-only. Le scanner doit avoir sa propre Application Key limitée au bucket/préfixe et strictement en lecture seule.
-- Contrôles de type/signature, taille, ownership, métadonnées et multipart ne sont pas un scan antivirus.
-- Limite d'upload et de scan complet actuellement alignée à **2 GiB**; les fichiers au-delà sont refusés avant création d'un multipart B2.
-- Un média reste `pending` et privé jusqu'à une attestation serveur complète et une décision de modération distincte. Un résultat `clean` exige identité/version du scanner, version de signatures, SHA-256 calculé sur le flux complet, nombre exact d'octets, `scanComplete=true` et `limitsExceeded=false`.
+- Garder le bucket B2 privé. Ne jamais activer une ACL publique ni exposer une object key, une clé d'accès, une URL signée ou le corps d'un fichier dans les logs.
+- GitHub Actions hébergé est le runtime scanner choisi : utiliser des runners éphémères, jamais un hôte scanner permanent, un self-hosted runner sur Android ou un service ClamAV public.
+- La clé B2 du scanner doit être distincte des clés générales de l'application, limitée en lecture au bucket/préfixe des médias; le runner ne peut ni écrire, ni supprimer, ni modifier les objets.
+- Les contrôles de type/signature, taille, ownership, métadonnées et multipart ne sont pas un scan antivirus.
+- Limite d'upload et de scan complet actuellement alignée à 2 GiB; les fichiers au-delà sont refusés avant création d'un multipart B2.
+- Un média reste pending et privé jusqu'à une attestation serveur complète et une décision de modération distincte. Un résultat clean exige identité/version du scanner, version de signatures, SHA-256 calculé sur le flux complet, nombre exact d'octets, scanComplete=true et limitsExceeded=false.
 - Tout timeout, erreur, signature obsolète, flux incomplet ou limite dépassée doit échouer fermé. Ne jamais remplacer le scan par SHA-256 seul, YARA seul, inspection partielle ou service antivirus public non approuvé.
-- Les jobs asynchrones utilisent nonce/lease/HMAC et TTL 30 minutes. Une reprise ne peut expirer que des jobs non consommés dont le TTL est atteint; un lease actif doit rester protégé. Les jobs terminaux sont immuables.
-- Aucune purge d'objet B2 sans demande admin explicite, statut rejeté, absence d'entitlement/achat payé, tâche durable et audit.
+- Les jobs asynchrones utilisent nonce/lease/HMAC et TTL 30 minutes. La reprise PR #121 ne doit expirer que les jobs non consommés dont le TTL est atteint; un lease actif doit rester protégé. Les jobs terminaux sont immuables.
+- Aucune purge B2 sans demande admin explicite, statut rejeté, absence d'entitlement/achat payé, tâche durable et audit.
+
+### 6.1 Workflow scanner GitHub Actions — sans host distinct
+
+- L'intégration actuelle du endpoint scan exige encore le binding MEDIA_SCAN_DISPATCH. Ne pas créer un serveur scanner ou demander au propriétaire un host; remplacer ce dispatch par un adaptateur Preview qui appelle l'API GitHub Actions workflow_dispatch avec une permission limitée au dépôt et à l'exécution du workflow ciblé.
+- Le workflow reçoit uniquement un identifiant de job non secret. Il récupère les instructions de scan par endpoint authentifié à durée limitée; aucune object key B2, URL signée, nonce, lease token, callback secret, fichier ni credential ne doit apparaître dans les inputs, logs ou artifacts GitHub.
+- Runner éphémère : installer/mettre à jour ClamAV et FFprobe; obtenir l'objet exact depuis B2 privé avec la clé scanner read-only; vérifier job, média, objet, MIME et taille; scanner le flux complet; calculer SHA-256 et byte count sur ce même flux; retourner un callback HMAC à usage unique.
+- Ajouter des limites explicites de durée, mémoire, taille et concurrence. Aucun upload d'artifact, cache, publication ou persistance du média; nettoyage des fichiers temporaires même en cas d'échec. Les logs sont limités aux statuts/mesures non sensibles.
+- Les secrets nécessaires restent séparés : permission de dispatch Cloudflare Preview, clé B2 read-only et secret HMAC côté GitHub Actions. Ne jamais lire/afficher leurs valeurs; ne pas réutiliser le B2 Master key ou la clé d'upload.
+- Privacy gate : GitHub est un processeur tiers pour les médias que reçoit le runner. Les tests synthétiques/EICAR seuls sont permis avant vérification du notice/consentement vendeur, du traitement des données et de l'approbation explicite du propriétaire. Sans ce gate, ne pas récupérer de médias réels; aucun clean simulé.
+- Le dispatch workflow et le scan réel ne sont pas considérés implémentés avant une exécution Preview contrôlée, callback/attestation persistés, tests HMAC/rejeu, et preuve que les logs/artifacts ne contiennent aucun fichier ou secret.
 
 ## 7. Authentification et autorisations
 
@@ -126,7 +137,7 @@ Ce registre prévaut sur les anciennes étapes historiques lorsqu'elles décrive
 - **PR #134 : déjà fusionnée dans main le 9 décembre.** Elle livre l'upload de tous les types jusqu'à 2 GiB, le MIME par signature, les clés UUID, le callback HMAC et les métadonnées vidéo, avec migrations 0018/0019. Les CI main #1720 et PR pré-merge ont validé 322/322 tests; ne pas refaire le même travail ni confondre le contrat de callback avec un scanner réel.
 - **PR #121 : correctif de récupération des jobs expirés fusionné dans main.** CI PR #1507/#1508 : 301/301 tests PASS; check-run post-merge #48330405862 SUCCESS. Son périmètre est le retry des leases expirés; ce n'est pas un moteur antivirus. Ne pas dupliquer le correctif.
 - **Secret callback Preview : déjà présent.** L'audit Cloudflare en lecture seule confirme MEDIA_SCAN_CALLBACK_SECRET de type secret_text dans Preview. Ne pas le recréer, le lire, l'afficher ou le faire tourner sans preuve nouvelle d'absence/compromission. Sa présence ne crée pas le service de scan.
-- **Vrais prérequis encore absents au dernier audit :** Service Binding MEDIA_SCAN_DISPATCH, service scanner privé, et clé B2 distincte limitée en lecture au bucket privé. Les clés B2 générales de l'application ne doivent pas être réutilisées. L'audit Cloudflare confirme qu'aucun service binding Preview n'est configuré.
-- **Confidentialité :** aucun média utilisateur ne doit être transféré à GitHub-hosted runners, à un scanner public ou a un tiers sans décision/consentement explicite et revue de confidentialité. Le test EICAR synthétique déjà réalisé n'autorise pas ce transfert et ne remplace pas un scan B2.
+- **Prérequis du scan GitHub Actions encore absents au dernier audit :** workflow d'exécution de scan réel + adaptateur de dispatch Preview, permission GitHub Actions limitée au dépôt/workflow, clé B2 scanner read-only dans GitHub Actions secrets et configuration HMAC correspondante côté runner. Aucun host scanner permanent n'est requis. Le endpoint courant attend encore MEDIA_SCAN_DISPATCH; c'est le point d'intégration à remplacer, pas une demande de serveur/host.
+- **Confidentialité :** aucun média utilisateur réel ne doit être transféré à GitHub-hosted runners avant validation du notice/consentement vendeur, des conditions de traitement et accord explicite du propriétaire. Jusque-là, tests synthétiques/EICAR uniquement. Le test EICAR déjà réalisé ne remplace pas un scan d'objet B2.
 
 Avant toute nouvelle action scanner, relire ce registre, PROJECT_STATUS.md et docs/ASYNC_PRIVATE_MEDIA_SCAN.md; vérifier les bindings/variables par métadonnées sans lire les valeurs secrètes. N'ouvrir une nouvelle PR que pour une root cause nouvelle, prouvée et non déjà corrigée.
