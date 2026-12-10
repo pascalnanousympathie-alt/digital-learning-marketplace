@@ -231,7 +231,8 @@ export async function runOperationsAgent({
       await writeSummary(env, report);
       return report;
     }
-    if (manifest.records.sellerConsent.perJobEnforcementImplemented !== true ||
+    if (manifest.status !== "approved" ||
+        manifest.records.sellerConsent.perJobEnforcementImplemented !== true ||
         readinessResponse.body.checks?.sellerConsentPerJobEnforcementImplemented !== true) {
       report.status = "blocked";
       report.blockers.push("scanner_policy_ready_flag_inconsistent");
