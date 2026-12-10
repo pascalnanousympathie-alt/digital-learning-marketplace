@@ -43,12 +43,20 @@ jobs:
         run: node scripts/claim-private-media-scan.mjs
 
       - name: Install ClamAV and FFprobe
+        id: install_scanner
         if: steps.claim.outputs.has_job == 'true'
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y clamav ffmpeg
           sudo systemctl stop clamav-freshclam || true
           sudo freshclam --stdout --verbose
+
+      - name: Release scan lease if scanner setup fails
+        if: failure() && steps.claim.outputs.has_job == 'true' && steps.install_scanner.outcome == 'failure'
+        env:
+          MEDIA_SCAN_CALLBACK_SECRET: ${{ secrets.MEDIA_SCAN_CALLBACK_SECRET }}
+          SCAN_CLAIM_PATH: ${{ runner.temp }}/academie-media-scan-claim.json
+        run: node scripts/release-private-media-scan.mjs
 
       - name: Download, scan and attest the private Preview media job
         if: steps.claim.outputs.has_job == 'true'

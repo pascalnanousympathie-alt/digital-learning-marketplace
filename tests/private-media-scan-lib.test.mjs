@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   assertReadOnlyB2Authorization,
+  buildScanFailureCallbackPayload,
   assertValidScanClaim,
   buildB2DownloadUrl,
   interpretClamAvResult,
@@ -30,6 +31,20 @@ test("scan claim validates its IDs, exact object binding, size, tokens and canon
   assert.throws(() => assertValidScanClaim({ ...claim, objectSize: 0 }));
   assert.throws(() => assertValidScanClaim({ ...claim, callbackUrl: "https://evil.example/callback" }));
   assert.throws(() => assertValidScanClaim({ ...claim, nonce: "short" }));
+});
+
+test("setup failure callback is bound to the exact one-time claim", () => {
+  assert.deepEqual(buildScanFailureCallbackPayload(claim), {
+    jobId,
+    nonce: claim.nonce,
+    leaseToken: claim.leaseToken,
+    mediaId,
+    objectKey: claim.objectKey,
+    expiresAt: claim.expiresAt,
+    status: "failed",
+    errorCode: "runner_failed"
+  });
+  assert.throws(() => buildScanFailureCallbackPayload({ ...claim, callbackUrl: "https://evil.example/" }));
 });
 
 test("B2 download URL keeps the bucket and private object path encoded safely", () => {

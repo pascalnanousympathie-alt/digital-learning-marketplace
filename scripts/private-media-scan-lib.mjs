@@ -66,6 +66,20 @@ export function assertValidScanClaim(claim) {
   return true;
 }
 
+export function buildScanFailureCallbackPayload(claim) {
+  assertValidScanClaim(claim);
+  return {
+    jobId: claim.jobId,
+    nonce: claim.nonce,
+    leaseToken: claim.leaseToken,
+    mediaId: claim.mediaId,
+    objectKey: claim.objectKey,
+    expiresAt: claim.expiresAt,
+    status: "failed",
+    errorCode: "runner_failed"
+  };
+}
+
 export function assertReadOnlyB2Authorization(auth, bucketName, objectKey) {
   // B2 Native API v4 nests bucket restrictions and downloadUrl under apiInfo.storageApi.
   const storage = auth?.apiInfo?.storageApi;

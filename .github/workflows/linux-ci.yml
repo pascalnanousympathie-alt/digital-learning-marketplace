@@ -45,6 +45,7 @@ jobs:
           node --check scripts/claim-private-media-scan.mjs
           node --check scripts/private-media-scan-lib.mjs
           node --check scripts/run-private-media-scan.mjs
+          node --check scripts/release-private-media-scan.mjs
 
       - name: Build production assets
         run: npm run build
