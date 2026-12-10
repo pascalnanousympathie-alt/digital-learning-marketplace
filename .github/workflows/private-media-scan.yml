@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   scan:
-    if: github.ref == 'refs/heads/main' && vars.PRIVATE_MEDIA_SCAN_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && vars.PRIVATE_MEDIA_SCAN_ENABLED == 'true' && vars.PRIVATE_MEDIA_SCAN_CONSENT_APPROVED == 'true' && vars.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 65
     permissions:
