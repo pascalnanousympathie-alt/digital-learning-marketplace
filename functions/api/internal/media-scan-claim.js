@@ -72,7 +72,9 @@ const REQUIRED_APPROVALS = [
 
 function present(value) {
   return typeof value === "string" && value.trim().length > 0 &&
-    !/[\\r\\n\\0]/.test(value);
+    !value.includes(String.fromCharCode(10)) &&
+    !value.includes(String.fromCharCode(13)) &&
+    !value.includes(String.fromCharCode(0));
 }
 
 function approvedPolicy(policy, env) {
