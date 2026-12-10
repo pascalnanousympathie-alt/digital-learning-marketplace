@@ -47,7 +47,7 @@ test("public catalogue derives counters, duration and bytes from approved media 
   assert.match(sql, /COALESCE\(SUM\(CASE WHEN m\.media_type IN \('pdf','document','ebook'\) THEN 1 ELSE 0 END\), 0\) AS document_count/);
   assert.match(sql, /COALESCE\(SUM\(CASE WHEN m\.media_type = 'video' THEN m\.duration_seconds ELSE 0 END\), 0\) AS duration_seconds/);
   assert.match(sql, /COALESCE\(SUM\(m\.byte_size\), 0\) AS byte_size/);
-  assert.deepEqual(args, ["Numérique", "%module\\_100\\%\\\\done%", 50, 0]);
+  assert.deepEqual(args, ["Numérique", "%module\\_100\\%\\\\done%", "%module\\_100\\%\\\\done%", 50, 0]);
 });
 
 test("public catalogue rejects unknown categories before querying D1", async () => {
