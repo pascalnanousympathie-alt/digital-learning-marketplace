@@ -75,12 +75,12 @@ export async function onRequestGet({ request, env }) {
         COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) AS completed,
         COALESCE(SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END), 0) AS failed,
         COALESCE(SUM(CASE WHEN status = 'expired' THEN 1 ELSE 0 END), 0) AS expired,
-        COALESCE(SUM(CASE WHEN status = 'running' AND julianday(expires_at) <= julianday(?) THEN 1 ELSE 0 END), 0) AS staleRunning
+        COALESCE(SUM(CASE WHEN status IN ('pending','running') AND julianday(expires_at) <= julianday(?) THEN 1 ELSE 0 END), 0) AS staleJobs
       FROM media_scan_jobs
     `).bind(now).first();
 
     const counts = {};
-    for (const key of ["pending", "running", "completed", "failed", "expired", "staleRunning"]) {
+    for (const key of ["pending", "running", "completed", "failed", "expired", "staleJobs"]) {
       const value = Number(result?.[key] ?? 0);
       if (!Number.isSafeInteger(value) || value < 0) {
         return json({ error: "État agrégé de la file invalide." }, 503);
@@ -144,6 +144,12 @@ export async function onRequestPost({ request, env }) {
         FROM media_scan_jobs
         WHERE status = 'expired' AND error_code = 'scanner_job_expired'
           AND updated_at = ?
+          AND NOT EXISTS (
+            SELECT 1 FROM audit_log a
+            WHERE a.action = 'media_scan_job_expired'
+              AND a.resource_type = 'media_scan_job'
+              AND a.resource_id = media_scan_jobs.id
+          )
       `).bind(now)
     ]);
     const expiredJobs = Number(writes?.[0]?.meta?.changes || 0);
