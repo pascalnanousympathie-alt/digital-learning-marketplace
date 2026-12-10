@@ -421,3 +421,13 @@ Avant toute nouvelle action scanner, relire ce registre et le code du poller/cla
 - Scanner remains fail-closed pending dedicated B2 read-only credentials and documented consent/processor/owner approvals.
 
 - Added HTTP E2E smoke coverage to the scheduled Agent: `GET /` must return HTML 200; anonymous `GET /api/me` and `GET /api/admin/moderation` must return 401. This checks the public entry point and anonymous RBAC boundary, not an authenticated browser session. Full logged-in Admin E2E remains blocked on the owner-controlled Google OAuth origin/consent and real Turnstile challenge.
+
+
+## 2026-12-10 — Operations Agent CLI exit-code invariant (PR #170)
+
+- A direct Agent run is successful only when the returned report has `status === "ok"`. `blocked` and `degraded` reports must set process exit code 1 so GitHub Actions cannot mark an incomplete cycle green.
+- Regression test: invoke `scripts/operations-agent.mjs` with a deliberately non-allowlisted Preview origin; assert blocked report, exit 1, and no network call.
+- Verified HEAD `41d6e9cad3f450bf30e6e324d505a7f21954e346`; CI run `48610913070`: 387/387 tests PASS, SQLite invariants PASS, JS syntax PASS, build PASS.
+- Preview Pages deployment `4db6037c-20cc-4bc3-a84e-011570af2f8e` completed successfully for the same HEAD. It is not a Worker or Production deployment.
+- Do not remove or weaken the status-secret, dedicated B2 read-only key, or privacy/consent/processor/owner gates to make the workflow green. Missing prerequisites must remain an explicit blocked state.
+- Keep notification feature work separate from PR #170; Social Network Service remains deferred.
