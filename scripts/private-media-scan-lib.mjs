@@ -46,7 +46,9 @@ export function assertValidScanClaim(claim) {
 }
 
 export function assertReadOnlyB2Authorization(auth, bucketName, objectKey) {
-  const allowed = auth?.allowed;
+  // B2 Native API v4 nests bucket restrictions and downloadUrl under apiInfo.storageApi.
+  const storage = auth?.apiInfo?.storageApi;
+  const allowed = storage?.allowed;
   const allowedReadCapabilities = new Set([
     "readFiles", "listFiles", "readBuckets", "readBucketEncryption",
     "readBucketRetentions", "readFileRetentions", "readFileLegalHolds"
@@ -63,17 +65,19 @@ export function assertReadOnlyB2Authorization(auth, bucketName, objectKey) {
   if (allowed.namePrefix !== "products/" || !objectKey.startsWith("products/")) {
     throw new Error("B2 key is not restricted to the products/ prefix.");
   }
-  if (typeof auth.authorizationToken !== "string" ||
-      typeof auth.downloadUrl !== "string") {
+  const authorizationToken = auth?.authorizationToken;
+  const downloadUrl = storage?.downloadUrl;
+  if (typeof authorizationToken !== "string" ||
+      typeof downloadUrl !== "string") {
     throw new Error("B2 authorization response is incomplete.");
   }
-  const download = new URL(auth.downloadUrl);
+  const download = new URL(downloadUrl);
   if (download.protocol !== "https:" ||
       !download.hostname.endsWith(".backblazeb2.com") ||
       download.username || download.password) {
     throw new Error("Unexpected B2 download endpoint.");
   }
-  return true;
+  return { authorizationToken, downloadUrl };
 }
 
 export function buildB2DownloadUrl(downloadUrl, bucketName, objectKey) {
