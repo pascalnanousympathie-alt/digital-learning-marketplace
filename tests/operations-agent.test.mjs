@@ -77,7 +77,7 @@ function readiness(overrides = {}) {
       records: { sellerConsent: { perJobEnforcementRequired: true, perJobEnforcementImplemented: true } },
       safety: {
         credentialsReturnedByApi: false, scanEnabledByDefault: false,
-        sellerConsentRequiredPerJob: true, cleanResultPublishesProduct: false,
+        sellerConsentRequiredPerJob: true, perFileConsentPersistedInD1: true, cleanResultPublishesProduct: false,
         productionAllowed: false
       },
       ...overrides
