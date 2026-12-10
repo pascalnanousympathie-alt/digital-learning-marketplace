@@ -110,3 +110,11 @@ Recovery is intentionally narrow and idempotent: only already-expired queue jobs
 - The Operations Agent reads this API before it reads the scanner queue. It rejects a changed bucket, prefix, permission set or policy identity.
 - The private scanner workflow and claim script independently enforce the same governance gates. Manual workflow dispatch cannot bypass them.
 - Current policy is deliberately `draft_pending_approvals`. Seller consent is not yet persisted/enforced per file; therefore readiness remains blocked and no scanner dispatch is eligible. The privacy/consent text is a draft and must be completed and approved before publication.
+
+
+## 10 Dec 2026 — current privacy gate state
+
+- Per-file seller consent is now persisted in D1 by the upload API and checked by scan-job database triggers and the claim endpoint.
+- The notice and consent text remain draft versions. The GitHub processor review and Madagascar cross-border transfer review are not approved; see `docs/PRIVATE_MEDIA_SCAN_GOVERNANCE_FR.md`.
+- The claim endpoint requires the central policy and every governance record to be approved, six environment approvals, evidence references and the exact Preview B2 scope. It returns 503 while any prerequisite is missing.
+- No scan is dispatched while the policy is draft. Do not change approval variables merely to make the agent green.
