@@ -61,6 +61,7 @@ function readiness(overrides = {}) {
     policy: {
       id: "academie-private-media-scan",
       version: 1,
+      status: "approved",
       environment: "preview",
       target: { bucket: "academie-numerique-private", prefix: "products/", permissions: ["readFiles"] },
       secrets: [
