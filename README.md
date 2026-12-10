@@ -1,3 +1,52 @@
+## État vérifié après intégration — 10 décembre 2026
+
+> Ce checkpoint prévaut sur les snapshots historiques ci-dessous. Il décrit l'état constaté après les merges #142 et #143; il ne constitue pas une autorisation de paiements réels ou de Production.
+
+### GitHub et CI
+- `main` au commit `f079936a7236a41bc83a4dc4b6af2e66e129d7fc`; PR #142 (scanner queue) et PR #143 (Operations Agent) fusionnées.
+- CI post-merge #1984 / run `48530319537`: **349/349 tests PASS**, 0 fail; invariants SQLite/ledger, syntaxe JavaScript et build PASS.
+- Operations Agent CI #32 / run `48530319585`: **5/5 tests PASS**, config Preview-only PASS, Wrangler dry-run PASS (8.07 KiB, gzip 2.56 KiB).
+- PR #141 est un ancien Draft désormais remplacé par l'intégration #143; ne pas tenter de fusionner sa branche divergente. PR #140 est un ancien Draft documentaire divergent; les faits D1 importants sont réconciliés dans ce checkpoint. PR #5 seller-storage billing reste non approuvée.
+
+### Cloudflare Preview
+- Pages Preview alias de l'intégration: `https://feat-ops-agent-preview-integ.academie-numerique-preview.pages.dev`; deployment `a455b086-7c68-4338-ac84-2dac43f11a8d`, commit `25f76cc13098862045c55cdc1c2a5ca56652b5ab`, cinq étapes SUCCESS.
+- Worker `academie-numerique-ops-agent-preview` déployé avec Durable Object SQLite `OperationsAgent`; `workers.dev=false`, aucun route/domain/cron public.
+- Pages Service Binding `OPERATIONS_AGENT` configuré dans Preview seulement. Production n'a aucun service binding; `production_deployments_enabled=false`. Aucun déploiement Production effectué.
+- HTTP/browser smoke authentifié non vérifié: l'ouverture web a été refusée et Opera Browser Connector a expiré. Les métadonnées de déploiement et les tests ne remplacent pas une preuve HTTP ni un vrai login.
+
+### D1 Preview et catalogue
+- D1 `digital-learning-marketplace-preview`: migrations 0001–0019 appliquées.
+- État lu en SELECT seulement: 2 users; 1 product (rejected); 1 media asset (rejected, PDF, 695 bytes); 0 media inspections; 0 media scan jobs; 0 purchases; 1 referral code.
+- Les données démontrent la persistance des métadonnées, mais pas encore un catalogue public, un achat ou une inspection approuvée.
+- Seller storage: 1 ligne de policy settings, 0 seller storage accounts, 0 invoices. Aucun cron, prélèvement automatique ou diversion de commission n'est activé.
+
+### Réconciliation de migration 0009
+- D1 Preview confirme `0009_seller_storage_billing.sql` appliquée le 5 décembre 2026; le fichier source était absent de `main`, mais existe dans la branche Draft PR #5.
+- Le schéma `sqlite_master` actuel (3 tables, 2 indexes, 2 triggers) correspond exactement au fichier source restauré ici. Ce commit restaure uniquement l'artefact de migration dans Git; il ne lance aucune migration ni écriture D1.
+- **Ne pas réexécuter 0009**, ne pas activer la facturation seller, le cron, les prélèvements wallet MGA ou la diversion de commissions sans approbation distincte. La politique financière de PR #5 reste non approuvée.
+
+### Scanner privé
+- PR #142 fusionnée: route de mise en file D1, claim atomique, runner GitHub Actions éphémère, ClamAV/FFprobe, callback HMAC; le scan propre ne publie jamais automatiquement un produit.
+- Cloudflare Preview confirme les noms `MEDIA_SCAN_RUNNER_SECRET` et `MEDIA_SCAN_CALLBACK_SECRET` en secret_text; les valeurs n'ont jamais été lues. Le dernier audit consigné indique que les noms runner/callback Actions ont été ajoutés et vérifiés.
+- La clé B2 scanner dédiée `readFiles` (un bucket, préfixe `products/`) n'est pas créée; les trois secrets B2 read-only Actions ne sont pas configurés/confirmés. `PRIVATE_MEDIA_SCAN_ENABLED` reste non activé selon le dernier état consigné.
+- Aucun scan B2 réel, aucun objet B2 lu et aucun média vendeur transféré. Avant transfert réel: privacy notice/terms, seller consent/contract, processor review et approbation du propriétaire. Ne jamais utiliser Master Key B2.
+
+### Auth, paiements et sécurité
+- Google OAuth existant conservé; aucun nouveau client ni origine OAuth n'a été créé. Authenticated E2E reste à faire avec vrai Google sign-in et Turnstile; aucun bypass.
+- Papi Sandbox, KYC/compliance, payout provider, limites et retraits restent des gates séparés. BSC checkout demeure désactivé.
+- Aucun paiement réel, mouvement wallet, retrait, payout, Production binding/config, paid plan ou auto-recharge n'a été activé.
+- Aucun secret/password/OTP/token/cookie/private key lu ou affiché; les audits D1 de ce checkpoint étaient SELECT/PRAGMA uniquement.
+
+### Prochaine séquence
+1. Terminer l'E2E Auth/RBAC avec session humaine Google + Turnstile, puis corriger uniquement les défauts prouvés.
+2. Tester le flux upload privé, métadonnées dérivées, accès Admin/modération et publication uniquement après approbation.
+3. Vérifier commandes, attribution globale, commission nette, ledger double-entry et refunds.
+4. Tester uniquement Papi Sandbox après configuration dédiée; garder live settlement et withdrawals désactivés jusqu'aux gates légales et owner approval.
+
+---
+
+# Académie Numérique
+
 ## Correctif de vérification — secrets scanner Preview (10 décembre 2026)
 
 Ce correctif remplace uniquement les constats antérieurs sur les noms des secrets; il ne modifie aucune valeur secrète ni n'active le scanner.
