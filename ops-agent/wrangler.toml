@@ -1,0 +1,18 @@
+name = "academie-numerique-ops-agent-preview"
+main = "src/index.js"
+compatibility_date = "2026-12-08"
+workers_dev = false
+
+# This worker has no public workers.dev hostname and no route/custom domain.
+# The only intended caller is the Académie Numérique Pages Preview service binding.
+[[durable_objects.bindings]]
+name = "OPERATIONS_AGENT"
+class_name = "OperationsAgent"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["OperationsAgent"]
+
+[vars]
+AGENT_MODE = "preview"
+APP_PREVIEW_ORIGIN = "https://preview.academie-numerique-preview.pages.dev"

@@ -1,0 +1,52 @@
+name: Operations Agent CI
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "ops-agent/**"
+      - ".github/workflows/ops-agent-ci.yml"
+  pull_request:
+    paths:
+      - "ops-agent/**"
+      - ".github/workflows/ops-agent-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ops-agent-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-bundle:
+    name: Operations Agent tests and bundle (Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Check Worker JavaScript syntax
+        run: |
+          node --check ops-agent/src/index.js
+          node --check ops-agent/src/readiness-audit.js
+
+      - name: Run Operations Agent unit tests
+        run: node --test ops-agent/tests/*.test.js
+
+      - name: Verify Preview-only deployment config
+        run: python3 ops-agent/scripts/verify-config.py
+
+      - name: Bundle Worker without deploying
+        run: npx --yes wrangler@4.172.1 deploy --dry-run --config ops-agent/wrangler.toml
