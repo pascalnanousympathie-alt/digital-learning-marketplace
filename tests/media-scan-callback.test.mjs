@@ -11,7 +11,7 @@ const objectKey = "products/11111111-1111-4111-8111-111111111111/22222222-2222-4
 const sha256 = "a".repeat(64);
 const digest = value => createHash("sha256").update(value).digest("hex");
 
-function makeEnv({ expired = false, consumed = false, updateChanges = 1, mediaUpdateChanges = 1, mimeType = "application/pdf", mediaType = "pdf" } = {}) {
+function makeEnv({ expired = false, consumed = false, updateChanges = 1, mediaUpdateChanges = 1, storedByteSize = 8, mimeType = "application/pdf", mediaType = "pdf" } = {}) {
   const expiresAt = new Date(Date.now() + (expired ? -60_000 : 5 * 60_000)).toISOString();
   const state = {
     updateCalls: 0,
@@ -40,7 +40,7 @@ function makeEnv({ expired = false, consumed = false, updateChanges = 1, mediaUp
       error_code: null,
       review_status: "pending",
       private_object_key: objectKey,
-      byte_size: 8,
+      byte_size: storedByteSize,
       mime_type: mimeType,
       media_type: mediaType,
       duration_seconds: 0,
@@ -303,6 +303,20 @@ test("signed runner failure callback marks the job failed, releases its lease an
   const replay = await onRequestPost({ request: signedRequest(failure), env });
   assert.equal(replay.status, 409);
   assert.equal(env.state.inspectionUpdateCalls, 1);
+});
+
+test("failure callback rejects a D1 object-size mismatch without changing job or inspection", async () => {
+  const env = makeEnv({ storedByteSize: 9 });
+  const failure = {
+    jobId: "scan-job-1", nonce, leaseToken, mediaId, objectKey,
+    expiresAt: env.state.job.expires_at,
+    status: "failed", errorCode: "runner_failed"
+  };
+  const response = await onRequestPost({ request: signedRequest(failure), env });
+  assert.equal(response.status, 409);
+  assert.equal(env.state.updateCalls, 0);
+  assert.equal(env.state.inspectionUpdateCalls, 0);
+  assert.equal(env.state.auditCalls, 0);
 });
 
 test("failure callback rejects forged nonce, unsupported error code and invalid HMAC", async () => {
