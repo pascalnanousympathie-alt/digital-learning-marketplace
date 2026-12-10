@@ -1,4 +1,5 @@
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { PREVIEW_ORIGIN, runOperationsAgent } from "../scripts/operations-agent.mjs";
 
@@ -169,4 +170,19 @@ test("fails closed when queue status secret is unavailable", async () => {
   });
   assert.equal(report.status, "blocked");
   assert.ok(report.blockers.includes("scanner_status_secret_missing"));
+});
+
+test("CLI exits non-zero when the operations cycle is blocked", () => {
+  const result = spawnSync(process.execPath, ["scripts/operations-agent.mjs"], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      OPS_AGENT_PREVIEW_ORIGIN: "https://attacker.example",
+      GITHUB_STEP_SUMMARY: ""
+    },
+    timeout: 10_000
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /"status":"blocked"/);
 });
