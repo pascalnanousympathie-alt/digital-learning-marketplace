@@ -1,3 +1,12 @@
+## Audit noms de secrets Cloudflare Preview — 10 décembre 2026, 08:34 UTC
+
+- Preview secret names/types confirmed without reading values: `B2_KEY_ID`, `B2_APPLICATION_KEY`, `MEDIA_SCAN_CALLBACK_SECRET`, `TURNSTILE_SECRET_KEY`; plain vars `B2_BUCKET`, `B2_S3_ENDPOINT`.
+- `MEDIA_SCAN_RUNNER_SECRET` is absent from Preview configuration. The existing B2 application keys' permissions were not inspected and must not be reused as the scanner key.
+- GitHub Actions secrets/variables cannot be inspected with the available connection; dedicated B2 `readFiles` key and runner/callback secrets on Actions remain unconfirmed.
+- Preview Pages has D1 binding `DB`, no R2 binding; Production has no D1 binding. No secret values read/copied/changed, no B2 object read, no D1 write or real scan.
+
+---
+
 # Toromarika fototra — Académie Numérique
 
 Ity ChatGPT Project ity dia natokana ho an'ny **Académie Numérique**, marketplace fivarotana formations sy contenus digitaux. Aza afangaro amin'ny LudoMada, mega-project-apps, Nanoumada, Nanou Browser, Mada Commander, PC-Free, RamiMada, LotoMada na DominoMada.

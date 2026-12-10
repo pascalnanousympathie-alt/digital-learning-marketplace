@@ -1,3 +1,12 @@
+## Audit noms de secrets Cloudflare Preview — 10 décembre 2026, 08:34 UTC
+
+- Preview secret names/types confirmed without reading values: `B2_KEY_ID`, `B2_APPLICATION_KEY`, `MEDIA_SCAN_CALLBACK_SECRET`, `TURNSTILE_SECRET_KEY`; plain vars `B2_BUCKET`, `B2_S3_ENDPOINT`.
+- `MEDIA_SCAN_RUNNER_SECRET` is absent from Preview configuration. The existing B2 application keys' permissions were not inspected and must not be reused as the scanner key.
+- GitHub Actions secrets/variables cannot be inspected with the available connection; dedicated B2 `readFiles` key and runner/callback secrets on Actions remain unconfirmed.
+- Preview Pages has D1 binding `DB`, no R2 binding; Production has no D1 binding. No secret values read/copied/changed, no B2 object read, no D1 write or real scan.
+
+---
+
 ## Mise à jour architecture scanner — 10 décembre 2026
 
 PR #142 (Draft, non fusionnée) remplace l'ancien plan `MEDIA_SCAN_DISPATCH`/scanner Service Binding par un workflow GitHub Actions hosted runner éphémère. Aucun host permanent ni Service Binding dispatcher n'est requis. Le workflow est limité à `main`, schedule/manual, gated par `PRIVATE_MEDIA_SCAN_ENABLED=true`; les cinq prérequis runner/callback/B2 sont vérifiés avant claim. B2 accepte exactement `readFiles`, un bucket privé et le préfixe `products/`. Un callback HMAC libère le lease si l'installation ClamAV/FFprobe échoue. `scan clean` ne publie pas le produit.
