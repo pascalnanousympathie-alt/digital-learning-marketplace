@@ -1745,3 +1745,9 @@ No private media was transmitted to an external scanner. No database rows, objec
 - Current scanner activation remains blocked: dedicated B2 read-only key/secrets are absent; privacy notice/seller consent and hosted-runner processor review/owner approval are not verified. Do not set the three gates to true until those prerequisites are actually complete.
 - The Agent does not handle OAuth consent, bypass CAPTCHA/Turnstile, retrieve passwords/OTPs, control arbitrary browser sessions, access Production, make payments or publish content.
 - No deployment, merge, B2 object read, private-media transfer, payment, wallet or Production change was performed.
+
+### Verification at PR #170 code head 03193df9f1d3ec1136666c36109f755ae0050355
+- Linux CI run 48592702221: **386/386 tests PASS**, 0 failures; Build OK.
+- Operations Agent CI run 48592702289: **6/6 tests PASS**, Preview-only configuration PASS, Wrangler dry-run PASS (8.07 KiB / 2.55 KiB gzip). No deploy.
+- PR #170 remains Draft/open/unmerged. The Agent code and scheduled workflow are in the PR branch only; main and the deployed Preview Worker have not been updated by this PR.
+- Setup remains blocked on the separate MEDIA_SCAN_STATUS_SECRET in Cloudflare Pages Preview + GitHub Actions and on the B2 read-only scanner key. Privacy/consent/processor/owner gates remain false/unset.
