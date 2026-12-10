@@ -22,7 +22,7 @@ const claim = {
   nonce: "a".repeat(64),
   leaseToken: "b".repeat(64),
   expiresAt: new Date(Date.now() + 60_000).toISOString(),
-  callbackUrl: "https://feat-github-actions-private.academie-numerique-preview.pages.dev/api/internal/media-scan-callback"
+  callbackUrl: "https://scan-mainline-preview.academie-numerique-preview.pages.dev/api/internal/media-scan-callback"
 };
 
 test("scan claim validates its IDs, exact object binding, size, tokens and canonical callback", () => {
