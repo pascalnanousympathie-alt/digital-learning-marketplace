@@ -100,11 +100,10 @@ test("recovery expires only stale pending/running jobs and releases their leases
   const { env, state } = makeEnv();
   const response = await onRequestPost({ request: request("POST"), env });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), {
-    recoveredAt: (await response.clone().json()).recoveredAt,
-    expiredJobs: 2,
-    releasedLeases: 1
-  });
+  const body = await response.json();
+  assert.equal(typeof body.recoveredAt, "string");
+  assert.equal(body.expiredJobs, 2);
+  assert.equal(body.releasedLeases, 1);
   assert.match(state.batchSql[0], /status IN \('pending','running'\)/);
   assert.match(state.batchSql[0], /julianday\(expires_at\) <= julianday\(\?\)/);
   assert.match(state.batchSql[1], /lease_token = NULL, lease_until = NULL/);
