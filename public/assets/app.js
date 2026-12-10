@@ -1161,7 +1161,10 @@ async function multipartRequest(productId, method, body, query = "") {
 }
 async function uploadSellerMedia(productId, file, onProgress, existingUploadId = null) {
   const mimeType = uploadMime(file);
-  const started = existingUploadId ? { uploadId: existingUploadId } : await multipartRequest(productId, "POST", { action:"create", filename:file.name, mimeType, totalSize:file.size });
+  const started = existingUploadId ? { uploadId: existingUploadId } : await multipartRequest(productId, "POST", {
+    action:"create", filename:file.name, mimeType, totalSize:file.size,
+    scanConsentAccepted:true, noticeVersion:"draft-1", consentVersion:"draft-1"
+  });
   const uploadId = started.uploadId;
   try {
     const state = await multipartRequest(productId, "GET", null, `?uploadId=${encodeURIComponent(uploadId)}`);
@@ -1284,6 +1287,8 @@ document.querySelector("#media-files").addEventListener("change", async event =>
   let media;
   try { media = await collectMedia([...event.target.files]); }
   catch (error) { event.target.value = ""; document.querySelector("#media-summary").textContent = error.message; return; }
+  const consent = document.querySelector("#media-scan-consent");
+  if (consent) consent.required = media.length > 0;
   const stats = getContentStats(media);
   const names = media.map(item => escapeHtml(item.name) + (item.type === "video" ? " · " + formatDuration(item.durationSeconds) : "")).join("<br>");
   document.querySelector("#media-summary").innerHTML = media.length ? names + `<hr><strong>${stats.videos} vidéo(s)</strong> · <strong>${stats.documents} document(s)</strong> · ${formatDuration(stats.durationSeconds)} · ${formatBytes(stats.bytes)}<br><small>Informations calculées depuis les fichiers sélectionnés.</small>` : "Aucun fichier sélectionné.";
@@ -1296,6 +1301,12 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
   const submitButton = form.querySelector("button[type=submit]");
   const fileInput = document.querySelector("#media-files");
   const selectedFiles = [...fileInput.files];
+  const scanConsent = document.querySelector("#media-scan-consent");
+  if (selectedFiles.length && !scanConsent?.checked) {
+    notify("Acceptez l'information sur le contrôle de sécurité pour chaque fichier avant le transfert.");
+    scanConsent?.focus();
+    return;
+  }
   const message = document.querySelector("#seller-message");
   const product = (() => {
     const data = new FormData(form);
