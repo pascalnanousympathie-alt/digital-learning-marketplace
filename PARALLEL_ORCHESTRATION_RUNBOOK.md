@@ -393,3 +393,12 @@ Ce registre prévaut sur les anciennes étapes historiques lorsqu'elles décrive
 - **Confidentialité:** aucun média privé transféré, aucun B2 objet lu, aucun secret lu, aucun D1 write, aucun vrai scan ni attestation créée.
 
 Avant toute nouvelle action scanner, relire ce registre et le code du poller/claim; vérifier les Actions Secrets et repository variable par métadonnées sans lire ny mamoaka ny valeurs. Ne jamais demander un scanner host.
+
+## Operations Agent target alignment — 10 décembre 2026 (PR #170)
+
+- The current scanner Preview origin is https://scan-mainline-preview.academie-numerique-preview.pages.dev (deployment d800c56c-06f3-49ae-ab94-60af8111828e).
+- The Operations Agent source/config had remained pinned to the retired feat-github-actions-private alias. PR #170 updates ops-agent/src/readiness-audit.js, ops-agent/wrangler.toml, ops-agent/README.md, ops-agent/tests/readiness-audit.test.js and ops-agent/scripts/verify-config.py to the current scanner Preview origin.
+- Regression coverage explicitly rejects the retired alias without network access.
+- CI at branch HEAD d75ffec7ec6ee2eb53b091303d082c90352801de: Linux CI 372/372 PASS + build PASS; Operations Agent CI 6/6 PASS, Preview-only config PASS, Wrangler dry-run PASS. PR #170 remains Draft/unmerged; no Worker deploy has been performed.
+- GitHub Actions audit run 48570992009 confirms runner/callback secrets are present but the three dedicated B2 read-only scanner secrets are missing. B2 scope was not checked. Do not use the general B2 upload credentials for scanning.
+- Until PR #170 is reviewed/merged and the Worker Preview deployment is deliberately updated, treat the deployed Operations Agent target as unchanged. Do not enable PRIVATE_MEDIA_SCAN_ENABLED, create a scan job or transfer private seller media until the B2 read-only key, privacy notice/terms, seller consent, processor review and owner approval are satisfied.
