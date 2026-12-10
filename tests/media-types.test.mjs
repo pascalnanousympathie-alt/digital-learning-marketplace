@@ -77,6 +77,8 @@ test("media object keys are bound to product and media UUIDs and support legacy 
   assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}.pdf`, "application/pdf"), true);
   assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}.epub`, "application/epub+zip"), true);
   assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}.mobi`, "application/x-mobipocket-ebook"), true);
+  assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}`, "application/epub+zip"), true);
+  assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}`, "application/x-mobipocket-ebook"), true);
   assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/${mediaId}.epub`, "application/pdf"), false);
   assert.equal(isSafeMediaObjectKey(productId, mediaId, `products/${productId}/other.pdf`), false);
   assert.equal(isSafeMediaObjectKey(productId, mediaId, "../public/file.pdf"), false);
