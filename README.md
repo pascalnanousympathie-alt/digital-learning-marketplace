@@ -278,10 +278,12 @@ La consultation privée est implémentée côté API et interface. Le Preview di
 - Les tests couvrent la persistance du hash/adresse wallet expéditeur, la protection contre le remplacement de transaction/wallet et la récupération des commandes pending après ré-authentification.
 - État actuel des migrations: `0007_checkout_resume.sql` est appliquée au D1 Preview uniquement; elle n'est pas appliquée à Production. Aucune activation BNB, transaction réelle ou publication n'a eu lieu.
 
-### Google Sign-In — état actuel (2026-12-07)
-- Le Client ID précédemment configuré a été retiré de Wrangler et des variables Cloudflare Preview, car son appartenance à un projet Académie Numérique n'était pas vérifiée. Les identifiants historiques disponibles appartenaient à d'autres projets; ne pas les réutiliser.
-- `GET /api/config` renvoie désormais `googleClientId` vide et l'interface affiche `OAuth à configurer`; aucun bouton Google Sign-In n'est initialisé.
-- Le vérificateur Google OIDC côté serveur reste présent, mais le login ne peut pas fonctionner avant la création d'un OAuth 2.0 Client ID de type **Web application** dédié à Académie Numérique. L'origine JavaScript Preview stable vérifiée est `https://preview.academie-numerique-preview.pages.dev` (sans slash final); ajouter cette origine dans le client dédié. Le flux Google Identity Services actuel n'utilise ni Google API Key ni Client Secret; les redirect URIs ne sont pas nécessaires au callback JavaScript utilisé.
+### Google Sign-In — état initial du 7 décembre 2026 (historique, superseded le même jour)
+- Au début de cette journée, le Client ID historique avait été retiré de Wrangler/Preview car son appartenance au projet n'était pas confirmée; `GET /api/config` renvoyait alors `googleClientId` vide. Cet état a ensuite été remplacé.
+- **Mise à jour ultérieure du 7 décembre :** le Web OAuth Client existant a été réutilisé dans Preview au commit `55a945d409b60e01ac3dbc3df02e9e97810fb67f`; `GET /api/config` stable et deployment-specific a ensuite renvoyé le Client ID public attendu.
+- Commentaire de confirmation de l'utilisateur dans Issue #38, 2026-12-07 19:50:39 UTC : Audience=`External`, Publishing=`Published / In production`, Preview Authorized JavaScript origins déjà configurés.
+- **État retenu : OAuth settings VERIFIED_DONE.** Ne pas créer de nouveau client, ne pas redemander d'ajouter l'origine, ni modifier Audience/Publishing. Le flux Google Identity Services ID-token n'utilise ni Google API Key ni Client Secret; aucun redirect URI n'est requis pour le callback JavaScript utilisé.
+- Le seul gate encore ouvert est le vrai Google GIS sign-in + Turnstile challenge et la vérification authentifiée RBAC; aucun E2E humain n'est revendiqué.
 
 ### CI verification — Google config endpoint
 - PR run #166 and push run #165 on HEAD `717f1e03de161fea3289e28f1736bb16c29429b7`: 103/103 tests PASS, browser JavaScript syntax PASS, production build PASS.
