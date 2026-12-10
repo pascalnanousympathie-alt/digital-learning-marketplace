@@ -1,17 +1,10 @@
 import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "./domain.js";
 
-const seedProducts = [
-  { id:"p1", ownerType:"seller", seller:"Miora Andria", category:"Business", title:"Lancer son activité en ligne", description:"Les fondamentaux pour structurer une offre, trouver ses premiers clients et vendre avec méthode.", price:29000, rating:"4,9", media:[{type:"video",durationSeconds:2100,bytes:184000000},{type:"video",durationSeconds:1560,bytes:142000000},{type:"pdf",bytes:4200000},{type:"document",bytes:1800000}], status:"approved", icon:"↗", cover:"cover-1" },
-  { id:"p2", ownerType:"admin", seller:"Académie Numérique", category:"Numérique", title:"Maîtriser les outils numériques", description:"Une méthode claire pour organiser son travail, collaborer et gagner du temps au quotidien.", price:19000, rating:"4,8", media:[{type:"video",durationSeconds:2700,bytes:220000000},{type:"pdf",bytes:7300000},{type:"pdf",bytes:2100000}], status:"approved", icon:"⌘", cover:"cover-2" },
-  { id:"p3", ownerType:"seller", seller:"Hery Design", category:"Design", title:"Les bases du design graphique", description:"Couleurs, composition et identité visuelle : développez un regard solide et créez vos premiers supports.", price:35000, rating:"5,0", media:[{type:"video",durationSeconds:3900,bytes:340000000},{type:"video",durationSeconds:1800,bytes:190000000},{type:"pdf",bytes:9800000}], status:"approved", icon:"✳", cover:"cover-3" },
-  { id:"p4", ownerType:"seller", seller:"Tiana R.", category:"Développement", title:"Créer son premier site web", description:"Comprendre HTML, CSS et les bases du web avec un parcours guidé et des exercices pratiques.", price:49000, rating:"4,9", media:[{type:"video",durationSeconds:5400,bytes:520000000},{type:"video",durationSeconds:2400,bytes:210000000},{type:"pdf",bytes:6200000},{type:"document",bytes:1200000}], status:"approved", icon:"</>", cover:"cover-4" }
-];
-
 const member = { name:"", referralCode:"" };
 let idToken = null;
 let currentUser = null;
-let catalogueProducts = seedProducts;
-let catalogueSource = "demo";
+let catalogueProducts = [];
+let catalogueSource = "unavailable";
 let catalogueOffset = 0;
 let catalogueHasMore = false;
 let catalogueLoading = false;
@@ -179,7 +172,7 @@ function renderProducts() {
     const haystack = (product.title + " " + product.description + " " + product.seller).toLowerCase();
     return categoryMatch && haystack.includes(query.toLowerCase());
   });
-  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Démonstration locale");
+  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Catalogue indisponible");
   document.querySelector("#catalogue-load-more").hidden = catalogueSource !== "api" || !catalogueHasMore;
   document.querySelector("#catalogue-load-more").disabled = catalogueLoading;
   document.querySelector("#product-grid").innerHTML = products.length ? products.map(product => {
@@ -191,7 +184,7 @@ function renderProducts() {
         <div class="content-stats"><span>▶ ${stats.videos} vidéos</span><span>▤ ${stats.documents} documents</span><span>◷ ${formatDuration(stats.durationSeconds)}</span><span>↓ ${formatBytes(stats.bytes)}</span></div>
         <div class="card-bottom"><div class="price">${money(product.price)} <small>/ accès</small></div><button class="card-link" data-product="${escapeHtml(product.id)}">Découvrir →</button></div>
       </div></article>`;
-  }).join("") : '<div class="empty-state">Aucun contenu ne correspond à votre recherche.</div>';
+  }).join("") : `<div class="empty-state">${catalogueSource === "unavailable" ? "Catalogue temporairement indisponible. Aucun contenu fictif n’est affiché." : "Aucun contenu ne correspond à votre recherche."}</div>`;
 }
 async function openProductDetail(product) {
   const requestId = ++productDetailRequestId;
@@ -748,9 +741,9 @@ async function loadCatalogue(reset = true) {
   } catch (error) {
     if (requestId !== catalogueRequestId) return;
     if (reset) {
-      catalogueProducts = seedProducts;
+      catalogueProducts = [];
       catalogueOffset = 0;
-      catalogueSource = "demo";
+      catalogueSource = "unavailable";
     } else {
       notify("Impossible de charger la suite du catalogue.");
     }
