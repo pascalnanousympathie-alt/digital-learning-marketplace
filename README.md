@@ -2,7 +2,7 @@
 
 - `main` reste à `a9c68a2b68b5a4a496521a391a5f84148ff53881`; aucun changement d'application dans ce checkpoint.
 - PR #140 Draft ajoute le protocole anti-duplication aux instructions. Commit instructions : `e32f6d56d21d8f87c4873b60b7524051e44608cf`; CI #1780 : 322/322 PASS; Preview deployment `0e66c2e7-753f-42fa-8a4d-a615a22cdd48` success.
-- `GOOGLE_CLIENT_ID` présent dans Preview, mais `Authorized JavaScript origins` non lus à cause de la page Google sign-in et du timeout Opera. Ne pas demander d'ajouter l'origine avant read-back du client existant.
+- Google OAuth settings déjà confirmés par l'utilisateur dans Issue #38 (7 décembre) : client Web existant, Audience External, Published / In production, Preview Authorized JavaScript origins configurés. `GOOGLE_CLIENT_ID` est présent dans Preview. Ne pas recréer le client ni redemander l'origine. Seul le sign-in humain + Turnstile E2E reste à exécuter.
 - Turnstile domain root couvre le Preview stable; ne pas créer de widget supplémentaire. Les trois variables Papi Sandbox sont absentes.
 - D1 migration 0009 drift, aucun rollback/write; pas de produit approved; Auth/Papi/scanner/KYC/payout restent bloqués pour les raisons et preuves détaillées dans `PROJECT_STATUS.md`.
 - PR #5 seller billing demeure Draft/non approuvée; aucune action financière ou Production.
