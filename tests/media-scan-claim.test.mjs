@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
 import { onRequestPost } from "../functions/api/internal/media-scan-claim.js";
 import { deriveMediaScanToken, sha256Hex } from "../functions/_shared/media-scan-auth.js";
 
@@ -17,12 +16,13 @@ async function makeEnv({
   expired = false,
   wrongObject = false,
   updateChanges = 1,
-  missingSecret = false
+  missingSecret = false,
+  noJob = false
 } = {}) {
   const nonce = await deriveMediaScanToken(secret, "nonce", jobId);
   const leaseToken = await deriveMediaScanToken(secret, "lease", jobId);
   const expiresAt = new Date(Date.now() + (expired ? -60_000 : 5 * 60_000)).toISOString();
-  const row = {
+  const row = noJob ? null : {
     id: jobId,
     inspection_id: "inspection-1",
     media_id: mediaId,
@@ -45,17 +45,22 @@ async function makeEnv({
   const state = { row, updateCalls: 0, updateChanges };
   const DB = {
     prepare(sql) {
-      let args = [];
       return {
-        bind(...values) { args = values; this.args = values; return this; },
+        bind(...values) { this.args = values; return this; },
         async first() {
           assert.match(sql, /FROM media_scan_jobs j/);
+          if (!state.row || state.row.status !== "pending" ||
+              state.row.inspection_status !== "pending" && state.row.inspection_status !== "error" ||
+              state.row.review_status !== "pending" ||
+              Date.parse(state.row.expires_at) <= Date.now()) {
+            return null;
+          }
           return state.row;
         },
         async run() {
           assert.match(sql, /SET status = 'running'/);
           state.updateCalls++;
-          if (state.updateChanges === 1 && state.row.status === "pending") {
+          if (state.updateChanges === 1 && state.row?.status === "pending") {
             state.row.status = "running";
             return { meta: { changes: 1 } };
           }
@@ -69,7 +74,7 @@ async function makeEnv({
   return { env, state, nonce, leaseToken, expiresAt };
 }
 
-function request(body = { jobId }, authorization = `Bearer ${secret}`) {
+function request(body = {}, authorization = `Bearer ${secret}`) {
   return new Request("https://preview.academie-numerique-preview.pages.dev/api/internal/media-scan-claim", {
     method: "POST",
     headers: {
@@ -80,16 +85,16 @@ function request(body = { jobId }, authorization = `Bearer ${secret}`) {
   });
 }
 
-test("claim rejects anonymous and incorrect runner credentials before reading the job", async () => {
+test("claim rejects anonymous and incorrect runner credentials before reading the queue", async () => {
   const { env, state } = await makeEnv();
-  assert.equal((await onRequestPost({ request: request({ jobId }, ""), env })).status, 401);
+  assert.equal((await onRequestPost({ request: request({}, ""), env })).status, 401);
   assert.equal((await onRequestPost({ request: request(), env: { DB: env.DB } })).status, 503);
   assert.equal(state.updateCalls, 0);
 });
 
-test("claim returns only one eligible job and derives the nonce/lease bound at job creation", async () => {
+test("GitHub Actions can claim the oldest pending job without sending a job ID in workflow inputs", async () => {
   const { env, state, nonce, leaseToken, expiresAt } = await makeEnv();
-  const response = await onRequestPost({ request: request(), env });
+  const response = await onRequestPost({ request: request({}), env });
   assert.equal(response.status, 200, await response.clone().text());
   const result = await response.json();
   assert.deepEqual(result, {
@@ -109,12 +114,27 @@ test("claim returns only one eligible job and derives the nonce/lease bound at j
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
 
-test("claim is one-time: replaying the same job cannot return the nonce again", async () => {
+test("claim can target a specific job for a controlled retry without exposing it in logs", async () => {
+  const { env, state } = await makeEnv();
+  const response = await onRequestPost({ request: request({ jobId }), env });
+  assert.equal(response.status, 200);
+  assert.equal(state.updateCalls, 1);
+});
+
+test("claim is one-time: replaying a claimed job cannot return its nonce or lease again", async () => {
   const { env } = await makeEnv();
-  const first = await onRequestPost({ request: request(), env });
+  const first = await onRequestPost({ request: request({ jobId }), env });
   assert.equal(first.status, 200);
-  const replay = await onRequestPost({ request: request(), env });
+  const replay = await onRequestPost({ request: request({ jobId }), env });
   assert.equal(replay.status, 409);
+});
+
+test("an empty queue returns 404 without exposing any private metadata", async () => {
+  const { env, state } = await makeEnv({ noJob: true });
+  const response = await onRequestPost({ request: request({}), env });
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "Aucune tâche de scan en attente." });
+  assert.equal(state.updateCalls, 0);
 });
 
 test("claim refuses expired, invalid-media and non-pending jobs", async () => {
@@ -126,14 +146,14 @@ test("claim refuses expired, invalid-media and non-pending jobs", async () => {
     { reviewStatus: "rejected" }
   ]) {
     const { env, state } = await makeEnv(options);
-    const response = await onRequestPost({ request: request(), env });
-    assert.ok([409, 422].includes(response.status), await response.clone().text());
+    const response = await onRequestPost({ request: request({}), env });
+    assert.ok([404, 422].includes(response.status), await response.clone().text());
     assert.equal(state.updateCalls, 0);
   }
 });
 
 test("claim rejects a concurrent loser when the one-time status update changes no row", async () => {
   const { env, state } = await makeEnv({ updateChanges: 0 });
-  assert.equal((await onRequestPost({ request: request(), env })).status, 409);
+  assert.equal((await onRequestPost({ request: request({}), env })).status, 409);
   assert.equal(state.updateCalls, 1);
 });
