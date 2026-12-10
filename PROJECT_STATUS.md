@@ -1792,3 +1792,19 @@ No private media was transmitted to an external scanner. No database rows, objec
 - GitHub's current public Additional Product Terms state that GitHub Actions may only be used to develop and test applications. A production service that scans real seller uploads is not approved under that wording without written GitHub authorization.
 - Processor review status changed to **BLOCKED** in the central manifest. The scanner must remain disabled even after the technical consent and B2 work is complete, unless GitHub confirms this production use in writing or a different processor is selected.
 - Official terms: https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features
+
+
+## 2026-12-10 — post-credential synchronization checkpoint (PR #170)
+
+- Current PR branch HEAD: `13c067df08b5c48c105d46deabfe09ed4212e9b7`; PR #170 remains OPEN, Draft, mergeable and unmerged. No merge was performed.
+- Current-head GitHub Actions: Linux CI run `48629894610` — job `Tests and build (Ubuntu)` SUCCESS; Operations Agent CI run `48629894633` — job `Operations Agent tests and bundle (Ubuntu)` SUCCESS. Both jobs completed with no failing steps.
+- Cloudflare Pages Preview deployment for this PR head: `e2718df7.academie-numerique-preview.pages.dev`, deployment `e2718df7`, commit `13c067df...`; deployment status SUCCESS. This is Preview only.
+- Cloudflare Pages Preview metadata lists `MEDIA_SCAN_STATUS_SECRET`, `MEDIA_SCAN_RUNNER_SECRET`, and `MEDIA_SCAN_CALLBACK_SECRET` as `secret_text`; no secret values were read.
+- The local `MEDIA_SCAN_STATUS_SECRET` authenticated successfully against the canonical Preview readiness endpoint (HTTP 200). The same local value was written to GitHub Actions secret `MEDIA_SCAN_STATUS_SECRET`; the write command returned SUCCESS and `gh secret list` confirmed the name. GitHub does not permit reading back secret values, so no claim is made that the GitHub value can be independently retrieved or displayed.
+- GitHub Actions secret metadata now lists all six expected names: `MEDIA_SCAN_STATUS_SECRET`, `MEDIA_SCAN_RUNNER_SECRET`, `MEDIA_SCAN_CALLBACK_SECRET`, `B2_READONLY_KEY_ID`, `B2_READONLY_APPLICATION_KEY`, and `B2_READONLY_BUCKET_NAME`. Values were never read or printed. Name presence alone does not prove B2 authorization or legal approval.
+- Operations Agent Preview Worker configuration was aligned to `AGENT_MODE=preview` and the canonical scanner Preview origin, retaining the `OPERATIONS_AGENT` Durable Object binding. `MEDIA_SCAN_STATUS_SECRET` was removed from the Worker; it belongs in Pages Preview. This was a Preview Worker configuration update, not a Production deployment.
+- The repository's six scanner governance approval variables are not evidenced as configured/approved. Keep scanner dispatch disabled and all governance approvals false/unset. No scan job was dispatched, no B2 object was read, and no seller media was transferred.
+- GitHub's Additional Product Terms restrict Actions to developing/testing applications. Therefore GitHub-hosted Actions is not approved as the production processor for real seller uploads without written vendor authorization. Select a permitted processor or obtain written authorization before any real-media scanning.
+- Privacy notice/consent finalization, processor/legal review (including Madagascar Law 2014-038 Art. 20), and owner approval remain BLOCKED. Do not fabricate evidence or set approval flags.
+- Local Android checkout remains on `work/commission-ledger-bsc`, HEAD `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, clean; it was not changed or mixed with PR #170.
+- No merge, Production deployment, payment, wallet, withdrawal, payout, B2 object transfer, or destructive operation was performed.
