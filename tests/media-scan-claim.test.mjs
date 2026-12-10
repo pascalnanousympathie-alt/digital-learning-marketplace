@@ -75,7 +75,7 @@ async function makeEnv({
 }
 
 function request(body = {}, authorization = `Bearer ${secret}`) {
-  return new Request("https://preview.academie-numerique-preview.pages.dev/api/internal/media-scan-claim", {
+  return new Request("https://feat-github-actions-private.academie-numerique-preview.pages.dev/api/internal/media-scan-claim", {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -107,7 +107,7 @@ test("GitHub Actions can claim the oldest pending job without sending a job ID i
     objectSize: 8,
     mimeType: "application/pdf",
     expiresAt,
-    callbackUrl: "https://preview.academie-numerique-preview.pages.dev/api/internal/media-scan-callback"
+    callbackUrl: "https://feat-github-actions-private.academie-numerique-preview.pages.dev/api/internal/media-scan-callback"
   });
   assert.equal(state.updateCalls, 1);
   assert.equal(state.row.status, "running");

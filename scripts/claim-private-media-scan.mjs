@@ -5,7 +5,7 @@ import {
   validatePrivateScanPrerequisites
 } from "./private-media-scan-lib.mjs";
 
-const PREVIEW_ORIGIN = "https://preview.academie-numerique-preview.pages.dev";
+const PREVIEW_ORIGIN = "https://feat-github-actions-private.academie-numerique-preview.pages.dev";
 const CLAIM_URL = `${PREVIEW_ORIGIN}/api/internal/media-scan-claim`;
 
 function requiredEnv(name, minLength = 1) {
