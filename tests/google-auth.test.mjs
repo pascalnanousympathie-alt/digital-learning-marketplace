@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { verifyGoogleIdToken, AuthTokenError } from "../functions/_shared/google-auth.js";
 import { hasAnyRole } from "../functions/_shared/rbac.js";
+import { authenticateRequest } from "../functions/_shared/rbac.js";
 
 const CLIENT_ID = "marketplace-test.apps.googleusercontent.com";
 const NOW = 1_800_000_000_000;
@@ -281,4 +282,86 @@ test("moderation rejects null and array JSON bodies before database writes", asy
       assert.equal(DB.batches.length, 0);
     }
   });
+});
+
+
+test("authentication creates a member but trusts only the D1 role, never token role claims", async () => {
+  const originalFetch = globalThis.fetch;
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; },
+            first: async () => ({ id: "member-db-id", displayName: "Database Member", role: "member", kycStatus: "not_started" })
+          };
+        }
+      };
+    }
+  };
+  globalThis.fetch = async url => {
+    assert.equal(String(url), "https://www.googleapis.com/oauth2/v3/certs");
+    return fetchKeys();
+  };
+  try {
+    const user = await authenticateRequest(
+      new Request("https://marketplace.test/api/me", {
+        headers: { authorization: "Bearer " + makeLiveToken({ role: "admin", roles: ["admin", "moderator"] }) }
+      }),
+      { DB, GOOGLE_CLIENT_ID: CLIENT_ID }
+    );
+    assert.equal(user.id, "member-db-id");
+    assert.equal(user.role, "member");
+    assert.equal(statements.length, 1);
+    assert.match(statements[0].sql, /ON CONFLICT\(auth_subject\) DO NOTHING/);
+    assert.equal(statements[0].values[1], "google-subject-123");
+    assert.equal(typeof statements[0].values[0], "string");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Turnstile failure happens before any account bootstrap or D1 write", async () => {
+  const originalFetch = globalThis.fetch;
+  const prepared = [];
+  const DB = {
+    prepare(sql) {
+      prepared.push(sql);
+      return { bind() { return { run: async () => ({ meta: { changes: 1 } }), first: async () => null }; } };
+    }
+  };
+  globalThis.fetch = async url => {
+    if (String(url) === "https://www.googleapis.com/oauth2/v3/certs") return fetchKeys();
+    assert.equal(String(url), "https://challenges.cloudflare.com/turnstile/v0/siteverify");
+    return new Response(JSON.stringify({
+      success: false,
+      hostname: "preview.academie-numerique-preview.pages.dev",
+      action: "seller_submission",
+      "error-codes": ["invalid-input-response"]
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    await assert.rejects(
+      authenticateRequest(
+        new Request("https://preview.academie-numerique-preview.pages.dev/api/products", {
+          headers: {
+            authorization: "Bearer " + makeLiveToken(),
+            "x-turnstile-token": "invalid-turnstile-token"
+          }
+        }),
+        {
+          DB,
+          GOOGLE_CLIENT_ID: CLIENT_ID,
+          TURNSTILE_SECRET_KEY: "test-secret",
+          TURNSTILE_ALLOWED_HOSTNAME: "academie-numerique-preview.pages.dev"
+        },
+        { requireTurnstile: true, turnstileAction: "seller_submission" }
+      ),
+      error => error.name === "TurnstileTokenError"
+    );
+    assert.deepEqual(prepared, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
