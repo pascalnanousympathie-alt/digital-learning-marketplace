@@ -66,9 +66,15 @@ export function isSafeInlineMediaType(mimeType) {
 export function isSafeMediaObjectKey(productId, mediaId, key, mimeType) {
   if (typeof productId !== "string" || typeof mediaId !== "string" || typeof key !== "string") return false;
   if (!new RegExp("^" + UUID + "$", "i").test(productId) || !new RegExp("^" + UUID + "$", "i").test(mediaId)) return false;
-  const match = key.match(new RegExp("^products/" + productId + "/" + mediaId + "(?:\\.(pdf|mp4|webm))?$", "i"));
+  const match = key.match(new RegExp("^products/" + productId + "/" + mediaId + "(?:\\.(pdf|mp4|webm|epub|mobi))?$", "i"));
   if (!match) return false;
   if (!match[1] || typeof mimeType !== "string") return true;
-  const legacyMime = { pdf:"application/pdf", mp4:"video/mp4", webm:"video/webm" }[match[1].toLowerCase()];
+  const legacyMime = {
+    pdf:"application/pdf",
+    mp4:"video/mp4",
+    webm:"video/webm",
+    epub:"application/epub+zip",
+    mobi:"application/x-mobipocket-ebook"
+  }[match[1].toLowerCase()];
   return legacyMime === mimeType;
 }
