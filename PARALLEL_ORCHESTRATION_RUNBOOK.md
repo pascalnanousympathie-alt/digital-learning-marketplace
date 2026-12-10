@@ -431,3 +431,11 @@ Avant toute nouvelle action scanner, relire ce registre et le code du poller/cla
 - Preview Pages deployment `4db6037c-20cc-4bc3-a84e-011570af2f8e` completed successfully for the same HEAD. It is not a Worker or Production deployment.
 - Do not remove or weaken the status-secret, dedicated B2 read-only key, or privacy/consent/processor/owner gates to make the workflow green. Missing prerequisites must remain an explicit blocked state.
 - Keep notification feature work separate from PR #170; Social Network Service remains deferred.
+
+
+## 10 Dec 2026 — per-file seller consent and legal gate update
+
+- Per-file consent is now implemented in the upload flow and D1 migration `0020_media_scan_per_file_consent.sql`; scan-job creation requires an active consent record. CI still needs to confirm the latest checkpoint.
+- The privacy notice and consent are now detailed French drafts, not published legal documents. The processor review dossier identifies GitHub-hosted runners, DPA applicability, logs retention and cross-border transfer questions under Madagascar Law 2014-038 Art. 20.
+- Claim API and runner claim script fail closed unless the central policy and all six approvals are formally approved.
+- Do not mark processor review, owner approval, B2 scope or privacy notice as complete without actual evidence. Do not transfer seller media to GitHub Actions until the international-transfer and legal basis review is completed.
