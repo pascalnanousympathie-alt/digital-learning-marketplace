@@ -26,26 +26,30 @@ La migration `0013_async_media_scan_jobs.sql` a été appliquée au D1 Preview `
 
 Les bindings `MEDIA_SCANNER` et `MEDIA_SCAN_DISPATCH`, le service scanner et une clé B2 dédiée lecture seule au scanner ne sont pas configurés. Le secret Preview `MEDIA_SCAN_CALLBACK_SECRET` est déjà présent (type `secret_text`, confirmé par audit Cloudflare en lecture seule); sa valeur n'a pas été lue. La présence des secrets B2 généraux de l'application ne prouve ni leur portée scanner ni leur droit de lecture seule. Sans le binding de dispatch, la route admin échoue fermée avant de lire/transmettre le média; pending/rejected restent privés et ne peuvent pas être approuvés.
 
-## Service scanner de confiance requis
+## Exécution du scanner — GitHub Actions éphémère, sans host permanent
 
-1. Accepter exclusivement la requête interne liée au job; vérifier job, object key, taille, MIME, nonce, lease et expiration.
-2. Lire exactement l'objet attendu depuis le bucket B2 privé avec une **clé dédiée en lecture seule**, limitée au bucket et au préfixe requis. Ne jamais réutiliser le Master Application Key ni la clé d'upload de l'application.
-3. Passer le flux complet dans ClamAV et calculer SHA-256 ainsi que le nombre d'octets à partir du même flux. Ne jamais faire confiance à un hash fourni par le navigateur ou à de simples métadonnées.
-4. Respecter la limite maximale actuelle de 2 GiB ainsi que les limites explicites de temps et mémoire. Timeout, flux incomplet, signatures obsolètes, erreur scanner ou limite dépassée ne doivent jamais produire `clean`.
-5. Retourner le résultat exclusivement à `POST /api/internal/media-scan-callback`, signé HMAC-SHA256 avec le secret partagé Preview. Le callback vérifie le nonce à usage unique, le digest du lease, l'identité exacte de l'objet, la taille exacte, l'expiration et les indicateurs de scan complet.
-6. Ne conserver aucun fichier utilisateur après le scan, ne publier aucune copie et ne pas confondre attestation antivirus et décision de modération. L'approbation admin reste séparée.
+Le propriétaire a choisi GitHub Actions comme environnement d'exécution des scans. Aucun scanner host permanent, VPS, self-hosted runner ou service ClamAV public n'est nécessaire ni à rechercher.
+
+1. Déclencher un workflow GitHub Actions Preview/on-demand pour un job existant. Le dispatcher envoie seulement l'identifiant du job; aucun object key, URL signée, nonce/lease secret, fichier ou credential n'est passé dans les inputs du workflow.
+2. Le runner obtient les instructions du job via un endpoint authentifié à courte durée de vie. Il vérifie le job, l'identité/version média, object key, taille, MIME, nonce, lease et expiration avant d'accéder à B2.
+3. Lire l'objet exact dans le bucket B2 privé avec une clé dédiée read-only limitée au bucket/préfixe; jamais le Master Application Key ou la clé d'upload. Ne pas émettre d'URL publique/signed URL vers le navigateur.
+4. Installer/mettre à jour ClamAV et FFprobe dans le runner éphémère. Scanner le flux complet et calculer SHA-256 + nombre d'octets sur le même flux. La limite reste 2 GiB avec timeout/mémoire/concurrency déterminés; timeout, flux incomplet, signature obsolète, erreur ou dépassement ne produisent jamais clean.
+5. Retourner le résultat exclusivement à POST /api/internal/media-scan-callback, signé HMAC-SHA256 avec le secret Preview. Le callback vérifie nonce à usage unique, lease digest, job/media/object exacts, taille exacte, expiration et flags de scan complet.
+6. N'enregistrer aucun artifact ni cache contenant le média. Ne jamais inclure fichier, contenu, object key, secret, callback signature ou provider error dans les logs. Nettoyer tous les fichiers temporaires même après échec; le runner est jetable.
+7. L'attestation antivirus n'est jamais une décision de modération. Le média reste pending/private jusqu'à scan complet et décision Admin séparée.
 
 ## Configuration Preview encore nécessaire
 
-- `MEDIA_SCAN_DISPATCH` : Service Binding Cloudflare interne vers le scanner de confiance.
-- `MEDIA_SCAN_CALLBACK_SECRET` : secret chiffré Preview d'au moins 32 caractères, partagé avec le signataire du callback.
-- Clé B2 dédiée read-only limitée au bucket privé et au préfixe des médias; aucun secret Master.
-- Infrastructure scanner capable d'exécuter ClamAV de façon fiable dans les limites de taille/temps sans plan payant, transfert public ou sous-traitance non approuvée.
+- Workflow d'exécution de scan réel et dispatcher Preview connecté à GitHub Actions; le code actuel attend encore MEDIA_SCAN_DISPATCH, qui devra être remplacé par un adaptateur workflow_dispatch sécurisé. Aucun host permanent n'est à créer.
+- Permission/token de dispatch limité au seul dépôt et au workflow prévu, stocké uniquement comme secret Preview; ne jamais lire/afficher sa valeur.
+- Clé B2 scanner read-only dédiée limitée au bucket privé/préfixe des médias, comme GitHub Actions secret; aucun secret Master ni clé d'upload.
+- Secret HMAC correspondant configuré comme GitHub Actions secret et secret Preview existant. Le secret callback Preview déjà présent ne doit pas être lu, recréé ou tourné sans preuve.
+- Tests synthétiques/EICAR et tests de bout en bout Preview sans fichiers vendeurs réels tant que les gates de confidentialité ne sont pas approuvées.
 
 La migration 0013 est déjà appliquée; **ne pas la réexécuter**. Ne pas configurer ces éléments en Production pendant le développement.
 
 ## Contraintes de confidentialité et de coût
 
-Ne pas envoyer de média privé aux runners GitHub, aux scanners publics ou à un tiers sans décision spécifique de confidentialité, de sous-traitance et de coût. Un test EICAR sur un runner vérifie uniquement son installation ClamAV; il ne prouve pas qu'un objet B2 privé a été inspecté. Ne pas utiliser hash seul, YARA seul, scan partiel ou découpage arbitraire d'une vidéo comme substitut à un scan complet.
+Les fichiers réels transférés vers un GitHub-hosted runner sont traités par GitHub comme processeur tiers. Avant tout accès à des médias vendeurs réels, valider notice/consentement vendeur, conditions de traitement des données, privacy/legal review et accord explicite du propriétaire. Sans ces preuves, seuls fixtures synthétiques/EICAR sont utilisés; aucun média privé n'est téléchargé, et l'API reste fail-closed. Aucun abonnement/service payant n'est activé; surveiller les quotas GitHub Actions.
 
-Tant qu'un scanner privé réel n'est pas raccordé et éprouvé, l'API doit rester fail-closed, aucune attestation `clean` ne doit être simulée et les médias pending/rejected doivent rester privés.
+Un test EICAR sur runner prouve uniquement l'installation ClamAV, pas un scan d'objet B2. Ne pas utiliser hash seul, YARA seul, scan partiel ou découpage arbitraire d'une vidéo comme substitut à un scan complet.
