@@ -4,7 +4,7 @@
 - The Operations Agent readiness audit now targets that active Preview alias. Its scanner readiness check accepts `mediaScanDispatch: "github-actions-queue"`; the GitHub Actions architecture does not require a permanent `MEDIA_SCANNER` or `MEDIA_SCAN_DISPATCH` Service Binding.
 - PR #142 code HEAD `1c74a4f...`: push and PR Linux CI #1927/#1928 both 341/341 PASS; Cloudflare Preview deployment `d1df8370-9bc8-4e68-814a-6026c325895e` all stages SUCCESS. HTTP smoke remains unverified due Browser Rendering 429 and Opera timeout.
 - This PR #141 remains Draft. The Worker runtime still has the previously deployed origin/config until an explicitly approved Preview redeployment; this code/test update does not deploy the Worker.
-- Google OAuth Authorized JavaScript origin for the active scanner alias must be verified by the owner before authenticated Admin E2E. No OAuth client or secrets are created here.
+- The existing OAuth client/origin is already user-confirmed for the older Preview; coverage of the scanner alias is unverified. Do not create a client or change/request origin changes without explicit owner decision; Admin E2E remains blocked pending Preview alignment.
 
 ---
 
