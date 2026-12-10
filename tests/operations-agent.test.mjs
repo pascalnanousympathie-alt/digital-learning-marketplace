@@ -1,0 +1,149 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { PREVIEW_ORIGIN, runOperationsAgent } from "../scripts/operations-agent.mjs";
+
+function response(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+function baseEnv(overrides = {}) {
+  return {
+    OPS_AGENT_PREVIEW_ORIGIN: PREVIEW_ORIGIN,
+    MEDIA_SCAN_STATUS_SECRET: "status-secret-for-operations-agent-tests",
+    MEDIA_SCAN_RUNNER_SECRET: "runner-secret",
+    MEDIA_SCAN_CALLBACK_SECRET: "callback-secret",
+    B2_READONLY_KEY_ID: "key-id",
+    B2_READONLY_APPLICATION_KEY: "application-key",
+    B2_READONLY_BUCKET_NAME: "academie-numerique-private",
+    PRIVATE_MEDIA_SCAN_ENABLED: "true",
+    PRIVATE_MEDIA_SCAN_CONSENT_APPROVED: "true",
+    PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED: "true",
+    GITHUB_TOKEN: "test-token",
+    GITHUB_REPOSITORY: "owner/repo",
+    ...overrides
+  };
+}
+
+function queue(counts = {}) {
+  return {
+    counts: {
+      pending: 1, running: 0, completed: 0, failed: 0, expired: 0, staleRunning: 0,
+      ...counts
+    }
+  };
+}
+
+test("runs fixed Preview diagnostics and dispatches only when queue and all gates are ready", async () => {
+  const calls = [];
+  let dispatches = 0;
+  const report = await runOperationsAgent({
+    env: baseEnv(),
+    dispatchWorkflow: async () => { dispatches++; return { dispatched: true }; },
+    fetchImpl: async (url, init = {}) => {
+      const path = new URL(url).pathname;
+      calls.push({ path, method: init.method || "GET" });
+      if (path === "/api/health") return response({ ok: true });
+      if (path === "/api/config") return response({ payments: "disabled" });
+      if (path === "/api/products") return response({ items: [] });
+      if (path === "/api/internal/media-scan-status") return response(queue());
+      throw new Error("unexpected URL");
+    }
+  });
+  assert.equal(report.status, "ok");
+  assert.equal(report.dispatch, "dispatched");
+  assert.equal(dispatches, 1);
+  assert.deepEqual(calls.map(x => x.path), [
+    "/api/health", "/api/config", "/api/products", "/api/internal/media-scan-status"
+  ]);
+  assert.ok(calls.every(x => x.method === "GET"));
+});
+
+test("does not dispatch when any explicit privacy or processor approval is missing", async () => {
+  let dispatches = 0;
+  const report = await runOperationsAgent({
+    env: baseEnv({ PRIVATE_MEDIA_SCAN_CONSENT_APPROVED: "false" }),
+    dispatchWorkflow: async () => { dispatches++; return { dispatched: true }; },
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      if (path === "/api/health") return response({ ok: true });
+      if (path === "/api/config") return response({});
+      if (path === "/api/products") return response({ items: [] });
+      if (path === "/api/internal/media-scan-status") return response(queue());
+      throw new Error("unexpected URL");
+    }
+  });
+  assert.equal(dispatches, 0);
+  assert.ok(report.blockers.includes("approval_missing:PRIVATE_MEDIA_SCAN_CONSENT_APPROVED"));
+  assert.equal(report.dispatch, "blocked_by_explicit_gates");
+});
+
+test("does not dispatch when any scanner credential is missing", async () => {
+  let dispatches = 0;
+  const report = await runOperationsAgent({
+    env: baseEnv({ B2_READONLY_APPLICATION_KEY: "" }),
+    dispatchWorkflow: async () => { dispatches++; return { dispatched: true }; },
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      if (path === "/api/health") return response({ ok: true });
+      if (path === "/api/config") return response({});
+      if (path === "/api/products") return response({ items: [] });
+      if (path === "/api/internal/media-scan-status") return response(queue());
+      throw new Error("unexpected URL");
+    }
+  });
+  assert.equal(dispatches, 0);
+  assert.ok(report.blockers.includes("scanner_secret_missing:B2_READONLY_APPLICATION_KEY"));
+});
+
+test("recovers expired running leases and refreshes queue counts", async () => {
+  const methods = [];
+  let refreshed = false;
+  const report = await runOperationsAgent({
+    env: baseEnv(),
+    dispatchWorkflow: async () => ({ dispatched: false, reason: "scanner_workflow_already_active" }),
+    fetchImpl: async (url, init = {}) => {
+      const path = new URL(url).pathname;
+      methods.push({ path, method: init.method || "GET" });
+      if (path === "/api/health") return response({ ok: true });
+      if (path === "/api/config") return response({});
+      if (path === "/api/products") return response({ items: [] });
+      if (path === "/api/internal/media-scan-status" && init.method === "POST") {
+        return response({ expiredJobs: 1, releasedLeases: 1 });
+      }
+      if (path === "/api/internal/media-scan-status") {
+        if (!refreshed) { refreshed = true; return response(queue({ staleRunning: 1 })); }
+        return response(queue({ pending: 0, expired: 1, staleRunning: 0 }));
+      }
+      throw new Error("unexpected URL");
+    }
+  });
+  assert.equal(report.recovery, "expired_1_jobs_released_1_leases");
+  assert.equal(report.queue.staleRunning, 0);
+  assert.ok(methods.some(x => x.path === "/api/internal/media-scan-status" && x.method === "POST"));
+});
+
+test("rejects any non-canonical Preview origin before making network requests", async () => {
+  let called = false;
+  const report = await runOperationsAgent({
+    env: baseEnv({ OPS_AGENT_PREVIEW_ORIGIN: "https://attacker.example" }),
+    fetchImpl: async () => { called = true; throw new Error("network must not run"); }
+  });
+  assert.equal(called, false);
+  assert.equal(report.status, "blocked");
+  assert.deepEqual(report.blockers, ["preview_origin_not_allowlisted"]);
+});
+
+test("fails closed when queue status secret is unavailable", async () => {
+  const report = await runOperationsAgent({
+    env: baseEnv({ MEDIA_SCAN_STATUS_SECRET: "" }),
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      if (path === "/api/health") return response({ ok: true });
+      if (path === "/api/config") return response({});
+      if (path === "/api/products") return response({ items: [] });
+      throw new Error("unexpected URL");
+    }
+  });
+  assert.equal(report.status, "blocked");
+  assert.ok(report.blockers.includes("scanner_status_secret_missing"));
+});
