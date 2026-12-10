@@ -1,3 +1,19 @@
+# Checkpoint opérationnel — 10 décembre 2026, 07:34 UTC
+
+> Ce snapshot prévaut sur les notes historiques plus bas. Voir `PROJECT_STATUS.md`, `CHATGPT_PROJECT_INSTRUCTIONS.md` et `PARALLEL_ORCHESTRATION_RUNBOOK.md` pour les preuves détaillées et l'ordre d'exécution.
+
+- **GitHub main** inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Branche scanner dédiée : `feat/github-actions-private-media-scan-20261210`; HEAD avant ce checkpoint : `60a3798adb485cfc6f4e8275075ac56f6b9242c9`; 41+ commits ahead, 0 behind au dernier compare; pas mergée.
+- **GitHub Actions Linux CI #1864 / run `48496317609`**, SHA `c10a49496fc11ad6e32a2d92d973ab20c9838067`: **336/336 tests PASS**, 0 fail; SQLite/ledger, JS syntax checks et build success.
+- **Cloudflare Preview** deployment `10dbefa6-44a7-4c61-8272-a6cd54548975`, `https://10dbefa6.academie-numerique-preview.pages.dev`, commit `4df3178...`, stage `deploy/success`. Pas de Production change; authenticated E2E et scanner B2 réel non testés.
+- **Scanner:** GitHub Actions hosted ephemeral runner + D1 queue + authenticated one-time claim + ClamAV/FFprobe + SHA-256/bytes + existing HMAC callback. **Aucun scanner host/service Binding/PAT ilaina**. Schedule 30 minutes + manual dispatch, gated par `PRIVATE_MEDIA_SCAN_ENABLED=true` sur `main`; variable non activée.
+- **Owner setup pas encore confirmé:** Preview runner secret, Actions secrets (runner secret, callback secret existant, B2 dedicated read-only key ID/application key/bucket), repository variable. Ne jamais coller les valeurs dans chat.
+- **Privacy/legal gate:** aucun média vendeur privé envoyé à GitHub Actions; GitHub est un processeur tiers. Notice/terms, consentement vendeur, processor review et approval explicite requis avant tout transfert réel.
+- **Déjà résolu et non répétable:** PR #37 EICAR test (remplacée par #50), PR #50 scan-job/callback HMAC/nonce/lease + migration 0013, PR #117 2 GiB scan alignment, PR #121 expired lease recovery, PR #134 universal upload/MIME/video metadata/callback contract.
+- D1 Preview reste inchangée par cette branche; 0 scan jobs/inspections au dernier audit SELECT-only. Aucun B2 object read, D1 write, secret access, paiement réel, wallet move, payout, merge ou Production deploy.
+- PR #140/#141 sy PR #5 dia tsy novaina.
+
+---
+
 # Checkpoint opérationnel — 9 décembre 2026, 20:06 UTC
 
 > Les preuves détaillées et les gates restent dans PROJECT_STATUS.md.
