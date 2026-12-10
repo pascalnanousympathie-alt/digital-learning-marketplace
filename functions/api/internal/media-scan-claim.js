@@ -24,7 +24,7 @@ function json(data, status = 200) {
 
 async function readBoundedJson(request) {
   const declared = request.headers.get("content-length");
-  if (declared && (!/^\\d+$/.test(declared) || Number(declared) > MAX_REQUEST_BYTES)) {
+  if (declared && (!/^\d+$/.test(declared) || Number(declared) > MAX_REQUEST_BYTES)) {
     try { await request.body?.cancel(); } catch { /* Reject malformed or oversized input. */ }
     throw new Error("invalid_request_size");
   }
