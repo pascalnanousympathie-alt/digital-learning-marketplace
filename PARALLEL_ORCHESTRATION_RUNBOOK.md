@@ -1,3 +1,25 @@
+## Scanner checkpoint — 10 décembre 2026, Preview HTTP re-testé
+
+- Preview scanner : `https://scan-mainline-preview.academie-numerique-preview.pages.dev`, deployment `d800c56c-06f3-49ae-ab94-60af8111828e`, commit `c285b7765018935ad6220ce13f359746392c1c5e`, Deploy SUCCESS.
+- HTTP GET fraîchement relancés via Opera : `/api/health` 200; `/api/config` 200; `/api/products` 200 (`items=[]`); `/api/admin/moderation` sans token 401. Résultat attendu : **4/4 PASS**. Cela ne prouve ni un scan réel ni l'E2E Admin authentifié.
+- Les six fichiers scanner comparés entre ce commit Preview et le code HEAD main `d06b90b...` ont des blob SHAs identiques. La branche Preview est toutefois divergente au niveau Git (16 ahead / 5 behind); ne pas déclarer les arbres entiers identiques.
+- Cloudflare Preview contient les noms runner/callback en `secret_text`; ne jamais lire les valeurs.
+- La fonction B2 exige exactement `capabilities=["readFiles"]`, `buckets=[{name:"academie-numerique-private"}]` et `namePrefix="products/"`. B2 v4 expose ces champs sous `apiInfo.storageApi.allowed`. Vérifier la réponse d'autorisation; ne pas présumer qu'un preset UI « Read Only » fournit uniquement `readFiles`.
+- Clé B2 dédiée non confirmée/créée; les cinq GitHub Actions secrets et la variable `PRIVATE_MEDIA_SCAN_ENABLED` restent non vérifiés. Le connecteur GitHub n'expose pas les endpoints Secrets/Variables; le navigateur Opera n'a pas fourni d'arbre Settings exploitable. Backblaze est actuellement à l'écran Sign In.
+- PR #169 était un audit temporaire; aucun run Actions n'a été déclenché, PR fermée sans merge, aucun changement main.
+- Notice/terms, consentement vendeur traçable, revue du sous-traitant GitHub Actions et validation juridique/owner ne sont pas prouvés. **Ne transférer aucun média privé** et ne pas activer `PRIVATE_MEDIA_SCAN_ENABLED` avant ces gates.
+- Aucun job créé, aucun objet B2 lu, aucun média privé transféré, aucun scan réel/callback, aucune écriture D1 distante.
+
+### Procédure après authentification humaine
+
+1. Le propriétaire se connecte lui-même à Backblaze dans Opera; ne jamais transmettre de mot de passe ou de clé dans le chat.
+2. Créer une Application Key scanner séparée, bucket unique `academie-numerique-private`, préfixe `products/`, capability exacte `readFiles` uniquement. Si le formulaire UI ne permet pas de choisir les capabilities individuellement, créer la clé via B2 Native API v4 `b2_create_key` avec un compte autorisé `writeKeys`; ne jamais utiliser cette clé de gestion pour scanner/télécharger.
+3. Enregistrer directement dans GitHub Actions Secrets : `MEDIA_SCAN_RUNNER_SECRET`, `MEDIA_SCAN_CALLBACK_SECRET`, `B2_READONLY_KEY_ID`, `B2_READONLY_APPLICATION_KEY`, `B2_READONLY_BUCKET_NAME=academie-numerique-private`. Les deux premiers doivent correspondre aux secrets Cloudflare Preview; aucune valeur dans le chat.
+4. Vérifier la présence des noms/variables et exécuter uniquement l'appel `b2_authorize_account` de validation de scope (pas de listing ni téléchargement) avant tout scan.
+5. Obtenir la revue privacy/processor, la notice/terms et le consentement vendeur explicite/traçable; puis seulement décider séparément si le scanner Preview peut être activé. Garder Production et paiements désactivés.
+
+---
+
 ## État vérifié — 10 décembre 2026, après merge PR #167 et #168
 
 > Ce checkpoint supersède les anciens états Git/CI ci-dessous lorsqu'ils divergent. Il ne modifie pas les anciennes preuves Preview/Production ni les gates humains.
