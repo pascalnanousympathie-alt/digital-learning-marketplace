@@ -1,0 +1,100 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { onRequestGet } from "../functions/api/internal/media-scan-readiness.js";
+
+const secret = "test-status-secret-with-at-least-32-characters";
+
+function makeRequest(authorization = `Bearer ${secret}`) {
+  return new Request("https://preview.example/api/internal/media-scan-readiness", {
+    method: "GET",
+    headers: { authorization }
+  });
+}
+
+function makeEnv(overrides = {}) {
+  return {
+    MEDIA_SCAN_STATUS_SECRET: secret,
+    OPERATIONS_AGENT: { fetch: async () => new Response(null, { status: 204 }) },
+    PRIVATE_MEDIA_SCAN_B2_BUCKET_NAME: "academie-numerique-private",
+    PRIVATE_MEDIA_SCAN_B2_PREFIX: "products/",
+    PRIVATE_MEDIA_SCAN_B2_PERMISSIONS: "readFiles",
+    PRIVATE_MEDIA_SCAN_B2_READONLY_SCOPE_VERIFIED: "true",
+    PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION: "draft-1",
+    PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED: "false",
+    PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION: "draft-1",
+    PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF: "",
+    PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED: "false",
+    PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID: "",
+    PRIVATE_MEDIA_SCAN_OWNER_APPROVED: "false",
+    PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID: "",
+    PRIVATE_MEDIA_SCAN_ENABLED: "false",
+    PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED: "false",
+    ...overrides
+  };
+}
+
+test("readiness API requires the dedicated status secret and Preview service binding", async () => {
+  assert.equal((await onRequestGet({ request: makeRequest(""), env: makeEnv() })).status, 401);
+  assert.equal((await onRequestGet({ request: makeRequest(), env: { ...makeEnv(), MEDIA_SCAN_STATUS_SECRET: "" } })).status, 503);
+  const noBinding = makeEnv();
+  delete noBinding.OPERATIONS_AGENT;
+  assert.equal((await onRequestGet({ request: makeRequest(), env: noBinding })).status, 503);
+});
+
+test("returns central policy, B2 scope and governance records without credential values", async () => {
+  const sentinel = "DO_NOT_RETURN_THIS_SECRET_VALUE_123456789";
+  const env = makeEnv({ MEDIA_SCAN_STATUS_SECRET: secret, B2_READONLY_APPLICATION_KEY: sentinel });
+  const response = await onRequestGet({ request: makeRequest(), env });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const body = await response.json();
+  assert.equal(body.schemaVersion, 1);
+  assert.equal(body.policy.id, "academie-private-media-scan");
+  assert.equal(body.policy.target.bucket, "academie-numerique-private");
+  assert.equal(body.policy.target.prefix, "products/");
+  assert.deepEqual(body.policy.target.permissions, ["readFiles"]);
+  assert.equal(body.policy.records.privacyNotice.status, "draft");
+  assert.equal(body.policy.records.sellerConsent.perJobEnforcementImplemented, false);
+  assert.equal(body.policy.records.processorReview.status, "pending");
+  assert.equal(body.policy.records.ownerApproval.status, "pending");
+  assert.equal(body.checks.b2BucketExact, true);
+  assert.equal(body.checks.b2PrefixExact, true);
+  assert.equal(body.checks.b2ReadOnlyPermissionDeclared, true);
+  assert.equal(body.checks.sellerConsentPerJobEnforcementImplemented, false);
+  assert.equal(body.ready, false);
+  assert.ok(body.blockers.includes("sellerConsentPerJobEnforcementImplemented"));
+  assert.ok(!JSON.stringify(body).includes(secret));
+  assert.ok(!JSON.stringify(body).includes(sentinel));
+});
+
+test("blocks an expanded or mismatched B2 scope", async () => {
+  const response = await onRequestGet({
+    request: makeRequest(),
+    env: makeEnv({ PRIVATE_MEDIA_SCAN_B2_PERMISSIONS: "readFiles,listBuckets" })
+  });
+  const body = await response.json();
+  assert.equal(body.ready, false);
+  assert.equal(body.checks.b2ReadOnlyPermissionDeclared, false);
+  assert.ok(body.blockers.includes("b2ReadOnlyPermissionDeclared"));
+});
+
+test("requires evidence references and explicit approval for every governance record", async () => {
+  const response = await onRequestGet({
+    request: makeRequest(),
+    env: makeEnv({
+      PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED: "true",
+      PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF: "seller-consent-evidence-v1",
+      PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED: "true",
+      PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID: "processor-review-v1",
+      PRIVATE_MEDIA_SCAN_OWNER_APPROVED: "true",
+      PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID: "owner-approval-v1",
+      PRIVATE_MEDIA_SCAN_ENABLED: "true"
+    })
+  });
+  const body = await response.json();
+  assert.equal(body.checks.privacyNoticePublished, true);
+  assert.equal(body.checks.sellerConsentEvidenceReferencePresent, true);
+  assert.equal(body.checks.processorReviewApproved, true);
+  assert.equal(body.checks.ownerApprovalGranted, true);
+  assert.equal(body.ready, false, "per-file seller consent enforcement remains a hard blocker");
+});
