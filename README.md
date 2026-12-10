@@ -1,10 +1,10 @@
-# Checkpoint opérationnel — 10 décembre 2026, 07:56 UTC
+# Checkpoint opérationnel — 10 décembre 2026, 08:01 UTC
 
 > Ce snapshot prévaut sur les notes historiques plus bas. Voir `PROJECT_STATUS.md`, `CHATGPT_PROJECT_INSTRUCTIONS.md` et `PARALLEL_ORCHESTRATION_RUNBOOK.md` pour les preuves détaillées et l'ordre d'exécution.
 
-- **GitHub main** inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Branche scanner dédiée : `feat/github-actions-private-media-scan-20261210`; HEAD au checkpoint : `b5d1ad8ce448b55426e5264c88a0093f509dffd4`; 65 commits ahead, 0 behind; PR #142 OPEN/Draft, mergeable, non mergée.
-- **GitHub Actions Linux CI #1889 push et #1890 pull_request**, SHA `b5d1ad8ce448b55426e5264c88a0093f509dffd4`: **336/336 tests PASS**, 0 fail pour les deux; SQLite/ledger, JS syntax checks et build success.
-- **Cloudflare Preview** deployment `8b5656e9-4c63-467d-a7b2-9de44d764a2c`, `https://8b5656e9.academie-numerique-preview.pages.dev`, commit `b5d1ad8...`, all five stages `success`. Pas de Production change; authenticated E2E et scanner B2 réel non testés.
+- **GitHub main** inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`. Branche scanner dédiée : `feat/github-actions-private-media-scan-20261210`; HEAD au checkpoint : `da937b712e799cfd8f9a6b16ff407e33cf975a67`; 66 commits ahead, 0 behind; PR #142 OPEN/Draft, mergeable, non mergée.
+- **GitHub Actions Linux CI #1891 push et #1892 pull_request**, SHA `da937b712e799cfd8f9a6b16ff407e33cf975a67`: **336/336 tests PASS**, 0 fail pour les deux; SQLite/ledger, JS syntax checks et build success.
+- **Cloudflare Preview** deployment `55b56bc9-f19b-48fe-b3dc-6e2af33c08ce`, `https://55b56bc9.academie-numerique-preview.pages.dev`, commit `da937b7...`, all five stages `success`. Pas de Production change; authenticated E2E et scanner B2 réel non testés.
 - **Scanner:** GitHub Actions hosted ephemeral runner + D1 queue + authenticated one-time claim + ClamAV/FFprobe + SHA-256/bytes + existing HMAC callback. B2 v4 `apiInfo.storageApi.allowed/downloadUrl` parsing is fixed; dedicated read-only key scope is enforced. **Aucun scanner host/service Binding/PAT ilaina**. Schedule hourly + manual dispatch, gated par `PRIVATE_MEDIA_SCAN_ENABLED=true` sur `main`; variable non activée.
 - **Owner setup pas encore confirmé:** Preview runner secret, Actions secrets (runner secret, callback secret existant, B2 dedicated read-only key ID/application key/bucket), repository variable. Ne jamais coller les valeurs dans chat.
 - **Quota:** hourly = environ 720 déclenchements schedule/mois; les minutes dépendent de chaque exécution. Aucun paid runner, auto-recharge ou dépense additionnelle.

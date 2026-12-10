@@ -1,15 +1,15 @@
-# Checkpoint vérifié — 10 décembre 2026, 07:56 UTC — GitHub Actions private scan queue
+# Checkpoint vérifié — 10 décembre 2026, 08:01 UTC — GitHub Actions private scan queue
 
 > Ce checkpoint prévaut sur les anciens snapshots ci-dessous pour le code scanner, le workflow d'exécution, les tests CI et le Preview de cette branche. Les anciens états historiques restent conservés mais ne doivent pas être traités comme l'architecture choisie.
 
 ## Git / branche / CI
 
 - Repository privé : `pascalnanousympathie-alt/digital-learning-marketplace`; `main` vérifié : `a9c68a2b68b5a4a496521a391a5f84148ff53881`, inchangé.
-- Branche dédiée : `feat/github-actions-private-media-scan-20261210`; base exacte main SHA ci-dessus; branche isolée, pas merge. HEAD courant au checkpoint : `b5d1ad8ce448b55426e5264c88a0093f509dffd4`; 65 commits ahead, 0 behind par rapport à main. PR #142 est OPEN/Draft, base `main`, mergeable=true, non fusionnée.
-- GitHub Actions Linux CI #1889 / run `48499774353` (push) et #1890 / run `48499783232` (pull_request), SHA exact `b5d1ad8ce448b55426e5264c88a0093f509dffd4`: **336 tests, 336 pass, 0 fail** pour les deux; migration/ledger invariants, syntax checks for browser/API/scanner runner and build all SUCCESS; `Build OK`.
-- Cloudflare Preview deployment `8b5656e9-4c63-467d-a7b2-9de44d764a2c`, URL `https://8b5656e9.academie-numerique-preview.pages.dev`, branche scanner, exact commit `b5d1ad8...`; queued/initialize/clone_repo/build/deploy = tous SUCCESS. C'est un déploiement **Preview**, pas Production; aucun smoke HTTP authentifié ni E2E Google/Turnstile.
+- Branche dédiée : `feat/github-actions-private-media-scan-20261210`; base exacte main SHA ci-dessus; branche isolée, pas merge. HEAD courant au checkpoint : `da937b712e799cfd8f9a6b16ff407e33cf975a67`; 66 commits ahead, 0 behind par rapport à main. PR #142 est OPEN/Draft, base `main`, mergeable=true, non fusionnée.
+- GitHub Actions Linux CI #1891 / run `48500197962` (push) et #1892 / run `48500211209` (pull_request), SHA exact `da937b712e799cfd8f9a6b16ff407e33cf975a67`: **336 tests, 336 pass, 0 fail** pour les deux; migration/ledger invariants, syntax checks for browser/API/scanner runner and build all SUCCESS; `Build OK`.
+- Cloudflare Preview deployment `55b56bc9-f19b-48fe-b3dc-6e2af33c08ce`, URL `https://55b56bc9.academie-numerique-preview.pages.dev`, branche scanner, exact commit `da937b7...`; queued/initialize/clone_repo/build/deploy = tous SUCCESS. C'est un déploiement **Preview**, pas Production; aucun smoke HTTP authentifié ni E2E Google/Turnstile.
 - Le run scanner workflow sans job des SHA antérieurs provenait du contexte `runner.temp` placé au niveau `job.env`; il a été déplacé dans le `step.env` du runner au commit `c10a494...`. Aucun nouveau run scanner en échec/no-job n'a été observé pour ce commit; son run commit-specific comprend Linux CI success uniquement.
-- PR #142 (`feat(media): queue private scans on GitHub Actions`) est OPEN/Draft, base main, mergeable=true, HEAD `64907ea...`; non fusionnée. PR #140/#141 restent OPEN/Draft; PR #5 seller-storage billing reste non approuvée.
+- PR #142 (`feat(media): queue private scans on GitHub Actions`) est OPEN/Draft, base main, mergeable=true, HEAD `da937b7...`; non fusionnée. PR #140/#141 restent OPEN/Draft; PR #5 seller-storage billing reste non approuvée.
 
 ## Scanner — architecture choisie, aucun host nécessaire
 
