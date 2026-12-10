@@ -14,7 +14,9 @@ const SCANNER_SECRET_NAMES = [
 const REQUIRED_APPROVALS = [
   "PRIVATE_MEDIA_SCAN_ENABLED",
   "PRIVATE_MEDIA_SCAN_CONSENT_APPROVED",
-  "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED"
+  "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED",
+  "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED",
+  "PRIVATE_MEDIA_SCAN_OWNER_APPROVED"
 ];
 
 async function getJson(fetchImpl, url, headers = {}) {
@@ -187,9 +189,42 @@ export async function runOperationsAgent({
     return report;
   }
 
-  const statusUrl = new URL("/api/internal/media-scan-status", origin);
   const authHeaders = { Authorization: `Bearer ${statusSecret}` };
+  const readinessUrl = new URL("/api/internal/media-scan-readiness", origin);
   try {
+    const readinessResponse = await getJson(fetchImpl, readinessUrl, authHeaders);
+    if (!readinessResponse.ok || readinessResponse.body?.schemaVersion !== 1 ||
+        typeof readinessResponse.body?.ready !== "boolean" ||
+        !Array.isArray(readinessResponse.body?.blockers)) {
+      report.status = "blocked";
+      report.blockers.push("scanner_readiness_manifest_unavailable");
+      await writeSummary(env, report);
+      return report;
+    }
+    if (!readinessResponse.body.ready) {
+      report.status = "blocked";
+      report.blockers.push(...readinessResponse.body.blockers.map(
+        item => `readiness_blocked:${String(item).replace(/[^A-Za-z0-9_]/g, "_")}`
+      ));
+      await writeSummary(env, report);
+      return report;
+    }
+
+    const scopeChecks = {
+      B2_READONLY_PREFIX: env.B2_READONLY_PREFIX === "products/",
+      B2_READONLY_PERMISSIONS: env.B2_READONLY_PERMISSIONS === "readFiles",
+      B2_READONLY_SCOPE_VERIFIED: env.B2_READONLY_SCOPE_VERIFIED === "true"
+    };
+    for (const [name, passed] of Object.entries(scopeChecks)) {
+      if (!passed) report.blockers.push(`scanner_scope_not_verified:${name}`);
+    }
+    if (report.blockers.length) {
+      report.status = "blocked";
+      await writeSummary(env, report);
+      return report;
+    }
+
+    const statusUrl = new URL("/api/internal/media-scan-status", origin);
     const queueResponse = await getJson(fetchImpl, statusUrl, authHeaders);
     if (!queueResponse.ok || !queueResponse.body?.counts) {
       report.status = "blocked";
