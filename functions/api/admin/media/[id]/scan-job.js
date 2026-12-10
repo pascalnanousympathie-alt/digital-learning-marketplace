@@ -91,10 +91,13 @@ export async function onRequestPost({ request, env, params }) {
     return json({ error: "Configuration du scanner GitHub Actions absente; le média reste privé." }, 503);
   }
   const declaredLength = request.headers.get("content-length");
-  if (request.body !== null ||
-      (declaredLength !== null &&
-        (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > 0))) {
+  if (declaredLength !== null &&
+      (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > 0)) {
     try { await request.body?.cancel(); } catch { /* Reject unexpected request bodies. */ }
+    return json({ error: "Cette opération n'accepte aucun corps de requête." }, 400);
+  }
+  if (declaredLength === null && request.body !== null) {
+    try { await request.body.cancel(); } catch { /* Reject chunked or unknown-length bodies. */ }
     return json({ error: "Cette opération n'accepte aucun corps de requête." }, 400);
   }
 
