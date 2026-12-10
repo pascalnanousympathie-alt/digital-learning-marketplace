@@ -92,7 +92,7 @@ export async function onRequestPost({ request, env, params }) {
   }
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null &&
-      (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > 0)) {
+      (!/^\d+$/.test(declaredLength) || Number(declaredLength) > 0)) {
     try { await request.body?.cancel(); } catch { /* Reject unexpected request bodies. */ }
     return json({ error: "Cette opération n'accepte aucun corps de requête." }, 400);
   }
