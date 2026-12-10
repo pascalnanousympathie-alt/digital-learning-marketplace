@@ -71,3 +71,31 @@ This uses a SQLite-backed Durable Object and makes only three outbound GET reque
 - Authenticated Admin HTTP/browser E2E remains unverified; the existing Google sign-in and Turnstile flow must succeed before testing the Admin panel.
 
 No Production Worker, Production Pages settings, D1 data, payments, wallet balances, seller billing or withdrawal settings were changed.
+
+## Autonomous Preview operations cycle — phase 2
+
+The scheduled GitHub Actions workflow `.github/workflows/operations-agent.yml` runs twice daily on `main` and can also be started manually. It runs the regression suite and build, then executes `scripts/operations-agent.mjs` against the one canonical Preview origin.
+
+The deterministic cycle:
+- Reads only `GET /api/health`, `GET /api/config`, `GET /api/products?limit=1&offset=0`.
+- Reads aggregate scanner counts through `GET /api/internal/media-scan-status`; the endpoint returns counts only, never job IDs, media IDs, object keys or seller data.
+- Calls `POST /api/internal/media-scan-status` only to expire pending/running scan jobs whose lease has already expired, clear the corresponding expired inspection leases, and append an audit record. It does not delete media, change review status, publish products or create retries.
+- Dispatches the existing private scanner workflow only when there is a pending job, no scanner run is already queued/in progress, all dedicated scanner secrets exist, and all three repository variables are exactly `true`: `PRIVATE_MEDIA_SCAN_ENABLED`, `PRIVATE_MEDIA_SCAN_CONSENT_APPROVED`, `PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED`.
+- The scanner claim script independently rechecks the same three gates before it claims a job. The scanner workflow itself is also gated, so manual dispatch cannot bypass them.
+
+### Required configuration
+
+Create a dedicated random `MEDIA_SCAN_STATUS_SECRET` (at least 32 characters) and store the same value as:
+- Cloudflare Pages Preview secret `MEDIA_SCAN_STATUS_SECRET`.
+- GitHub Actions repository secret `MEDIA_SCAN_STATUS_SECRET`.
+
+Do not reuse the runner or callback secret. The Preview status/recovery route also requires the existing Preview-only `OPERATIONS_AGENT` service binding, so it fails closed in Production.
+
+The existing scanner secrets remain required:
+`MEDIA_SCAN_RUNNER_SECRET`, `MEDIA_SCAN_CALLBACK_SECRET`, `B2_READONLY_KEY_ID`, `B2_READONLY_APPLICATION_KEY`, `B2_READONLY_BUCKET_NAME`.
+
+The three approval variables must remain unset/false until the privacy notice and seller consent are in force, GitHub-hosted runner processor review is complete, and the owner explicitly approves the processing. This Agent never performs OAuth consent, bypasses Turnstile/CAPTCHA, retrieves passwords/OTPs, or opens Production. It uses no browser session and no arbitrary shell commands.
+
+### Recovery limits
+
+Recovery is intentionally narrow and idempotent: only already-expired queue jobs/leases are reconciled. A new scan retry still requires a separate Admin action; a clean scan never publishes a product. Failed or infected media stays private/pending for moderation. No paid plan, paid runner, overage, auto-recharge or Production deployment is permitted.
