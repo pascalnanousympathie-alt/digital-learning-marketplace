@@ -51,6 +51,11 @@ export async function onRequestGet({ request, env }) {
   const records = PRIVATE_MEDIA_SCAN_POLICY.records;
   const checks = {
     statusSecretConfigured: true,
+    policyStatusApproved: PRIVATE_MEDIA_SCAN_POLICY.status === "approved",
+    privacyNoticeRecordApproved: records.privacyNotice.status === "approved",
+    sellerConsentRecordApproved: records.sellerConsent.status === "approved",
+    processorReviewRecordApproved: records.processorReview.status === "approved",
+    ownerApprovalRecordApproved: records.ownerApproval.status === "approved",
     b2BucketExact: env.PRIVATE_MEDIA_SCAN_B2_BUCKET_NAME === target.bucket,
     b2PrefixExact: env.PRIVATE_MEDIA_SCAN_B2_PREFIX === target.prefix,
     b2ReadOnlyPermissionDeclared:
