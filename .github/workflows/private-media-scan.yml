@@ -19,8 +19,6 @@ jobs:
     timeout-minutes: 65
     permissions:
       contents: read
-    env:
-      SCAN_CLAIM_PATH: ${{ runner.temp }}/academie-media-scan-claim.json
     steps:
       - name: Checkout scanner code
         uses: actions/checkout@v6
@@ -54,6 +52,7 @@ jobs:
           B2_READONLY_KEY_ID: ${{ secrets.B2_READONLY_KEY_ID }}
           B2_READONLY_APPLICATION_KEY: ${{ secrets.B2_READONLY_APPLICATION_KEY }}
           B2_READONLY_BUCKET_NAME: ${{ secrets.B2_READONLY_BUCKET_NAME }}
+          SCAN_CLAIM_PATH: ${{ runner.temp }}/academie-media-scan-claim.json
         run: node scripts/run-private-media-scan.mjs
 
       - name: Remove temporary private scan data
