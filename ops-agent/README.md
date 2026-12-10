@@ -66,7 +66,7 @@ This uses a SQLite-backed Durable Object and makes only three outbound GET reque
 ## Deployment state — 10 December 2026
 
 - Dedicated Worker `academie-numerique-ops-agent-preview` is deployed; Cloudflare confirms the SQLite Durable Object `OperationsAgent` and `workers.dev=false`.
-- The Pages Preview project now has the `OPERATIONS_AGENT` service binding in Preview configuration only. The next Preview deployment of this integration branch will apply the binding to the deployed Pages runtime.
+- The Pages Preview project has the `OPERATIONS_AGENT` service binding in Preview configuration only. Deployment `c3d819bb-7c0c-43ec-bfbe-60637211a6ab` for commit `33a77fb87df45012d3dd4274e55254f4979ef72b` completed all five stages successfully; alias: `https://feat-ops-agent-preview-integ.academie-numerique-preview.pages.dev`.
 - The binding and Worker are not configured in Production. No public Worker route, custom domain, or cron trigger is enabled.
 - Authenticated Admin HTTP/browser E2E remains unverified; the existing Google sign-in and Turnstile flow must succeed before testing the Admin panel.
 
