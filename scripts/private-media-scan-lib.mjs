@@ -16,7 +16,7 @@ export function assertValidScanClaim(claim) {
     throw new Error("Invalid scan claim identifiers.");
   }
   const objectKeyPattern = new RegExp(
-    "^products/" + claim.productId + "/" + claim.mediaId + "(?:\\.(?:pdf|mp4|webm))?$",
+    "^products/" + claim.productId + "/" + claim.mediaId + "(?:\.(?:pdf|mp4|webm))?$",
     "i"
   );
   if (typeof claim.objectKey !== "string" || !objectKeyPattern.test(claim.objectKey)) {
@@ -91,16 +91,16 @@ export function buildB2DownloadUrl(downloadUrl, bucketName, objectKey) {
 
 export function interpretClamAvResult(exitCode, output) {
   const text = String(output || "");
-  if (/Heuristics\\.Limits\\.Exceeded|Heuristics\\.Encrypted/i.test(text)) {
+  if (/Heuristics\.Limits\.Exceeded|Heuristics\.Encrypted/i.test(text)) {
     throw new Error("ClamAV could not inspect all content within configured limits.");
   }
-  if (exitCode === 0 && !/\\bFOUND\\b/i.test(text)) return "clean";
-  if (exitCode === 1 && /\\bFOUND\\b/i.test(text)) return "infected";
+  if (exitCode === 0 && !/\bFOUND\b/i.test(text)) return "clean";
+  if (exitCode === 1 && /\bFOUND\b/i.test(text)) return "infected";
   throw new Error("ClamAV returned an incomplete or invalid result.");
 }
 
 export function parseClamAvVersion(output) {
-  const match = String(output || "").trim().match(/^ClamAV\\s+([^/\\s]+)\\/(\\d+)\\/(.+)$/);
+  const match = String(output || "").trim().match(/^ClamAV\s+([^/\s]+)\\/(\d+)\\/(.+)$/);
   if (!match) throw new Error("ClamAV signature database version is unavailable.");
   const updatedAt = new Date(match[3]);
   if (!Number.isFinite(updatedAt.getTime()) ||
