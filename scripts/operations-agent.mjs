@@ -227,7 +227,7 @@ export async function runOperationsAgent({
     };
     const missingSecrets = SCANNER_SECRET_NAMES.filter(name =>
       typeof env[name] !== "string" || env[name].length < minimumLengths[name] ||
-      /[\\r\\n\\0]/.test(env[name])
+      /[\r\n\0]/.test(env[name])
     );
     if (env.B2_READONLY_BUCKET_NAME !== "academie-numerique-private") {
       missingSecrets.push("B2_READONLY_BUCKET_NAME");
