@@ -1790,7 +1790,7 @@ No private media was transmitted to an external scanner. No database rows, objec
 ### Additional compliance finding — GitHub Actions is not approved as production scanner
 
 - GitHub's current public Additional Product Terms state that GitHub Actions may only be used to develop and test applications. A production service that scans real seller uploads is not approved under that wording without written GitHub authorization.
-- Processor review status changed to **BLOCKED** in the central manifest. The scanner must remain disabled even after the technical consent and B2 work is complete, unless GitHub confirms this production use in writing or a different processor is selected.
+- The central manifest still records `processorReview.status = "pending"`; the operational decision for real seller-media scanning is **BLOCKED** because GitHub's Additional Product Terms restrict Actions to development/testing. Keep the scanner disabled unless GitHub authorizes this production use in writing or a different permitted processor is selected.
 - Official terms: https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features
 
 
