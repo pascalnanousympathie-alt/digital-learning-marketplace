@@ -67,7 +67,7 @@ async function writeSummary(env, report) {
     "",
     "### Scanner queue",
     report.queue
-      ? `- pending=${report.queue.pending}, running=${report.queue.running}, completed=${report.queue.completed}, failed=${report.queue.failed}, expired=${report.queue.expired}, staleRunning=${report.queue.staleRunning}`
+      ? `- pending=${report.queue.pending}, running=${report.queue.running}, completed=${report.queue.completed}, failed=${report.queue.failed}, expired=${report.queue.expired}, staleJobs=${report.queue.staleJobs}`
       : "- Queue status unavailable; no scanner job was dispatched.",
     `- Recovery: ${report.recovery}`,
     `- Scanner dispatch: ${report.dispatch}`,
@@ -199,7 +199,7 @@ export async function runOperationsAgent({
     }
     const counts = queueResponse.body.counts;
     report.queue = Object.fromEntries(
-      ["pending", "running", "completed", "failed", "expired", "staleRunning"]
+      ["pending", "running", "completed", "failed", "expired", "staleJobs"]
         .map(key => [key, safeCount(counts[key])])
     );
     if (Object.values(report.queue).some(value => value === null)) {
@@ -210,7 +210,7 @@ export async function runOperationsAgent({
       return report;
     }
 
-    if (report.queue.staleRunning > 0) {
+    if (report.queue.staleJobs > 0) {
       const recovered = await fetchImpl(statusUrl, {
         method: "POST",
         headers: { ...authHeaders, Accept: "application/json" },
@@ -231,7 +231,7 @@ export async function runOperationsAgent({
         const refreshed = await getJson(fetchImpl, statusUrl, authHeaders);
         if (refreshed.ok && refreshed.body?.counts) {
           report.queue = Object.fromEntries(
-            ["pending", "running", "completed", "failed", "expired", "staleRunning"]
+            ["pending", "running", "completed", "failed", "expired", "staleJobs"]
               .map(key => [key, safeCount(refreshed.body.counts[key])])
           );
         }
