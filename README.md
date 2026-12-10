@@ -1,13 +1,16 @@
-# Checkpoint vérifié — 10 décembre 2026, 04:43 UTC
+# Checkpoint vérifié — 10 décembre 2026, 04:50 UTC
 
-- `main` reste à `a9c68a2b68b5a4a496521a391a5f84148ff53881`; aucun changement d'application dans ce checkpoint.
-- PR #140 Draft ajoute le protocole anti-duplication aux instructions. Commit instructions : `e32f6d56d21d8f87c4873b60b7524051e44608cf`; CI #1780 : 322/322 PASS; Preview deployment `0e66c2e7-753f-42fa-8a4d-a615a22cdd48` success.
-- Google OAuth settings déjà confirmés par l'utilisateur dans Issue #38 (7 décembre) : client Web existant, Audience External, Published / In production, Preview Authorized JavaScript origins configurés. `GOOGLE_CLIENT_ID` est présent dans Preview. Ne pas recréer le client ni redemander l'origine. Seul le sign-in humain + Turnstile E2E reste à exécuter.
-- Turnstile domain root couvre le Preview stable; ne pas créer de widget supplémentaire. Les trois variables Papi Sandbox sont absentes.
-- D1 migration 0009 drift, aucun rollback/write; pas de produit approved; Auth/Papi/scanner/KYC/payout restent bloqués pour les raisons et preuves détaillées dans `PROJECT_STATUS.md`.
-- PR #5 seller billing demeure Draft/non approuvée; aucune action financière ou Production.
+- Main inchangé : `a9c68a2b68b5a4a496521a391a5f84148ff53881`; PR #140 reste Draft; dernier commit documentaire observé `700e318...`.
+- Instructions anti-duplication sauvegardées sur la branche PR #140. OAuth settings déjà confirmés par l'utilisateur (Issue #38, 7 décembre) : Web Client existant, External, Published/In production, Preview origins configurés. Ne pas redemander de réglage OAuth ni créer un client.
+- CI #1788 / run `48474600756` : 322/322 PASS, 0 fail; schema/ledger, JS syntax, build SUCCESS.
+- Preview deployment `227dffdc-9e75-450b-b1e5-9dbef14e192a` for commit `700e318...` : SUCCESS.
+- Turnstile implementation is already in main (login + seller widgets, public sitekey only, server-side Siteverify/action/hostname fail-closed). Issue #41 remains open only for human challenge, Google sign-in and authenticated RBAC E2E.
+- Preview contains `GOOGLE_CLIENT_ID` and existing Turnstile configuration; no Papi Sandbox credentials. No duplicate Turnstile widget or OAuth origin.
+- D1 migration 0009 drift remains documented; no rollback/write. No approved product, no live scan service/B2 read-only key; KYC/payout not configured.
+- PR #5 seller billing remains Draft/unapproved. Production, live payment, wallet transfer, payout and paid services untouched.
 
 ---
+
 
 # Audit D1 — 9 décembre 2026, 21:07 UTC
 
