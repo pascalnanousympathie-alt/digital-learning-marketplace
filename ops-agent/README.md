@@ -100,3 +100,13 @@ The three approval variables must remain unset/false until the privacy notice an
 ### Recovery limits
 
 Recovery is intentionally narrow and idempotent: only already-expired queue jobs/leases are reconciled. A new scan retry still requires a separate Admin action; a clean scan never publishes a product. Failed or infected media stays private/pending for moderation. No paid plan, paid runner, overage, auto-recharge or Production deployment is permitted.
+
+
+## Central private-media scan policy manifest
+
+- Single source of policy metadata and governance drafts: `config/private-media-scan-policy.js`.
+- Authenticated Pages Preview API: `GET /api/internal/media-scan-readiness`; it returns the manifest, B2 target/scope, draft privacy notice, draft seller consent, processor-review checklist, owner-approval requirements, evidence references and machine-readable blockers.
+- The endpoint requires `Authorization: Bearer MEDIA_SCAN_STATUS_SECRET` and the Preview-only `OPERATIONS_AGENT` binding. It returns no secret values and uses `Cache-Control: no-store`.
+- The Operations Agent reads this API before it reads the scanner queue. It rejects a changed bucket, prefix, permission set or policy identity.
+- The private scanner workflow and claim script independently enforce the same governance gates. Manual workflow dispatch cannot bypass them.
+- Current policy is deliberately `draft_pending_approvals`. Seller consent is not yet persisted/enforced per file; therefore readiness remains blocked and no scanner dispatch is eligible. The privacy/consent text is a draft and must be completed and approved before publication.
