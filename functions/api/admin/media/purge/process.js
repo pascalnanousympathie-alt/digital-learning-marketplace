@@ -8,6 +8,7 @@ import { getMediaBucket } from "../../../../_shared/b2-storage.js";
 import { readBoundedJson } from "../../../../_shared/http.js";
 import { isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../../_shared/media-types.js";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_BATCH = 10;
 const LEASE_MS = 5 * 60 * 1000;
 
