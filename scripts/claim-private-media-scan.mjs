@@ -19,6 +19,15 @@ function requiredEnv(name, minLength = 1) {
 }
 
 async function main() {
+  const records = PRIVATE_MEDIA_SCAN_POLICY.records;
+  if (PRIVATE_MEDIA_SCAN_POLICY.status !== "approved" ||
+      records.privacyNotice.status !== "approved" ||
+      records.sellerConsent.status !== "approved" ||
+      records.processorReview.status !== "approved" ||
+      records.ownerApproval.status !== "approved") {
+    throw new Error("The central privacy and processor policy has not been formally approved.");
+  }
+
   const requiredApprovals = [
     "PRIVATE_MEDIA_SCAN_ENABLED",
     "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED",
