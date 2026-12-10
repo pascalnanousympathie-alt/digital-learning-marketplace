@@ -1,3 +1,17 @@
+## État opérationnel après PR #142 — 10 décembre 2026
+
+- PR #142 fusionnée dans `main`; la file de scan et le callback HMAC sont disponibles.
+- Le runner GitHub Actions est éphémère et gated; `PRIVATE_MEDIA_SCAN_ENABLED` n'est pas activé selon le dernier état consigné.
+- Cloudflare Preview confirme les noms des secrets runner/callback; aucune valeur n'a été lue. Les noms GitHub Actions runner/callback sont indiqués comme vérifiés dans le dernier audit.
+- La clé B2 dédiée `readFiles`, bucket `academie-numerique-private`, préfixe `products/`, et les secrets B2 read-only Actions restent à créer/configurer.
+- Aucun scan B2 réel, aucun objet privé téléchargé et aucun média vendeur transféré.
+- Consentement vendeur, notice/terms, revue du sous-traitant GitHub-hosted runner et owner approval sont obligatoires avant tout transfert réel.
+- Un scan clean n'autorise jamais automatiquement la publication; la modération Admin reste séparée.
+- La validation ClamAV EICAR historique n'est pas répétée; elle ne prouve pas qu'un scan B2 réel a eu lieu aujourd'hui.
+- Ne jamais utiliser la Master Key B2 ni une clé d'upload générale.
+
+---
+
 ## État après merge PR #142 — 10 décembre 2026
 
 - PR #142 fusionnée dans `main` au commit `64da3ad50b0faab0989986867e1a4a068657c7bb`.
