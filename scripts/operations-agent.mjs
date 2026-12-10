@@ -204,8 +204,17 @@ export async function runOperationsAgent({
       Array.isArray(manifest?.target?.permissions) &&
       manifest.target.permissions.length === 1 &&
       manifest.target.permissions[0] === "readFiles" &&
+      Array.isArray(manifest?.secrets) &&
+      manifest.secrets.includes("MEDIA_SCAN_STATUS_SECRET") &&
+      SCANNER_SECRET_NAMES.every(name => manifest.secrets.includes(name)) &&
+      Array.isArray(manifest?.approvals) &&
+      REQUIRED_APPROVALS.every(name => manifest.approvals.includes(name)) &&
+      manifest?.records?.sellerConsent?.perJobEnforcementRequired === true &&
       manifest?.safety?.credentialsReturnedByApi === false &&
-      manifest?.safety?.scanEnabledByDefault === false;
+      manifest?.safety?.scanEnabledByDefault === false &&
+      manifest?.safety?.sellerConsentRequiredPerJob === true &&
+      manifest?.safety?.cleanResultPublishesProduct === false &&
+      manifest?.safety?.productionAllowed === false;
     if (!readinessResponse.ok || readinessResponse.body?.schemaVersion !== 1 ||
         typeof readinessResponse.body?.ready !== "boolean" ||
         !Array.isArray(readinessResponse.body?.blockers) || !manifestValid) {
@@ -219,6 +228,13 @@ export async function runOperationsAgent({
       report.blockers.push(...readinessResponse.body.blockers.map(
         item => `readiness_blocked:${String(item).replace(/[^A-Za-z0-9_]/g, "_")}`
       ));
+      await writeSummary(env, report);
+      return report;
+    }
+    if (manifest.records.sellerConsent.perJobEnforcementImplemented !== true ||
+        readinessResponse.body.checks?.sellerConsentPerJobEnforcementImplemented !== true) {
+      report.status = "blocked";
+      report.blockers.push("scanner_policy_ready_flag_inconsistent");
       await writeSummary(env, report);
       return report;
     }
