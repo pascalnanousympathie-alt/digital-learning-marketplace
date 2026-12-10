@@ -81,7 +81,7 @@ The deterministic cycle:
 - Reads only `GET /api/health`, `GET /api/config`, `GET /api/products?limit=1&offset=0`.
 - Reads aggregate scanner counts through `GET /api/internal/media-scan-status`; the endpoint returns counts only, never job IDs, media IDs, object keys or seller data.
 - Calls `POST /api/internal/media-scan-status` only to expire pending/running scan jobs whose lease has already expired, clear the corresponding expired inspection leases, and append an audit record. It does not delete media, change review status, publish products or create retries.
-- Dispatches the existing private scanner workflow only when there is a pending job, no scanner run is already queued/in progress, all dedicated scanner secrets exist, and all three repository variables are exactly `true`: `PRIVATE_MEDIA_SCAN_ENABLED`, `PRIVATE_MEDIA_SCAN_CONSENT_APPROVED`, `PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED`.
+- Dispatches the existing private scanner workflow only when there is a pending job, no scanner run is already queued/in progress, all dedicated scanner secrets exist, and all six governance variables are exactly `true`: `PRIVATE_MEDIA_SCAN_ENABLED`, `PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED`, `PRIVATE_MEDIA_SCAN_CONSENT_APPROVED`, `PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED`, `PRIVATE_MEDIA_SCAN_OWNER_APPROVED`, `PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED`.
 - The scanner claim script independently rechecks the same three gates before it claims a job. The scanner workflow itself is also gated, so manual dispatch cannot bypass them.
 
 ### Required configuration
