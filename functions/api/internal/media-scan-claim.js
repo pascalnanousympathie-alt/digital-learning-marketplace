@@ -8,7 +8,7 @@ import { MAX_SCANNABLE_MEDIA_BYTES } from "../../_shared/media-limits.js";
 import { isSafeMediaObjectKey, isStoredMediaMimeType } from "../../_shared/media-types.js";
 
 const MAX_REQUEST_BYTES = 1024;
-const PREVIEW_ORIGIN = "https://feat-github-actions-private.academie-numerique-preview.pages.dev";
+const PREVIEW_ORIGIN = "https://scan-mainline-preview.academie-numerique-preview.pages.dev";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function json(data, status = 200) {
