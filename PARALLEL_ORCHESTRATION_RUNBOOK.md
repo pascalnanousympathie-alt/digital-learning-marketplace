@@ -402,3 +402,14 @@ Avant toute nouvelle action scanner, relire ce registre et le code du poller/cla
 - CI at branch HEAD d75ffec7ec6ee2eb53b091303d082c90352801de: Linux CI 372/372 PASS + build PASS; Operations Agent CI 6/6 PASS, Preview-only config PASS, Wrangler dry-run PASS. PR #170 remains Draft/unmerged; no Worker deploy has been performed.
 - GitHub Actions audit run 48570992009 confirms runner/callback secrets are present but the three dedicated B2 read-only scanner secrets are missing. B2 scope was not checked. Do not use the general B2 upload credentials for scanning.
 - Until PR #170 is reviewed/merged and the Worker Preview deployment is deliberately updated, treat the deployed Operations Agent target as unchanged. Do not enable PRIVATE_MEDIA_SCAN_ENABLED, create a scan job or transfer private seller media until the B2 read-only key, privacy notice/terms, seller consent, processor review and owner approval are satisfied.
+
+## 2026-12-10 — Autonomous Operations Agent phase 2 (PR #170)
+
+- Added deterministic scheduled operations cycle `scripts/operations-agent.mjs` and `.github/workflows/operations-agent.yml` (twice daily on main, plus manual dispatch). It runs the regression suite and build, then checks only the canonical Preview health/config/catalogue endpoints.
+- Added authenticated aggregate queue endpoint `GET /api/internal/media-scan-status`; it exposes counts only and requires a dedicated `MEDIA_SCAN_STATUS_SECRET` plus the existing Preview-only `OPERATIONS_AGENT` Service Binding.
+- Added narrowly scoped idempotent recovery `POST /api/internal/media-scan-status`: it expires only pending/running jobs whose lease has expired, clears corresponding expired inspection leases, and writes audit rows. It cannot read/download media, change review status, publish products or create retries.
+- The Agent dispatches the existing private scanner workflow only when a pending job exists, no scanner run is already queued/in progress, all scanner secrets exist, and all three repo variables are true: `PRIVATE_MEDIA_SCAN_ENABLED`, `PRIVATE_MEDIA_SCAN_CONSENT_APPROVED`, `PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED`. The workflow and claim script independently enforce the same gates.
+- Dedicated `MEDIA_SCAN_STATUS_SECRET` still needs to be configured separately in Cloudflare Pages Preview and GitHub Actions. It must not reuse runner/callback secrets.
+- Current scanner activation remains blocked: dedicated B2 read-only key/secrets are absent; privacy notice/seller consent and hosted-runner processor review/owner approval are not verified. Do not set the three gates to true until those prerequisites are actually complete.
+- The Agent does not handle OAuth consent, bypass CAPTCHA/Turnstile, retrieve passwords/OTPs, control arbitrary browser sessions, access Production, make payments or publish content.
+- No deployment, merge, B2 object read, private-media transfer, payment, wallet or Production change was performed.
