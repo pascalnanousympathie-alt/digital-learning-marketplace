@@ -1041,7 +1041,7 @@ function renderModeration() {
       } else if (scannerState !== "configured") {
         scannerWarningText.textContent = "File GitHub Actions non configurée : les fichiers restent privés. Configurez le secret Runner et le secret callback Preview avant de mettre une analyse en file.";
       } else {
-        scannerWarningText.textContent = "File d’analyse GitHub Actions configurée. Chaque fichier doit néanmoins disposer d’une attestation antivirus complète avant toute approbation.";
+        scannerWarningText.textContent = "File d’analyse GitHub Actions configurée côté Preview. L’activation du workflow et ses Secrets GitHub doivent encore être vérifiés. Les fichiers restent privés jusqu’à l’attestation antivirus et à la modération.";
       }
     }
     document.querySelector("#pending-count").textContent = items.length;
@@ -1555,7 +1555,7 @@ document.querySelector("#moderation-list").addEventListener("click", async event
         method: "POST"
       });
       notify(result.status === "queued"
-        ? "Analyse ajoutée à la file GitHub Actions. Le fichier reste privé jusqu’à l’attestation et la modération."
+        ? "Analyse enregistrée dans la file D1. Le runner GitHub Actions doit être activé sur main et disposer de ses Secrets; le fichier reste privé jusqu’à l’attestation et à la modération."
         : "La demande d’analyse n’a pas été mise en file.");
       await renderModeration();
     } catch (error) {
