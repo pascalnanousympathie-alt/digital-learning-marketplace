@@ -167,3 +167,8 @@ Ces preuves valident les tests, le build et les métadonnées de déploiement. E
 - The consent and privacy notice remain `draft-1`, not approved or published. The app's upload checkbox records the seller's provisional acknowledgement; it does not authorize a scan while the legal/processor gates remain blocked.
 - The current readiness gates include the approved policy status, privacy notice, seller consent, processor review, owner approval, exact B2 scope and the six explicit approval flags.
 - See `docs/PRIVATE_MEDIA_SCAN_GOVERNANCE_FR.md` for the Madagascar Law 2014-038 Art. 20 transfer review and processor checklist.
+
+
+## Important usage restriction — production scanning blocked
+
+The GitHub Actions hosted-runner design is retained only as a test/preview implementation. GitHub's public Additional Product Terms restrict Actions to developing and testing applications. Do not use this workflow to scan real production seller uploads unless GitHub provides written authorization for that processing use. The processor review is therefore BLOCKED in `config/private-media-scan-policy.js`; a different production-capable processor may be required.
