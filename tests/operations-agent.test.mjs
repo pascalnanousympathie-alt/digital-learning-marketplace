@@ -39,7 +39,7 @@ function baseEnv(overrides = {}) {
 function queue(counts = {}) {
   return {
     counts: {
-      pending: 1, running: 0, completed: 0, failed: 0, expired: 0, staleRunning: 0,
+      pending: 1, running: 0, completed: 0, failed: 0, expired: 0, staleJobs: 0,
       ...counts
     }
   };
@@ -114,7 +114,7 @@ test("does not dispatch when any scanner credential is missing", async () => {
   assert.ok(report.blockers.includes("scanner_secret_missing:B2_READONLY_APPLICATION_KEY"));
 });
 
-test("recovers expired running leases and refreshes queue counts", async () => {
+test("recovers expired pending/running jobs and refreshes queue counts", async () => {
   const methods = [];
   let refreshed = false;
   const report = await runOperationsAgent({
@@ -132,14 +132,14 @@ test("recovers expired running leases and refreshes queue counts", async () => {
         return response({ expiredJobs: 1, releasedLeases: 1 });
       }
       if (path === "/api/internal/media-scan-status") {
-        if (!refreshed) { refreshed = true; return response(queue({ staleRunning: 1 })); }
-        return response(queue({ pending: 0, expired: 1, staleRunning: 0 }));
+        if (!refreshed) { refreshed = true; return response(queue({ staleJobs: 1 })); }
+        return response(queue({ pending: 0, expired: 1, staleJobs: 0 }));
       }
       throw new Error("unexpected URL");
     }
   });
   assert.equal(report.recovery, "expired_1_jobs_released_1_leases");
-  assert.equal(report.queue.staleRunning, 0);
+  assert.equal(report.queue.staleJobs, 0);
   assert.ok(methods.some(x => x.path === "/api/internal/media-scan-status" && x.method === "POST"));
 });
 
