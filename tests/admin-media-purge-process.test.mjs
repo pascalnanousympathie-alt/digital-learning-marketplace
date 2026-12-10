@@ -23,7 +23,7 @@ function token() {
   return input + "." + sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url");
 }
 
-function makeEnv({ role = "admin", eligible = true, deleteFails = false, claimChanges = 1, validKey = true, objectKeyValue = null } = {}) {
+function makeEnv({ role = "admin", eligible = true, deleteFails = false, claimChanges = 1, validKey = true, objectKeyValue = null, mimeType = "application/pdf" } = {}) {
   const job = { id: "job-1", media_id: mediaId, product_id: productId, object_key: objectKeyValue || (validKey ? objectKey : "../bad/key"), attempts: 0 };
   const state = { jobStatus: "pending", leaseToken: null, attempts: 0, mediaPurgedAt: null, deleteCalls: 0, audits: [] };
   const DB = {
@@ -43,7 +43,7 @@ function makeEnv({ role = "admin", eligible = true, deleteFails = false, claimCh
           if (sql.includes("SELECT id, media_id, product_id, object_key, attempts") && sql.includes("lease_token")) {
             return state.jobStatus === "claimed" && args[1] === state.leaseToken ? job : null;
           }
-          if (sql.includes("FROM media_assets m") && sql.includes("JOIN products")) return eligible ? { id: mediaId, mime_type: "application/pdf" } : null;
+          if (sql.includes("FROM media_assets m") && sql.includes("JOIN products")) return eligible ? { id: mediaId, mime_type: mimeType } : null;
           return null;
         },
         async run() {
@@ -119,6 +119,22 @@ test("eligible purge job deletes the private object and atomically marks metadat
   assert.equal(env.state.jobStatus, "deleted");
   assert.ok(env.state.mediaPurgedAt);
   assert.equal(env.state.leaseToken, null);
+}));
+
+test("purge processor deletes extensionless and EPUB/MOBI private object keys", async () => withKeys(async () => {
+  const cases = [
+    { mimeType: "application/pdf", objectKeyValue: `products/${productId}/${mediaId}` },
+    { mimeType: "application/epub+zip", objectKeyValue: `products/${productId}/${mediaId}.epub` },
+    { mimeType: "application/x-mobipocket-ebook", objectKeyValue: `products/${productId}/${mediaId}.mobi` }
+  ];
+  for (const options of cases) {
+    const env = makeEnv(options);
+    const response = await onRequestPost({ request: request(), env });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).deleted, 1, JSON.stringify(options));
+    assert.equal(env.state.deleteCalls, 1);
+    assert.equal(env.state.jobStatus, "deleted");
+  }
 }));
 
 test("a job that no longer has rejected/no-entitlement eligibility is held without deletion", async () => withKeys(async () => {
