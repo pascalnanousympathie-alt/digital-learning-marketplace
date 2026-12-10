@@ -444,3 +444,16 @@ Avant toute nouvelle action scanner, relire ce registre et le code du poller/cla
 ## GitHub Actions production-use restriction — 10 Dec 2026
 
 GitHub's public Additional Product Terms state that Actions may only be used to develop and test applications. Therefore GitHub Actions is not approved as a production scanner for real seller-uploaded files unless GitHub gives written authorization. Processor review is recorded as BLOCKED in the central policy. Do not enable the scanner for seller files based solely on technical gates or consent; choose a permitted production processor or obtain written vendor authorization first.
+
+
+## 2026-12-10 — credential synchronization and current PR #170 state
+
+- Current PR head `13c067df08b5c48c105d46deabfe09ed4212e9b7`; Linux CI run `48629894610` and Operations Agent CI run `48629894633` both completed SUCCESS. PR remains Draft/open/unmerged.
+- The canonical Pages Preview readiness endpoint accepted the local status secret (HTTP 200). That same local value was written to GitHub Actions secret `MEDIA_SCAN_STATUS_SECRET`; GitHub secret metadata confirms the name exists. Never read back or print secret values.
+- GitHub Actions secret metadata lists the status, runner, callback and three B2 read-only secret names. This is metadata only; it is not proof that B2 credentials authorize the exact scope, and it is not legal approval.
+- Pages Preview metadata lists status, runner and callback secret names as `secret_text`. The status secret is not bound to the Operations Agent Worker; it belongs in Pages Preview.
+- Preview Worker configuration is aligned to `AGENT_MODE=preview`, canonical scanner Preview origin and the existing `OPERATIONS_AGENT` Durable Object. No Production Worker was changed.
+- Do not enable `PRIVATE_MEDIA_SCAN_ENABLED` or any of the six governance gates. No job, B2 object read, real scan, callback or seller-media transfer has occurred.
+- GitHub Actions Additional Product Terms limit Actions to development/testing. Do not use GitHub-hosted runners to process real seller uploads as a production service without written GitHub authorization; choose an approved alternative processor if authorization is unavailable.
+- Legal/privacy and owner approvals remain BLOCKED. Continue independent engineering/documentation work without claiming readiness for real-media scanning.
+- Android local checkout remains clean on the separate `work/commission-ledger-bsc` branch; do not mix it into PR #170.
