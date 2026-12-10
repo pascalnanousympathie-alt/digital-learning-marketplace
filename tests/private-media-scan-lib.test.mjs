@@ -82,6 +82,19 @@ test("B2 v4 authorization reads its nested storageApi scope and returns only saf
         storageApi: {
           ...valid.apiInfo.storageApi,
           allowed: {
+            capabilities: ["readFiles", "listFiles"],
+            buckets: [{ id: "bucket-1", name: "private-bucket" }],
+            namePrefix: "products/"
+          }
+        }
+      }
+    },
+    {
+      ...valid,
+      apiInfo: {
+        storageApi: {
+          ...valid.apiInfo.storageApi,
+          allowed: {
             capabilities: ["readFiles"],
             buckets: [
               { id: "bucket-1", name: "private-bucket" },
