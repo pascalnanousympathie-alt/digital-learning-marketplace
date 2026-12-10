@@ -17,7 +17,8 @@ async function makeEnv({
   wrongObject = false,
   updateChanges = 1,
   missingSecret = false,
-  noJob = false
+  noJob = false,
+  consentValid = true
 } = {}) {
   const nonce = await deriveMediaScanToken(secret, "nonce", jobId);
   const leaseToken = await deriveMediaScanToken(secret, "lease", jobId);
@@ -42,16 +43,18 @@ async function makeEnv({
     inspection_lease_token: leaseToken,
     inspection_lease_until: expiresAt
   };
-  const state = { row, updateCalls: 0, updateChanges };
+  const state = { row, updateCalls: 0, updateChanges, consentValid };
   const DB = {
     prepare(sql) {
       return {
         bind(...values) { this.args = values; return this; },
         async first() {
           assert.match(sql, /FROM media_scan_jobs j/);
+          assert.match(sql, /JOIN media_scan_consents c ON c.media_id = m.id AND c.revoked_at IS NULL/);
           if (!state.row || state.row.status !== "pending" ||
               state.row.inspection_status !== "pending" && state.row.inspection_status !== "error" ||
               state.row.review_status !== "pending" ||
+              !state.consentValid ||
               Date.parse(state.row.expires_at) <= Date.now()) {
             return null;
           }
@@ -59,6 +62,8 @@ async function makeEnv({
         },
         async run() {
           assert.match(sql, /SET status = 'running'/);
+          assert.match(sql, /FROM media_scan_consents/);
+          assert.equal(args.at(-1), mediaId);
           state.updateCalls++;
           if (state.updateChanges === 1 && state.row?.status === "pending") {
             state.row.status = "running";
@@ -143,13 +148,21 @@ test("claim refuses expired, invalid-media and non-pending jobs", async () => {
     { wrongObject: true },
     { status: "running" },
     { inspectionStatus: "clean" },
-    { reviewStatus: "rejected" }
+    { reviewStatus: "rejected" },
+    { consentValid: false }
   ]) {
     const { env, state } = await makeEnv(options);
     const response = await onRequestPost({ request: request({}), env });
     assert.ok([404, 422].includes(response.status), await response.clone().text());
     assert.equal(state.updateCalls, 0);
   }
+});
+
+test("claim refuses a file without active seller consent even when its scan job is pending", async () => {
+  const { env, state } = await makeEnv({ consentValid: false });
+  const response = await onRequestPost({ request: request({}), env });
+  assert.equal(response.status, 404);
+  assert.equal(state.updateCalls, 0);
 });
 
 test("claim rejects a concurrent loser when the one-time status update changes no row", async () => {
