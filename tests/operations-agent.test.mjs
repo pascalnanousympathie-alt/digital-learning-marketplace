@@ -10,8 +10,8 @@ function baseEnv(overrides = {}) {
   return {
     OPS_AGENT_PREVIEW_ORIGIN: PREVIEW_ORIGIN,
     MEDIA_SCAN_STATUS_SECRET: "status-secret-for-operations-agent-tests",
-    MEDIA_SCAN_RUNNER_SECRET: "runner-secret",
-    MEDIA_SCAN_CALLBACK_SECRET: "callback-secret",
+    MEDIA_SCAN_RUNNER_SECRET: "runner-secret-for-operations-agent-tests-32-bytes",
+    MEDIA_SCAN_CALLBACK_SECRET: "callback-secret-for-operations-agent-tests-32-bytes",
     B2_READONLY_KEY_ID: "key-id",
     B2_READONLY_APPLICATION_KEY: "application-key",
     B2_READONLY_BUCKET_NAME: "academie-numerique-private",
