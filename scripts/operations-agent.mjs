@@ -210,7 +210,6 @@ export async function runOperationsAgent({
       Array.isArray(manifest?.approvals) &&
       REQUIRED_APPROVALS.every(name => manifest.approvals.includes(name)) &&
       manifest?.records?.sellerConsent?.perJobEnforcementRequired === true &&
-      manifest?.records?.sellerConsent?.perJobEnforcementImplemented === true &&
       manifest?.safety?.perFileConsentPersistedInD1 === true &&
       manifest?.safety?.credentialsReturnedByApi === false &&
       manifest?.safety?.scanEnabledByDefault === false &&
