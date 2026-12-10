@@ -113,12 +113,13 @@ async function withKeys(fn) {
   try { return await fn(); } finally { globalThis.fetch = originalFetch; }
 }
 
-function request(contentLength = null) {
+function request(contentLength = null, body = undefined) {
   const headers = { authorization: "Bearer " + token() };
   if (contentLength !== null) headers["content-length"] = String(contentLength);
   return new Request("https://marketplace.test/api/admin/media/" + mediaId + "/scan-job", {
     method: "POST",
-    headers
+    headers,
+    ...(body === undefined ? {} : { body })
   });
 }
 
@@ -202,6 +203,15 @@ test("scan-job accepts an empty body and rejects a declared non-empty body", asy
   });
   assert.equal(rejected.status, 400);
   assert.equal(nonEmptyEnv.state.batchCalls, 0);
+
+  const chunkedBodyEnv = makeEnv();
+  const chunkedRejected = await onRequestPost({
+    request: request(null, '{"unexpected":true}'),
+    env: chunkedBodyEnv,
+    params: { id: mediaId }
+  });
+  assert.equal(chunkedRejected.status, 400);
+  assert.equal(chunkedBodyEnv.state.batchCalls, 0);
 }));
 
 test("moderators cannot create scan jobs", async () => withKeys(async () => {
