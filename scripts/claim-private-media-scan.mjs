@@ -1,7 +1,8 @@
 import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  assertValidScanClaim
+  assertValidScanClaim,
+  validatePrivateScanPrerequisites
 } from "./private-media-scan-lib.mjs";
 
 const PREVIEW_ORIGIN = "https://preview.academie-numerique-preview.pages.dev";
@@ -17,6 +18,7 @@ function requiredEnv(name, minLength = 1) {
 }
 
 async function main() {
+  validatePrivateScanPrerequisites(process.env);
   const runnerSecret = requiredEnv("MEDIA_SCAN_RUNNER_SECRET", 32);
   const runnerTemp = requiredEnv("RUNNER_TEMP", 1);
   const outputPath = requiredEnv("GITHUB_OUTPUT", 1);
