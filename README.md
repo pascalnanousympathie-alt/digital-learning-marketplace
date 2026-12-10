@@ -1,3 +1,14 @@
+# Checkpoint vérifié — 10 décembre 2026, 04:43 UTC
+
+- `main` reste à `a9c68a2b68b5a4a496521a391a5f84148ff53881`; aucun changement d'application dans ce checkpoint.
+- PR #140 Draft ajoute le protocole anti-duplication aux instructions. Commit instructions : `e32f6d56d21d8f87c4873b60b7524051e44608cf`; CI #1780 : 322/322 PASS; Preview deployment `0e66c2e7-753f-42fa-8a4d-a615a22cdd48` success.
+- `GOOGLE_CLIENT_ID` présent dans Preview, mais `Authorized JavaScript origins` non lus à cause de la page Google sign-in et du timeout Opera. Ne pas demander d'ajouter l'origine avant read-back du client existant.
+- Turnstile domain root couvre le Preview stable; ne pas créer de widget supplémentaire. Les trois variables Papi Sandbox sont absentes.
+- D1 migration 0009 drift, aucun rollback/write; pas de produit approved; Auth/Papi/scanner/KYC/payout restent bloqués pour les raisons et preuves détaillées dans `PROJECT_STATUS.md`.
+- PR #5 seller billing demeure Draft/non approuvée; aucune action financière ou Production.
+
+---
+
 # Audit D1 — 9 décembre 2026, 21:07 UTC
 
 - Cloudflare audit log : 7 D1 `database.query` POST réussis dans la fenêtre du 5 décembre 15:10–15:30 UTC, actor context OAuth/user.
