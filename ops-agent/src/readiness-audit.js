@@ -118,6 +118,9 @@ export async function runReadinessAudit({
   if (!health.endpointOk) blockers.push("health_endpoint_unavailable");
   if (health.databaseBinding === "not-configured") blockers.push("database_binding_missing");
   if (health.storage === "not-configured") blockers.push("storage_binding_missing");
+  if (health.mediaScannerBinding !== "configured") {
+    blockers.push("media_scanner_binding_missing");
+  }
   if (health.mediaScanDispatchBinding !== "configured") {
     blockers.push("media_scan_dispatch_binding_missing");
   }
@@ -137,7 +140,8 @@ export async function runReadinessAudit({
   return {
     source: "preview-http-read-only",
     checkedAt: new Date().toISOString(),
-    status: allEndpointsReachable ? "reachable" : "degraded",
+    // "reachable" means every readiness gate passed, not merely that HTTP responded.
+    status: allEndpointsReachable && blockers.length === 0 ? "reachable" : "degraded",
     originAllowed: true,
     checks: { health, configuration, catalogue },
     blockers,
