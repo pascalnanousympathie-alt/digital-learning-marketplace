@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { onRequestGet } from "../functions/api/products.js";
+
+function makeDb(rows = []) {
+  const calls = [];
+  return {
+    calls,
+    prepare(sql) {
+      const call = { sql, args: [] };
+      calls.push(call);
+      return {
+        bind(...args) { call.args = args; return this; },
+        async all() { return { results: rows }; }
+      };
+    }
+  };
+}
+
+test("public catalogue derives counters, duration and bytes from approved media only", async () => {
+  const expected = [{
+    id: "product-1",
+    title: "Formation",
+    video_count: 2,
+    document_count: 3,
+    duration_seconds: 5400,
+    byte_size: 123456789
+  }];
+  const DB = makeDb(expected);
+  const response = await onRequestGet({
+    request: new Request("https://marketplace.test/api/products?category=Num%C3%A9rique&q=module_100%25%5Cdone&limit=100&offset=-4"),
+    env: { DB }
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "public, max-age=30, s-maxage=60");
+  const payload = await response.json();
+  assert.deepEqual(payload.items, expected);
+  assert.equal(payload.limit, 50);
+  assert.equal(payload.offset, 0);
+
+  assert.equal(DB.calls.length, 1);
+  const { sql, args } = DB.calls[0];
+  assert.match(sql, /p\.status = 'approved'/);
+  assert.match(sql, /m\.review_status = 'approved'/);
+  assert.match(sql, /COALESCE\(SUM\(CASE WHEN m\.media_type = 'video' THEN 1 ELSE 0 END\), 0\) AS video_count/);
+  assert.match(sql, /COALESCE\(SUM\(CASE WHEN m\.media_type IN \('pdf','document','ebook'\) THEN 1 ELSE 0 END\), 0\) AS document_count/);
+  assert.match(sql, /COALESCE\(SUM\(CASE WHEN m\.media_type = 'video' THEN m\.duration_seconds ELSE 0 END\), 0\) AS duration_seconds/);
+  assert.match(sql, /COALESCE\(SUM\(m\.byte_size\), 0\) AS byte_size/);
+  assert.deepEqual(args, ["Numérique", "%module\\_100\\%\\\\done%", "%module\\_100\\%\\\\done%", 50, 0]);
+});
+
+test("public catalogue rejects unknown categories before querying D1", async () => {
+  const DB = makeDb();
+  const response = await onRequestGet({
+    request: new Request("https://marketplace.test/api/products?category=Unknown"),
+    env: { DB }
+  });
+  assert.equal(response.status, 400);
+  assert.equal(DB.calls.length, 0);
+});
+
+test("public catalogue fails closed when the D1 binding is absent", async () => {
+  const response = await onRequestGet({
+    request: new Request("https://marketplace.test/api/products"),
+    env: {}
+  });
+  assert.equal(response.status, 503);
+});
