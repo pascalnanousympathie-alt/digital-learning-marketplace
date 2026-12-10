@@ -36,6 +36,10 @@ jobs:
         id: claim
         env:
           MEDIA_SCAN_RUNNER_SECRET: ${{ secrets.MEDIA_SCAN_RUNNER_SECRET }}
+          MEDIA_SCAN_CALLBACK_SECRET: ${{ secrets.MEDIA_SCAN_CALLBACK_SECRET }}
+          B2_READONLY_KEY_ID: ${{ secrets.B2_READONLY_KEY_ID }}
+          B2_READONLY_APPLICATION_KEY: ${{ secrets.B2_READONLY_APPLICATION_KEY }}
+          B2_READONLY_BUCKET_NAME: ${{ secrets.B2_READONLY_BUCKET_NAME }}
         run: node scripts/claim-private-media-scan.mjs
 
       - name: Install ClamAV and FFprobe
