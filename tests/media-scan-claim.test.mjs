@@ -46,8 +46,9 @@ async function makeEnv({
   const state = { row, updateCalls: 0, updateChanges, consentValid };
   const DB = {
     prepare(sql) {
+      let args = [];
       return {
-        bind(...values) { this.args = values; return this; },
+        bind(...values) { args = values; this.args = values; return this; },
         async first() {
           assert.match(sql, /FROM media_scan_jobs j/);
           assert.match(sql, /JOIN media_scan_consents c ON c.media_id = m.id AND c.revoked_at IS NULL/);
