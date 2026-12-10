@@ -1,3 +1,32 @@
+## Vérification fraîche — Preview HTTP et gates du scanner (10 décembre 2026, 14:35 UTC)
+
+### Preview HTTP — 4/4 PASS
+- Déploiement Preview vérifié par l'API Cloudflare : `d800c56c-06f3-49ae-ab94-60af8111828e`, alias `https://scan-mainline-preview.academie-numerique-preview.pages.dev`, branche `scan-mainline-preview`, commit `c285b7765018935ad6220ce13f359746392c1c5e`, étape Deploy SUCCESS.
+- Nouveaux GET via Opera, relancés pendant cette session :
+  - `/api/health` → HTTP 200; `database=configured`, `storageProvider=b2`, `mediaScanner=not-configured`, `mediaScanDispatch=github-actions-queue`, paiements disabled.
+  - `/api/config` → HTTP 200; Papi Sandbox et BSC checkout désactivés.
+  - `/api/products` → HTTP 200; `items=[]`.
+  - `/api/admin/moderation` sans token → HTTP 401, refus attendu.
+- Ces quatre contrôles prouvent la disponibilité HTTP et le refus d'accès Admin non authentifié; ils ne prouvent pas qu'un scan B2 est configuré ou qu'un parcours Admin authentifié fonctionne.
+- Comparaison du commit Preview avec le code HEAD main `d06b90b...` : la branche Preview est divergente dans l'historique Git (16 commits ahead / 5 behind), mais les six fichiers du flux scanner vérifiés ont exactement les mêmes blob SHAs sur Preview et main : `functions/_shared/papi.js`, `functions/api/internal/media-scan-claim.js`, `scripts/claim-private-media-scan.mjs`, `scripts/private-media-scan-lib.mjs`, `tests/media-scan-claim.test.mjs`, `tests/private-media-scan-lib.test.mjs`. Ne pas prétendre que les deux arbres entiers sont identiques.
+
+### Configuration du scanner — état réel
+- Cloudflare Pages Preview : les noms `MEDIA_SCAN_RUNNER_SECRET` et `MEDIA_SCAN_CALLBACK_SECRET` sont présents comme `secret_text`; aucune valeur n'a été lue.
+- Le code `assertReadOnlyB2Authorization` exige strictement : capability unique `readFiles`, un seul bucket dont le nom est `academie-numerique-private`, et `namePrefix=products/`. Toute capability supplémentaire, bucket multiple, bucket différent ou préfixe différent est rejeté.
+- La documentation officielle B2 v4 confirme la structure de réponse `apiInfo.storageApi.allowed` avec `buckets[].name`, `capabilities` et `namePrefix`. Une simple option UI « Read Only » ne doit pas être considérée comme conforme sans vérifier la réponse réelle d'autorisation.
+- **Non vérifié** : création de la clé scanner B2 dédiée; présence des cinq secrets GitHub Actions (`MEDIA_SCAN_RUNNER_SECRET`, `MEDIA_SCAN_CALLBACK_SECRET`, `B2_READONLY_KEY_ID`, `B2_READONLY_APPLICATION_KEY`, `B2_READONLY_BUCKET_NAME`); variable GitHub `PRIVATE_MEDIA_SCAN_ENABLED`. Le connecteur GitHub disponible ne donne pas accès aux endpoints Secrets/Variables. Les pages Settings ouvertes dans Opera n'ont pas fourni d'arbre d'accessibilité exploitable. Backblaze redirige actuellement vers son écran Sign In.
+- L'audit temporaire PR #169 n'a pas produit de run Actions et a été fermé sans merge; aucune modification de main. Ne pas le traiter comme preuve de présence des secrets.
+- Le workflow scanner reste fail-closed et conditionné à `main` + `PRIVATE_MEDIA_SCAN_ENABLED=true`. Ne pas activer cette variable avant les gates de confidentialité.
+- Aucun job de scan créé, aucun objet B2 lu/téléchargé, aucun callback de scan réel, aucun média vendeur transféré, aucune écriture D1 distante.
+
+### Confidentialité et validation
+- Les preuves disponibles ne démontrent pas encore la présence d'une notice de confidentialité/conditions applicables, d'un consentement vendeur explicite et traçable, d'une revue du sous-traitant GitHub-hosted runner ni d'une validation juridique/owner formelle.
+- **Blocage obligatoire** : aucun média privé ne doit être envoyé à GitHub Actions avant ces validations. Les tests HTTP publics et les tests synthétiques ClamAV ne remplacent pas ces consentements.
+- Aucune clé Master B2 ne doit être utilisée par le runner. La clé scanner doit être une Application Key dédiée avec les restrictions exactes ci-dessus.
+- Aucun déploiement Production, paiement, wallet, retrait, payout ou service payant n'a été activé.
+
+---
+
 ## État vérifié — 10 décembre 2026, après merge PR #167 et #168
 
 > Ce checkpoint supersède les anciens états Git/CI ci-dessous lorsqu'ils divergent. Il ne modifie pas les anciennes preuves Preview/Production ni les gates humains.
