@@ -90,9 +90,11 @@ export async function onRequestPost({ request, env, params }) {
       /[\r\n\0]/.test(callbackSecret)) {
     return json({ error: "Configuration du scanner GitHub Actions absente; le média reste privé." }, 503);
   }
-  if (request.headers.get("content-length") &&
-      (!/^\d+$/.test(request.headers.get("content-length")) ||
-       Number(request.headers.get("content-length")) > 0)) {
+  const declaredLength = request.headers.get("content-length");
+  if (request.body !== null ||
+      (declaredLength !== null &&
+        (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > 0))) {
+    try { await request.body?.cancel(); } catch { /* Reject unexpected request bodies. */ }
     return json({ error: "Cette opération n'accepte aucun corps de requête." }, 400);
   }
 
