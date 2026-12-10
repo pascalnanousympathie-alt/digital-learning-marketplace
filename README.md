@@ -1,3 +1,20 @@
+# Checkpoint opérationnel — 10 décembre 2026, 05:23 UTC
+
+> Ce checkpoint prévaut sur les snapshots ci-dessous. Détails dans PROJECT_STATUS.md.
+
+- main demeure au SHA a9c68a2b68b5a4a496521a391a5f84148ff53881; le travail Agent est isolé dans la PR #141 Draft, HEAD 3f7d6c0c475077d55e7f022de6397ad89e5f790b.
+- Operations Agent Preview Worker déployé : academie-numerique-ops-agent-preview, DO SQLite OperationsAgent; workers.dev et preview subdomain désactivés.
+- Pages Preview a le Service Binding OPERATIONS_AGENT uniquement dans env.preview; production_deployments_enabled=false.
+- Preview actuel du HEAD : https://0f2c547c.academie-numerique-preview.pages.dev — déploiement Cloudflare toutes étapes SUCCESS.
+- Linux CI et Operations Agent CI sur le HEAD PR : push + pull_request SUCCESS. L'Agent exécute trois GET fixes, read-only, et conserve 25 rapports max.
+- UI Admin en français : diagnostic manuel et historique dans Modération; la route API vérifie Google ID token + rôle Admin. Tests unitaires couvrent refus anonyme et membre (401/403).
+- E2E navigateur/HTTP de l'interface Admin n'est pas encore confirmé : Opera/HTTP indisponible dans cette session. Il faut un vrai Google sign-in + challenge Turnstile avant le test authentifié.
+- Papi Sandbox : BLOCKED, variables Preview absentes et application Sandbox dédiée à créer. Le checkout a déjà un read-back isTestMode===true avant de sauvegarder/retourner le lien et bloque un shop Production; ne pas refaire ce travail.
+- Scanner privé : BLOCKED (service ClamAV/FFprobe et MEDIA_SCAN_DISPATCH/B2 readonly key absents). KYC/payout : BLOCKED (workflow, provider sandbox, policy et limites à valider).
+- Aucun paiement réel, mouvement wallet, payout, modification Production, Paid plan, ni merge effectué. PR #5 seller auto-billing non approuvée.
+
+---
+
 # Checkpoint opérationnel — 9 décembre 2026, 20:06 UTC
 
 > Les preuves détaillées et les gates restent dans PROJECT_STATUS.md.

@@ -1,3 +1,45 @@
+## Checkpoint opérationnel vérifié — 10 décembre 2026, 05:23 UTC
+
+> Mise à jour du checkpoint après l'ajout de l'Operations Agent Preview. Ce bloc prévaut sur les checkpoints historiques ci-dessous. Main n'est pas modifiée.
+
+### GitHub / CI
+- Dépôt : pascalnanousympathie-alt/digital-learning-marketplace.
+- main reste au SHA a9c68a2b68b5a4a496521a391a5f84148ff53881.
+- Travail isolé sur la branche feat/ops-agent-preview-audit-20261210, HEAD 3f7d6c0c475077d55e7f022de6397ad89e5f790b.
+- PR #141 : OPEN, Draft, non fusionnée, base main. L'Agent et sa UI sont déployés uniquement en Preview.
+- CI sur le HEAD de la PR : Linux CI push + pull_request SUCCESS; Operations Agent CI push + pull_request SUCCESS. Le job Linux vérifie la suite de tests, les invariants SQLite/ledger, le JavaScript navigateur, la route Admin et le build. L'Agent CI vérifie ses tests, les garde-fous de configuration et le bundle Wrangler dry-run.
+- PR #5 seller storage billing reste non approuvée; ne pas fusionner/activer son débit automatique du wallet MGA ni la diversion de commission. PR #140 documentation reste séparée.
+
+### Operations Agent — état confirmé
+- Worker distinct : academie-numerique-ops-agent-preview, avec SQLite Durable Object OperationsAgent.
+- Worker configuré sans workers.dev, sans preview subdomain, sans custom route et sans cron. Cloudflare confirme enabled=false et previews_enabled=false.
+- Pages Service Binding OPERATIONS_AGENT configuré dans env.preview seulement; aucun binding Production ajouté.
+- Routes Pages Admin : GET/POST /api/admin/operations. Vérification Google ID token puis rôle D1 Admin avant le Service Binding; unauthorized/regular members sont couverts par tests unitaires 401/403. POST n'accepte ni body ni URL/task caller-controlled.
+- UI française ajoutée à la page Modération : diagnostic manuel et lecture de l'historique des 25 dernières entrées. Aucun scan ne démarre automatiquement.
+- Scope Agent actuel : trois GET fixes vers l'origine canonique Preview (/api/health, /api/config, /api/products?limit=1&offset=0); historique limité à 25, données de réponse et secrets non persistés. Aucun droit d'écriture sur D1 marketplace, R2, paiements, wallet, ledger, retraits, modération, KYC ou Production.
+- Déploiement Pages Preview du HEAD PR : https://0f2c547c.academie-numerique-preview.pages.dev, deployment 0f2c547c-9d78-4080-8bab-0a3f898d084f; toutes les étapes Cloudflare (queued, initialize, clone_repo, build, deploy) SUCCESS.
+- La configuration Cloudflare confirme le Service Binding Preview OPERATIONS_AGENT, D1 DB, Workers AI AI; production_deployments_enabled=false.
+- E2E HTTP/browser direct encore BLOCKED : les outils HTTP/Opera n'ont pas réussi à joindre le hostname Pages dans cette session (DNS inaccessible/timeouts). Le deployment et le binding sont confirmés par API; l'interface Admin et les routes n'ont pas encore été testées depuis une session Google/Turnstile authentifiée. Ne pas prétendre que l'E2E live a réussi.
+- Agent CI est un dry-run; l'upload Worker a été effectué directement et vérifié par Cloudflare API. Aucun déploiement Production effectué.
+
+### Auth, Papi, scanner, KYC et retraits
+- Google OAuth configuration : VERIFIED_DONE selon confirmation du propriétaire du 7 décembre 2026; ne pas recréer de client ni demander d'ajouter l'origine. Auth E2E requiert encore vrai Google sign-in et challenge Turnstile effectués par l'utilisateur.
+- Papi Sandbox E2E : BLOCKED. Les variables Preview PAPI_SANDBOX_ONLY, PAPI_SANDBOX_API_KEY, PAPI_SANDBOX_SIGNING_SECRET sont absentes. Le propriétaire doit créer une application/shop Sandbox dédiée et saisir les secrets directement dans Cloudflare Preview, jamais dans le chat. Le checkout vérifie déjà le read-back Papi (isTestMode === true) avant d'enregistrer ou exposer le lien; un shop Production est bloqué par code et test de régression. Le booléen envoyé dans une requête ne remplace pas une application Sandbox.
+- Scanner privé : BLOCKED. Aucun MEDIA_SCAN_DISPATCH Service Binding / service privé ClamAV+FFprobe ni clé B2 read-only dédiée. Les fichiers restent privés/pending sans attestation de scan réelle et inspection Admin.
+- KYC/payout : BLOCKED. Pas de dossier KYC/documents privés ni de sandbox/provider de versement/limites validées. L'Agent ne prend aucune décision d'identité ou d'approbation juridique.
+- BSC/live payment : désactivé. Aucun paiement réel, transfert wallet ou payout autorisé/effectué.
+- D1 Preview n'a pas été modifiée pendant cette intervention; aucune écriture ledger ni donnée vendeur créée.
+- PR #5 et toute politique de frais vendeur restent sans approbation.
+
+### Sécurité et opérations
+- Aucun password, OTP, token d'identité, API key, secret, cookie, seed phrase ou private key lu/affiché.
+- Aucun média privé envoyé à GitHub runners ou scanner public.
+- Aucun Workers Paid, auto-recharge, paid API, Production binding/setting, real payment, payout, wallet transfer, KYC decision ou destructive database change.
+- Aucun git reset/clean/stash/rebase/pull/force-push.
+- Prochaine action limitée par les gates externes : owner Google sign-in + Turnstile pour Auth E2E; owner configuration Papi Sandbox secrets dans Cloudflare; scanner hôte/clé dédiée; policy KYC/provider légitime avant toute payout; Admin Preview UI direct E2E lorsque Opera/browser redevient accessible.
+
+---
+
 ## Checkpoint opérationnel vérifié — 9 décembre 2026, 20:06 UTC
 
 > Ce checkpoint prévaut sur les checkpoints historiques inférieurs. Il ajoute les preuves HTTP obtenues via Cloudflare Browser Run Free après les fusions PR #137 et #138.
