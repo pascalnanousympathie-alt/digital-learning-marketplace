@@ -5,7 +5,7 @@
 ### Git, intégration et Preview
 - `main` au début de ce checkpoint: `23963324662dd5d9603e67467b36ad6566265e6b`.
 - PR #142 scanner, #143 Operations Agent, #144 migration 0009/docs, #145 catalogue fail-closed, #146 EPUB/MOBI, #147 checkpoint documentaire et #148 HTTP smoke sont fusionnées.
-- PR #148 Linux CI run `48532140478`: **351/351 tests PASS**, 0 fail; SQLite/ledger invariants PASS; syntaxe JS PASS; build OK. Le CI post-merge main `48532318388` est en cours de vérification.
+- PR #148 Linux CI run `48532140478`: **351/351 tests PASS**, 0 fail; SQLite/ledger invariants PASS; syntaxe JS PASS; build OK. Le CI post-merge main run `48532318388`: **351/351 tests PASS**, 0 fail; build OK.
 - Preview EPUB/MOBI: `https://fix-ebook-mime-detection-202.academie-numerique-preview.pages.dev`, deployment `76e079b8-de7e-4f0e-b9c7-a36f2a9b414b`, cinq étapes SUCCESS.
 - Operations Agent Preview: alias `https://feat-ops-agent-preview-integ.academie-numerique-preview.pages.dev`; service binding `OPERATIONS_AGENT` limité à Preview. Worker sans `workers.dev`, route publique ou cron.
 - Cloudflare `production_deployments_enabled=false`; aucun binding Production ni déploiement Production.
