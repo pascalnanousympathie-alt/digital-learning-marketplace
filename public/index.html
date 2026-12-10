@@ -124,6 +124,12 @@
 
       </section>
     </section>
+    <section id="operations-agent-panel" class="panel operations-agent-panel" hidden aria-labelledby="operations-agent-title">
+      <div class="panel-head"><div><p class="eyebrow">DIAGNOSTIC · ADMIN</p><h2 id="operations-agent-title">Agent des opérations — Preview</h2><p class="section-subtitle">Contrôle technique en lecture seule des endpoints de la Preview. Aucun fichier privé, paiement, wallet, retrait ou décision de modération n’est modifié.</p></div><span class="demo-pill">PREVIEW · READ ONLY</span></div>
+      <div class="operations-agent-actions"><button id="operations-agent-run" class="btn btn-primary" type="button">Lancer le diagnostic</button><button id="operations-agent-refresh" class="btn-small" type="button">Charger l’historique</button></div>
+      <p id="operations-agent-status" class="form-message" role="status" aria-live="polite">Diagnostic manuel uniquement. Aucun scan n’est lancé automatiquement.</p>
+      <div id="operations-agent-results" class="operations-agent-results" aria-live="polite"><div class="empty-state">Aucun diagnostic chargé.</div></div>
+    </section>
     <div id="moderation-list" class="moderation-list"></div>
   </section>
 </main>
@@ -139,7 +145,7 @@
 </dialog>
 <script async src="https://accounts.google.com/gsi/client"></script>
 <script async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
-<script type="module" src="/assets/app.js?v=course-eligibility-20261208"></script>
+<script type="module" src="/assets/app.js?v=ops-agent-preview-20261210"/assets/app.js?v=course-eligibility-20261208"></script>
 <script type="module" src="/assets/ui-enhancements.js?v=20261208-1"></script>
 </body>
 </html>

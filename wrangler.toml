@@ -8,6 +8,11 @@ binding = "DB"
 database_name = "digital-learning-marketplace-preview"
 database_id = "8ff2703d-da67-41ff-8b3d-a933c74fe809"
 
+# Internal, non-public Preview Operations Agent. Never add this under Production.
+[[env.preview.services]]
+binding = "OPERATIONS_AGENT"
+service = "academie-numerique-ops-agent-preview"
+
 [env.preview.vars]
 B2_BUCKET = "academie-numerique-private"
 B2_S3_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
