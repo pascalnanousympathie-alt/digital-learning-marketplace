@@ -1,3 +1,50 @@
+## État vérifié — 10 décembre 2026, après PR #146
+
+> Ce checkpoint prévaut sur les anciens snapshots de ce document. Le déploiement Production reste désactivé.
+
+### Git, intégration et Preview
+- `main`: `26fda75f8ac1f2cf4b34e2cdcde13b49653e6e95`.
+- PR #142 scanner, #143 Operations Agent, #144 migration 0009/docs, #145 catalogue fail-closed et #146 EPUB/MOBI sont fusionnées.
+- CI post-merge #48531580056: **351/351 tests PASS**, 0 fail; SQLite/ledger invariants PASS; syntaxe JS PASS; build OK.
+- Preview EPUB/MOBI: `https://fix-ebook-mime-detection-202.academie-numerique-preview.pages.dev`, deployment `76e079b8-de7e-4f0e-b9c7-a36f2a9b414b`, cinq étapes SUCCESS.
+- Operations Agent Preview: alias `https://feat-ops-agent-preview-integ.academie-numerique-preview.pages.dev`; service binding `OPERATIONS_AGENT` limité à Preview. Worker sans `workers.dev`, route publique ou cron.
+- Cloudflare `production_deployments_enabled=false`; aucun binding Production ni déploiement Production.
+
+### Catalogue, médias et modération
+- Le fallback fictif `seedProducts` a été supprimé: si l'API D1 échoue, l'interface affiche un état indisponible et ne présente aucun produit de démonstration comme réel.
+- EPUB: détection du ZIP local header + première entrée `mimetype`; MOBI: signature `BOOKMOBI` à l'offset 60. Ces formats sont stockés et classés `ebook`; le runner conserve cette catégorie après ClamAV. EPUB/MOBI restent en téléchargement attachment, jamais inline.
+- Le multipart upload examine maintenant 80 octets initiaux pour détecter MOBI. La taille totale et les statistiques catalogue proviennent des métadonnées réelles D1, pas de compteurs manuels.
+- API catalogue public: seuls les produits approuvés sont retournés. Modération Admin: pending/private; le scan clean ne publie jamais automatiquement.
+- D1 Preview, lectures SELECT/PRAGMA: 2 users; 1 produit rejected; 1 média rejected (PDF, 695 bytes); 0 inspections; 0 scan jobs; 0 achats; 1 referral code.
+- Les comptes et médias sont persistants dans D1/B2 Preview, mais ces données ne prouvent pas encore un achat réel, une approbation ou un catalogue public.
+
+### Scanner privé
+- PR #142 est fusionnée: queue D1, claim atomique, runner GitHub Actions éphémère, ClamAV/FFprobe, callback HMAC; le scan ne déclenche jamais la publication.
+- Cloudflare Preview: noms `MEDIA_SCAN_RUNNER_SECRET` et `MEDIA_SCAN_CALLBACK_SECRET` présents en secret_text; aucune valeur lue. Le dernier audit consigné indique les noms runner/callback Actions ajoutés et vérifiés.
+- Clé B2 dédiée `readFiles` (bucket unique `academie-numerique-private`, préfixe `products/`) non créée; secrets B2 read-only Actions non configurés/confirmés; `PRIVATE_MEDIA_SCAN_ENABLED` non activé selon le dernier état consigné.
+- Aucun scan B2 réel, aucun objet B2 lu et aucun média vendeur transféré. Avant transfert: privacy notice/terms, seller consent/contract, processor review et owner approval. Ne jamais utiliser la Master Key.
+
+### Paiements, commissions et retraits
+- Commission sur `net_paid_mga = gross - discount`; frais provider séparés.
+- Tests: vendeur + affilié 50/25/25; admin product + affilié 50/50; vendeur auto-affilié 50/50; arrondi résiduel vers admin.
+- Papi webhook: signature, read-back, sandbox-only, idempotency et posting ledger. Papi refund/chargeback exige une preuve externe Admin et inverse les commissions/ledger; aucun payout automatique.
+- Retraits: demandes désactivées sans limites configurées; si activées, état initial `compliance_hold`; `payout: disabled`. KYC/risk/manual review obligatoires.
+- Seller storage: migration 0009 restaurée dans Git et déjà appliquée à D1; 1 policy row, 0 seller storage accounts, 0 invoices. PR #5 facturation automatique reste non approuvée; aucun cron/débit/diversion activé.
+- BSC checkout désactivé. Aucun paiement réel, mouvement wallet, retrait, payout, auto-recharge ou service payant.
+
+### Gates humains restants
+- Authenticated Admin HTTP/browser E2E non vérifié: Google sign-in et Turnstile réels requis; Opera connector a expiré. Aucun bypass OAuth/Turnstile.
+- HTTP smoke du Preview n'a pas été établi; les métadonnées Cloudflare et CI ne remplacent pas une requête HTTP.
+- PR #140 et #141 restent d'anciens Drafts divergents; ne pas fusionner ces branches. PR #5 reste non approuvée.
+
+### Prochaine séquence
+1. Terminer l'E2E Auth/RBAC avec une session humaine Google + Turnstile; corriger uniquement les défauts prouvés.
+2. Exécuter upload privé réel uniquement après clé B2 restreinte et consentement; vérifier inspection, accès Admin et publication après approbation.
+3. Tester les commandes, attribution globale, commissions nettes, ledger et réversions en sandbox.
+4. Garder live payments, external wallet settlement, withdrawals et Production désactivés jusqu'aux validations légales et à l'approbation dédiée.
+
+---
+
 ## État vérifié après intégration — 10 décembre 2026
 
 > Ce checkpoint prévaut sur les snapshots historiques ci-dessous. Il décrit l'état constaté après les merges #142 et #143; il ne constitue pas une autorisation de paiements réels ou de Production.
