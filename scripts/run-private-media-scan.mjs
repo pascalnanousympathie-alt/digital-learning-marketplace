@@ -25,7 +25,7 @@ const COMMAND_TIMEOUT_MS = 20 * 60 * 1000;
 function requiredEnv(name, minLength = 1) {
   const value = process.env[name];
   if (typeof value !== "string" || value.length < minLength ||
-      /[\\r\\n\\0]/.test(value)) {
+      /[\r\n\0]/.test(value)) {
     throw new Error("Required scanner configuration is unavailable.");
   }
   return value;
@@ -91,7 +91,7 @@ async function downloadAndHash(claim, b2Auth, bucketName, directory) {
     throw new Error("Private B2 media download failed.");
   }
   const declaredLength = response.headers.get("content-length");
-  if (declaredLength && (!/^\\d+$/.test(declaredLength) ||
+  if (declaredLength && (!/^\d+$/.test(declaredLength) ||
       Number(declaredLength) !== claim.objectSize)) {
     try { await response.body.cancel(); } catch { /* Reject the mismatched object. */ }
     throw new Error("Private B2 object size did not match the scan job.");
@@ -203,7 +203,7 @@ async function main() {
   const bucketName = requiredEnv("B2_READONLY_BUCKET_NAME", 3);
   const claim = await requestClaim(jobId, runnerSecret);
   if (!claim) {
-    process.stdout.write("Private media scan was not claimed (already claimed or expired).\\n");
+    process.stdout.write("Private media scan was not claimed (already claimed or expired).\n");
     return;
   }
 
@@ -220,7 +220,7 @@ async function main() {
       "--max-recursion=16",
       downloaded.filePath
     ]);
-    const clamOutput = `${clam.stdout || ""}\\n${clam.stderr || ""}`;
+    const clamOutput = `${clam.stdout || ""}\n${clam.stderr || ""}`;
     const status = interpretClamAvResult(clam.code ?? 0, clamOutput);
     const versionResult = await runCommand("clamscan", ["--version"], 15_000);
     const versions = parseClamAvVersion(versionResult.stdout);
@@ -233,7 +233,7 @@ async function main() {
       bytesScanned: downloaded.bytesScanned,
       ...mediaMetadata
     }, callbackSecret);
-    process.stdout.write(`Private media scan attestation accepted: status=${status}, bytes=${downloaded.bytesScanned}.\\n`);
+    process.stdout.write(`Private media scan attestation accepted: status=${status}, bytes=${downloaded.bytesScanned}.\n`);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
