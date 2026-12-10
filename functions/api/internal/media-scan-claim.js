@@ -5,6 +5,7 @@ import {
   sha256Hex
 } from "../../_shared/media-scan-auth.js";
 import { MAX_SCANNABLE_MEDIA_BYTES } from "../../_shared/media-limits.js";
+import { PRIVATE_MEDIA_SCAN_POLICY } from "../../../config/private-media-scan-policy.js";
 import { isSafeMediaObjectKey, isStoredMediaMimeType } from "../../_shared/media-types.js";
 
 const MAX_REQUEST_BYTES = 1024;
@@ -60,11 +61,46 @@ function hasRunnerAuthorization(request, secret) {
   return constantTimeEqualText(header, `Bearer ${secret}`);
 }
 
+const REQUIRED_APPROVALS = [
+  "PRIVATE_MEDIA_SCAN_ENABLED",
+  "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED",
+  "PRIVATE_MEDIA_SCAN_CONSENT_APPROVED",
+  "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED",
+  "PRIVATE_MEDIA_SCAN_OWNER_APPROVED",
+  "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED"
+];
+
+function present(value) {
+  return typeof value === "string" && value.trim().length > 0 &&
+    !/[\\r\\n\\0]/.test(value);
+}
+
+function approvedPolicy(policy, env) {
+  const records = policy?.records;
+  const target = policy?.target;
+  return policy?.status === "approved" &&
+    records?.privacyNotice?.status === "approved" &&
+    records?.sellerConsent?.status === "approved" &&
+    records?.sellerConsent?.perJobEnforcementImplemented === true &&
+    records?.processorReview?.status === "approved" &&
+    records?.ownerApproval?.status === "approved" &&
+    REQUIRED_APPROVALS.every(name => env?.[name] === "true") &&
+    env?.PRIVATE_MEDIA_SCAN_B2_BUCKET_NAME === target?.bucket &&
+    env?.PRIVATE_MEDIA_SCAN_B2_PREFIX === target?.prefix &&
+    env?.PRIVATE_MEDIA_SCAN_B2_PERMISSIONS === "readFiles" &&
+    env?.PRIVATE_MEDIA_SCAN_B2_READONLY_SCOPE_VERIFIED === "true" &&
+    present(env?.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION) &&
+    present(env?.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION) &&
+    present(env?.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF) &&
+    present(env?.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID) &&
+    present(env?.PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID);
+}
+
 /**
  * GitHub-hosted runner only: returns one pending job's short-lived scan data.
  * The runner credential and job-specific nonce/lease never enter workflow inputs.
  */
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, policy = PRIVATE_MEDIA_SCAN_POLICY }) {
   if (!env?.DB || typeof env.DB.prepare !== "function") {
     return json({ error: "Base de données indisponible." }, 503);
   }
@@ -74,6 +110,9 @@ export async function onRequestPost({ request, env }) {
   }
   if (!hasRunnerAuthorization(request, runnerSecret)) {
     return json({ error: "Authentification du runner invalide." }, 401);
+  }
+  if (!approvedPolicy(policy, env)) {
+    return json({ error: "La politique de confidentialité, le consentement, le sous-traitant, le scope B2 ou l'approbation propriétaire ne sont pas tous validés." }, 503);
   }
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return json({ error: "Type de contenu invalide." }, 415);
