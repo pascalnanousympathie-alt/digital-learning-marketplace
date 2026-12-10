@@ -20,7 +20,7 @@ function token() {
 }
 function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount = 0, failBatch = false } = {}) {
   const state = {
-    upload: null, objects: new Map(), audits: [], media: [], inspections: [],
+    upload: null, objects: new Map(), audits: [], media: [], inspections: [], consents: [],
     nextUpload: 1, failComplete: false, failDelete: false, failAbort: false,
     failCompleteBatch: false, throwAfterCompleteBatch: false,
     uploadReadBarrier: null, uploadReadCount: 0, releaseUploadReads: null
@@ -37,6 +37,7 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
           if (sql.includes("FROM products")) return owner ? { id:productId, status } : null;
           if (sql.includes("private_object_key")) return state.media.find(media => media.private_object_key === args[0]) || null;
           if (sql.includes("FROM media_inspections")) return state.inspections.find(item => item.media_id === args[0]) || null;
+          if (sql.includes("FROM media_scan_consents")) return state.consents.find(item => item.media_id === args[0] && item.seller_user_id === args[1] && item.revoked_at === null) || null;
           if (sql.includes("media_count")) return { media_count:mediaCount };
           if (sql.includes("upload_count")) return { upload_count:activeCount + (state.upload ? 1 : 0) };
           if (sql.includes("FROM media_multipart_uploads")) {
@@ -122,14 +123,26 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
             mime_type:a[7], total_size:a[8], part_size:a[9],
             uploaded_parts_json:"[]", status:"uploading", last_activity_at:"created",
             cleanup_state:"active", completion_state:"open",
-            completion_token:null, completion_lease_until:null
+            completion_token:null, completion_lease_until:null,
+            scan_consent_accepted:a[10], scan_consent_notice_version:a[11],
+            scan_consent_version:a[12], scan_consent_notice_sha256:a[13],
+            scan_consent_text_sha256:a[14], scan_consent_accepted_at:a[15]
           };
         } else if (statement.sql.includes("INSERT INTO media_assets")) {
           state.media.push({ id:a[0], product_id:a[1], media_type:a[2], private_object_key:a[3], original_filename:a[4], mime_type:a[5], byte_size:a[6], review_status:"pending" });
         } else if (statement.sql.includes("INSERT INTO media_inspections")) {
           state.inspections.push({ id:a[0], media_id:a[1], status:"pending" });
+        } else if (statement.sql.includes("INSERT INTO media_scan_consents")) {
+          state.consents.push({
+            id:a[0], media_id:a[1], seller_user_id:a[2],
+            notice_version:a[3], consent_version:a[4],
+            notice_text_sha256:a[5], consent_text_sha256:a[6],
+            accepted_at:a[7], revoked_at:null
+          });
         } else if (statement.sql.includes("INSERT INTO audit_log")) {
-          state.audits.push({ action:statement.sql.includes("seller_media_upload_started") ? "seller_media_upload_started" : "seller_media_uploaded", resource_id:a[2] });
+          const action = statement.sql.includes("seller_media_upload_started") ? "seller_media_upload_started" :
+            statement.sql.includes("seller_media_scan_consent_accepted") ? "seller_media_scan_consent_accepted" : "seller_media_uploaded";
+          state.audits.push({ action, resource_id:a[2] });
         } else if (statement.sql.includes("DELETE FROM media_multipart_uploads")) {
           if (statement.sql.includes("completion_token = ?") &&
               (!state.upload || state.upload.completion_token !== a.at(-1) ||
@@ -189,9 +202,21 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
   return { DB, MEDIA_BUCKET, GOOGLE_CLIENT_ID:clientId, state };
 }
 function request(method, url, body, headers = {}) {
+  let requestBody = body;
+  if (method === "POST" && typeof body === "string") {
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed.action === "create" && parsed.scanConsentAccepted === undefined) {
+        parsed.scanConsentAccepted = true;
+        parsed.noticeVersion = "draft-1";
+        parsed.consentVersion = "draft-1";
+      }
+      requestBody = JSON.stringify(parsed);
+    } catch { /* Keep non-JSON bodies unchanged. */ }
+  }
   return new Request("https://marketplace.test" + url, {
     method, headers:{ Authorization:"Bearer " + token(), ...headers },
-    ...(body === undefined ? {} : { body })
+    ...(requestBody === undefined ? {} : { body:requestBody })
   });
 }
 async function withKeys(fn) {
