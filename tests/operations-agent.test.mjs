@@ -84,7 +84,6 @@ test("runs fixed Preview diagnostics and dispatches only when queue and all gate
       if (path === "/api/config") return response({ payments: "disabled" });
       if (path === "/api/products") return response({ items: [] });
       if (path === "/api/internal/media-scan-readiness") return response(readiness());
-      if (path === "/api/internal/media-scan-readiness") return response(readiness());
       if (path === "/api/internal/media-scan-status") return response(queue());
       throw new Error("unexpected URL");
     }
