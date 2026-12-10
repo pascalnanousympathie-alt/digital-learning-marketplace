@@ -6,7 +6,8 @@ import {
   buildB2DownloadUrl,
   interpretClamAvResult,
   parseClamAvVersion,
-  signMediaScanCallback
+  signMediaScanCallback,
+  validatePrivateScanPrerequisites
 } from "../scripts/private-media-scan-lib.mjs";
 
 const jobId = "33333333-3333-4333-8333-333333333333";
@@ -170,6 +171,30 @@ test("ClamAV version must include a current signature database version", () => {
   assert.equal(result.scannerVersion, "1.4.3");
   assert.match(result.signatureDatabaseVersion, /^27846@/);
   assert.throws(() => parseClamAvVersion("ClamAV 1.4.3"));
+});
+
+test("scanner prerequisites are validated before claiming any D1 job", () => {
+  const valid = {
+    MEDIA_SCAN_RUNNER_SECRET: "runner-secret-value-with-at-least-32-characters",
+    MEDIA_SCAN_CALLBACK_SECRET: "callback-secret-value-with-at-least-32-characters",
+    B2_READONLY_KEY_ID: "readonly-key-id",
+    B2_READONLY_APPLICATION_KEY: "readonly-application-key-value",
+    B2_READONLY_BUCKET_NAME: "academie-private-bucket"
+  };
+  assert.equal(validatePrivateScanPrerequisites(valid), true);
+  for (const name of Object.keys(valid)) {
+    const missing = { ...valid };
+    delete missing[name];
+    assert.throws(() => validatePrivateScanPrerequisites(missing));
+    const short = { ...valid, [name]: "x" };
+    assert.throws(() => validatePrivateScanPrerequisites(short));
+  }
+  assert.throws(() => validatePrivateScanPrerequisites({
+    ...valid, B2_READONLY_BUCKET_NAME: "bad bucket name"
+  }));
+  assert.throws(() => validatePrivateScanPrerequisites({
+    ...valid, MEDIA_SCAN_RUNNER_SECRET: "x".repeat(40) + "\\n"
+  }));
 });
 
 test("callback signing returns the HMAC header without exposing the secret", () => {
