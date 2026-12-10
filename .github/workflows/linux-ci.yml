@@ -50,3 +50,8 @@ jobs:
 
       - name: Build production assets
         run: npm run build
+      - name: Read-only Preview HTTP smoke (PR 148 only)
+        if: github.event_name == 'pull_request' && github.head_ref == 'test/preview-http-smoke-20261210'
+        run: node scripts/smoke-preview-http.mjs
+        env:
+          PREVIEW_BASE_URL: https://fix-ebook-mime-detection-202.academie-numerique-preview.pages.dev
