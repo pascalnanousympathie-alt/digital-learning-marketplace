@@ -1,5 +1,5 @@
 const STORED_MIME_TYPES = new Set([
-  "application/pdf", "video/mp4", "video/webm", "application/zip",
+  "application/pdf", "video/mp4", "video/webm", "application/epub+zip", "application/x-mobipocket-ebook", "application/zip",
   "application/vnd.rar", "application/x-7z-compressed", "application/gzip",
   "image/png", "image/jpeg", "image/gif", "image/bmp", "image/tiff", "image/webp",
   "audio/wav", "audio/mpeg", "audio/ogg", "audio/flac",
@@ -17,6 +17,17 @@ export function detectMediaMimeType(input) {
     return brand === "qt  " ? "video/quicktime" : "video/mp4";
   }
   if (bytes.length >= 4 && starts(0x1a, 0x45, 0xdf, 0xa3)) return "video/webm";
+  if (bytes.length >= 68 && String.fromCharCode(...bytes.subarray(60, 68)) === "BOOKMOBI") return "application/x-mobipocket-ebook";
+  if (bytes.length >= 30 && starts(0x50, 0x4b, 0x03, 0x04) && bytes[8] === 0 && bytes[9] === 0) {
+    const filenameLength = bytes[26] | (bytes[27] << 8);
+    const extraLength = bytes[28] | (bytes[29] << 8);
+    const dataStart = 30 + filenameLength + extraLength;
+    if (filenameLength === 8 && dataStart + 20 <= bytes.length &&
+        String.fromCharCode(...bytes.subarray(30, 38)) === "mimetype" &&
+        String.fromCharCode(...bytes.subarray(dataStart, dataStart + 20)) === "application/epub+zip") {
+      return "application/epub+zip";
+    }
+  }
   if (bytes.length >= 4 && starts(0x50, 0x4b, 0x03, 0x04)) return "application/zip";
   if (bytes.length >= 7 && starts(0x52, 0x61, 0x72, 0x21, 0x1a, 0x07)) return "application/vnd.rar";
   if (bytes.length >= 6 && starts(0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c)) return "application/x-7z-compressed";
