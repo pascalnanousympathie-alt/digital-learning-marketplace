@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  assertReadOnlyB2Authorization,
+  assertValidScanClaim,
+  buildB2DownloadUrl,
+  interpretClamAvResult,
+  parseClamAvVersion,
+  signMediaScanCallback
+} from "../scripts/private-media-scan-lib.mjs";
+
+const jobId = "33333333-3333-4333-8333-333333333333";
+const mediaId = "22222222-2222-4222-8222-222222222222";
+const productId = "11111111-1111-4111-8111-111111111111";
+const claim = {
+  jobId, mediaId, productId,
+  objectKey: `products/${productId}/${mediaId}.pdf`,
+  objectSize: 8,
+  mimeType: "application/pdf",
+  nonce: "a".repeat(64),
+  leaseToken: "b".repeat(64),
+  expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  callbackUrl: "https://preview.academie-numerique-preview.pages.dev/api/internal/media-scan-callback"
+};
+
+test("scan claim validates its IDs, exact object binding, size, tokens and canonical callback", () => {
+  assert.equal(assertValidScanClaim(claim), true);
+  assert.throws(() => assertValidScanClaim({ ...claim, objectKey: "products/../escape.pdf" }));
+  assert.throws(() => assertValidScanClaim({ ...claim, objectSize: 0 }));
+  assert.throws(() => assertValidScanClaim({ ...claim, callbackUrl: "https://evil.example/callback" }));
+  assert.throws(() => assertValidScanClaim({ ...claim, nonce: "short" }));
+});
+
+test("B2 download URL keeps the bucket and private object path encoded safely", () => {
+  assert.equal(
+    buildB2DownloadUrl("https://f001.backblazeb2.com", "private-bucket", claim.objectKey),
+    `https://f001.backblazeb2.com/file/private-bucket/products/${productId}/${mediaId}.pdf`
+  );
+  assert.throws(() => buildB2DownloadUrl("http://f001.backblazeb2.com", "private-bucket", claim.objectKey));
+  assert.throws(() => buildB2DownloadUrl("https://f001.backblazeb2.com", "private-bucket", "products/../escape"));
+});
+
+test("B2 authorization must be read-only scoped to exactly one bucket and matching prefix", () => {
+  assert.equal(assertReadOnlyB2Authorization({
+    authorizationToken: "opaque",
+    downloadUrl: "https://f001.backblazeb2.com",
+    allowed: { capabilities: ["readFiles"], buckets: [{ id: "bucket-1", name: "private-bucket" }], namePrefix: "products/" }
+  }, "private-bucket", claim.objectKey), true);
+  assert.throws(() => assertReadOnlyB2Authorization({
+    authorizationToken: "opaque",
+    downloadUrl: "https://f001.backblazeb2.com",
+    allowed: { capabilities: ["readFiles", "writeFiles"], buckets: [{ id: "bucket-1", name: "private-bucket" }, { id: "other", name: "other" }], namePrefix: null }
+  }, "private-bucket", claim.objectKey));
+  assert.throws(() => assertReadOnlyB2Authorization({
+    authorizationToken: "opaque",
+    downloadUrl: "https://f001.backblazeb2.com",
+    allowed: { capabilities: ["writeFiles"], buckets: [{ id: "bucket-1", name: "private-bucket" }], namePrefix: null }
+  }, "private-bucket", claim.objectKey));
+});
+
+test("ClamAV results are clean or infected only when the process completed within all limits", () => {
+  assert.equal(interpretClamAvResult(0, "media.bin: OK"), "clean");
+  assert.equal(interpretClamAvResult(1, "media.bin: Eicar-Test-Signature FOUND"), "infected");
+  assert.throws(() => interpretClamAvResult(1, "media.bin: Heuristics.Limits.Exceeded FOUND"));
+  assert.throws(() => interpretClamAvResult(1, "media.bin: Heuristics.Encrypted.Zip FOUND"));
+  assert.throws(() => interpretClamAvResult(2, "scanner error"));
+});
+
+test("ClamAV version must include a current signature database version", () => {
+  const result = parseClamAvVersion(`ClamAV 1.4.3/27846/${new Date().toUTCString()}`);
+  assert.equal(result.scannerVersion, "1.4.3");
+  assert.match(result.signatureDatabaseVersion, /^27846@/);
+  assert.throws(() => parseClamAvVersion("ClamAV 1.4.3"));
+});
+
+test("callback signing returns the HMAC header without exposing the secret", () => {
+  const signed = signMediaScanCallback({ status: "clean" }, "test-callback-secret-with-more-than-32-characters");
+  assert.equal(signed.body, '{"status":"clean"}');
+  assert.match(signed.signature, /^sha256=[a-f0-9]{64}$/);
+  assert.equal(signed.body.includes("test-callback-secret"), false);
+});
