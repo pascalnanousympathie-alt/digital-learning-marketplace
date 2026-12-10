@@ -57,8 +57,7 @@ async function authorizeB2(keyId, applicationKey, bucketName, objectKey) {
   });
   if (!response.ok) throw new Error("Private B2 authorization failed.");
   const data = await response.json();
-  assertReadOnlyB2Authorization(data, bucketName, objectKey);
-  return data;
+  return assertReadOnlyB2Authorization(data, bucketName, objectKey);
 }
 
 async function downloadAndHash(claim, b2Auth, bucketName, directory) {
