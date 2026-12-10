@@ -40,31 +40,107 @@ test("B2 download URL keeps the bucket and private object path encoded safely", 
   assert.throws(() => buildB2DownloadUrl("https://f001.backblazeb2.com", "private-bucket", "products/../escape"));
 });
 
-test("B2 authorization must be read-only scoped to exactly one bucket and matching prefix", () => {
-  assert.equal(assertReadOnlyB2Authorization({
-    authorizationToken: "opaque",
-    downloadUrl: "https://f001.backblazeb2.com",
-    allowed: { capabilities: ["readFiles"], buckets: [{ id: "bucket-1", name: "private-bucket" }], namePrefix: "products/" }
-  }, "private-bucket", claim.objectKey), true);
+test("B2 v4 authorization reads its nested storageApi scope and returns only safe download credentials", () => {
+  const valid = {
+    authorizationToken: "opaque-account-token",
+    apiInfo: {
+      storageApi: {
+        downloadUrl: "https://f001.backblazeb2.com",
+        allowed: {
+          capabilities: ["readFiles"],
+          buckets: [{ id: "bucket-1", name: "private-bucket" }],
+          namePrefix: "products/"
+        }
+      }
+    }
+  };
+  assert.deepEqual(
+    assertReadOnlyB2Authorization(valid, "private-bucket", claim.objectKey),
+    {
+      authorizationToken: "opaque-account-token",
+      downloadUrl: "https://f001.backblazeb2.com"
+    }
+  );
+
+  const invalidCases = [
+    {
+      ...valid,
+      apiInfo: {
+        storageApi: {
+          ...valid.apiInfo.storageApi,
+          allowed: {
+            capabilities: ["readFiles", "writeFiles"],
+            buckets: [{ id: "bucket-1", name: "private-bucket" }],
+            namePrefix: "products/"
+          }
+        }
+      }
+    },
+    {
+      ...valid,
+      apiInfo: {
+        storageApi: {
+          ...valid.apiInfo.storageApi,
+          allowed: {
+            capabilities: ["readFiles"],
+            buckets: [
+              { id: "bucket-1", name: "private-bucket" },
+              { id: "bucket-2", name: "other-bucket" }
+            ],
+            namePrefix: "products/"
+          }
+        }
+      }
+    },
+    {
+      ...valid,
+      apiInfo: {
+        storageApi: {
+          ...valid.apiInfo.storageApi,
+          allowed: {
+            capabilities: ["writeFiles"],
+            buckets: [{ id: "bucket-1", name: "private-bucket" }],
+            namePrefix: "products/"
+          }
+        }
+      }
+    },
+    {
+      ...valid,
+      apiInfo: {
+        storageApi: {
+          ...valid.apiInfo.storageApi,
+          allowed: {
+            capabilities: ["readFiles"],
+            buckets: [{ id: "bucket-1", name: "private-bucket" }],
+            namePrefix: "other/"
+          }
+        }
+      }
+    },
+    {
+      ...valid,
+      apiInfo: {
+        storageApi: {
+          ...valid.apiInfo.storageApi,
+          downloadUrl: "http://f001.backblazeb2.com"
+        }
+      }
+    }
+  ];
+  for (const invalid of invalidCases) {
+    assert.throws(() => assertReadOnlyB2Authorization(invalid, "private-bucket", claim.objectKey));
+  }
+
+  // Reject the old, incorrect assumption that v4 returns these fields at the response root.
   assert.throws(() => assertReadOnlyB2Authorization({
     authorizationToken: "opaque",
     downloadUrl: "https://f001.backblazeb2.com",
-    allowed: { capabilities: ["readFiles", "writeFiles"], buckets: [{ id: "bucket-1", name: "private-bucket" }, { id: "other", name: "other" }], namePrefix: null }
-  }, "private-bucket", claim.objectKey));
-  assert.throws(() => assertReadOnlyB2Authorization({
-    authorizationToken: "opaque",
-    downloadUrl: "https://f001.backblazeb2.com",
-    allowed: { capabilities: ["writeFiles"], buckets: [{ id: "bucket-1", name: "private-bucket" }], namePrefix: null }
-  }, "private-bucket", claim.objectKey));
-  assert.throws(() => assertReadOnlyB2Authorization({
-    authorizationToken: "opaque",
-    downloadUrl: "https://f001.backblazeb2.com",
-    allowed: { capabilities: ["readFiles", "writeFiles"], buckets: [{ id: "bucket-1", name: "private-bucket" }], namePrefix: "products/" }
-  }, "private-bucket", claim.objectKey));
-  assert.throws(() => assertReadOnlyB2Authorization({
-    authorizationToken: "opaque",
-    downloadUrl: "https://f001.backblazeb2.com",
-    allowed: { capabilities: ["readFiles"], buckets: [{ id: "bucket-1", name: "private-bucket" }], namePrefix: "other/" }
+    allowed: {
+      capabilities: ["readFiles"],
+      buckets: [{ id: "bucket-1", name: "private-bucket" }],
+      namePrefix: "products/"
+    }
   }, "private-bucket", claim.objectKey));
 });
 
