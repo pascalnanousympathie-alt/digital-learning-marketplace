@@ -1,3 +1,25 @@
+## État vérifié — 10 décembre 2026, après merge PR #167 et #168
+
+> Ce checkpoint supersède les anciens états Git/CI ci-dessous lorsqu'ils divergent. Il ne modifie pas les anciennes preuves Preview/Production ni les gates humains.
+
+### Git et intégration
+- Branche par défaut: `main`; HEAD vérifié: `d06b90b06f3851f2e2f3d51f3425f992ef9b18ab`.
+- PR #167 — tests d'intégration SQLite du catalogue: MERGED, squash commit `af50c8be6c453653ea64fb3621301f0092142171`.
+- PR #168 — tests supplémentaires des claims Google ID token: MERGED, squash commit `d06b90b06f3851f2e2f3d51f3425f992ef9b18ab`.
+- Pour synchroniser #168 après #167, un merge commit non forcé `2e12ca045c3dcab86951bcfd451b96e585460854` a intégré le commit #167 dans sa branche; compare GitHub indiquait ensuite `ahead_by=2`, `behind_by=0`. Aucun reset, force-push ou rebase.
+- Les deux PR ne changent que des tests; aucune logique applicative n'a été modifiée.
+- CI post-merge sur HEAD `d06b90b...`, run `48567944959`: **372/372 tests PASS**, 0 fail; SQLite migrations/financial invariants PASS; JavaScript syntax PASS; build OK. Le job HTTP Preview smoke est SKIPPED car réservé au PR #148.
+- GitHub main branch metadata confirme le HEAD ci-dessus. Aucun checkout local n'a été fait; le statut d'un éventuel working tree local n'est pas affirmé.
+
+### PR et gates non modifiés
+- PR #5 reste OPEN/DRAFT et non mergeable; elle contient la politique de frais de stockage et débit automatique du wallet MGA. Aucun merge, cron, débit ou activation n'a eu lieu.
+- Authenticated Admin E2E nécessite toujours Google Sign-In et Turnstile réels; aucun contournement.
+- B2 scanner reste bloqué par les prérequis de clé dédiée readFiles/prefix products/, secrets Actions non confirmés, consentement/notice et revue processeur.
+- Aucun déploiement Production, paiement réel, mouvement wallet, retrait, payout, accès B2, écriture D1 distante ou modification de secret n'a été effectué dans cette session.
+- Les états Preview/Production plus anciens ci-dessous sont des observations historiques; ne pas les présenter comme re-testés le 10 décembre après ces merges.
+
+---
+
 ## État vérifié — 10 décembre 2026, après PR #164
 
 > Ce checkpoint prévaut sur les anciens snapshots. Les déclenchements automatiques Production sont désactivés, mais un ancien déploiement ad_hoc marqué Production existe; il n'est pas fonctionnel et ne doit pas être modifié.
