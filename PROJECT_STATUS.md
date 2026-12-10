@@ -1723,3 +1723,14 @@ No private media was transmitted to an external scanner. No database rows, objec
 - HTTP smoke on `https://4c711cb0.academie-numerique-preview.pages.dev`: `/`, `/api/health`, `/api/config`, `/api/products` returned 200; unauthenticated `/api/me` and `/api/admin/moderation` returned 401; POST `/api/webhooks/papi` returned 503 as expected while Papi sandbox credentials are absent.
 - No Papi credentials were added, no real payment was made, no remote D1 migration was applied, and Production remains disabled. PR #114 is still Draft and unmerged.
 
+## 2026-12-10 — Operations Agent Preview target alignment (PR #170)
+
+- Rechecked GitHub main at fbc4f4c636b1e325186c299e53b2c95fbe7c4567; the Termux worktree remains on the older work/commission-ledger-bsc branch at 1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8, clean but far behind current main. No local branch switch, fetch, pull, reset or worktree edit was performed.
+- Found that the Operations Agent source allowlist and ops-agent/wrangler.toml still targeted the retired feat-github-actions-private alias, while the current scanner Preview alias in the runbook is scan-mainline-preview.academie-numerique-preview.pages.dev.
+- PR #170 updates the Agent origin, Worker variable, README, test URL assertion and Preview-only config verifier. A regression test confirms the retired alias is rejected without network access.
+- Verification on branch head d75ffec7ec6ee2eb53b091303d082c90352801de: Linux CI run 48589790328: 372/372 PASS, build PASS; Operations Agent CI run 48589790335: 6/6 PASS, Preview-only config PASS, Wrangler dry-run PASS (8.07 KiB / 2.55 KiB gzip). No Worker deploy was performed.
+- PR #170 remains OPEN/DRAFT and unmerged. Main and the deployed Worker have not been changed by this PR.
+- GitHub Actions read-only configuration audit run 48570992009: MEDIA_SCAN_RUNNER_SECRET and MEDIA_SCAN_CALLBACK_SECRET are present; B2_READONLY_KEY_ID, B2_READONLY_APPLICATION_KEY, and B2_READONLY_BUCKET_NAME are missing. B2 permission scope was therefore not checked. No secret values were read.
+- Cloudflare Preview metadata shows runner/callback and Turnstile secret names present, plus existing general B2 application secrets; those general B2 credentials are not a substitute for the dedicated scanner key.
+- Authenticated Admin E2E remains blocked on owner-controlled Google OAuth origin/consent and a real Turnstile challenge. The Backblaze tab currently shows Sign In; Opera Browser Connector timed out during tab-content inspection. The local Credential Bridge exists, but its list command requires an interactive Termux TTY; no vault passphrase or secret was requested or exposed.
+- No B2 object was read, no private seller file was transferred, no scan job was created, no D1 row was changed, no payment or wallet operation occurred, and Production remains untouched.
