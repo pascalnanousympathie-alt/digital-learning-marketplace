@@ -1,0 +1,57 @@
+name: Private Media Scan (Preview)
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "Opaque scan job identifier"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-media-scan-${{ inputs.job_id }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      SCAN_JOB_ID: ${{ inputs.job_id }}
+      MEDIA_SCAN_RUNNER_SECRET: ${{ secrets.MEDIA_SCAN_RUNNER_SECRET }}
+      MEDIA_SCAN_CALLBACK_SECRET: ${{ secrets.MEDIA_SCAN_CALLBACK_SECRET }}
+      B2_READONLY_KEY_ID: ${{ secrets.B2_READONLY_KEY_ID }}
+      B2_READONLY_APPLICATION_KEY: ${{ secrets.B2_READONLY_APPLICATION_KEY }}
+      B2_READONLY_BUCKET_NAME: ${{ secrets.B2_READONLY_BUCKET_NAME }}
+    steps:
+      - name: Checkout scanner code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install ClamAV and FFprobe
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y clamav ffmpeg
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam --stdout --verbose
+
+      - name: Claim, download, scan and attest one private Preview media job
+        run: node scripts/run-private-media-scan.mjs
+
+      - name: Remove temporary media files
+        if: always()
+        run: |
+          find "$RUNNER_TEMP" -maxdepth 1 -type d -name 'academie-media-scan-*' -exec rm -rf -- {} +
