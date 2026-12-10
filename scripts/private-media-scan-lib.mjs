@@ -6,6 +6,27 @@ export const PREVIEW_CALLBACK_URL =
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 
+export function validatePrivateScanPrerequisites(env) {
+  const requirements = [
+    ["MEDIA_SCAN_RUNNER_SECRET", 32],
+    ["MEDIA_SCAN_CALLBACK_SECRET", 32],
+    ["B2_READONLY_KEY_ID", 10],
+    ["B2_READONLY_APPLICATION_KEY", 20],
+    ["B2_READONLY_BUCKET_NAME", 3]
+  ];
+  for (const [name, minLength] of requirements) {
+    const value = env?.[name];
+    if (typeof value !== "string" || value.length < minLength ||
+        /[\\r\\n\\0]/.test(value)) {
+      throw new Error("Required private scanner configuration is unavailable.");
+    }
+  }
+  if (!/^[a-z0-9][a-z0-9.-]{1,62}[a-z0-9]$/i.test(env.B2_READONLY_BUCKET_NAME)) {
+    throw new Error("Private scanner bucket name is invalid.");
+  }
+  return true;
+}
+
 export function assertValidScanClaim(claim) {
   if (!claim || typeof claim !== "object" || Array.isArray(claim)) {
     throw new Error("Invalid scan claim.");
