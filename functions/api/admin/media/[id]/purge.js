@@ -5,6 +5,7 @@ import {
   hasAnyRole
 } from "../../../../_shared/rbac.js";
 import { readBoundedJson } from "../../../../_shared/http.js";
+import { isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../../_shared/media-types.js";
 
 function json(data, status = 200) {
   return Response.json(data, {
@@ -13,13 +14,9 @@ function json(data, status = 200) {
   });
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const EXTENSION_BY_MIME = Object.freeze({ "application/pdf": "pdf", "video/mp4": "mp4", "video/webm": "webm" });
-
 function validObjectKey(value, productId, mediaId, mimeType) {
-  const extension = EXTENSION_BY_MIME[mimeType];
-  return Boolean(extension && UUID.test(productId || "") && UUID.test(mediaId || "") &&
-    value === `products/${productId}/${mediaId}.${extension}`);
+  return isStoredMediaMimeType(mimeType) &&
+    isSafeMediaObjectKey(productId, mediaId, value, mimeType);
 }
 export async function onRequestPost({ request, env, params }) {
   let admin;
