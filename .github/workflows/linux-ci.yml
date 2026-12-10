@@ -37,8 +37,14 @@ jobs:
       - name: Verify SQLite migrations and financial reversal invariants
         run: python3 scripts/verify-purchase-reversal-schema.py
 
-      - name: Check browser JavaScript syntax
-        run: node --check public/assets/app.js
+      - name: Check browser and scanner JavaScript syntax
+        run: |
+          node --check public/assets/app.js
+          node --check functions/api/admin/operations.js
+          node --check functions/api/admin/media/[id]/scan-job.js
+          node --check functions/api/internal/media-scan-claim.js
+          node --check scripts/private-media-scan-lib.mjs
+          node --check scripts/run-private-media-scan.mjs
 
       - name: Build production assets
         run: npm run build
