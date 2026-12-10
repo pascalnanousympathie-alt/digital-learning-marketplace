@@ -106,8 +106,8 @@ async function handleFailureCallback(payload, env) {
     job = await env.DB.prepare(`
       SELECT j.id, j.inspection_id, j.media_id, j.object_key,
              j.nonce_sha256, j.lease_token_sha256, j.expires_at,
-             j.status, j.callback_received_at,
-             m.review_status, m.private_object_key,
+             j.status, j.callback_received_at, j.object_size,
+             m.review_status, m.private_object_key, m.byte_size,
              i.status AS inspection_status,
              i.lease_token AS inspection_lease_token,
              i.lease_until AS inspection_lease_until
@@ -124,6 +124,7 @@ async function handleFailureCallback(payload, env) {
   if (!job || job.status !== "running" || job.callback_received_at ||
       job.expires_at !== expiresAt || job.media_id !== mediaId ||
       job.object_key !== objectKey || job.private_object_key !== objectKey ||
+      Number(job.object_size) !== Number(job.byte_size) ||
       job.review_status !== "pending" ||
       !["pending", "error"].includes(job.inspection_status) ||
       job.inspection_lease_until !== expiresAt) {
