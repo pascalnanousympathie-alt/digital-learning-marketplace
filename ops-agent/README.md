@@ -77,6 +77,7 @@ No Production Worker, Production Pages settings, D1 data, payments, wallet balan
 The scheduled GitHub Actions workflow `.github/workflows/operations-agent.yml` runs twice daily on `main` and can also be started manually. It runs the regression suite and build, then executes `scripts/operations-agent.mjs` against the one canonical Preview origin.
 
 The deterministic cycle:
+- Runs a lightweight HTTP end-to-end smoke: `GET /` must return HTML 200, while unauthenticated `GET /api/me` and `GET /api/admin/moderation` must return 401. This validates the public entry point and anonymous authentication boundary; it is not a logged-in browser E2E.
 - Reads only `GET /api/health`, `GET /api/config`, `GET /api/products?limit=1&offset=0`.
 - Reads aggregate scanner counts through `GET /api/internal/media-scan-status`; the endpoint returns counts only, never job IDs, media IDs, object keys or seller data.
 - Calls `POST /api/internal/media-scan-status` only to expire pending/running scan jobs whose lease has already expired, clear the corresponding expired inspection leases, and append an audit record. It does not delete media, change review status, publish products or create retries.
