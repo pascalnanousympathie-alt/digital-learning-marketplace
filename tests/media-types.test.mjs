@@ -30,6 +30,35 @@ test("detects common document, archive, image, audio and video signatures", () =
   }
 });
 
+function makeEpubSample() {
+  const filename = new TextEncoder().encode("mimetype");
+  const content = new TextEncoder().encode("application/epub+zip");
+  const bytes = new Uint8Array(30 + filename.length + content.length);
+  bytes.set([0x50, 0x4b, 0x03, 0x04], 0);
+  bytes[26] = filename.length;
+  bytes.set(filename, 30);
+  bytes.set(content, 30 + filename.length);
+  return bytes;
+}
+
+function makeMobiSample() {
+  const bytes = new Uint8Array(68);
+  bytes.set(new TextEncoder().encode("BOOKMOBI"), 60);
+  return bytes;
+}
+
+test("detects EPUB and MOBI signatures as stored e-books", () => {
+  for (const [mime, bytes] of [
+    ["application/epub+zip", makeEpubSample()],
+    ["application/x-mobipocket-ebook", makeMobiSample()]
+  ]) {
+    assert.equal(detectMediaMimeType(bytes), mime);
+    assert.equal(isStoredMediaMimeType(mime), true);
+    assert.equal(classifyMediaType(mime), "ebook");
+    assert.equal(isSafeInlineMediaType(mime), false);
+  }
+});
+
 test("unknown and executable-like bytes are stored as opaque binary, never executable MIME", () => {
   assert.equal(detectMediaMimeType(Uint8Array.from([0x4d,0x5a,0,0,0,0])), "application/octet-stream");
   assert.equal(detectMediaMimeType(new TextEncoder().encode("<html>unsafe</html>")), "application/octet-stream");
@@ -38,7 +67,7 @@ test("unknown and executable-like bytes are stored as opaque binary, never execu
 
 test("only PDF and supported video formats are eligible for inline rendering", () => {
   for (const mime of ["application/pdf","video/mp4","video/webm"]) assert.equal(isSafeInlineMediaType(mime), true);
-  for (const mime of ["application/zip","image/png","audio/mpeg","application/octet-stream"]) assert.equal(isSafeInlineMediaType(mime), false);
+  for (const mime of ["application/zip","application/epub+zip","application/x-mobipocket-ebook","image/png","audio/mpeg","application/octet-stream"]) assert.equal(isSafeInlineMediaType(mime), false);
 });
 
 test("media object keys are bound to product and media UUIDs and support legacy extensions", () => {
