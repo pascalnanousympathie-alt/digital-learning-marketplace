@@ -105,7 +105,7 @@ test("Papi callback and return URLs accept stable and exact PR Preview origins o
   for (const allowed of [
     publicBaseUrl,
     "https://feat-papi-sandbox-hosted-che.academie-numerique-preview.pages.dev",
-    "https://feat-github-actions-private.academie-numerique-preview.pages.dev",
+    "https://scan-mainline-preview.academie-numerique-preview.pages.dev",
     "https://1234abcd.academie-numerique-preview.pages.dev"
   ]) {
     let requestBody;
