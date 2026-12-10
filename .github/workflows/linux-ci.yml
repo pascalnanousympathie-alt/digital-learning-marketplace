@@ -42,6 +42,7 @@ jobs:
           node --check public/assets/app.js
           node --check 'functions/api/admin/media/[id]/scan-job.js'
           node --check functions/api/internal/media-scan-claim.js
+          node --check scripts/claim-private-media-scan.mjs
           node --check scripts/private-media-scan-lib.mjs
           node --check scripts/run-private-media-scan.mjs
 
