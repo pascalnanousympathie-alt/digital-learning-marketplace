@@ -142,3 +142,12 @@ Ces preuves valident les tests, le build et les métadonnées de déploiement. E
 - Ne pas utiliser Master Key B2 ni élargir les permissions.
 - Ne pas contourner Google sign-in, Turnstile, RBAC, privacy consent ou l'approbation Admin.
 - Ne pas fusionner la PR, activer le workflow, effectuer un vrai scan, déployer en Production ou activer paiement/wallet/payout sans autorisation explicite.
+
+## Autonomous Operations Agent safety gates — 10 December 2026
+
+- The Preview Operations Agent now reads aggregate queue status through `GET /api/internal/media-scan-status` and can reconcile only already-expired pending/running jobs through its empty-body `POST`. This endpoint requires a separate `MEDIA_SCAN_STATUS_SECRET` and the Preview-only `OPERATIONS_AGENT` Service Binding; it is not a public or Production recovery path.
+- The recovery endpoint never reads or downloads media, never changes `review_status`, never publishes a product, and never creates a retry. It marks only expired queue jobs as expired, clears expired inspection leases, and writes an audit row.
+- The scheduled Operations Agent runs regression tests/build twice daily, checks Preview health/config/catalogue, inspects aggregate queue counts, performs expired-lease recovery, and may dispatch the existing scanner workflow only if there is a pending job and no scanner run already queued/in progress.
+- Three separate GitHub repository variables are required and must all equal `true` before scanner claim: `PRIVATE_MEDIA_SCAN_ENABLED`, `PRIVATE_MEDIA_SCAN_CONSENT_APPROVED`, `PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED`. The workflow and claim script both enforce them.
+- Dedicated `MEDIA_SCAN_STATUS_SECRET` must be set independently in Pages Preview and GitHub Actions. Never reuse the runner or callback secret.
+- Current activation remains blocked until the dedicated B2 read-only key/secrets are configured and the privacy notice, seller consent, processor review and owner approval are complete. Do not enable the three gates merely to make CI green.
