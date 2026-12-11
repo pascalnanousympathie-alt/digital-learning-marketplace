@@ -1,3 +1,41 @@
+## Checkpoint prioritaire — accueil, identité visuelle et accès rapides, 11 décembre 2026
+
+Ce checkpoint décrit la refonte UI demandée par le propriétaire. Le **code applicatif déployé est `f53d82ad7ca358a7586cceb08c2c7e80d12c4796`**. Le dernier checkpoint Google/Turnstile/Admin ci-dessous reste valide pour les parcours authentifiés; aucun nouveau login n'a été demandé et l'ancien onglet Admin a été conservé sans rechargement.
+
+### Historique UI réconcilié
+
+- Les premières améliorations commencées le 8 décembre ont bien été intégrées le **9 décembre**: [PR #122](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/pull/122), merge `ddd5abeb8c04e1a7d2eb7db1f6938b3953f1de61`, puis [PR #125](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/pull/125), merge `886600cd5cebe018494c7e69d0d95ece915bf9f4`. Les anciennes PR #118/#120 sont remplacées; ne pas les rouvrir ni les fusionner à nouveau.
+- Avant cette reprise, les blobs premium-theme, ui-enhancements, logo et manifest étaient exactement identiques au checkpoint du 9 décembre; le header et l'accueil aussi. Le thème, les reliefs CSS et le launcher PWA étaient présents, mais le travail précédent avait conservé la structure de l'accueil.
+- Défauts observés avant correction: le logo `href="#"` ne sélectionnait pas le Catalogue depuis Modération; l'absence de tout produit public était présentée comme une recherche sans résultat.
+
+### Changements livrés
+
+- Nouvelle composition d'accueil avec fond bleu nuit/vert pétrole, ivoire, menthe et cuivre; titre français, scène de livre/document/vidéo en perspective CSS, boutons avec relief au survol et à l'appui, formats, parcours et espace créateurs.
+- Logo vectoriel A/livre ouvert renouvelé, icônes PNG192/512 générées et vérifiées; cohérence du manifest et du thème clair/sombre. Le nom Académie Numérique reste un working title.
+- Bouton **Espaces** et dialog natif **Vos accès rapides** vers Catalogue, Mon espace, création et équipe. Fermeture avant navigation, Escape et restitution du focus; aucun nouveau droit d'accès.
+- Logo et liens de pied de page retournent à l'accueil sans reload; `aria-current` suit la vue. Le skip-link vise le main visible pour toutes les vues. Défilement et transitions respectent reduced-motion.
+- États distincts: **Le catalogue prend forme**, recherche/filtre sans résultat et service indisponible. Aucun produit, avis, chiffre de ventes ou contenu de démonstration inventé.
+- Launcher **Installer** conservé: il apparaît seulement si le navigateur fournit `beforeinstallprompt`. Aucun service worker/cache offline ni installation effective sur un appareil n'est revendiqué.
+- Huit assets publics modifiés; fonctions serveur/config/wrangler conservés. Le rendu 3D est une composition CSS légère, sans dépendance WebGL/Three.js.
+
+### Validation
+
+- `node --test tests/*.test.mjs` → **457/457 PASS**, 0 fail, 0 skipped. Sous-ensemble UI/Google/Turnstile/launcher/catalogue: **25/25 PASS**. Cinq tests comportementaux nouveaux exécutent le vrai code navigation, dialog, reduced-motion, empty states, approved-only et escaping.
+- `npm run build` → exit0; syntaxe JS vérifiée. CSS analysé par esbuild → **aucun warning**; HTML sans ID dupliqué ni asset manquant. Revue indépendante: erreur de remplacement CSS footer corrigée avant commit; skip-link corrigé et padding très petit écran ajusté.
+- [Linux CI push 48812400918](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48812400918): **SUCCESS**, logs relus **457/457**, invariants SQLite/financiers, syntaxe et build réussis. [Linux PR 48812410892](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48812410892) et [Operations Agent 48812409733](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48812409733): **completed/success** sur ce même commit.
+- Browser réel: clair/sombre observés, dialog ouvert/fermé, Escape → focus launcher, raccourci Mon espace → vue correcte et dialog fermé, clic logo → Catalogue, recherche sans résultat puis effacement → catalogue réellement vide. Largeur CSS1363px: aucun débordement horizontal. La page stable a ensuite été rouverte dans l'onglet de revue et son catalogue a terminé le chargement.
+- **Limite de QA mobile:** les règles 980/620/360px et le menu ont été revus/testés en code; aucun rendu téléphone réel n'est revendiqué. Le navigateur n'expose pas de redimensionnement documenté et a refusé l'URL `file:` de la fixture locale de contrôle (protocole autorisé HTTP/HTTPS uniquement). Aucun contournement ni publication de cette fixture. Vérification visuelle mobile encore à effectuer avec un environnement autorisé.
+- Capture publique du même code UI: [aperçu accueil](docs/ui-accueil-20261211.jpg). Aucun credential, compte privé ou contenu vendeur dans l'image.
+
+### Preview et sauvegarde
+
+- Preview automatique de la PR: `be13f2c0-9023-4226-a7ca-b41552c1c808`, source f53d82ad, deploy SUCCESS.
+- Preview stable: **https://scan-mainline-preview.academie-numerique-preview.pages.dev/**, déploiement **`be1a782c-cbda-4e7e-8d72-5d0dd99c7caf`**, source f53d82ad, étape deploy **SUCCESS le 11 décembre à 18:26:52 Madagascar (15:26:52.461851Z)**. Déploiement manuel: ne pas qualifier les autres étapes idle de SUCCESS.
+- Package isolé: **60/60 runtime files**, 8/8 assets source et 2/2 build inputs relus dans Git; 10 assets statiques / 312031 octets. Aucun nouvel asset à envoyer, tous déjà présents après le Preview automatique. Bundle SHA256 `e8ce705e5367216c8bfa951a5f157f29196f7e209bb4b2d60be35dd2e2eb37a9`. Le bundle ne diffère du backend précédent que par un commentaire/nom de module générés par Wrangler; code exécutable et configuration identiques.
+- Health stable relu à **18:28:36 Madagascar (2026-12-11T15:28:36.079Z)**: `ok:true`, D1 configuré, **Turnstile configured**, B2 configuré, dispatch **github-actions-queue**, paiements désactivés.
+- Branche **fix/ops-agent-current-preview-origin-20261210**, PR#170 draft/non fusionnée, main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` inchangée. Snapshot local sans métadonnées Git; aucun reset/pull/clean/overwrite de travail utilisateur. La première création de commit a rencontré un échec interne de review; une reprise du même contrôle a accepté le commit, sans contournement.
+- **Suite fonctionnelle inchangée:** premier produit réel et preuves de scan privé à finaliser; catalogue public vide. Aucun fichier vendeur/Trading Malagasy transféré, paiement, wallet, retrait, merge ou Production déployé pendant cette refonte.
+
 ## Checkpoint prioritaire — Google, Turnstile et parcours Admin vérifiés, 11 décembre 2026
 
 Ce checkpoint remplace les blockers Google/Turnstile des essais précédents. Le navigateur existant et le même document applicatif ont été conservés; l'application affiche **CONNECTÉ** et **Connexion réussie** après validation réelle.
