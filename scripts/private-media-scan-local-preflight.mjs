@@ -186,11 +186,12 @@ function governanceChecks(policy, env) {
 
 export async function runLocalScannerPreflight({
   env = process.env, policy = PRIVATE_MEDIA_SCAN_POLICY,
-  probe = runVersion, memoryReader = readMemory, diskReader = readFreeDisk
+  probe = runVersion, memoryReader = readMemory, diskReader = readFreeDisk,
+  platform = process.platform
 } = {}) {
   const checks = {
     nodeSupported: Number(process.versions.node.split(".")[0]) >= 24,
-    linuxHost: process.platform === "linux",
+    localPlatformSupported: platform === "linux" || platform === "android",
     databasePathExplicit: false, fullDatabaseFilesReadable: false,
     clamVersionAvailable: false, signaturesFresh: false, ffprobeAvailable: false,
     memoryMetricsAvailable: false, memoryBudgetAvailable: false,
@@ -252,6 +253,7 @@ export async function runLocalScannerPreflight({
   } catch { /* No raw diagnostic output. */ }
   return {
     schemaVersion: 1, mode: "offline-local-preflight", checkedAt: new Date().toISOString(),
+    runtime: { platform: checks.localPlatformSupported ? platform : "unsupported", nodeVersion: process.versions.node },
     preflightComplete: true, scannerReady: false, engineVerdict: "unverified",
     credentials: "not-read", b2Authorization: "not-checked-offline",
     networkRequests: 0, queueClaims: 0, callbacks: 0, sellerFilesRead: 0, remoteMutations: 0,

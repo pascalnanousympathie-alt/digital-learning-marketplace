@@ -110,6 +110,26 @@ test("approval of a GitHub processor cannot approve a local processor", async ()
   });
 });
 
+for (const platform of ["linux", "android", "darwin"]) {
+  test(`local host compatibility preserves resource gates on ${platform}`, async () => {
+    await withFixture(async ({ options }) => {
+      const supported = platform === "linux" || platform === "android";
+      const result = await runLocalScannerPreflight({
+        ...options, platform,
+        memoryReader: async () => ({ ...memory, availableBytes: 487665664 })
+      });
+      assert.equal(result.checks.localPlatformSupported, supported);
+      assert.equal(result.runtime.platform, supported ? platform : "unsupported");
+      assert.equal(result.checks.memoryMetricsAvailable, true);
+      assert.equal(result.checks.memoryBudgetAvailable, false);
+      assert.ok(result.blockers.includes("memoryBudgetAvailable"));
+      assert.equal(result.blockers.includes("localPlatformSupported"), !supported);
+      assert.equal(result.scannerReady, false);
+      assert.equal(result.engineVerdict, "unverified");
+    });
+  });
+}
+
 test("notice and consent versions follow the current manifest, not a hardcoded draft version", async () => {
   await withFixture(async ({ options, policy, env }) => {
     policy.records.privacyNotice.version = "test-local-notice-next";
@@ -257,7 +277,7 @@ test("secrets, arbitrary utility output and errors are neither inherited nor ret
 test("the default CLI is offline and returns JSON blockers with missing utilities", async () => {
   await withFixture(async ({ env, temporary, root }) => {
     const result = spawnSync(process.execPath, [fileURLToPath(new URL("../scripts/private-media-scan-local-preflight.mjs", import.meta.url))], {
-      env: { ...env, PATH: root, HOME: root, MEDIA_SCAN_CALLBACK_SECRET: "do-not-return-this-credential" },
+      env: { ...env, PATH: root, MEDIA_SCAN_CALLBACK_SECRET: "do-not-return-this-credential" },
       encoding: "utf8", timeout: 5000
     });
     assert.ifError(result.error);

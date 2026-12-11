@@ -10,7 +10,7 @@ Le rapport distingue les contrôles préparatoires du résultat antivirus réel.
 
 ## Utilisation locale
 
-Node.js 24 ou plus récent est requis. Depuis une copie vérifiée du dépôt, indiquer explicitement le dossier des signatures. Exemple pour l'installation Termux actuellement documentée :
+Node.js 24 ou plus récent est requis. Les valeurs de plateforme Node `linux` et `android` sont admises : Termux peut annoncer `android` alors que les métriques `/proc` sont disponibles. Le contrôle de plateforme ne dispense jamais des vérifications réelles de mémoire, disque, fichiers et permissions. Toute autre plateforme reste bloquée. Depuis une copie vérifiée du dépôt, indiquer explicitement le dossier des signatures. Exemple pour l'installation Termux actuellement documentée :
 
 ```sh
 CLAMAV_DATABASE_DIRECTORY=/data/data/com.termux/files/usr/var/lib/clamav \
@@ -21,7 +21,7 @@ L'option unique `--preflight` est équivalente au comportement par défaut. Aucu
 
 `SCANNER_LOCAL_TEMP_ROOT` peut désigner un dossier temporaire local existant. Par défaut, le script utilise le dossier temporaire du système. Il refuse un chemin relatif, un lien symbolique final, un propriétaire non fiable ou un dossier accessible en écriture à d'autres utilisateurs sans sticky bit. Un dossier parent partagé avec sticky bit, tel que `/tmp`, est admissible car le script crée son propre sous-dossier privé.
 
-Pour conserver le rapport, l'opérateur peut capturer la sortie JSON dans un nouveau fichier privé et la relire. Le script n'imprime ni les valeurs d'environnement, ni les erreurs brutes, ni les chemins privés. Les versions numériques et les métriques de ressources sont les seules données issues des outils système qu'il retourne.
+Pour conserver le rapport, l'opérateur peut capturer la sortie JSON dans un nouveau fichier privé et la relire. Le script n'imprime ni les valeurs d'environnement, ni les erreurs brutes, ni les chemins privés. Il retourne uniquement la plateforme reconnue, les versions numériques et les métriques de ressources issues des outils système.
 
 ## Contrôles réellement effectués
 
@@ -65,4 +65,4 @@ node --test tests/private-media-scan-local-preflight.test.mjs
 node --check scripts/private-media-scan-local-preflight.mjs
 ```
 
-Les tests utilisent des versions et ressources simulées, ainsi que de petits fichiers temporaires de métadonnées. Ils vérifient le refus d'un processeur GitHub pour le local, les versions dynamiques, les seuils, la fraîcheur, l'absence de requêtes et de commandes de scan, l'absence de secrets dans la sortie et le nettoyage limité aux fichiers du préflight. Ils ne constituent pas un verdict clean/infected réel.
+Les tests utilisent des versions et ressources simulées, ainsi que de petits fichiers temporaires de métadonnées. Ils vérifient la compatibilité Linux/Android sans contourner les seuils de ressources, le refus d'une plateforme non prise en charge, le refus d'un processeur GitHub pour le local, les versions dynamiques, la fraîcheur, l'absence de requêtes et de commandes de scan, l'absence de secrets dans la sortie et le nettoyage limité aux fichiers du préflight. Ils ne constituent pas un verdict clean/infected réel.
