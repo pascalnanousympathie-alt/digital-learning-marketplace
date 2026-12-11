@@ -91,8 +91,12 @@ function approvedPolicy(policy, env) {
     env?.PRIVATE_MEDIA_SCAN_B2_PREFIX === target?.prefix &&
     env?.PRIVATE_MEDIA_SCAN_B2_PERMISSIONS === "readFiles" &&
     env?.PRIVATE_MEDIA_SCAN_B2_READONLY_SCOPE_VERIFIED === "true" &&
-    present(env?.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION) &&
-    present(env?.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION) &&
+    present(records?.privacyNotice?.version) &&
+    env?.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION === records.privacyNotice.version &&
+    present(records?.sellerConsent?.version) &&
+    env?.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION === records.sellerConsent.version &&
+    typeof records?.privacyNotice?.draftFr === "string" && records.privacyNotice.draftFr.trim().length > 0 &&
+    typeof records?.sellerConsent?.draftFr === "string" && records.sellerConsent.draftFr.trim().length > 0 &&
     present(env?.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF) &&
     present(env?.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID) &&
     present(env?.PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID);
@@ -134,6 +138,15 @@ export async function onRequestPost({ request, env, policy = PRIVATE_MEDIA_SCAN_
   }
 
   const requestedJobId = payload.jobId || null;
+  const notice = policy.records.privacyNotice;
+  const consent = policy.records.sellerConsent;
+  let consentEvidence;
+  try {
+    consentEvidence = [notice.version, consent.version,
+      ...await Promise.all([sha256Hex(notice.draftFr), sha256Hex(consent.draftFr)])];
+  } catch {
+    return json({ error: "Preuve de consentement de référence indisponible." }, 503);
+  }
   let job;
   try {
     const baseQuery = `
@@ -151,6 +164,8 @@ export async function onRequestPost({ request, env, policy = PRIVATE_MEDIA_SCAN_
       JOIN media_inspections i ON i.id = j.inspection_id AND i.media_id = m.id
       JOIN media_scan_consents c ON c.media_id = m.id AND c.revoked_at IS NULL
       WHERE j.status = 'pending' AND j.callback_received_at IS NULL
+        AND c.notice_version = ? AND c.consent_version = ?
+        AND c.notice_text_sha256 = ? AND c.consent_text_sha256 = ?
         AND julianday(j.expires_at) > julianday(?)
         AND m.review_status = 'pending'
         AND i.status IN ('pending', 'error')
@@ -160,8 +175,8 @@ export async function onRequestPost({ request, env, policy = PRIVATE_MEDIA_SCAN_
     `;
     const statement = env.DB.prepare(baseQuery);
     job = await (requestedJobId
-      ? statement.bind(new Date().toISOString(), requestedJobId)
-      : statement.bind(new Date().toISOString())).first();
+      ? statement.bind(...consentEvidence, new Date().toISOString(), requestedJobId)
+      : statement.bind(...consentEvidence, new Date().toISOString())).first();
   } catch {
     return json({ error: "Tâche de scan indisponible." }, 503);
   }
@@ -230,13 +245,15 @@ export async function onRequestPost({ request, env, policy = PRIVATE_MEDIA_SCAN_
             AND private_object_key = ? AND byte_size = ?
         )
         AND EXISTS (
-          SELECT 1 FROM media_scan_consents
-          WHERE media_id = ? AND revoked_at IS NULL
+          SELECT 1 FROM media_scan_consents c
+          WHERE c.media_id = ? AND c.revoked_at IS NULL
+            AND c.notice_version = ? AND c.consent_version = ?
+            AND c.notice_text_sha256 = ? AND c.consent_text_sha256 = ?
         )
     `).bind(
       nowIso, job.id, job.expires_at, nowIso, nonceDigest, leaseDigest,
       job.inspection_id, job.media_id, leaseToken, job.expires_at,
-      job.media_id, job.object_key, objectSize, job.media_id
+      job.media_id, job.object_key, objectSize, job.media_id, ...consentEvidence
     ).run();
   } catch {
     return json({ error: "Réservation du scan impossible." }, 503);

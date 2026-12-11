@@ -83,6 +83,29 @@ test("blocks an expanded or mismatched B2 scope", async () => {
   assert.ok(body.blockers.includes("b2ReadOnlyPermissionDeclared"));
 });
 
+test("readiness distinguishes present governance versions from exact manifest versions", async () => {
+  for (const [variable, presentCheck, exactCheck] of [
+    ["PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION", "privacyNoticeVersionPresent", "privacyNoticeVersionExact"],
+    ["PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION", "sellerConsentVersionPresent", "sellerConsentVersionExact"]
+  ]) {
+    const response = await onRequestGet({ request: makeRequest(), env: makeEnv({ [variable]: "obsolete-version" }) });
+    const body = await response.json();
+    assert.equal(body.checks[presentCheck], true);
+    assert.equal(body.checks[exactCheck], false);
+    assert.ok(body.blockers.includes(exactCheck));
+    assert.equal(body.ready, false);
+  }
+});
+
+test("matching manifest versions do not approve a draft scanner policy", async () => {
+  const response = await onRequestGet({ request: makeRequest(), env: makeEnv() });
+  const body = await response.json();
+  assert.equal(body.checks.privacyNoticeVersionExact, true);
+  assert.equal(body.checks.sellerConsentVersionExact, true);
+  assert.equal(body.checks.policyStatusApproved, false);
+  assert.equal(body.ready, false);
+});
+
 test("requires evidence references and explicit approval for every governance record", async () => {
   const response = await onRequestGet({
     request: makeRequest(),

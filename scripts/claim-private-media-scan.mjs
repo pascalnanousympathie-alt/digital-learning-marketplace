@@ -56,6 +56,10 @@ async function main() {
     "PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID"
   ];
   for (const name of requiredEvidence) requiredEnv(name, 1);
+  if (process.env[records.privacyNotice.versionVariable] !== records.privacyNotice.version ||
+      process.env[records.sellerConsent.versionVariable] !== records.sellerConsent.version) {
+    throw new Error("The scanner governance versions do not match the current policy.");
+  }
   if (PRIVATE_MEDIA_SCAN_POLICY.records.sellerConsent.perJobEnforcementImplemented !== true) {
     throw new Error("Per-file seller consent enforcement is not implemented.");
   }

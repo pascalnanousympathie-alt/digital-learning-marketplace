@@ -63,8 +63,16 @@ export async function onRequestGet({ request, env }) {
       target.permissions.length === 1,
     b2ScopeManuallyVerified: env[target.manuallyVerifiedVariable] === "true",
     privacyNoticeVersionPresent: present(env[records.privacyNotice.versionVariable]),
+    privacyNoticeVersionExact: present(records.privacyNotice.version) &&
+      env[records.privacyNotice.versionVariable] === records.privacyNotice.version,
+    privacyNoticeTextPresent: typeof records.privacyNotice.draftFr === "string" &&
+      records.privacyNotice.draftFr.trim().length > 0,
     privacyNoticePublished: env[records.privacyNotice.publishedVariable] === "true",
     sellerConsentVersionPresent: present(env[records.sellerConsent.versionVariable]),
+    sellerConsentVersionExact: present(records.sellerConsent.version) &&
+      env[records.sellerConsent.versionVariable] === records.sellerConsent.version,
+    sellerConsentTextPresent: typeof records.sellerConsent.draftFr === "string" &&
+      records.sellerConsent.draftFr.trim().length > 0,
     sellerConsentEvidenceReferencePresent:
       present(env[records.sellerConsent.evidenceReferenceVariable]),
     sellerConsentPerJobEnforcementImplemented:

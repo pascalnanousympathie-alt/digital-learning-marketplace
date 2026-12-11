@@ -13,8 +13,8 @@ const approvedPolicy = {
   status: "approved",
   target: { bucket: "academie-numerique-private", prefix: "products/", permissions: ["readFiles"] },
   records: {
-    privacyNotice: { status: "approved", version: "v1" },
-    sellerConsent: { status: "approved", version: "v1", perJobEnforcementImplemented: true },
+    privacyNotice: { status: "approved", version: "v1", draftFr: "Synthetic privacy notice v1." },
+    sellerConsent: { status: "approved", version: "v1", draftFr: "Synthetic file consent v1.", perJobEnforcementImplemented: true },
     processorReview: { status: "approved" },
     ownerApproval: { status: "approved" }
   }
@@ -54,13 +54,14 @@ async function makeEnv({
     inspection_lease_token: leaseToken,
     inspection_lease_until: expiresAt
   };
-  const state = { row, updateCalls: 0, updateChanges, consentValid };
+  const state = { row, selectCalls: 0, updateCalls: 0, updateChanges, consentValid };
   const DB = {
     prepare(sql) {
       let args = [];
       return {
         bind(...values) { args = values; this.args = values; return this; },
         async first() {
+          state.selectCalls++;
           assert.match(sql, /FROM media_scan_jobs j/);
           assert.match(sql, /JOIN media_scan_consents c ON c.media_id = m.id AND c.revoked_at IS NULL/);
           if (!state.row || state.row.status !== "pending" ||
@@ -75,7 +76,11 @@ async function makeEnv({
         async run() {
           assert.match(sql, /SET status = 'running'/);
           assert.match(sql, /FROM media_scan_consents/);
-          assert.equal(args.at(-1), mediaId);
+          assert.deepEqual(args.slice(-5), [mediaId,
+            approvedPolicy.records.privacyNotice.version,
+            approvedPolicy.records.sellerConsent.version,
+            await sha256Hex(approvedPolicy.records.privacyNotice.draftFr),
+            await sha256Hex(approvedPolicy.records.sellerConsent.draftFr)]);
           state.updateCalls++;
           if (state.updateChanges === 1 && state.row?.status === "pending") {
             state.row.status = "running";
@@ -142,6 +147,17 @@ test("claim blocks if any governance approval or exact B2 scope is missing", asy
     Object.assign(env, overrides);
     const response = await claim({ request: request({}), env });
     assert.equal(response.status, 503);
+    assert.equal(state.updateCalls, 0);
+  }
+});
+
+test("claim rejects stale governance versions before reading the queue", async () => {
+  for (const variable of ["PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION", "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION"]) {
+    const { env, state } = await makeEnv();
+    env[variable] = "draft-obsolete";
+    const response = await claim({ request: request({}), env });
+    assert.equal(response.status, 503);
+    assert.equal(state.selectCalls, 0);
     assert.equal(state.updateCalls, 0);
   }
 });
