@@ -1,0 +1,61 @@
+/**
+ * Offline-only ClamAV smoke test for a local scanner host (including Termux).
+ * Generates clean and EICAR synthetic files inside a private temp directory.
+ * Never reads seller files, contacts B2/Preview, or claims scan jobs.
+ */
+import { execFile } from "node:child_process";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { pathToFileURL } from "node:url";
+import { interpretClamAvResult, parseClamAvVersion } from "./private-media-scan-lib.mjs";
+
+const execFileAsync = promisify(execFile);
+const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+
+async function localCommand(command, args) {
+  try {
+    const result = await execFileAsync(command, args, {
+      timeout: 120_000, maxBuffer: 65536, encoding: "utf8"
+    });
+    return { code: 0, output: (result.stdout || "") + "\n" + (result.stderr || "") };
+  } catch (error) {
+    if (typeof error?.code === "number") {
+      return { code: error.code, output: (error.stdout || "") + "\n" + (error.stderr || "") };
+    }
+    throw new Error("ClamAV executable failed or exceeded its time limit.");
+  }
+}
+
+export async function runOfflineScannerSelftest(run = localCommand) {
+  const version = await run("clamscan", ["--version"]);
+  if (version.code !== 0) throw new Error("ClamAV version check failed.");
+  const signatures = parseClamAvVersion(version.output.trim());
+  const directory = await mkdtemp(join(tmpdir(), "academie-clam-selftest-"));
+  try {
+    const clean = join(directory, "clean.txt");
+    const eicar = join(directory, "eicar.txt");
+    await writeFile(clean, "Académie Numérique local scanner self-test.\n", { mode: 0o600, flag: "wx" });
+    await writeFile(eicar, EICAR, { mode: 0o600, flag: "wx" });
+    for (const [file, expected] of [[clean, "clean"], [eicar, "infected"]]) {
+      const scan = await run("clamscan", ["--no-summary", "--alert-exceeds-max=yes", "--alert-encrypted=yes", file]);
+      if (interpretClamAvResult(scan.code, scan.output) !== expected) {
+        throw new Error("Synthetic antivirus detection did not match expectation.");
+      }
+    }
+    return { ok: true, scannerVersion: signatures.scannerVersion };
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  runOfflineScannerSelftest().then(result => {
+    console.log("PASS: Local ClamAV synthetic clean/EICAR checks (" + result.scannerVersion + ").");
+    console.log("No B2 access, private media, callback, or scanner dispatch was used.");
+  }).catch(() => {
+    console.error("BLOCKED: Local ClamAV synthetic self-test did not complete successfully.");
+    process.exitCode = 1;
+  });
+}
