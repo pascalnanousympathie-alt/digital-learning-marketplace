@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { onRequestPost, onRequestPut, onRequestGet, onRequestDelete } from "../functions/api/products/[id]/media.js";
 import { MAX_SCANNABLE_MEDIA_BYTES } from "../functions/_shared/media-limits.js";
+import { PRIVATE_MEDIA_SCAN_POLICY } from "../config/private-media-scan-policy.js";
+
+const noticeVersion = PRIVATE_MEDIA_SCAN_POLICY.records.privacyNotice.version;
+const consentVersion = PRIVATE_MEDIA_SCAN_POLICY.records.sellerConsent.version;
 
 const clientId = "marketplace-test.apps.googleusercontent.com";
 const productId = "11111111-1111-4111-8111-111111111111";
@@ -208,8 +212,8 @@ function request(method, url, body, headers = {}) {
       const parsed = JSON.parse(body);
       if (parsed.action === "create" && parsed.scanConsentAccepted === undefined) {
         parsed.scanConsentAccepted = true;
-        parsed.noticeVersion = "draft-1";
-        parsed.consentVersion = "draft-1";
+        parsed.noticeVersion = noticeVersion;
+        parsed.consentVersion = consentVersion;
       }
       requestBody = JSON.stringify(parsed);
     } catch { /* Keep non-JSON bodies unchanged. */ }
@@ -235,7 +239,7 @@ test("multipart create refuses upload when the seller has not explicitly accepte
     request:request("POST",route,JSON.stringify({
       action:"create",filename:"lesson.pdf",mimeType:"application/pdf",
       totalSize:pdf.length,scanConsentAccepted:false,
-      noticeVersion:"draft-1",consentVersion:"draft-1"
+      noticeVersion,consentVersion
     }),{"Content-Type":"application/json"}),
     env, params
   });
@@ -257,8 +261,8 @@ test("multipart upload creates private upload state and records audit", async ()
   assert.equal(env.state.upload.completion_token,null);
   assert.equal(env.state.upload.last_activity_at,"created");
   assert.equal(env.state.upload.scan_consent_accepted,1);
-  assert.equal(env.state.upload.scan_consent_notice_version,"draft-1");
-  assert.equal(env.state.upload.scan_consent_version,"draft-1");
+  assert.equal(env.state.upload.scan_consent_notice_version,noticeVersion);
+  assert.equal(env.state.upload.scan_consent_version,consentVersion);
   assert.match(env.state.upload.scan_consent_notice_sha256,/^[0-9a-f]{64}$/);
   assert.match(env.state.upload.scan_consent_text_sha256,/^[0-9a-f]{64}$/);
   assert.ok(env.state.upload.scan_consent_accepted_at);
@@ -348,8 +352,8 @@ test("multipart completion writes pending media and audit without exposing objec
   assert.equal(env.state.consents.length,1);
   assert.equal(env.state.consents[0].media_id,payload.media.id);
   assert.equal(env.state.consents[0].seller_user_id,"seller-1");
-  assert.equal(env.state.consents[0].notice_version,"draft-1");
-  assert.equal(env.state.consents[0].consent_version,"draft-1");
+  assert.equal(env.state.consents[0].notice_version,noticeVersion);
+  assert.equal(env.state.consents[0].consent_version,consentVersion);
   assert.match(env.state.consents[0].notice_text_sha256,/^[0-9a-f]{64}$/);
   assert.match(env.state.consents[0].consent_text_sha256,/^[0-9a-f]{64}$/);
   assert.ok(env.state.audits.some(item => item.action === "seller_media_scan_consent_accepted"));

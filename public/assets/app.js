@@ -1214,7 +1214,7 @@ async function uploadSellerMedia(productId, file, onProgress, existingUploadId =
   const mimeType = uploadMime(file);
   const started = existingUploadId ? { uploadId: existingUploadId } : await multipartRequest(productId, "POST", {
     action:"create", filename:file.name, mimeType, totalSize:file.size,
-    scanConsentAccepted:true, noticeVersion:"draft-1", consentVersion:"draft-1"
+    scanConsentAccepted:true, noticeVersion:"draft-2", consentVersion:"draft-2"
   });
   const uploadId = started.uploadId;
   try {

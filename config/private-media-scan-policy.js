@@ -1,8 +1,9 @@
 /**
  * Central policy manifest for private-media scanning.
  *
- * This file contains policy metadata and draft governance text only.
- * It MUST NOT contain credentials, personal data, seller files or approval secrets.
+ * This file contains policy metadata, draft governance text and owner-approved
+ * public controller/contact details only. It MUST NOT contain credentials,
+ * unrelated personal data, seller files or approval secrets.
  * All approvals default to pending; this is not legal approval or scan activation.
  */
 export const PRIVATE_MEDIA_SCAN_POLICY = Object.freeze({
@@ -36,13 +37,13 @@ export const PRIVATE_MEDIA_SCAN_POLICY = Object.freeze({
   records: Object.freeze({
     privacyNotice: Object.freeze({
       status: "draft",
-      version: "draft-1",
+      version: "draft-2",
       versionVariable: "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION",
       publishedVariable: "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED",
       draftFr: `NOTICE PROVISOIRE — CONTRÔLE DE SÉCURITÉ DES FICHIERS VENDEURS
 
-Responsable du traitement : [IDENTITÉ JURIDIQUE / NOM DU RESPONSABLE À COMPLÉTER].
-Contact vie privée : [ADRESSE E-MAIL ET ADRESSE POSTALE À COMPLÉTER].
+Responsable du traitement : Pascal Nanou Sympathi.
+Contact vie privée : pascalnanousympathie@gmail.com ; adresse communiquée : Antananarivo.
 
 Finalités : (1) détecter les fichiers malveillants avant modération; (2) vérifier les métadonnées techniques nécessaires à la sécurité et à la compatibilité; (3) conserver une preuve minimale du contrôle et de son résultat. Le scan ne décide jamais de la publication : toute publication reste soumise à une décision humaine distincte.
 
@@ -56,24 +57,27 @@ Base juridique : [BASE LÉGALE ET ANALYSE À VALIDER, notamment consentement exp
 
 Durées : les fichiers de travail sont destinés à être traités sur un runner éphémère détruit après le job; les journaux GitHub du workflow peuvent être conservés séparément selon les paramètres du dépôt et les règles GitHub. Durée exacte des médias, résultats, empreintes et journaux : [DURÉES ET POLITIQUE DE PURGE À COMPLÉTER]. Aucun contenu de fichier ne doit être écrit dans les logs ou artifacts.
 
-Droits : droits d'information, d'accès, de rectification et d'opposition selon la loi applicable. Modalités d'exercice : [PROCÉDURE ET CONTACT À COMPLÉTER].
+Droits : droits d'information, d'accès, de rectification et d'opposition selon la loi applicable. Contact : pascalnanousympathie@gmail.com. Modalités d'exercice : [PROCÉDURE À COMPLÉTER].
 
 Statut : BROUILLON NON PUBLIÉ. Ne pas utiliser comme notice finale ni activer le transfert avant validation du responsable et de la conformité juridique.`
     }),
     sellerConsent: Object.freeze({
       status: "draft",
-      version: "draft-1",
+      version: "draft-2",
       versionVariable: "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION",
       evidenceReferenceVariable: "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF",
       perJobEnforcementRequired: true,
       perJobEnforcementImplemented: true,
       draftFr: `CONSENTEMENT PROVISOIRE PAR FICHIER — NON ACTIVÉ
 
+Responsable du traitement : Pascal Nanou Sympathi.
+Contact vie privée : pascalnanousympathie@gmail.com ; adresse communiquée : Antananarivo.
+
 Pour le fichier que je soumets, j'ai été informé que son contenu binaire et ses métadonnées pourraient être transférés temporairement depuis le stockage privé vers un runner GitHub Actions hébergé par GitHub, potentiellement traité aux États-Unis ou dans d'autres pays où GitHub et ses sous-traitants opèrent, afin d'effectuer une analyse antivirus et une vérification technique. Je comprends que le fichier reste privé, qu'un résultat « propre » ne publie pas le produit et qu'un résultat infecté, incomplet ou en erreur ne vaut pas validation.
 
 Je comprends que le transfert international est soumis à la loi malagasy n° 2014-038, notamment son article 20, et que les garanties, la base juridique et les éventuelles formalités auprès de la CMIL doivent être vérifiées avant le premier transfert. Je ne soumets pas, dans ce cadre, de fichier contenant des données sensibles ou des données personnelles de tiers sans base juridique distincte et autorisation appropriée.
 
-Ce consentement doit être libre, spécifique, informé, versionné et enregistré séparément pour chaque fichier. Il peut être retiré pour les traitements futurs selon une procédure à définir; un retrait ne peut pas annuler un transfert déjà commencé. Les modalités de retrait, le contact du responsable et la durée de conservation doivent être complétés avant activation.
+Ce consentement doit être libre, spécifique, informé, versionné et enregistré séparément pour chaque fichier. Il peut être retiré pour les traitements futurs selon une procédure à définir; un retrait ne peut pas annuler un transfert déjà commencé. Les modalités de retrait et la durée de conservation doivent être complétées avant activation.
 
 Statut : BROUILLON. Cette acceptation technique n'autorise aucun scan tant que la notice finale, les garanties de transfert, la revue du sous-traitant et l'approbation formelle ne sont pas établies.`
     }),
