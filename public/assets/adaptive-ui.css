@@ -268,7 +268,7 @@ footer {font-size:12px}
 }
 @media (prefers-reduced-motion:reduce) {
   .loading-indicator {animation:none}
-  *,*::before,*::after {scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+  *,*::before,*::after {scroll-behavior:auto!important;transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
 
 /* Connected spaces and account tools share the same visual language. */

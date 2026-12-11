@@ -74,13 +74,16 @@ async function singleLineText(page,selector,label){
   assert.equal(lines,1,label+": text must remain on one line");
 }
 async function contrast(page,selector,label){
-  const colors=await page.locator(selector).first().evaluate(el=>{
+  const colors=await page.locator(selector).first().evaluate(async el=>{
+    // Theme attributes update before the browser has painted every dependent surface.
+    // Sample after two rendering frames; preserve the same minimum contrast threshold.
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const backgrounds=[];
     for(let node=el;node;node=node.parentElement){
       const style=getComputedStyle(node);
       backgrounds.unshift({color:style.backgroundColor,image:style.backgroundImage});
     }
-    return {foreground:getComputedStyle(el).color,backgrounds};
+    return {foreground:getComputedStyle(el).color,backgrounds,theme:document.documentElement.dataset.theme};
   });
   const parse=color=>{
     const srgb=color.startsWith("color(srgb ");
