@@ -208,7 +208,7 @@ export async function onRequestPost({ request, env, params }) {
       if (Number(writes?.[0]?.meta?.changes || 0) !== 1 ||
           Number(writes?.[1]?.meta?.changes || 0) !== 1 ||
           Number(writes?.[2]?.meta?.changes || 0) !== 1 ||
-          Number(writes?.[4]?.meta?.changes || 0) !== 1) {
+          Number(writes?.[5]?.meta?.changes || 0) !== 1) {
         throw new Error("Multipart finalization did not commit all expected rows.");
       }
     } catch {

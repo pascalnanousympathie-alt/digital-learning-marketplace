@@ -358,6 +358,32 @@ test("multipart completion writes pending media and audit without exposing objec
   assert.equal(env.state.upload,null);
 }));
 
+test("a zero-row multipart delete triggers reconciliation without deleting the committed private media", async () => withKeys(async () => {
+  const env = makeEnv();
+  const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
+  const { uploadId } = await create.json();
+  await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
+  const batch = env.DB.batch.bind(env.DB);
+  env.DB.batch = async statements => {
+    const results = await batch(statements.filter(statement => !statement.sql.includes("DELETE FROM media_multipart_uploads")));
+    return statements.map(statement => statement.sql.includes("DELETE FROM media_multipart_uploads")
+      ? { meta:{ changes:0 } }
+      : results.shift());
+  };
+  let objectChecks = 0;
+  const getObject = env.MEDIA_BUCKET.get.bind(env.MEDIA_BUCKET);
+  env.MEDIA_BUCKET.get = async key => { objectChecks++; return getObject(key); };
+  env.MEDIA_BUCKET.delete = async () => { assert.fail("A referenced private object must never be deleted."); };
+  const complete = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"complete",uploadId}),{"Content-Type":"application/json"}), env, params });
+  assert.equal(complete.status,201);
+  assert.equal(env.state.upload,null);
+  assert.equal(objectChecks,1);
+  assert.equal(env.state.media.length,1);
+  assert.equal(env.state.consents.length,1);
+  assert.equal(env.state.media[0].review_status,"pending");
+  assert.equal(env.state.objects.has(env.state.media[0].private_object_key),true);
+}));
+
 test("concurrent multipart completion requests are serialized and cannot delete the committed object", async () => withKeys(async () => {
   const env = makeEnv();
   const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
