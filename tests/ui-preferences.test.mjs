@@ -26,7 +26,11 @@ test("responsive navigation exposes an accessible mobile menu",()=>{
   assert.match(css,/\.top-actions #turnstile-login \{display:block/);
 });
 test("theme switcher persists only a light, dark or automatic UI preference",()=>{
-  assert.match(html,/id="theme-toggle"/);
+  assert.match(html,/id="theme-toggle"[^>]*role="switch"[^>]*aria-checked="false"/);
+  assert.match(html,/class="theme-switch-sun"/);
+  assert.match(html,/class="theme-switch-moon"/);
+  assert.match(css,/--an-gold-gloss:linear-gradient/);
+  assert.match(css,/--an-page:#000000/);
   assert.match(js,/localStorage\.getItem\("an-theme"\)/);
   assert.match(js,/localStorage\.setItem\("an-theme",selected\)/);
   assert.match(css,/html\[data-theme="dark"\]/);
@@ -68,7 +72,9 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
     };
   };
   const root={dataset:{}};
-  const themeButton=makeElement({"aria-pressed":"false"});
+  const themeButton=makeElement({"aria-checked":"false"});
+  const preferences=makeElement();
+  const choices=["auto","light","dark"].map(mode=>Object.assign(makeElement(),{dataset:{themeChoice:mode}}));
   const menuButton=makeElement({"aria-expanded":"false"});
   const navigation=makeElement();
   const meta=makeElement();
@@ -81,11 +87,13 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
       documentElement:root,
       querySelector(selector){
         if(selector==="#theme-toggle") return themeButton;
+        if(selector==="#preferences-dialog") return preferences;
         if(selector==="#mobile-menu-toggle") return menuButton;
         if(selector==="#main-navigation") return navigation;
         if(selector==='meta[name="theme-color"]') return meta;
         return null;
       },
+      querySelectorAll(selector){return selector==="[data-theme-choice]"?choices:[]},
       addEventListener(name,callback){documentListeners[name]=callback}
     },
     window:{
@@ -101,25 +109,35 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
   new Script(js,{filename:"ui-enhancements.js"}).runInNewContext(sandbox);
 
   assert.equal(root.dataset.theme,"dark");
-  assert.equal(themeButton.getAttribute("aria-pressed"),"true");
-  assert.equal(meta.getAttribute("content"),"#101014");
+  assert.equal(themeButton.getAttribute("aria-checked"),"true");
+  assert.equal(meta.getAttribute("content"),"#000000");
   themeButton.dispatch("click");
   assert.equal(root.dataset.theme,"light");
+  assert.equal(themeButton.getAttribute("aria-checked"),"false");
   assert.equal(store.get("an-theme"),"light");
   assert.equal(meta.getAttribute("content"),"#fafafa");
   themeButton.dispatch("click");
+  assert.equal(root.dataset.themeMode,"dark");
+  assert.equal(store.get("an-theme"),"dark");
+  assert.equal(themeButton.getAttribute("aria-checked"),"true");
+  preferences.dispatch("click",{target:{closest:selector=>selector==="[data-theme-choice]"?choices[0]:null}});
   assert.equal(root.dataset.themeMode,"auto");
   assert.equal(store.get("an-theme"),"auto");
+  assert.equal(choices[0].getAttribute("aria-pressed"),"true");
+  assert.equal(root.dataset.theme,"light");
   systemTheme.matches=true;
   systemTheme.change();
   assert.equal(root.dataset.theme,"dark");
-  assert.equal(themeButton.getAttribute("aria-pressed"),"mixed");
+  assert.equal(themeButton.getAttribute("aria-checked"),"true");
   assert.equal(store.get("an-theme"),"auto");
   themeButton.dispatch("click");
-  assert.equal(root.dataset.themeMode,"dark");
+  assert.equal(root.dataset.themeMode,"light");
+  assert.equal(themeButton.getAttribute("aria-checked"),"false");
   systemTheme.matches=false;
   systemTheme.change();
-  assert.equal(root.dataset.theme,"dark");
+  systemTheme.matches=true;
+  systemTheme.change();
+  assert.equal(root.dataset.theme,"light");
 
   menuButton.dispatch("click");
   assert.equal(menuButton.getAttribute("aria-expanded"),"true");

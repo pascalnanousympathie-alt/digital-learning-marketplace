@@ -13,7 +13,6 @@ let launcherReturnFocus=true;
 
 const systemTheme=window.matchMedia?.("(prefers-color-scheme: dark)");
 const themeLabels={auto:"Automatique",light:"Clair",dark:"Sombre"};
-const nextTheme={auto:"dark",dark:"light",light:"auto"};
 
 function readTheme(){
   try {
@@ -26,11 +25,9 @@ function applyTheme(theme,persist=true){
   const dark=selected==="dark"||(selected==="auto"&&Boolean(systemTheme?.matches));
   root.dataset.themeMode=selected;
   root.dataset.theme=dark?"dark":"light";
-  themeButton?.setAttribute("aria-pressed",selected==="auto"?"mixed":String(dark));
-  themeButton?.setAttribute("aria-label","Thème : "+themeLabels[selected]+". Passer au thème "+themeLabels[nextTheme[selected]].toLowerCase()+".");
-  themeButton?.setAttribute("title","Thème "+themeLabels[selected]);
-  if(themeButton) themeButton.innerHTML='<span aria-hidden="true">'+(selected==="auto"?"◐":dark?"☾":"☀")+'</span><span class="theme-current">'+(selected==="auto"?"Auto":themeLabels[selected])+'</span>';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#101014":"#fafafa");
+  themeButton?.setAttribute("aria-checked",String(dark));
+  themeButton?.setAttribute("title","Thème "+themeLabels[selected]+". Passer au thème "+(dark?"clair":"sombre")+".");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#000000":"#fafafa");
   document.querySelectorAll?.("[data-theme-choice]").forEach(button=>{
     button.setAttribute("aria-pressed",String(button.dataset.themeChoice===selected));
   });
@@ -51,7 +48,7 @@ function closeNavigation(){
 }
 applyTheme(readTheme(),false);
 themeButton?.addEventListener("click",()=>{
-  applyTheme(nextTheme[root.dataset.themeMode]||"auto");
+  applyTheme(root.dataset.theme==="dark"?"light":"dark");
 });
 menuButton?.addEventListener("click",()=>{
   const willOpen=menuButton.getAttribute("aria-expanded")!=="true";
