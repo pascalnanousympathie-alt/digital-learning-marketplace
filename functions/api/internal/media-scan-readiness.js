@@ -73,6 +73,7 @@ export async function onRequestGet({ request, env }) {
       env[records.sellerConsent.versionVariable] === records.sellerConsent.version,
     sellerConsentTextPresent: typeof records.sellerConsent.draftFr === "string" &&
       records.sellerConsent.draftFr.trim().length > 0,
+    sellerConsentApproved: env.PRIVATE_MEDIA_SCAN_CONSENT_APPROVED === "true",
     sellerConsentEvidenceReferencePresent:
       present(env[records.sellerConsent.evidenceReferenceVariable]),
     sellerConsentPerJobEnforcementImplemented:
