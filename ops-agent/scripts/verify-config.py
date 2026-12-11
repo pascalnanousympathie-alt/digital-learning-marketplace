@@ -10,6 +10,13 @@ with config_path.open("rb") as config_file:
 
 assert config.get("name") == "academie-numerique-ops-agent-preview"
 assert config.get("main") == "src/index.js"
+compatibility_flags = config.get("compatibility_flags", [])
+assert "fetch_redirect_error" in compatibility_flags, (
+    "Fixed readiness probes require support for redirect='error' before network I/O."
+)
+assert "no_fetch_redirect_error" not in compatibility_flags, (
+    "Readiness probes must retain their fail-closed redirect policy."
+)
 assert config.get("workers_dev") is False, "The Worker must not expose a workers.dev URL."
 assert not config.get("routes"), "Custom routes are not permitted for this internal service."
 assert not config.get("triggers"), "No scheduled jobs are enabled in the first phase."
