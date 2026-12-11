@@ -1,3 +1,13 @@
+## Checkpoint d'intégration — 11 décembre 2026
+
+Ce checkpoint prévaut sur les états historiques ci-dessous. Le code PR #170 publié est [`2ec3455a5a2bf1f07be865e7769e3c09788a707c`](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/commit/2ec3455a5a2bf1f07be865e7769e3c09788a707c): reprise de la connexion Google après expiration Turnstile et correction des deux chemins internes de l'Operations Agent. Validation locale et CI Linux: **417/417 tests**, migrations/invariants financiers et build réussis; CI Operations Agent **6/6**, configuration Preview et bundle vérifiés. PR draft/non fusionnée, main inchangée.
+
+Le [Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev) pointe maintenant vers [`dee50f3c...`](https://dee50f3c.academie-numerique-preview.pages.dev), code `2ec3455...`, déploiement confirmé le 11 décembre à **14:55:23 Madagascar**. Smoke canonical frais à **14:56:12 Madagascar**: health 200 JSON, B2/queue configurés, paiements désactivés; app.js 200 JavaScript de 94 051 octets conforme au blob Git attendu; Admin operations et readiness anonymes 401 JSON. Les 10 assets étaient déjà présents, aucun upload d'asset supplémentaire. Le preflight B2 réel précédent confirme `readFiles` uniquement, bucket `academie-numerique-private`, préfixe `products/`.
+
+Google a atteint le formulaire normal depuis l'origine stable et Turnstile a affiché visuellement « Success! »; le login Google et l'E2E Admin authentifié restent à terminer. La page déjà ouverte peut nécessiter un rafraîchissement à la reprise pour charger le nouveau JavaScript. Le secret local de status a reçu 401 JSON sur le déploiement précédent `0f5e9c5a...`; sa synchronisation dédiée attend l'autorisation demandée. Aucun nouveau contrôle authentifié sur `dee50f3c...` n'est revendiqué et la readiness authentifiée reste inconnue.
+
+Le scanner local a des signatures récentes mais son essai clean/EICAR de 180 s n'a livré aucun verdict. Aucun fichier vendeur n'est autorisé au scan; les six gates et les validations privacy/consentement/processeur/propriétaire restent inchangés. Aucun merge, Production ou paiement réel. Voir [PROJECT_STATUS.md](PROJECT_STATUS.md) pour les preuves exactes et les limites.
+
 ## Reprise du 11 décembre 2026 — PR #170
 
 Consulter le dernier checkpoint de [PROJECT_STATUS.md](PROJECT_STATUS.md) pour les preuves actuelles. L'origine OAuth stable atteint le formulaire Google; login/Turnstile/Admin restent à vérifier. Le Preview stable et le Preview PR servent des versions/configurations différentes. Le scanner local trouve désormais ses signatures avec un chemin explicite, mais son essai synthétique réel a expiré sans verdict; aucun fichier vendeur n'est autorisé au scan.
