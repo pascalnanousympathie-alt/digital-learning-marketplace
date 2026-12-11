@@ -1,0 +1,50 @@
+name: Adaptive UI browser QA
+
+on:
+  push:
+    paths:
+      - 'public/**'
+      - 'scripts/ui-responsive-smoke.mjs'
+      - '.github/workflows/ui-responsive.yml'
+  pull_request:
+    paths:
+      - 'public/**'
+      - 'scripts/ui-responsive-smoke.mjs'
+      - '.github/workflows/ui-responsive.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adaptive-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.65.2
+          npx --no-install playwright install --with-deps chromium
+      - name: Test responsive layouts with synthetic data
+        run: node scripts/ui-responsive-smoke.mjs
+      - name: Archive synthetic screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: responsive-ui-synthetic-screenshots
+          path: ui-qa-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
