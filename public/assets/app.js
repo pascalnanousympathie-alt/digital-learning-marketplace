@@ -132,7 +132,7 @@ function renderTurnstileWidgets() {
     if (loginTurnstileWidgetId === null && document.querySelector("#turnstile-login")) {
       loginTurnstileWidgetId = window.turnstile.render("#turnstile-login", {
         sitekey: turnstileSiteKey, action:"login",
-        size: window.matchMedia?.("(max-width: 620px)")?.matches ? "compact" : "normal",
+        size: window.matchMedia?.("(max-width: 380px)")?.matches ? "compact" : "normal",
         callback: token => {
           if (currentUser) return;
           loginTurnstileToken = typeof token === "string" ? token : "";

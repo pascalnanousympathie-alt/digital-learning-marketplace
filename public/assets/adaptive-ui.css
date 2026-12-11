@@ -329,6 +329,8 @@ html[data-theme="dark"] .launcher-icon-settings {background:#34384f;color:#d0cef
 #upload-progress-bar::-webkit-progress-value {background:var(--an-primary);border-radius:20px}
 #upload-progress-bar::-moz-progress-bar {background:var(--an-primary);border-radius:20px}
 .product-detail-overview {display:grid;grid-template-columns:150px minmax(0,1fr);gap:22px;align-items:start}
+.product-detail-header>div {min-width:0}
+#product-detail-close,#media-preview-close {flex-shrink:0;white-space:nowrap}
 .detail-format-art {aspect-ratio:1;display:flex;align-items:center;justify-content:center;position:relative;isolation:isolate;overflow:hidden;border-radius:20px;background:linear-gradient(135deg,#13343f,#21675e);color:#f4d0a6;box-shadow:0 5px 0 #0e2934}
 .detail-format-art span {font-size:22px;font-weight:800;letter-spacing:-.6px;z-index:1;transform:rotate(-9deg);border:1px solid rgba(246,227,200,.5);padding:22px 14px;background:linear-gradient(135deg,#eac091,#f2d8b2);color:#203f42;border-radius:6px 12px 12px 6px;box-shadow:6px 6px 0 rgba(5,21,23,.3)}
 .detail-format-art i {position:absolute;width:140px;height:140px;border:1px solid rgba(165,220,205,.22);border-radius:50%;top:-70px;right:-40px}
@@ -383,6 +385,8 @@ html[data-theme="dark"] .launcher-icon-settings {background:#34384f;color:#d0cef
   .top-actions #auth-status {font-size:8px}
   .quick-launcher,.preferences-dialog,.profile-dialog {padding:16px}
   .launcher-grid>button {min-height:121px;padding:12px 10px}
+}
+@media(max-width:480px) {
   .theme-options {grid-template-columns:minmax(0,1fr)}
   .theme-options button {display:grid;grid-template-columns:70px minmax(0,1fr);column-gap:13px;align-items:center;padding:10px}
   .theme-swatch {grid-row:1/3;min-height:52px}

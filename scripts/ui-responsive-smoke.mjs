@@ -63,7 +63,15 @@ async function visible(page,selector){
   await page.locator(selector).first().waitFor({state:"visible",timeout:10000});
 }
 async function screenshot(page,name){
-  await page.screenshot({path:resolve(screenshotDir,name+".png"),fullPage:true,animations:"disabled"});
+  const modalOpen=await page.locator("dialog[open]").count()>0;
+  await page.screenshot({path:resolve(screenshotDir,name+".png"),fullPage:!modalOpen,animations:"disabled"});
+}
+async function singleLineText(page,selector,label){
+  const lines=await page.locator(selector).evaluate(el=>{
+    const range=document.createRange();range.selectNodeContents(el);
+    return range.getClientRects().length;
+  });
+  assert.equal(lines,1,label+": text must remain on one line");
 }
 async function contrast(page,selector,label){
   const colors=await page.locator(selector).first().evaluate(el=>{
@@ -165,6 +173,7 @@ try {
         await visible(page,"#preferences-dialog[open]");
         assert.equal(await page.locator("#quick-launcher").evaluate(el=>el.open),false);
         assert.equal(await page.locator("#preferences-dialog").evaluate(el=>el.contains(document.activeElement)),true);
+        await singleLineText(page,'[data-theme-choice="auto"] strong',"Automatic theme label "+width);
         for(const mode of ["dark","light","auto"]){
           await page.locator('[data-theme-choice="'+mode+'"]').click();
           assert.equal(await page.locator("html").getAttribute("data-theme-mode"),mode);
@@ -198,6 +207,7 @@ try {
       await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===3);
       await page.locator(".card-link").first().click();
       await visible(page,"#product-detail-dialog[open] .product-detail-files");
+      await singleLineText(page,"#product-detail-close","Product detail close label "+width);
       assert.equal(await page.locator("#product-detail-papi-checkout").count(),0);
       assert.equal(await page.locator("#product-detail-checkout").count(),0);
       await noOverflow(page,"product detail "+width);
