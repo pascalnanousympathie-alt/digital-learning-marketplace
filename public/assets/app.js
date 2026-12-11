@@ -21,6 +21,9 @@ let loginTurnstileWidgetId = null;
 let sellerTurnstileWidgetId = null;
 let loginTurnstileToken = "";
 let sellerTurnstileToken = "";
+let pendingGoogleCredential = null;
+let loginExchangeInFlight = false;
+let loginTurnstileRetries = 0;
 let turnstileSiteKey = "";
 let turnstilePollActive = false;
 let connectedWalletAddress = null;
@@ -44,7 +47,11 @@ function authHeaders() { return idToken ? { Authorization: `Bearer ${idToken}` }
 async function api(path, options = {}) {
   const response = await fetch(path, { ...options, headers: { ...authHeaders(), ...(options.headers || {}) } });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || `Erreur serveur (${response.status}).`);
+  if (!response.ok) {
+    const error = new Error(payload.error || `Erreur serveur (${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
   return payload;
 }
 function updateAuthUI() {
@@ -62,6 +69,47 @@ function updateAuthUI() {
   const operationsPanel = document.querySelector("#operations-agent-panel");
   if (operationsPanel) operationsPanel.hidden = currentUser?.role !== "admin";
 }
+function resetLoginTurnstile() {
+  loginTurnstileToken = "";
+  if (loginTurnstileWidgetId !== null) window.turnstile?.reset(loginTurnstileWidgetId);
+}
+async function completePendingGoogleSignIn() {
+  if (currentUser || loginExchangeInFlight || !pendingGoogleCredential || !loginTurnstileToken) return;
+  loginExchangeInFlight = true;
+  const credential = pendingGoogleCredential;
+  const turnstileToken = loginTurnstileToken;
+  loginTurnstileToken = "";
+  try {
+    const result = await api("/api/me", { headers: {
+      Authorization: `Bearer ${credential}`, "X-Turnstile-Token": turnstileToken
+    } });
+    currentUser = result.user;
+    idToken = credential;
+    pendingGoogleCredential = null;
+    loginTurnstileRetries = 0;
+    loginTurnstileToken = "";
+    member.name = currentUser.displayName || "Membre";
+    member.referralCode = currentUser.referralCode || "";
+    updateAuthUI(); renderEligibility(); renderSpace();
+    notify("Connexion réussie.");
+  } catch (error) {
+    idToken = null; currentUser = null;
+    // /api/me returns 403 only for an invalid/expired one-time Turnstile token.
+    // Retain the Google credential in memory for one fresh challenge, never an unbounded retry.
+    if (error.status === 403 && loginTurnstileRetries === 0) {
+      loginTurnstileRetries = 1;
+      notify("La vérification anti-robot a expiré ou a été refusée. Validez la nouvelle vérification pour terminer la connexion.");
+    } else {
+      pendingGoogleCredential = null;
+      loginTurnstileRetries = 0;
+      notify(error.message);
+    }
+    updateAuthUI();
+  } finally {
+    loginExchangeInFlight = false;
+    if (!currentUser) resetLoginTurnstile();
+  }
+}
 function renderTurnstileWidgets() {
   if (!turnstileSiteKey || turnstilePollActive) return;
   turnstilePollActive = true;
@@ -78,7 +126,11 @@ function renderTurnstileWidgets() {
     if (loginTurnstileWidgetId === null && document.querySelector("#turnstile-login")) {
       loginTurnstileWidgetId = window.turnstile.render("#turnstile-login", {
         sitekey: turnstileSiteKey, action:"login",
-        callback: token => { loginTurnstileToken = token; },
+        callback: token => {
+          if (currentUser) return;
+          loginTurnstileToken = typeof token === "string" ? token : "";
+          return completePendingGoogleSignIn();
+        },
         "expired-callback": () => { loginTurnstileToken = ""; },
         "error-callback": () => { loginTurnstileToken = ""; }
       });
@@ -122,24 +174,23 @@ async function initializeGoogleSignIn() {
   const waitForGoogle = () => {
     if (!window.google?.accounts?.id) return setTimeout(waitForGoogle, 150);
     google.accounts.id.initialize({ client_id: clientId, callback: async ({ credential }) => {
-      if (!loginTurnstileToken) {
-        notify("Validez la vérification anti-robot avant de vous connecter.");
+      if (currentUser || loginExchangeInFlight) return;
+      if (typeof credential !== "string" || !credential) {
+        pendingGoogleCredential = null;
+        loginTurnstileRetries = 0;
+        notify("La connexion Google n'a pas fourni de jeton valide. Réessayez.");
         return;
       }
-      const turnstileToken = loginTurnstileToken;
-      loginTurnstileToken = "";
-      if (loginTurnstileWidgetId !== null) window.turnstile?.reset(loginTurnstileWidgetId);
-      idToken = credential;
-      try {
-        const result = await api("/api/me", { headers: { "X-Turnstile-Token": turnstileToken } });
-        currentUser = result.user;
-        member.name = currentUser.displayName || "Membre";
-        member.referralCode = currentUser.referralCode || "";
-        updateAuthUI(); renderEligibility(); renderSpace();
-        notify("Connexion réussie.");
-      } catch (error) {
-        idToken = null; currentUser = null; updateAuthUI(); notify(error.message);
+      if (pendingGoogleCredential !== credential) {
+        pendingGoogleCredential = credential;
+        loginTurnstileRetries = 0;
       }
+      if (!loginTurnstileToken) {
+        resetLoginTurnstile();
+        notify("Connexion Google reçue. Terminez la vérification anti-robot pour continuer.");
+        return;
+      }
+      await completePendingGoogleSignIn();
     } });
     google.accounts.id.renderButton(target, { theme:"outline", size:"medium", text:"signin_with", shape:"pill" });
   };
