@@ -49,7 +49,7 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
     const listeners={};
     const classes=new Set();
     return {
-      attributes,listeners,innerHTML:"",
+      attributes,listeners,innerHTML:"",focusCount:0,
       classList:{
         add:name=>classes.add(name),
         remove:name=>classes.delete(name),
@@ -62,6 +62,7 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
       },
       setAttribute(name,value){attributes[name]=String(value)},
       getAttribute(name){return attributes[name]??null},
+      focus(){this.focusCount+=1},
       addEventListener(name,callback){listeners[name]=callback},
       dispatch(name,event={}){listeners[name]?.(event)}
     };
@@ -126,11 +127,13 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
   documentListeners.keydown({key:"Escape"});
   assert.equal(menuButton.getAttribute("aria-expanded"),"false");
   assert.equal(navigation.classList.contains("is-open"),false);
+  assert.equal(menuButton.focusCount,1,"Escape restores focus to the menu trigger");
 
   menuButton.dispatch("click");
   documentListeners.click({target:{closest:()=>false}});
   assert.equal(menuButton.getAttribute("aria-expanded"),"false");
   assert.equal(navigation.classList.contains("is-open"),false);
+  assert.equal(menuButton.focusCount,1,"outside clicks must keep their own focus target");
 
   menuButton.dispatch("click");
   sandbox.window.innerWidth=950;

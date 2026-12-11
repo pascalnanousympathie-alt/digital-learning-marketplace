@@ -45,7 +45,7 @@ function harness() {
         for (const { callback } of listeners.get(name) ?? []) callback(event);
       },
       focus() { trace.push(`focus:${id}`); },
-      closest(selector) { return selector === "[data-go]" && dataset.go ? this : null; },
+      closest(selector) { return selector.split(",").includes("[data-go]") && dataset.go ? this : null; },
       scrollIntoView(options) { trace.push({ target: id, behavior: options.behavior }); }
     };
   };
@@ -126,7 +126,7 @@ test("quick launcher closes before route activation and returns focus after Esca
   assert.ok(h.trace.indexOf("close") < h.trace.indexOf("espace"));
   assert.equal(h.views[1].classList.contains("active"), true);
   assert.equal(trigger.getAttribute("aria-expanded"), "false");
-  assert.ok(h.trace.includes("focus:launcher-toggle"));
+  assert.equal(h.trace.includes("focus:launcher-toggle"), false, "navigation must not steal focus from its destination");
 
   trigger.dispatch("click");
   let cancelled = false;

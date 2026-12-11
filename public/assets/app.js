@@ -68,6 +68,8 @@ function updateAuthUI() {
   if (googleSignIn) googleSignIn.hidden = Boolean(currentUser);
   const loginChallenge = document.querySelector("#turnstile-login");
   if (loginChallenge) loginChallenge.hidden = Boolean(currentUser);
+  const authEntry = document.querySelector("#auth-entry");
+  if (authEntry) authEntry.hidden = Boolean(currentUser);
   const aiPanel = document.querySelector("#ai-router-panel");
   if (aiPanel) aiPanel.hidden = currentUser?.role !== "admin";
   const operationsPanel = document.querySelector("#operations-agent-panel");
@@ -231,6 +233,19 @@ function setView(name) {
   }
   window.scrollTo({top:0,behavior:scrollBehavior()});
 }
+function navigateShortcut(button) {
+  const viewName = button.dataset.go;
+  if (!["catalogue", "espace", "vendeur", "moderation"].includes(viewName)) return;
+  setView(viewName);
+  const sectionId = (button.dataset.section || "").replace(/^#/, "");
+  if (!/^[a-z][a-z0-9-]*$/.test(sectionId)) return;
+  const view = document.querySelector("#view-" + viewName);
+  const section = document.querySelector("#" + sectionId);
+  if (!section || !view?.contains(section) || section.hidden || section.closest("[hidden]")) return;
+  section.setAttribute("tabindex", "-1");
+  section.focus({ preventScroll: true });
+  section.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+}
 function cataloguePreferences() {
   const format = document.querySelector("#format-filter")?.value || "all";
   const budgetRaw = document.querySelector("#budget-filter")?.value || "";
@@ -305,11 +320,15 @@ async function openProductDetail(product) {
     if (requestId !== productDetailRequestId) return;
     const media = Array.isArray(detail.media) ? detail.media : [];
     const stats = detail.stats || getContentStats(media.map(file => ({ type:file.type, durationSeconds:file.durationSeconds, bytes:file.byteSize ?? file.bytes ?? 0 })));
-    const mediaList = media.length ? media.map(file =>
-      '<li><span>' + escapeHtml(file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : "Document") +
-      '</span><strong>' + escapeHtml(file.filename || "Fichier") + '</strong><small>' + formatBytes(file.byteSize ?? file.bytes ?? 0) +
-      (file.durationSeconds ? " · " + formatDuration(file.durationSeconds) : "") + '</small></li>'
-    ).join("") : '<li class="detail-empty">Les fichiers seront affichés après validation de leur modération.</li>';
+    const formatLabel = stats.videos > 0 && stats.documents > 0 ? "Formation & ressources"
+      : stats.videos > 0 ? "Formation vidéo" : stats.documents > 0 ? "Documents & e-books" : "Ressource numérique";
+    const formatIcon = stats.videos > 0 ? "▶" : "▤";
+    const mediaList = media.length ? media.map((file, index) =>
+      '<li><span class="detail-file-index" aria-hidden="true">' + String(index + 1).padStart(2, "0") +
+      '</span><div class="detail-file-copy"><strong>' + escapeHtml(file.filename || "Fichier") + '</strong><small>' + formatBytes(file.byteSize ?? file.bytes ?? 0) +
+      (file.durationSeconds ? " · " + formatDuration(file.durationSeconds) : "") + '</small></div><span class="detail-file-type">' +
+      escapeHtml(file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : file.type === "ebook" ? "E-book" : "Document") + '</span></li>'
+    ).join("") : '<li class="detail-empty">Aucun fichier publié n’est actuellement listé pour ce contenu.</li>';
     const paymentActions = [];
     if (papiSandboxPaymentsEnabled && ["api","resume"].includes(product.source)) {
       paymentActions.push(`
@@ -332,16 +351,19 @@ async function openProductDetail(product) {
       paymentActions.push('<small class="payment-unavailable">Aucun moyen de paiement n’est activé sur cet environnement de prévisualisation.</small>');
     }
     content.innerHTML = `
-      <div class="product-detail-meta"><span>${escapeHtml(detail.category || product.category)}</span><span>Par ${escapeHtml(detail.seller || product.seller)}</span></div>
-      <p class="product-detail-description">${escapeHtml(detail.description || "Aucune description supplémentaire.")}</p>
-      <div class="product-detail-stats"><span>${stats.videos} vidéos</span><span>${stats.documents} documents</span><span>${formatDuration(stats.durationSeconds)} au total</span><span>${formatBytes(stats.bytes)}</span></div>
-      <h3>Contenu inclus</h3><ul class="product-detail-files">${mediaList}</ul>
+      <div class="product-detail-overview"><div class="detail-format-art" aria-hidden="true"><span>${formatIcon}</span><i></i><i></i></div><div>
+        <span class="detail-format-tag">${formatLabel}</span>
+        <div class="product-detail-meta"><span>${escapeHtml(detail.category || product.category)}</span><span>Par ${escapeHtml(detail.seller || product.seller)}</span></div>
+        <p class="product-detail-description">${escapeHtml(detail.description || "Aucune description supplémentaire.")}</p>
+      </div></div>
+      <dl class="product-detail-stats"><div><dt>Vidéos</dt><dd>${stats.videos}</dd></div><div><dt>Documents</dt><dd>${stats.documents}</dd></div><div><dt>Durée totale</dt><dd>${formatDuration(stats.durationSeconds)}</dd></div><div><dt>Taille totale</dt><dd>${formatBytes(stats.bytes)}</dd></div></dl>
+      <div class="detail-section-heading"><h3>Ce contenu comprend</h3><small>Métadonnées des fichiers publiés</small></div><ul class="product-detail-files">${mediaList}</ul>
       <div class="product-detail-purchase">
         <div><small>Prix d’accès</small><strong>${money(detail.priceMga ?? detail.price)}</strong></div>
         <div class="product-payment-methods">${paymentActions.join("")}</div>
       </div>
       <div id="product-detail-checkout-panel"></div>
-      <p class="product-detail-notice">Un retour depuis la page du prestataire ne débloque jamais le contenu à lui seul. Le serveur vérifie le statut signé et l’état du paiement auprès du prestataire.</p>
+      <p class="product-detail-notice">Après confirmation du paiement, les fichiers autorisés sont accessibles depuis votre bibliothèque. Un retour depuis la page du prestataire ne suffit pas à débloquer le contenu.</p>
     `;
     const papiProviderSelect = content.querySelector("#papi-provider");
     if (papiProviderSelect && papiCheckoutState?.productId === product.id &&
@@ -1264,17 +1286,56 @@ async function uploadSellerMedia(productId, file, onProgress, existingUploadId =
   try {
     const state = await multipartRequest(productId, "GET", null, `?uploadId=${encodeURIComponent(uploadId)}`);
     const uploaded = new Set(state.uploadedParts);
+    const partBytes = number => Math.max(0, Math.min(state.partSize, file.size - (number - 1) * state.partSize));
+    let confirmedBytes = [...uploaded].reduce((total, number) => total + partBytes(number), 0);
+    onProgress?.(confirmedBytes, file.size);
     for (let partNumber = 1; partNumber <= state.partCount; partNumber++) {
       if (uploaded.has(partNumber)) continue;
       const start = (partNumber - 1) * state.partSize;
       const chunk = file.slice(start, Math.min(file.size, start + state.partSize));
       await multipartRequest(productId, "PUT", chunk, `?action=part&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`);
-      onProgress?.(Math.min(file.size, start + chunk.size), file.size);
+      confirmedBytes += chunk.size;
+      onProgress?.(confirmedBytes, file.size);
     }
-    return await multipartRequest(productId, "POST", { action:"complete", uploadId });
+    const completed = await multipartRequest(productId, "POST", { action:"complete", uploadId });
+    if (!completed.media?.id) throw new Error("La confirmation du fichier est indisponible. Conservez ce dépôt pour vérification.");
+    return completed;
   } catch (error) {
     error.uploadId = uploadId;
     throw error;
+  }
+}
+function renderUploadProgress({ phase, filename = "", fileIndex = 0, fileCount = 0, completedFiles = 0, sent = 0, total = 0 }) {
+  const panel = document.querySelector("#upload-progress");
+  const bar = document.querySelector("#upload-progress-bar");
+  const label = document.querySelector("#upload-progress-label");
+  const detail = document.querySelector("#upload-progress-detail");
+  if (!panel || !bar || !label || !detail) return;
+  panel.hidden = false;
+  panel.dataset.state = phase;
+  bar.hidden = phase === "error";
+  bar.removeAttribute("value");
+  bar.removeAttribute("aria-valuetext");
+  if (phase === "complete") {
+    bar.max = fileCount || 1;
+    bar.value = bar.max;
+    label.textContent = fileCount ? "Transferts confirmés" : "Proposition enregistrée";
+    detail.textContent = fileCount ? `${fileCount} fichier(s) enregistré(s) dans le stockage privé. La modération reste nécessaire.` : "Le contenu a été proposé sans fichier joint et attend la modération.";
+  } else if (phase === "error") {
+    label.textContent = "Le dépôt n’est pas terminé";
+    detail.textContent = `${completedFiles} sur ${fileCount} fichier(s) confirmé(s). Consultez le message ci-dessous avant de reprendre le même dépôt.`;
+  } else if (phase === "uploading") {
+    const acknowledged = Math.min(Math.max(0, sent), total);
+    label.textContent = acknowledged === total && total > 0 ? `Finalisation de ${filename}…` : `Transfert de ${filename}…`;
+    if (total > 0 && acknowledged < total) {
+      bar.max = total;
+      bar.value = acknowledged;
+      bar.setAttribute("aria-valuetext", `${formatBytes(acknowledged)} sur ${formatBytes(total)}`);
+    }
+    detail.textContent = `Fichier ${fileIndex} sur ${fileCount} · ${formatBytes(acknowledged)} / ${formatBytes(total)} reconnus · ${completedFiles} fichier(s) confirmé(s).`;
+  } else {
+    label.textContent = "Préparation du dépôt…";
+    detail.textContent = "La proposition est en cours d’enregistrement. Aucun fichier n’est encore confirmé.";
   }
 }
 
@@ -1339,7 +1400,7 @@ if (window.ethereum?.on) window.ethereum.on("chainChanged", chainId => {
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", event => {
   event.preventDefault();
-  setView(button.dataset.go);
+  navigateShortcut(button);
 }));
 document.querySelector("#browse-button").addEventListener("click", () => document.querySelector("#catalogue-content").scrollIntoView({behavior:scrollBehavior()}));
 document.querySelector("#filters").addEventListener("click", event => {
@@ -1444,6 +1505,7 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
   sellerSubmissionBusy = true;
   submitButton.disabled = true;
   submitButton.textContent = "Enregistrement et transfert…";
+  renderUploadProgress({ phase: "preparing", fileCount: selectedFiles.length });
   try {
     if (!pendingUploadProductId) {
       if (!sellerTurnstileToken) throw new Error("Validez la vérification anti-robot avant la soumission.");
@@ -1460,17 +1522,20 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       pendingUploadFiles = selectedFiles;
       uploadedPendingFiles = new Set();
     }
-    for (const file of pendingUploadFiles) {
+    for (const [index, file] of pendingUploadFiles.entries()) {
       const signature = fileSignature(file);
       if (uploadedPendingFiles.has(signature)) continue;
       message.textContent = `Transfert de ${file.name}…`;
+      renderUploadProgress({ phase: "uploading", filename: file.name, fileIndex: index + 1, fileCount: pendingUploadFiles.length, completedFiles: uploadedPendingFiles.size, total: file.size });
       const result = await uploadSellerMedia(pendingUploadProductId, file, (sent, total) => {
         message.textContent = `Transfert de ${file.name} : ${formatBytes(sent)} / ${formatBytes(total)}…`;
+        renderUploadProgress({ phase: "uploading", filename: file.name, fileIndex: index + 1, fileCount: pendingUploadFiles.length, completedFiles: uploadedPendingFiles.size, sent, total });
       }, pendingMultipartIds.get(signature) || null);
       pendingMultipartIds.delete(signature);
       uploadedPendingFiles.add(signature);
     }
     const uploadedCount = uploadedPendingFiles.size;
+    renderUploadProgress({ phase: "complete", fileCount: uploadedCount });
     form.reset();
     pendingUploadProductId = null;
     pendingUploadFiles = [];
@@ -1481,6 +1546,7 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     renderModeration();
     notify("Proposition et transferts terminés.");
   } catch (error) {
+    renderUploadProgress({ phase: "error", fileCount: pendingUploadFiles.length || selectedFiles.length, completedFiles: uploadedPendingFiles.size });
     if (error.uploadId && pendingUploadFiles.length) {
       const failedFile = pendingUploadFiles.find(file => !uploadedPendingFiles.has(fileSignature(file)));
       if (failedFile) pendingMultipartIds.set(fileSignature(failedFile), error.uploadId);
@@ -1838,7 +1904,48 @@ async function runOperationsAgentAudit() {
 document.querySelector("#operations-agent-run").addEventListener("click", runOperationsAgentAudit);
 document.querySelector("#operations-agent-refresh").addEventListener("click", loadOperationsAgentHistory);
 
-document.querySelector("#profile-button").addEventListener("click", () => notify(currentUser ? `Connecté : ${currentUser.displayName}` : "Connectez-vous avec Google."));
+function profilePresentation(user) {
+  if (!user) return {
+    name: "Bienvenue dans votre espace",
+    role: "Non connecté",
+    session: "Connectez-vous avec Google depuis le bloc de connexion pour retrouver votre bibliothèque, votre portefeuille et votre lien de parrainage."
+  };
+  const roles = { member: "Membre", moderator: "Modérateur", admin: "Administrateur" };
+  return {
+    name: typeof user.displayName === "string" && user.displayName.trim() ? user.displayName.trim() : "Membre",
+    role: Object.hasOwn(roles, user.role) ? roles[user.role] : "Compte connecté",
+    session: "Votre compte est connecté. Vos contenus et vos opérations sont disponibles dans votre espace personnel."
+  };
+}
+let profileReturnFocus = null;
+let profileNavigationPending = false;
+function openProfile(trigger) {
+  const dialog = document.querySelector("#profile-dialog");
+  if (!dialog || dialog.open) return;
+  const presentation = profilePresentation(currentUser);
+  for (const [id, value] of Object.entries({ "profile-name": presentation.name, "profile-role": presentation.role, "profile-session": presentation.session })) {
+    const node = document.querySelector("#" + id);
+    if (node) node.textContent = value;
+  }
+  const actions = document.querySelector("#profile-actions");
+  if (actions) actions.hidden = !currentUser;
+  profileReturnFocus = trigger?.closest("#quick-launcher") ? document.querySelector("#launcher-toggle") : trigger || document.querySelector("#profile-button");
+  profileNavigationPending = false;
+  dialog.showModal();
+}
+document.querySelector("#profile-button").addEventListener("click", event => openProfile(event.currentTarget));
+document.querySelectorAll("[data-profile-open]").forEach(button => button.addEventListener("click", () => openProfile(button)));
+document.querySelector("#profile-close")?.addEventListener("click", () => document.querySelector("#profile-dialog")?.close());
+document.querySelector("#profile-dialog")?.addEventListener("click", event => {
+  if (event.target.closest("[data-go]")) {
+    profileNavigationPending = true;
+    event.currentTarget.close();
+  } else if (event.target === event.currentTarget) event.currentTarget.close();
+}, true);
+document.querySelector("#profile-dialog")?.addEventListener("close", () => {
+  if (!profileNavigationPending) profileReturnFocus?.focus();
+  profileNavigationPending = false;
+});
 
 loadCatalogue();
 renderSpace();

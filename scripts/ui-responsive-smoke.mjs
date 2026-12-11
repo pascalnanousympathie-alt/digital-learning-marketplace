@@ -55,29 +55,53 @@ const base="http://127.0.0.1:"+server.address().port;
 await mkdir(screenshotDir,{recursive:true});
 let browser;
 async function noOverflow(page,label){
-  const dimensions=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
-  assert.ok(dimensions.scroll<=dimensions.width+1,label+": horizontal overflow "+JSON.stringify(dimensions));
+  const expected=page.viewportSize().width;
+  const dimensions=await page.evaluate(()=>({width:innerWidth,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
+  assert.ok(dimensions.width<=expected+1&&dimensions.client<=expected+1&&dimensions.scroll<=expected+1,label+": horizontal overflow for expected viewport "+expected+" "+JSON.stringify(dimensions));
 }
 async function visible(page,selector){
-  await page.locator(selector).waitFor({state:"visible",timeout:10000});
+  await page.locator(selector).first().waitFor({state:"visible",timeout:10000});
 }
 async function screenshot(page,name){
   await page.screenshot({path:resolve(screenshotDir,name+".png"),fullPage:true,animations:"disabled"});
 }
+async function contrast(page,selector,label){
+  const colors=await page.locator(selector).first().evaluate(el=>{
+    const style=getComputedStyle(el);
+    return {foreground:style.color,background:style.backgroundColor};
+  });
+  const luminance=color=>{
+    const channels=color.match(/[\d.]+/g).map(Number);
+    assert.ok(channels.length===3||(channels.length===4&&channels[3]===1),label+": expected opaque RGB color "+color);
+    const linear=channels.slice(0,3).map(channel=>{const value=channel/255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;});
+    return linear[0]*.2126+linear[1]*.7152+linear[2]*.0722;
+  };
+  const foreground=luminance(colors.foreground),background=luminance(colors.background);
+  const ratio=(Math.max(foreground,background)+.05)/(Math.min(foreground,background)+.05);
+  assert.ok(ratio>=4.5,label+": text contrast "+ratio.toFixed(2)+":1 "+JSON.stringify(colors));
+}
+async function focused(page,id){
+  await page.waitForFunction(expected=>document.activeElement?.id===expected,id,{timeout:10000});
+}
 async function openView(page,name,width){
   await page.locator("#launcher-toggle").click();
   await visible(page,"#quick-launcher[open]");
-  await page.locator('#quick-launcher [data-go="'+name+'"]').click();
+  const shortcut=page.locator('#quick-launcher [data-go="'+name+'"]').first();
+  const section=await shortcut.getAttribute("data-section");
+  await shortcut.click();
   await visible(page,"#view-"+name+".active");
   assert.equal(await page.locator("#quick-launcher").evaluate(el=>el.open),false);
+  if(section)await focused(page,section);
   if(width<=760)assert.equal(await page.locator('.mobile-dock [data-view="'+name+'"]').getAttribute("aria-current"),"page");
   await noOverflow(page,name+" "+width);
 }
 try {
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,...(process.env.UI_QA_CHROMIUM_EXECUTABLE?{executablePath:process.env.UI_QA_CHROMIUM_EXECUTABLE}:{})});
+  console.log("Browser QA engine: Chromium "+browser.version()+"; loopback-only fixtures");
   for(const width of widths){
     const mobile=width<=430;
     const context=await browser.newContext({viewport:{width,height:mobile?844:1000},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,colorScheme:"light",reducedMotion:"reduce",locale:"fr-FR",serviceWorkers:"block"});
+    let page;
     try {
       // No actual Google, Turnstile, wallet, B2, or live endpoints. Mock only the external SDKs in QA.
       await context.route("**/*",route=>{
@@ -104,13 +128,14 @@ try {
           reset(){}
         };
       });
-      const page=await context.newPage();
+      page=await context.newPage();
       const errors=[],mutationRequests=[];
       page.on("pageerror",error=>errors.push(error.message));
       page.on("request",request=>{if(new URL(request.url()).origin===base&&!["GET","HEAD"].includes(request.method()))mutationRequests.push(request.method()+" "+new URL(request.url()).pathname);});
       await page.goto(base,{waitUntil:"domcontentloaded"});
       await visible(page,".product-card");
       await visible(page,"#google-signin button");
+      assert.equal(await page.locator("#auth-entry").isVisible(),true);
       await noOverflow(page,"catalogue "+width);
       assert.equal(await page.locator(".product-card").count(),3);
       assert.equal(await page.locator(".mobile-dock").isVisible(),width<=760);
@@ -119,15 +144,49 @@ try {
       await page.locator("#theme-toggle").click();
       assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
       await noOverflow(page,"dark catalogue "+width);
+      await contrast(page,".filter-chip.active","dark selected category");
       if(width===390||width===1366)await screenshot(page,"catalogue-sombre-"+width);
       await page.locator("#theme-toggle").click();
       assert.equal(await page.locator("html").getAttribute("data-theme"),"light");
+      await contrast(page,".filter-chip.active","light selected category");
       await page.locator("#theme-toggle").click();
       await page.emulateMedia({colorScheme:"dark"});
       await page.waitForFunction(()=>document.documentElement.dataset.theme==="dark"&&document.documentElement.dataset.themeMode==="auto");
       await page.emulateMedia({colorScheme:"light"});
       await page.waitForFunction(()=>document.documentElement.dataset.theme==="light");
       if(width===390||width===1366)await screenshot(page,"catalogue-clair-"+width);
+      if(width===390||width===1366){
+        await page.locator("#launcher-toggle").click();
+        await visible(page,"#quick-launcher[open]");
+        assert.equal(await page.locator("#quick-launcher .launcher-grid > button:visible").count(),9);
+        await noOverflow(page,"expanded launcher "+width);
+        await screenshot(page,"launcher-"+width);
+        await page.locator("#quick-launcher [data-open-preferences]").click();
+        await visible(page,"#preferences-dialog[open]");
+        assert.equal(await page.locator("#quick-launcher").evaluate(el=>el.open),false);
+        assert.equal(await page.locator("#preferences-dialog").evaluate(el=>el.contains(document.activeElement)),true);
+        for(const mode of ["dark","light","auto"]){
+          await page.locator('[data-theme-choice="'+mode+'"]').click();
+          assert.equal(await page.locator("html").getAttribute("data-theme-mode"),mode);
+          assert.equal(await page.locator('[data-theme-choice="'+mode+'"]').getAttribute("aria-pressed"),"true");
+          assert.equal(await page.locator('[data-theme-choice="'+mode+'"]').evaluate(el=>el===document.activeElement),true);
+          assert.equal(await page.locator('.theme-options [aria-pressed="true"]').count(),1);
+          await noOverflow(page,"preferences "+mode+" "+width);
+          if(mode==="dark")await screenshot(page,"preferences-sombre-"+width);
+        }
+        await page.keyboard.press("Escape");
+        await focused(page,"launcher-toggle");
+        await page.locator("#launcher-toggle").click();
+        await page.locator("#quick-launcher [data-profile-open]").click();
+        await visible(page,"#profile-dialog[open]");
+        assert.equal(await page.locator("#quick-launcher").evaluate(el=>el.open),false);
+        assert.equal(await page.locator("#profile-role").innerText(),"Non connecté");
+        assert.equal(await page.locator("#profile-actions").isVisible(),false);
+        await noOverflow(page,"guest profile "+width);
+        await screenshot(page,"profil-visiteur-"+width);
+        await page.keyboard.press("Escape");
+        await focused(page,"launcher-toggle");
+      }
       await page.locator("#catalogue-refinements summary").click();
       await page.locator("#format-filter").selectOption("documents");
       assert.equal(await page.locator(".product-card").count(),2);
@@ -149,11 +208,13 @@ try {
         assert.equal(await page.locator("#mobile-menu-toggle").getAttribute("aria-expanded"),"true");
         await page.keyboard.press("Escape");
         assert.equal(await page.locator("#mobile-menu-toggle").getAttribute("aria-expanded"),"false");
+        await focused(page,"mobile-menu-toggle");
       }
       await page.locator("#launcher-toggle").click();
       await visible(page,"#quick-launcher[open]");
       await page.keyboard.press("Escape");
       assert.equal(await page.locator("#quick-launcher").evaluate(el=>el.open),false);
+      await focused(page,"launcher-toggle");
       await openView(page,"espace",width);
       await openView(page,"vendeur",width);
       assert.equal(await page.locator('#seller-form button[type="submit"]').isDisabled(),true);
@@ -163,7 +224,22 @@ try {
       if(width===390||width===1366){
         await page.locator("#google-signin button").click();
         await page.waitForFunction(()=>document.querySelector("#auth-status").textContent==="CONNECTÉ");
+        assert.equal(await page.locator("#auth-entry").isVisible(),false);
         assert.equal(await page.locator(".main-nav [data-team-nav]").evaluate(el=>el.hidden),false);
+        await page.locator("#profile-button").click();
+        await visible(page,"#profile-dialog[open]");
+        assert.equal(await page.locator("#profile-name").innerText(),"Administrateur de test");
+        assert.equal(await page.locator("#profile-role").innerText(),"Administrateur");
+        assert.equal(await page.locator("#profile-actions").isVisible(),true);
+        await noOverflow(page,"admin profile "+width);
+        await screenshot(page,"profil-admin-"+width);
+        await page.keyboard.press("Escape");
+        await focused(page,"profile-button");
+        await page.locator("#profile-button").click();
+        await visible(page,"#profile-dialog[open]");
+        await page.locator('#profile-actions [data-section="member-library"]').click();
+        assert.equal(await page.locator("#profile-dialog").evaluate(el=>el.open),false);
+        await focused(page,"member-library");
         await openView(page,"espace",width);
         await visible(page,".wallet-account-card");
         await screenshot(page,"espace-"+width);
@@ -174,10 +250,18 @@ try {
         await visible(page,"#operations-agent-panel");
         await screenshot(page,"moderation-"+width);
         assert.equal(await page.locator("#ai-router-panel").isVisible(),true);
+        assert.equal(await page.evaluate(()=>Object.values(localStorage).some(value=>String(value).includes("fixture-identity"))),false,"Credentials must not be persisted");
       }
       assert.deepEqual(errors,[],"Browser errors at "+width);
       assert.deepEqual(mutationRequests,[],"Unexpected mutations at "+width);
       console.log("PASS: viewport "+width+" px, theme auto/light/dark, catalogue, filters, detail, launcher, member, seller"+((width===390||width===1366)?", synthetic Admin":""));
+    } catch(error) {
+      if(page){
+        await screenshot(page,"failure-"+width).catch(()=>{});
+        const overflowing=await page.evaluate(expected=>[...document.querySelectorAll("body *")].map(el=>({element:el.id?"#"+el.id:el.tagName.toLowerCase()+"."+String(el.className||"").replaceAll(" ","."),rect:el.getBoundingClientRect()})).filter(({rect})=>rect.width>0&&(rect.right>expected+1||rect.left< -1)).slice(0,12).map(({element,rect})=>({element,left:Math.round(rect.left),right:Math.round(rect.right),width:Math.round(rect.width)})),width).catch(()=>[]);
+        console.error("Failure diagnostics at "+width+" px: "+JSON.stringify(overflowing));
+      }
+      throw error;
     } finally {await context.close();}
   }
   // Catalogue error state and actual retry, separate guest context, no credentials.

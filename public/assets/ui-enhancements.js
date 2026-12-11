@@ -6,7 +6,10 @@ const installButton=document.querySelector("#install-app");
 const launcherButton=document.querySelector("#launcher-toggle");
 const launcherDialog=document.querySelector("#quick-launcher");
 const launcherClose=document.querySelector("#launcher-close");
+const preferencesDialog=document.querySelector("#preferences-dialog");
+const preferencesClose=document.querySelector("#preferences-close");
 let deferredInstallPrompt=null;
+let launcherReturnFocus=true;
 
 const systemTheme=window.matchMedia?.("(prefers-color-scheme: dark)");
 const themeLabels={auto:"Automatique",light:"Clair",dark:"Sombre"};
@@ -28,6 +31,9 @@ function applyTheme(theme,persist=true){
   themeButton?.setAttribute("title","Thème "+themeLabels[selected]);
   if(themeButton) themeButton.innerHTML='<span aria-hidden="true">'+(selected==="auto"?"◐":dark?"☾":"☀")+'</span><span class="theme-current">'+(selected==="auto"?"Auto":themeLabels[selected])+'</span>';
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#111f2a":"#f7f5ef");
+  document.querySelectorAll?.("[data-theme-choice]").forEach(button=>{
+    button.setAttribute("aria-pressed",String(button.dataset.themeChoice===selected));
+  });
   if(persist){
     try { localStorage.setItem("an-theme",selected); } catch { /* Only the visual preference is persisted. */ }
   }
@@ -60,7 +66,10 @@ document.addEventListener("click",event=>{
   if(!event.target.closest("#main-navigation,#mobile-menu-toggle")) closeNavigation();
 });
 document.addEventListener("keydown",event=>{
-  if(event.key==="Escape") closeNavigation();
+  if(event.key==="Escape"&&menuButton?.getAttribute("aria-expanded")==="true") {
+    closeNavigation();
+    menuButton.focus();
+  }
 });
 window.addEventListener("resize",()=>{
   if(window.innerWidth>980) closeNavigation();
@@ -71,13 +80,17 @@ function closeLauncher(){
 }
 launcherButton?.addEventListener("click",()=>{
   if(!launcherDialog||launcherDialog.open) return;
+  launcherReturnFocus=true;
   closeNavigation();
   launcherDialog.showModal();
   launcherButton.setAttribute("aria-expanded","true");
 });
 launcherClose?.addEventListener("click",closeLauncher);
 launcherDialog?.addEventListener("click",event=>{
-  if(event.target===launcherDialog||event.target.closest("[data-go]")) closeLauncher();
+  if(event.target.closest("[data-go],[data-open-preferences],[data-profile-open]")) {
+    launcherReturnFocus=false;
+    closeLauncher();
+  } else if(event.target===launcherDialog) closeLauncher();
 },true);
 launcherDialog?.addEventListener("cancel",event=>{
   event.preventDefault();
@@ -85,8 +98,20 @@ launcherDialog?.addEventListener("cancel",event=>{
 });
 launcherDialog?.addEventListener("close",()=>{
   launcherButton?.setAttribute("aria-expanded","false");
-  launcherButton?.focus();
+  if(launcherReturnFocus) launcherButton?.focus();
+  launcherReturnFocus=true;
 });
+
+document.querySelectorAll?.("[data-open-preferences]").forEach(button=>button.addEventListener("click",()=>{
+  if(preferencesDialog&&!preferencesDialog.open) preferencesDialog.showModal();
+}));
+preferencesClose?.addEventListener("click",()=>preferencesDialog?.close());
+preferencesDialog?.addEventListener("click",event=>{
+  const choice=event.target.closest("[data-theme-choice]");
+  if(choice) applyTheme(choice.dataset.themeChoice);
+  else if(event.target===preferencesDialog) preferencesDialog.close();
+});
+preferencesDialog?.addEventListener("close",()=>launcherButton?.focus());
 
 
 window.addEventListener("beforeinstallprompt",event=>{
