@@ -1,3 +1,13 @@
+## État prioritaire — UI adaptative appliquée le 11 décembre 2026
+
+Code `f70b267f68fdbb779af1128f2dc0618cf3429225` appliqué au [Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/) : déploiement `f3668679-f0b0-447a-9f65-5eb14ca54353`, deploy success à 19:41:55 Madagascar. Health à 19:43:01 : D1/B2/Turnstile configured, paiements disabled, scanner dispatch GitHub Actions.
+
+Thèmes auto/clair/sombre, launcher étendu, profil, navigation mobile, filtres sur contenus chargés, fiche produit et progression des transferts. CI exacte : **466/466 tests** et **9/9 largeurs Chromium** avec fixtures isolées. Pas de nouveau login réel ni transfert privé pendant ce chantier UI. [Runbook UI](docs/ADAPTIVE_UI_RUNBOOK_FR.md), [checkpoint et preuves](PROJECT_STATUS.md).
+
+La branche source reste `fix/ops-agent-current-preview-origin-20261210`, PR#170 draft/non fusionnée; main fbc4f4c inchangée. Les anciens blockers Google/Turnstile/billing dans l’historique ci-dessous sont supersédés par PROJECT_STATUS, pas des résultats courants. Scanner sur GitHub Actions; ne pas relancer le scanner lourd Termux. Catalogue public encore vide, gates de scan privé et paiements inchangés.
+
+---
+
 ## Reprise prioritaire — GitHub public, 11 décembre 2026, après 16:28 Madagascar
 
 - Décision utilisateur appliquée: dépôt **public**, confirmé API et accès anonyme 200 à 16:27:48. Ne pas redemander la visibilité ni proposer un abonnement pour résoudre le refus précédent.
@@ -8,7 +18,7 @@
 
 ## Reprise prioritaire — 11 décembre 2026, PR #170
 
-Ce checkpoint prévaut sur les états historiques ci-dessous. Application déployée `87365b30b12c801cfbc0d7c076d6b6f69339180f`, branche `fix/ops-agent-current-preview-origin-20261210`, PR draft/non fusionnée; main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` inchangée. Autorisations techniques données; identité publique fournie: Pascal Nanou Sympathi, pascalnanousympathie@gmail.com, Antananarivo. Ne pas redemander ces faits ni les credentials résolus.
+Ce checkpoint prévaut sur les états historiques ci-dessous. Application déployée `87365b30b12c801cfbc0d7c076d6b6f69339180f`, branche `fix/ops-agent-current-preview-origin-20261210`, PR draft/non fusionnée; main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` inchangée. Autorisations techniques données; identité publique fournie: [responsable identifié dans la notice dédiée], [contact conservé dans la notice dédiée], [adresse du responsable conservée dans la notice dédiée]. Ne pas redemander ces faits ni les credentials résolus.
 
 - **Runtime final:** Pages `6836934e-182b-4658-8de9-5c90aa2e473c`, SUCCESS **15:49:55 Madagascar**, [alias stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev). À **15:51:57**, readiness authentifiée **200 JSON, 25 checks / 13 blockers / ready=false**, quatre B2 vrais, versions **draft-2** exactes, contrôle par fichier true, scanner false. App.js 200/94051 octets, blob `9f7b8d000e36373f5d1a80f4eee244dbaa5a295b`; deux GET HTTP + un GET GitHub, zéro mutation, rapport `final-v6-6836934e.json` relu.
 - **Versions/config:** notice et consentement draft-2 contiennent les coordonnées fournies; UI/serveur/Wrangler alignés et testés. Manifest format numérique reste 1, records draft/pending. Les seize variables Preview sont versionnées dans `env.preview.vars`; les huit faits ajoutés sont relus dans le déploiement. Suivre la [source de vérité Wrangler](https://developers.cloudflare.com/pages/functions/wrangler-configuration/), garder les secrets chiffrés hors source. Le V5 **15:37:12** était réellement **draft-1**, 25/13: conserver cette preuve historique; ne pas réutiliser les anciens 19/21 blockers comme résultat courant.

@@ -1,3 +1,13 @@
+## État prioritaire — UI adaptative appliquée le 11 décembre 2026
+
+Code `f70b267f68fdbb779af1128f2dc0618cf3429225` appliqué au [Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/) : déploiement `f3668679-f0b0-447a-9f65-5eb14ca54353`, deploy success à 19:41:55 Madagascar. Health à 19:43:01 : D1/B2/Turnstile configured, paiements disabled, scanner dispatch GitHub Actions.
+
+Thèmes auto/clair/sombre, launcher étendu, profil, navigation mobile, filtres sur contenus chargés, fiche produit et progression des transferts. CI exacte : **466/466 tests** et **9/9 largeurs Chromium** avec fixtures isolées. Pas de nouveau login réel ni transfert privé pendant ce chantier UI. [Runbook UI](docs/ADAPTIVE_UI_RUNBOOK_FR.md), [checkpoint et preuves](PROJECT_STATUS.md).
+
+La branche source reste `fix/ops-agent-current-preview-origin-20261210`, PR#170 draft/non fusionnée; main fbc4f4c inchangée. Les anciens blockers Google/Turnstile/billing dans l’historique ci-dessous sont supersédés par PROJECT_STATUS, pas des résultats courants. Scanner sur GitHub Actions; ne pas relancer le scanner lourd Termux. Catalogue public encore vide, gates de scan privé et paiements inchangés.
+
+---
+
 ## Dépôt public et scanner GitHub — 11 décembre 2026
 
 Ce checkpoint prévaut sur les anciens blocages de facturation et de capacité Termux ci-dessous.

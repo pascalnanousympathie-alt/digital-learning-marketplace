@@ -1,3 +1,48 @@
+## Checkpoint prioritaire — interface adaptative appliquée, 11 décembre 2026, 19:43 Madagascar
+
+Ce checkpoint remplace l’état UI f53d82ad ci-dessous. **Code déployé : `f70b267f68fdbb779af1128f2dc0618cf3429225`**, après `0e7ee081f34308b2a0c183525a4a3ebeeaf3eb62`. Les améliorations des commits c509b787 et 5b96160 étaient déjà poussées et déployées automatiquement malgré la rupture de continuation précédente; ne pas les recréer ni rejouer leur update_ref.
+
+### Interface livrée et limites
+
+- Trois thèmes **Automatique / Clair / Sombre**, choix visuels dans Espaces → Apparence, suivi du thème système en mode automatique. Seule la préférence `an-theme` est conservée sur l’appareil.
+- Launcher : **9 raccourcis visiteurs**, plus Équipe pour les rôles serveur autorisés. Explorer, Bibliothèque, Profil, Portefeuille, Parrainage, Activité, Créer, Bien démarrer, Apparence; navigation directe vers les sections, fermeture des dialogs et focus cohérent.
+- Profil en lecture seule : vrai nom/rôle serveur, indication visiteur, accès à bibliothèque/portefeuille/création. Aucun nouvel enregistrement de credentials, logout ou mécanisme de session ajouté.
+- Header allégé : Google et Turnstile sont dans un bloc dédié hors du header sticky, masqué après connexion. Widget login compact à ≤380px, normal au-delà; vendeur compact à ≤980px. Même validation, mêmes actions et callbacks.
+- Navigation basse mobile, contrôles tactiles de 44px, zones de sécurité, grilles adaptatives, thèmes appliqués aux vues membre/vendeur/équipe et aux dialogues. Identité bleu nuit/vert pétrole/ivoire/menthe/cuivre, logo et scène 3D CSS du checkpoint précédent conservés et harmonisés avec ces composants.
+- Catalogue : filtres format/budget et tri sur les **contenus déjà chargés**, portée explicitement indiquée; remise à zéro, états vide/erreur/chargement et Réessayer. FAQ native et raccourcis de sections.
+- Fiche produit : format, description, liste numérotée et statistiques sémantiques dérivées des métadonnées réelles. Aucun avis, produit, vente, compteur ou couverture réelle inventé.
+- Dépôt vendeur : progression fondée sur les octets reconnus, reprise des parties déjà envoyées, finalisation distincte; succès seulement après confirmation `media.id`. Les informations de scan/consentement et les gates restent en place. Aucun fichier réellement transféré pendant cette validation.
+- Pas de nouveau service de notifications, progression de lecture persistante, lecteur enrichi ou formulaire vendeur à étapes bloquantes. Les quatre étapes visibles décrivent le parcours. Installation PWA sur appareil, Safari et Firefox non vérifiés ici.
+
+### Diagnostic et vérification
+
+- La première QA navigateur du commit 5b96160 a échoué sur un **sélecteur Playwright trop large** (`.product-card` → 3 éléments). Installation du navigateur réussie; aucun nouveau problème billing/spending limit. Helper corrigé et réexécuté avec succès.
+- Revue source : couleur de focus masquée par la spécificité CSS et focus perdu après Escape du menu corrigés. Revue visuelle 390px : mots « Automatique » et « Fermer » trop comprimés; corrigés dans f70b267, assertions de ligne et nouvelles captures conformes.
+- Suite locale complète sur 0e7ee081 : **466/466**, zéro échec/ignoré; build et invariants SQLite/ledger réussis. Sous-ensemble UI/auth intégré 28/28. Correctif final f70 : sous-ensemble 23/23, build/syntaxe/analyseCSS réussis.
+- **CI exacte f70b267 : [Linux push 48827547274](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48827547274), logs job 150132799757 relus : 466 tests, 466 pass, 0 fail, 0 skipped; migrations SQLite en base temporaire, invariants financiers, syntaxe et build réussis.**
+- [Browser QA push 48827547385](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48827547385), job 150132800874 : **9/9 largeurs** : 320/360/390/430/768/1024/1366/1920/2560px sous Chromium 159.0.8154.6. Thèmes, filtres, fiche, launcher, focus, profil, membre/vendeur; rôles Admin synthétiques 390/1366, récupération503→Réessayer. Données loopback synthétiques, réseau externe bloqué, aucune mutation réelle. Fin 19:40:43 Madagascar.
+- Linux PR 48827561099, Browser PR 48827561082 et Operations Agent PR 48827561220 : **completed/success** sur le même code.
+- 20 captures synthétiques téléchargées et vues ciblées inspectées; [artefact 16545381946](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48827547385/artifacts/16545381946), ZIP SHA256 `99ce29bca3a6e3b55d5b3349ff14e9489e0099df11a9bc7270d2f22b9f14ee4c`. Copie durable d’un écran de préférences dans docs; reste des captures soumis à la rétention GitHub de 7 jours.
+- Navigateur public stable : accueil, launcher et fermeture Escape observés; préférence et focus également exercés sur le Preview PR. Stable relu avec assets `20261211-adaptive-v3`, largeur 1363px et scrollWidth 1348px, catalogue réel vide. Aucun nouveau login Google réel revendiqué; l’ancien onglet n’a pas été rechargé.
+
+### Preview et Git
+
+- **URL stable : https://scan-mainline-preview.academie-numerique-preview.pages.dev/**
+- Déploiement **`f3668679-f0b0-447a-9f65-5eb14ca54353`**, source f70b267, branche `scan-mainline-preview`, environnement Preview, étape deploy **success à 19:41:55.589 Madagascar /16:41:55.589Z**. Déploiement manuel : les autres étapes idle/active ne sont pas qualifiées de success.
+- Health public relu à **19:43:01.320 Madagascar /16:43:01.320Z** : `ok:true`, D1 configured, Turnstile configured, B2 configured, dispatch github-actions-queue, paiements disabled. `mediaScanner:not-configured` décrit l’absence du binding permanent; ne pas le confondre avec l’échec du scanner GitHub Actions.
+- Package final : **61 runtime + 2 build inputs** vérifiés aux SHAs Git, 11 assets / 365 902 octets. **49 fichiers backend/config identiques** au package stable f53; code Worker identique après normalisation d’un seul commentaire généré, seul main_module varie en metadata. Bundle 357 911 octets, SHA256 `322920fdd8d7b7bf6c66ab29f3afdcc4f978f91cf5a221d787143cefce6c24d7`.
+- Assets réutilisés depuis le Preview automatique exact f70, `0a50096a-55dc-4d21-b170-ca76ab790802`; aucun nouveau transfert d’asset pendant le déploiement stable, aucun secret lu/créé/modifié.
+- Branche source **fix/ops-agent-current-preview-origin-20261210**, PR#170 **draft/non fusionnée**. Main **`fbc4f4c636b1e325186c299e53b2c95fbe7c4567`** inchangée, production automatique false. Snapshot local isolé sans métadonnées Git; tous les fichiers repris sont comparés aux blobs distants, aucun dirty work utilisateur écrasé.
+- Captures de la vraie Preview : [accueil](docs/ui-20261211/accueil-stable.jpg), [launcher](docs/ui-20261211/launcher-stable.jpg). [Préférences mobile sur données synthétiques](docs/ui-20261211/preferences-mobile-synthetiques.png).
+
+### Suite
+
+Aucun blocker de livraison identifié pour cette UI. Le catalogue public demeure vide; la préparation du premier produit et les conditions de transfert/scan privé restent des travaux distincts. Ne pas relancer les anciens diagnostics Google400, secret Turnstile ou billing sans nouvelle preuve. Pas de média vendeur/Trading Malagasy transféré, migration distante, paiement, retrait, merge ou Production pendant cette session.
+
+Voir [runbook UI adaptative](docs/ADAPTIVE_UI_RUNBOOK_FR.md) pour les commandes et limites de vérification.
+
+---
+
 ## Checkpoint prioritaire — accueil, identité visuelle et accès rapides, 11 décembre 2026
 
 Ce checkpoint décrit la refonte UI demandée par le propriétaire. Le **code applicatif déployé est `f53d82ad7ca358a7586cceb08c2c7e80d12c4796`**. Le dernier checkpoint Google/Turnstile/Admin ci-dessous reste valide pour les parcours authentifiés; aucun nouveau login n'a été demandé et l'ancien onglet Admin a été conservé sans rechargement.
@@ -114,7 +159,7 @@ Ce checkpoint remplace les anciens blocages de runner/ressources locales ci-dess
 
 ## Checkpoint actuel — 11 décembre 2026, PR #170
 
-Ce checkpoint prévaut sur les états historiques ci-dessous. Les autorisations techniques demandées sont données. Le responsable a fourni **Pascal Nanou Sympathi**, **pascalnanousympathie@gmail.com**, **Antananarivo** pour les drafts publics; ne plus demander ces faits ni les présenter comme manquants. Aucune rue, code postal ou validation juridique n'est déduite.
+Ce checkpoint prévaut sur les états historiques ci-dessous. Les autorisations techniques demandées sont données. Le responsable a fourni **[responsable identifié dans la notice dédiée]**, **[contact conservé dans la notice dédiée]**, **[adresse du responsable conservée dans la notice dédiée]** pour les drafts publics; ne plus demander ces faits ni les présenter comme manquants. Aucune rue, code postal ou validation juridique n'est déduite.
 
 ### Source et validations
 
