@@ -75,18 +75,72 @@ async function singleLineText(page,selector,label){
 }
 async function contrast(page,selector,label){
   const colors=await page.locator(selector).first().evaluate(el=>{
-    const style=getComputedStyle(el);
-    return {foreground:style.color,background:style.backgroundColor};
+    const backgrounds=[];
+    for(let node=el;node;node=node.parentElement){
+      const style=getComputedStyle(node);
+      backgrounds.unshift({color:style.backgroundColor,image:style.backgroundImage});
+    }
+    return {foreground:getComputedStyle(el).color,backgrounds};
   });
-  const luminance=color=>{
-    const channels=color.match(/[\d.]+/g).map(Number);
-    assert.ok(channels.length===3||(channels.length===4&&channels[3]===1),label+": expected opaque RGB color "+color);
-    const linear=channels.slice(0,3).map(channel=>{const value=channel/255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;});
+  const parse=color=>{
+    const srgb=color.startsWith("color(srgb ");
+    assert.ok(srgb||/^rgba?\(/.test(color),label+": unsupported computed color "+color);
+    const values=color.match(/[\d.]+/g).map(Number);
+    return [...values.slice(0,3).map(value=>srgb?value*255:value),values[3]??1];
+  };
+  const composite=(front,back)=>front.slice(0,3).map((value,index)=>value*front[3]+back[index]*(1-front[3]));
+  const layers=image=>{
+    let depth=0,start=0;const result=[];
+    for(let index=0;index<image.length;index++){
+      if(image[index]==="(")depth++;
+      else if(image[index]===")")depth--;
+      else if(image[index]===","&&depth===0){result.push(image.slice(start,index));start=index+1;}
+    }
+    result.push(image.slice(start));return result;
+  };
+  let backgrounds=[[255,255,255]];
+  for(const style of colors.backgrounds){
+    backgrounds=backgrounds.map(background=>composite(parse(style.color),background));
+    for(const layer of layers(style.image).reverse()){
+      if(layer.trim()==="none")continue;
+      assert.match(layer,/gradient\(/,label+": image-backed text needs a visual contrast review");
+      const stops=(layer.match(/rgba?\([^)]*\)|color\(srgb[^)]*\)/g)||[]).map(parse);
+      assert.ok(stops.length>=2,label+": expected computed gradient stops "+layer);
+      // Check every gradient stop, including both endpoints, over the actual ancestor surfaces.
+      backgrounds=backgrounds.flatMap(background=>stops.map(stop=>composite(stop,background)));
+    }
+    backgrounds=[...new Map(backgrounds.map(background=>[background.map(value=>value.toFixed(3)).join(","),background])).values()];
+  }
+  const luminance=channels=>{
+    const linear=channels.map(channel=>{const value=channel/255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;});
     return linear[0]*.2126+linear[1]*.7152+linear[2]*.0722;
   };
-  const foreground=luminance(colors.foreground),background=luminance(colors.background);
-  const ratio=(Math.max(foreground,background)+.05)/(Math.min(foreground,background)+.05);
-  assert.ok(ratio>=4.5,label+": text contrast "+ratio.toFixed(2)+":1 "+JSON.stringify(colors));
+  const foreground=parse(colors.foreground);
+  const ratio=Math.min(...backgrounds.map(background=>{
+    const front=luminance(composite(foreground,background)),back=luminance(background);
+    return (Math.max(front,back)+.05)/(Math.min(front,back)+.05);
+  }));
+  assert.ok(ratio>=4.5,label+": minimum text contrast "+ratio.toFixed(2)+":1 "+JSON.stringify(colors));
+}
+async function catalogueContrast(page,width,theme){
+  for(const [selector,label] of [
+    [".filter-chip.active","selected category"],
+    ["#browse-button","hero action"],
+    [".bottom-cta .btn-orange","creator action"],
+    [".card-link","content action"],
+    [".hero-text","hero supporting text"],
+    [".section-subtitle","catalogue supporting text"],
+    [".product-desc","product description"],
+    [".card-meta","product metadata"],
+    [".auth-entry-copy p","login supporting text"]
+  ])await contrast(page,selector,theme+" "+label+" "+width);
+  for(let index=1;index<=await page.locator(".product-card").count();index++){
+    await contrast(page,".product-card:nth-child("+index+") .cover-category",theme+" content cover label "+index+" "+width);
+  }
+  const collapsedMenu=width>760&&width<=980;
+  if(collapsedMenu)await page.locator("#mobile-menu-toggle").click();
+  await contrast(page,width<=760?".mobile-dock .nav-link.active":".main-nav .nav-link.active",theme+" active navigation "+width);
+  if(collapsedMenu)await page.keyboard.press("Escape");
 }
 async function focused(page,id){
   await page.waitForFunction(expected=>document.activeElement?.id===expected,id,{timeout:10000});
@@ -152,11 +206,11 @@ try {
       await page.locator("#theme-toggle").click();
       assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
       await noOverflow(page,"dark catalogue "+width);
-      await contrast(page,".filter-chip.active","dark selected category");
+      await catalogueContrast(page,width,"dark");
       if(width===390||width===1366)await screenshot(page,"catalogue-sombre-"+width);
       await page.locator("#theme-toggle").click();
       assert.equal(await page.locator("html").getAttribute("data-theme"),"light");
-      await contrast(page,".filter-chip.active","light selected category");
+      await catalogueContrast(page,width,"light");
       await page.locator("#theme-toggle").click();
       await page.emulateMedia({colorScheme:"dark"});
       await page.waitForFunction(()=>document.documentElement.dataset.theme==="dark"&&document.documentElement.dataset.themeMode==="auto");
@@ -168,6 +222,8 @@ try {
         await visible(page,"#quick-launcher[open]");
         assert.equal(await page.locator("#quick-launcher .launcher-grid > button:visible").count(),9);
         await noOverflow(page,"expanded launcher "+width);
+        await contrast(page,".launcher-description","launcher supporting text "+width);
+        await contrast(page,".launcher-grid small","launcher tile supporting text "+width);
         await screenshot(page,"launcher-"+width);
         await page.locator("#quick-launcher [data-open-preferences]").click();
         await visible(page,"#preferences-dialog[open]");
@@ -181,6 +237,8 @@ try {
           assert.equal(await page.locator('[data-theme-choice="'+mode+'"]').evaluate(el=>el===document.activeElement),true);
           assert.equal(await page.locator('.theme-options [aria-pressed="true"]').count(),1);
           await noOverflow(page,"preferences "+mode+" "+width);
+          await contrast(page,'.theme-options [aria-pressed="true"] strong',mode+" appearance selection "+width);
+          await contrast(page,'.theme-options [aria-pressed="true"] small',mode+" appearance supporting text "+width);
           if(mode==="dark")await screenshot(page,"preferences-sombre-"+width);
         }
         await page.keyboard.press("Escape");
@@ -192,6 +250,7 @@ try {
         assert.equal(await page.locator("#profile-role").innerText(),"Non connecté");
         assert.equal(await page.locator("#profile-actions").isVisible(),false);
         await noOverflow(page,"guest profile "+width);
+        await contrast(page,".profile-role","guest profile status "+width);
         await screenshot(page,"profil-visiteur-"+width);
         await page.keyboard.press("Escape");
         await focused(page,"launcher-toggle");
@@ -282,6 +341,11 @@ try {
     const page=await ctx.newPage();
     await page.goto(base);
     await visible(page,"#catalogue-retry");
+    for(const theme of ["light","dark"]){
+      await page.emulateMedia({colorScheme:theme});
+      await page.waitForFunction(expected=>document.documentElement.dataset.theme===expected,theme);
+      await contrast(page,"#catalogue-retry",theme+" catalogue retry action");
+    }
     unavailable=false;
     await page.locator("#catalogue-retry").click();
     await visible(page,".product-card");

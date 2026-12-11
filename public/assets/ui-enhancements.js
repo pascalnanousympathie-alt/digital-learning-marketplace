@@ -30,7 +30,7 @@ function applyTheme(theme,persist=true){
   themeButton?.setAttribute("aria-label","Thème : "+themeLabels[selected]+". Passer au thème "+themeLabels[nextTheme[selected]].toLowerCase()+".");
   themeButton?.setAttribute("title","Thème "+themeLabels[selected]);
   if(themeButton) themeButton.innerHTML='<span aria-hidden="true">'+(selected==="auto"?"◐":dark?"☾":"☀")+'</span><span class="theme-current">'+(selected==="auto"?"Auto":themeLabels[selected])+'</span>';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#111f2a":"#f7f5ef");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#101014":"#fafafa");
   document.querySelectorAll?.("[data-theme-choice]").forEach(button=>{
     button.setAttribute("aria-pressed",String(button.dataset.themeChoice===selected));
   });
