@@ -6,6 +6,9 @@ export async function onRequestGet({ env }) {
   const storage = mediaBucket ? (env?.MEDIA_BUCKET ? "r2" : "b2") : null;
   // This reports binding presence only; it does not claim the scanner is healthy or has scanned media.
   const mediaScanner = typeof env?.MEDIA_SCANNER?.fetch === "function" ? "configured" : "not-configured";
+  // Verifier binding presence only; this is not provider health or authentication E2E proof.
+  const turnstileServerVerification = typeof env?.TURNSTILE_SECRET_KEY === "string" && env.TURNSTILE_SECRET_KEY !== ""
+    ? "configured" : "not-configured";
   // Configuration-shape check only: the queue runner is GitHub Actions, not a permanent host.
   const runnerSecret = env?.MEDIA_SCAN_RUNNER_SECRET;
   const callbackSecret = env?.MEDIA_SCAN_CALLBACK_SECRET;
@@ -23,6 +26,7 @@ export async function onRequestGet({ env }) {
     service: "digital-learning-marketplace",
     mode: "application",
     database: typeof env?.DB?.prepare === "function" ? "configured" : "not-configured",
+    turnstileServerVerification,
     mediaScanner,
     mediaScanDispatch,
     payments: "disabled",
