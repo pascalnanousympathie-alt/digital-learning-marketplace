@@ -1,3 +1,35 @@
+## Checkpoint prioritaire — orange-or chromé, noir absolu et mini-switch, 11 décembre 2026
+
+Ce checkpoint remplace les états UI antérieurs ci-dessous. **Code applicatif : [`c93f00b289b223d4d4b8c38d77fca5261e6b0181`](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/commit/c93f00b289b223d4d4b8c38d77fca5261e6b0181)**, branche `fix/ops-agent-current-preview-origin-20261210`, [PR #170](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/pull/170) draft/non fusionnée. Main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` inchangée. Cette continuation vérifie et applique le code déjà enregistré ; **aucun nouveau changement de logique runtime**.
+
+### Interface et vérifications
+
+- Fond de page sombre `#000000`, cartes `#080808`, accent orange-or `#FFB323` et dégradé chromé à cinq étapes ; texte sombre sur les actions dorées. Le mode clair et les couleurs métier restent disponibles. Assets versionnés `20261211-gold-v3`.
+- Mini-switch soleil/lune SVG : piste **42 × 22 px** dans une cible tactile **44 × 44 px**, `role="switch"`, `aria-checked` synchronisé avec le thème effectivement affiché. Le clic bascule Clair/Sombre ; **Automatique reste dans Espaces → Apparence** et suit le système. Seule la préférence `an-theme` est persistée.
+- **[Linux CI 48853202545](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48853202545)**, job `150223929113` : completed/success, **466/466 tests**, zéro échec ; vérifications SQLite/ledger, syntaxe et build réussies.
+- **[Browser QA 48853202562](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48853202562)**, job `150223929040` : completed/success, **9/9 largeurs** — 320, 360, 390, 430, 768, 1024, 1366, 1920 et 2560 px, Chromium 159.0.8154.6. Switch, fond noir, Auto/système, catalogue, filtres, fiche, launcher/focus, membre/vendeur, Admin synthétique et récupération après erreur vérifiés.
+- Contrastes ciblés : assertions **≥ 4,5:1** réussies sur couleurs calculées, transparences et étapes des gradients. Les ratios individuels ne sont pas journalisés en cas de succès ; ne pas inventer de minimum mesuré. Ce contrôle n'est pas un audit WCAG complet.
+- **20 captures synthétiques**, [artifact 16558328054](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48853202562/artifacts/16558328054), ZIP SHA256 `b0f38df74f488c0df748859689705fc75c6350bd808a36cd1017169c8664ac32`. Elles utilisent des fixtures loopback ; aucune connexion, donnée privée ou mutation externe réelle n'est prouvée par cette QA.
+
+### Preview et intégrité
+
+- **[Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/)** : déploiement `07f5d751-7969-4bbf-8e5d-f4b3ffc2080e`, source c93f00b2, environnement Preview, branche `scan-mainline-preview`, alias stable relu dans la réponse Cloudflare. Étape **deploy success à 19:24:08.5029 UTC / 22:24:08 Madagascar**. Les autres étapes du déploiement manuel restent idle/active ; elles ne sont pas présentées comme réussies.
+- **Smoke HTTP stable à 19:26:57 UTC / 22:26:57 Madagascar : 9/9 statuts attendus.** Accueil, deux CSS, JavaScript UI, manifest, health et catalogue : HTTP 200 ; `/api/me` et `/api/admin/moderation` sans authentification : HTTP 401. Health `ok:true`, D1/B2/Turnstile configured, dispatch `github-actions-queue`, paiements disabled ; catalogue `items:[]`. `mediaScanner:not-configured` décrit l'absence du binding permanent, sans invalider le dispatch GitHub Actions.
+- Les **quatre assets CSS/JS/manifest** relus correspondent exactement aux SHA256 de la source c93. Le HTML livre la version `20261211-gold-v3` et le switch ; la comparaison isole exactement 214 octets injectés par Cloudflare Pages Analytics. Hors ce script analytique ajouté à la réponse HTML par Cloudflare, le document correspond à la source ; aucune configuration Analytics n’a été modifiée.
+- **Revue navigateur publique stable réussie :** fond sombre `rgb(0,0,0)`, `backgroundImage:none`, accent `#ffb323`, dégradé à cinq étapes, bouton 44 × 44 px et piste 42 × 22 px, rôle switch et `aria-checked=true`. La touche Espace bascule en clair (`aria-checked=false`, fond `rgb(250,250,250)`), avec focus visible, outline solide de 3 px `rgb(135,88,0)` et offset de 3 px. Espaces → Apparence → Automatique sélectionné suit le système clair ; Sombre puis Escape restitue le focus à `launcher-toggle`. Viewport 1363 px / scrollWidth 1348 px : aucun débordement horizontal. Catalogue public vide observé, sans nouveau login authentifié.
+- Captures publiques c93 : [accueil sombre](docs/ui-chrome-20261211/accueil-sombre-stable.jpg) · [accueil clair](docs/ui-chrome-20261211/accueil-clair-stable.jpg). La livraison CSS sur cette Preview stable est vérifiée ; aucun nouveau blocker de livraison identifié.
+- Snapshot isolé sans `.git` : **199/199 blobs** identiques à l'arbre Git `f5fbd725f1c0177c82318c6da1df6b3dd3f6e46e`. Package : **61 runtime + 2 build inputs**, **49 backend/config inchangés**, routes et bundle Worker identiques au stable abe4d8a7. Bundle 357 911 octets, SHA256 `322920fdd8d7b7bf6c66ab29f3afdcc4f978f91cf5a221d787143cefce6c24d7` ; 11 assets, aucun nouvel asset ajouté/supprimé. Aucun travail local existant écrasé.
+
+### Diagnostic et limites
+
+Les deux runs annoncés « in progress » sont terminés avec succès : aucune relance identique ni nouveau blocker de billing. Conserver le correctif reduced-motion `transition:none!important` et l'attente de deux frames avant mesure, qui avaient résolu le contraste transitoire de l'ancien thème.
+
+Safari, Firefox, téléphone physique et installation PWA restent non vérifiés. Aucun nouveau login Google/Admin réel, transfert privé, changement auth/RBAC, secret, paiement, retrait, merge ou déploiement Production pendant cette continuation. Les déploiements Production automatiques restent désactivés. [Runbook UI actuel](docs/ADAPTIVE_UI_RUNBOOK_FR.md).
+
+[Rapport technique et mesures](docs/ui-chrome-20261211/verification.json).
+
+---
+
 ## Checkpoint prioritaire — interface adaptative appliquée, 11 décembre 2026, 19:43 Madagascar
 
 Ce checkpoint remplace l’état UI f53d82ad ci-dessous. **Code déployé : `f70b267f68fdbb779af1128f2dc0618cf3429225`**, après `0e7ee081f34308b2a0c183525a4a3ebeeaf3eb62`. Les améliorations des commits c509b787 et 5b96160 étaient déjà poussées et déployées automatiquement malgré la rupture de continuation précédente; ne pas les recréer ni rejouer leur update_ref.

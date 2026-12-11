@@ -1,3 +1,17 @@
+## État prioritaire — noir absolu, orange-or chromé et mini-switch, 11 décembre 2026
+
+Code applicatif **`c93f00b289b223d4d4b8c38d77fca5261e6b0181`**, branche `fix/ops-agent-current-preview-origin-20261210`, PR #170 draft/non fusionnée. Fond sombre `#000000`, cartes `#080808`, accent `#FFB323` chromé ; switch soleil/lune de 42 × 22 px dans une cible de 44 × 44 px. Automatique reste accessible par Espaces → Apparence. Aucun nouveau changement de logique runtime pendant cette continuation.
+
+**[Linux CI 48853202545](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48853202545) : 466/466 tests ; [Browser QA 48853202562](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48853202562) : 9/9 largeurs Chromium**, 320/360/390/430/768/1024/1366/1920/2560 px, contrastes ciblés ≥ 4,5:1. Les 20 captures de l'artifact 16558328054 sont synthétiques, sans requête externe ni mutation réelle. Safari/Firefox/téléphone physique et audit WCAG complet non couverts.
+
+**[Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/)** : déploiement `07f5d751-7969-4bbf-8e5d-f4b3ffc2080e`, source c93f00b2, étape deploy success à **22:24:08 Madagascar** ; alias stable confirmé par Cloudflare. **Smoke HTTP à 22:26:57 Madagascar : 9/9 statuts attendus**, health `ok:true`, D1/B2/Turnstile configurés, dispatch `github-actions-queue`, paiements disabled, catalogue vide ; endpoints membre/Admin sans authentification HTTP 401. Quatre assets CSS/JS/manifest identiques aux SHA256 source ; le HTML n'est pas déclaré identique octet pour octet. **Revue publique vérifiée** : noir réel, chrome, dimensions du switch, bascule clavier, focus visible, Auto via Apparence et Escape ; viewport 1363 px sans débordement. [Capture sombre](docs/ui-chrome-20261211/accueil-sombre-stable.jpg) · [capture claire](docs/ui-chrome-20261211/accueil-clair-stable.jpg). Aucun nouveau blocker de livraison CSS. 49 backend/config et bundle Worker conservés identiques. Main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` inchangée, Production automatique désactivée ; aucun merge, paiement, secret ou nouveau login réel.
+
+[Checkpoint complet et preuves](PROJECT_STATUS.md) · [Runbook UI](docs/ADAPTIVE_UI_RUNBOOK_FR.md). Les anciens états UI et blockers ci-dessous sont historiques ; les deux runs actuels réussis ne justifient aucune relance ni réouverture d'un problème billing résolu.
+
+[Rapport technique et mesures](docs/ui-chrome-20261211/verification.json).
+
+---
+
 ## État prioritaire — UI adaptative appliquée le 11 décembre 2026
 
 Code `f70b267f68fdbb779af1128f2dc0618cf3429225` appliqué au [Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/) : déploiement `f3668679-f0b0-447a-9f65-5eb14ca54353`, deploy success à 19:41:55 Madagascar. Health à 19:43:01 : D1/B2/Turnstile configured, paiements disabled, scanner dispatch GitHub Actions.

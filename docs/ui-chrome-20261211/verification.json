@@ -1,0 +1,291 @@
+{
+  "sourceCommit": "c93f00b289b223d4d4b8c38d77fca5261e6b0181",
+  "sourceTree": "f5fbd725f1c0177c82318c6da1df6b3dd3f6e46e",
+  "branch": "fix/ops-agent-current-preview-origin-20261210",
+  "mainUnchanged": "fbc4f4c636b1e325186c299e53b2c95fbe7c4567",
+  "pullRequest": 170,
+  "ci": {
+    "repo": "pascalnanousympathie-alt/digital-learning-marketplace",
+    "pr": 170,
+    "branch": "fix/ops-agent-current-preview-origin-20261210",
+    "sha": "c93f00b289b223d4d4b8c38d77fca5261e6b0181",
+    "linux": {
+      "run": 48853202545,
+      "job": 150223929113,
+      "status": "completed",
+      "conclusion": "success",
+      "tests": 466,
+      "pass": 466,
+      "fail": 0
+    },
+    "browser": {
+      "run": 48853202562,
+      "job": 150223929040,
+      "status": "completed",
+      "conclusion": "success",
+      "engine": "Chromium 159.0.8154.6",
+      "widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        1024,
+        1366,
+        1920,
+        2560
+      ],
+      "contrastThreshold": 4.5,
+      "artifactId": 16558328054,
+      "artifactSha256": "b0f38df74f488c0df748859689705fc75c6350bd808a36cd1017169c8664ac32",
+      "screenshotCount": 20
+    },
+    "limitations": [
+      "Synthetic loopback data, no external mutations",
+      "Contrast ratios not logged on success; threshold compliance proven by assertions",
+      "Firefox/Safari/real physical device not covered",
+      "CI itself uses synthetic loopback fixtures; live Preview evidence is recorded separately in this report"
+    ]
+  },
+  "deployment": {
+    "id": "07f5d751-7969-4bbf-8e5d-f4b3ffc2080e",
+    "url": "https://07f5d751.academie-numerique-preview.pages.dev",
+    "aliases": [
+      "https://scan-mainline-preview.academie-numerique-preview.pages.dev"
+    ],
+    "environment": "preview",
+    "head": {
+      "branch": "scan-mainline-preview",
+      "commit_hash": "c93f00b289b223d4d4b8c38d77fca5261e6b0181",
+      "commit_message": "Manual Preview build from PR 170 c93f00b289b223d4d4b8c38d77fca5261e6b0181",
+      "commit_dirty": false
+    },
+    "stage": {
+      "name": "deploy",
+      "started_on": null,
+      "ended_on": "2026-12-11T19:24:08.5029Z",
+      "status": "success"
+    },
+    "stages": [
+      {
+        "name": "queued",
+        "started_on": "2026-12-11T19:24:05.212656Z",
+        "ended_on": null,
+        "status": "active"
+      },
+      {
+        "name": "initialize",
+        "started_on": null,
+        "ended_on": null,
+        "status": "idle"
+      },
+      {
+        "name": "clone_repo",
+        "started_on": null,
+        "ended_on": null,
+        "status": "idle"
+      },
+      {
+        "name": "build",
+        "started_on": null,
+        "ended_on": null,
+        "status": "idle"
+      },
+      {
+        "name": "deploy",
+        "started_on": null,
+        "ended_on": "2026-12-11T19:24:08.5029Z",
+        "status": "success"
+      }
+    ],
+    "uses_functions": true,
+    "productionAutomaticEnabled": false,
+    "productionDeployment": "da1f1528-f708-46ba-a963-1b88ab4c613f"
+  },
+  "httpSmoke": {
+    "at": "2026-12-11T19:26:57.747623+00:00",
+    "origin": "https://scan-mainline-preview.academie-numerique-preview.pages.dev",
+    "results": [
+      {
+        "path": "/",
+        "status": 200,
+        "bytes": 37505,
+        "sha256": "1720134fdcc4d9b544c4c45c85a1d2c48f5194d55e948b3b31f81494b5d4f6af",
+        "exactSourceMatch": false,
+        "goldV3": true,
+        "switchMarkup": true
+      },
+      {
+        "path": "/assets/premium-theme.css?v=20261211-gold-v3",
+        "status": 200,
+        "bytes": 39220,
+        "sha256": "f7b9b1eeb6d3ec47da3ea149032a4ed3d97d524456efe519371cba3f6d14ba04",
+        "exactSourceMatch": true
+      },
+      {
+        "path": "/assets/adaptive-ui.css?v=20261211-gold-v3",
+        "status": 200,
+        "bytes": 31727,
+        "sha256": "4385c357b89e7928526a49d88c52398f366dd4434dd990f89e7ea35358745d95",
+        "exactSourceMatch": true
+      },
+      {
+        "path": "/assets/ui-enhancements.js?v=20261211-gold-v3",
+        "status": 200,
+        "bytes": 5636,
+        "sha256": "dc982fb534e6f55fd8767a6a1faffc5b66ac117a1659d6e22b18a709a9fd947b",
+        "exactSourceMatch": true
+      },
+      {
+        "path": "/site.webmanifest",
+        "status": 200,
+        "bytes": 671,
+        "sha256": "ae04f378eac26572896045498c23b9e9da50a783683ba6c9e662f6dd533c432d",
+        "exactSourceMatch": true
+      },
+      {
+        "path": "/api/health",
+        "status": 200,
+        "bytes": 322,
+        "sha256": "d9a57f59958a31f923dc05533fdcd64295d9e1a9bae51da1ee6ced289ea150ec",
+        "body": {
+          "ok": true,
+          "service": "digital-learning-marketplace",
+          "mode": "application",
+          "database": "configured",
+          "turnstileServerVerification": "configured",
+          "mediaScanner": "not-configured",
+          "mediaScanDispatch": "github-actions-queue",
+          "payments": "disabled",
+          "storage": "configured",
+          "storageProvider": "b2",
+          "timestamp": "2026-12-11T19:26:57.343Z"
+        }
+      },
+      {
+        "path": "/api/products?limit=1&offset=0",
+        "status": 200,
+        "bytes": 33,
+        "sha256": "478bbf080fdfc1b11dfb363578b4076d09773baa08e138e8f4b136f7bdb2ccf8",
+        "body": {
+          "items": [],
+          "limit": 1,
+          "offset": 0
+        }
+      },
+      {
+        "path": "/api/me",
+        "status": 401,
+        "bytes": 55,
+        "sha256": "8494ef0fde2e9f126270783dcea2cfc7ed89a5290790b0eefea29e535af6ac89",
+        "body": {
+          "error": "Authentification requise ou jeton invalide."
+        }
+      },
+      {
+        "path": "/api/admin/moderation",
+        "status": 401,
+        "bytes": 55,
+        "sha256": "8494ef0fde2e9f126270783dcea2cfc7ed89a5290790b0eefea29e535af6ac89",
+        "body": {
+          "error": "Authentification requise ou jeton invalide."
+        }
+      }
+    ]
+  },
+  "htmlDifference": {
+    "observedAt": "2026-12-11T19:28:55.792064+00:00",
+    "expectedBytes": 37291,
+    "actualBytes": 37505,
+    "extraBytes": 214,
+    "sourceDeletionBytes": 0,
+    "identifiedInsertion": "Cloudflare Pages Analytics script https://static.cloudflareinsights.com/beacon.min.js",
+    "analyticsIdentifierOmitted": true,
+    "configurationChanged": false
+  },
+  "packageIntegrity": {
+    "bundleReusedFromCommit": "abe4d8a77d9fc4444c01570993eafe8136870563",
+    "backendConfigFilesCompared": 49,
+    "backendConfigFilesIdentical": true,
+    "buildInputsIdentical": true,
+    "routesIdentical": true,
+    "workerBundleByteIdentical": true,
+    "bundleSha256": "322920fdd8d7b7bf6c66ab29f3afdcc4f978f91cf5a221d787143cefce6c24d7",
+    "bundleBytes": 357911,
+    "sourceFileCount": 61,
+    "assetCount": 11,
+    "changedStaticAssets": [
+      "/assets/adaptive-ui.css",
+      "/assets/premium-theme.css",
+      "/assets/ui-enhancements.js",
+      "/index.html",
+      "/site.webmanifest"
+    ],
+    "newStaticAssets": [],
+    "removedStaticAssets": [],
+    "moduleSyntaxExitCode": 0,
+    "deploymentPerformed": false,
+    "gitEvidencePending": false,
+    "sourceCommit": "c93f00b289b223d4d4b8c38d77fca5261e6b0181",
+    "sourceTree": "f5fbd725f1c0177c82318c6da1df6b3dd3f6e46e",
+    "wranglerVersion": "4.172.1 (bundle reused byte-identically)",
+    "evidencePhase": "local preparation before deployment; deployed outcome is recorded separately"
+  },
+  "liveBrowser": {
+    "origin": "https://scan-mainline-preview.academie-numerique-preview.pages.dev/",
+    "testedDate": "2026-12-11",
+    "publicSession": true,
+    "authenticatedLoginAttempted": false,
+    "assetVersion": "20261211-gold-v3",
+    "darkBody": "rgb(0, 0, 0)",
+    "darkBodyImage": "none",
+    "accent": "#ffb323",
+    "targetPixels": [
+      44,
+      44
+    ],
+    "trackPixels": [
+      42,
+      22
+    ],
+    "role": "switch",
+    "spaceToggledLight": true,
+    "lightBody": "rgb(250, 250, 250)",
+    "lightAriaChecked": "false",
+    "keyboardFocusVisible": true,
+    "lightFocusOutline": "rgb(135, 88, 0) solid 3px",
+    "outlineOffset": "3px",
+    "automaticChoiceSelected": true,
+    "automaticEffectiveTheme": "light",
+    "restoredTheme": "dark",
+    "escapeReturnFocus": "launcher-toggle",
+    "viewportWidth": 1363,
+    "documentScrollWidth": 1348,
+    "publicCatalogueItems": 0
+  },
+  "screenshots": [
+    {
+      "path": "accueil-clair-stable.jpg",
+      "bytes": 108166,
+      "sha256": "05d6a2aad8618c2b4359fca871ddca4c205d458c440188de9790e85832bbbfaa"
+    },
+    {
+      "path": "accueil-sombre-stable.jpg",
+      "bytes": 108347,
+      "sha256": "de01bb09a9bc667cc8eeee75fa108d59c2fe642fc4d48f392108585cf373a570"
+    }
+  ],
+  "scope": {
+    "runtimeEditsThisContinuation": false,
+    "productionDeployment": false,
+    "merge": false,
+    "secretsChanged": false,
+    "paidServices": false
+  },
+  "verificationLimitations": [
+    "Chromium synthetic matrix is not a full WCAG audit",
+    "No Firefox, Safari, physical device or PWA installation test",
+    "No new real Google/Admin login",
+    "No private media upload or payment"
+  ]
+}
