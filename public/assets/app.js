@@ -206,16 +206,24 @@ function notify(message) {
   toast.textContent = message; toast.classList.add("show");
   clearTimeout(notify.timer); notify.timer = setTimeout(() => toast.classList.remove("show"), 2600);
 }
+function scrollBehavior() {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth";
+}
 function setView(name) {
   document.querySelectorAll(".view").forEach(view => view.classList.toggle("active", view.id === "view-" + name));
-  document.querySelectorAll(".nav-link").forEach(button => button.classList.toggle("active", button.dataset.view === name));
+  document.querySelectorAll(".nav-link").forEach(button => {
+    const active = button.dataset.view === name;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
   if (name === "moderation") renderModeration();
   if (name === "espace") renderSpace();
   if (name === "vendeur") {
     renderEligibility();
     renderTurnstileWidgets();
   }
-  window.scrollTo({top:0,behavior:"smooth"});
+  window.scrollTo({top:0,behavior:scrollBehavior()});
 }
 function renderProducts() {
   const products = allProducts().filter(isPublicProduct).filter(product => {
@@ -235,7 +243,7 @@ function renderProducts() {
         <div class="content-stats"><span>▶ ${stats.videos} vidéos</span><span>▤ ${stats.documents} documents</span><span>◷ ${formatDuration(stats.durationSeconds)}</span><span>↓ ${formatBytes(stats.bytes)}</span></div>
         <div class="card-bottom"><div class="price">${money(product.price)} <small>/ accès</small></div><button class="card-link" data-product="${escapeHtml(product.id)}">Découvrir →</button></div>
       </div></article>`;
-  }).join("") : `<div class="empty-state">${catalogueSource === "unavailable" ? "Catalogue temporairement indisponible. Aucun contenu fictif n’est affiché." : "Aucun contenu ne correspond à votre recherche."}</div>`;
+  }).join("") : `<div class="empty-state catalogue-empty"><span class="empty-mark" aria-hidden="true">${catalogueSource === "unavailable" ? "↻" : "✦"}</span><div><h3>${catalogueSource === "unavailable" ? "Catalogue temporairement indisponible" : query || activeCategory !== "Tous" ? "Aucun résultat pour cette recherche" : "Le catalogue prend forme"}</h3><p>${catalogueSource === "unavailable" ? "Réessayez dans quelques instants pour découvrir les contenus disponibles." : query || activeCategory !== "Tous" ? "Essayez un autre mot-clé ou sélectionnez Tous les contenus." : "Les premières formations et ressources apparaîtront ici après leur validation. Revenez découvrir la sélection."}</p></div></div>`;
 }
 async function openProductDetail(product) {
   const requestId = ++productDetailRequestId;
@@ -1293,8 +1301,11 @@ if (window.ethereum?.on) window.ethereum.on("chainChanged", chainId => {
 });
 
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
-document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => setView(button.dataset.go)));
-document.querySelector("#browse-button").addEventListener("click", () => document.querySelector("#catalogue-content").scrollIntoView({behavior:"smooth"}));
+document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", event => {
+  event.preventDefault();
+  setView(button.dataset.go);
+}));
+document.querySelector("#browse-button").addEventListener("click", () => document.querySelector("#catalogue-content").scrollIntoView({behavior:scrollBehavior()}));
 document.querySelector("#filters").addEventListener("click", event => {
   const button = event.target.closest("[data-category]"); if (!button) return;
   activeCategory = button.dataset.category;

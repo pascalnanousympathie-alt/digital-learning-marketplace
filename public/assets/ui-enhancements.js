@@ -3,6 +3,9 @@ const themeButton=document.querySelector("#theme-toggle");
 const menuButton=document.querySelector("#mobile-menu-toggle");
 const mainNavigation=document.querySelector("#main-navigation");
 const installButton=document.querySelector("#install-app");
+const launcherButton=document.querySelector("#launcher-toggle");
+const launcherDialog=document.querySelector("#quick-launcher");
+const launcherClose=document.querySelector("#launcher-close");
 let deferredInstallPrompt=null;
 
 function readTheme(){
@@ -20,7 +23,7 @@ function applyTheme(theme,persist=true){
   themeButton?.setAttribute("aria-pressed",String(dark));
   themeButton?.setAttribute("aria-label",dark?"Activer le thème clair":"Activer le thème sombre");
   if(themeButton) themeButton.innerHTML=dark?'<span aria-hidden="true">☀</span>':'<span aria-hidden="true">◐</span>';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#0c142b":"#111936");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#111f2a":"#f7f5ef");
   if(persist){
     try { localStorage.setItem("an-theme",selected); } catch { /* Theme remains available for this page view. */ }
   }
@@ -53,6 +56,28 @@ document.addEventListener("keydown",event=>{
 window.addEventListener("resize",()=>{
   if(window.innerWidth>980) closeNavigation();
 },{passive:true});
+
+function closeLauncher(){
+  if(launcherDialog?.open) launcherDialog.close();
+}
+launcherButton?.addEventListener("click",()=>{
+  if(!launcherDialog||launcherDialog.open) return;
+  closeNavigation();
+  launcherDialog.showModal();
+  launcherButton.setAttribute("aria-expanded","true");
+});
+launcherClose?.addEventListener("click",closeLauncher);
+launcherDialog?.addEventListener("click",event=>{
+  if(event.target===launcherDialog||event.target.closest("[data-go]")) closeLauncher();
+},true);
+launcherDialog?.addEventListener("cancel",event=>{
+  event.preventDefault();
+  closeLauncher();
+});
+launcherDialog?.addEventListener("close",()=>{
+  launcherButton?.setAttribute("aria-expanded","false");
+  launcherButton?.focus();
+});
 
 
 window.addEventListener("beforeinstallprompt",event=>{

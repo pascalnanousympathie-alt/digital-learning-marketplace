@@ -99,10 +99,11 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
 
   assert.equal(root.dataset.theme,"dark");
   assert.equal(themeButton.getAttribute("aria-pressed"),"true");
-  assert.equal(meta.getAttribute("content"),"#0c142b");
+  assert.equal(meta.getAttribute("content"),"#111f2a");
   themeButton.dispatch("click");
   assert.equal(root.dataset.theme,"light");
   assert.equal(store.get("an-theme"),"light");
+  assert.equal(meta.getAttribute("content"),"#f7f5ef");
 
   menuButton.dispatch("click");
   assert.equal(menuButton.getAttribute("aria-expanded"),"true");
