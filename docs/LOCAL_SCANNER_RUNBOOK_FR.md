@@ -1,5 +1,9 @@
 # Préparation du scanner local — Académie Numérique
 
+## Orientation actuelle — 11 décembre 2026
+
+Le propriétaire a demandé que la charge antivirus soit exécutée dans GitHub Actions et ne pèse plus sur Android/Termux. Suivre le [runbook GitHub du scanner de test](GITHUB_SCANNER_RUNBOOK_FR.md) pour la prochaine vérification du moteur. Les diagnostics locaux ci-dessous sont conservés comme preuves et outils facultatifs; ne pas relancer de scan lourd, installer de daemon ou attendre une augmentation des ressources du téléphone pour poursuivre la CI GitHub.
+
 ## Périmètre
 
 Ce préflight prépare un hôte local Linux/Termux pour une évaluation ultérieure. Il n'exécute aucun antivirus sur un fichier, ne prend aucun job, ne contacte ni B2 ni Preview et ne signe aucun callback. Il ne lit pas les fichiers de credentials et ne les charge pas dans les processus de diagnostic.

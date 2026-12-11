@@ -1,3 +1,11 @@
+## Reprise prioritaire — GitHub public, 11 décembre 2026, après 16:28 Madagascar
+
+- Décision utilisateur appliquée: dépôt **public**, confirmé API et accès anonyme 200 à 16:27:48. Ne pas redemander la visibilité ni proposer un abonnement pour résoudre le refus précédent.
+- **Scanner de test sur GitHub Actions, pas sur Termux.** Le vrai clean/EICAR ClamAV 1.5.5 / base 28208 a réussi à 16:28:33, [run 48780839319](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48780839319), tentative 2, job150008252347, neuf étapes SUCCESS. Source9d81c2ed...; workflow/selftest/lib comparés identiques à25715f2.... Une seule relance, aucun média réel/B2/callback.
+- Utiliser [docs/GITHUB_SCANNER_RUNBOOK_FR.md](docs/GITHUB_SCANNER_RUNBOOK_FR.md). Conserver les anciens diagnostics Termux comme historique uniquement; pas de nouveau scan lourd ni d'activation de daemon local. Le manque de RAM du téléphone n'est plus un blocker de cette voie.
+- Google: demande de login sécurisée ChatGPT présentée/soumise, puis erreur de site « Something went wrong ». Ne pas réessayer automatiquement ce même échec. Reprise humaine sur l'onglet Google existant; après login, ne pas recharger l'app et vérifier les sections Admin au moyen de la navigation UI. Tests source Auth/Admin49/49PASS, aucune preuve E2E authentifiée nouvelle.
+- Les gates de scan réel restent false/draft; succès synthétique distinct de la revue de processeur et du consentement. Main/Production et médias réels inchangés. Les preuves historiques ci-dessous restent valables à leurs dates, mais les anciens refus CI et budgets téléphone ne doivent pas être réintroduits comme blockers actuels sans preuve nouvelle.
+
 ## Reprise prioritaire — 11 décembre 2026, PR #170
 
 Ce checkpoint prévaut sur les états historiques ci-dessous. Application déployée `87365b30b12c801cfbc0d7c076d6b6f69339180f`, branche `fix/ops-agent-current-preview-origin-20261210`, PR draft/non fusionnée; main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` inchangée. Autorisations techniques données; identité publique fournie: Pascal Nanou Sympathi, pascalnanousympathie@gmail.com, Antananarivo. Ne pas redemander ces faits ni les credentials résolus.

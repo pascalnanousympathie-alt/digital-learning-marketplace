@@ -1,3 +1,28 @@
+## Checkpoint prioritaire — GitHub public et verdict moteur, 11 décembre 2026
+
+Ce checkpoint remplace les anciens blocages de runner/ressources locales ci-dessous pour les tests scanner. Le propriétaire a explicitement demandé le dépôt public et GitHub Actions comme hôte du scanner, sans charge antivirus sur Android/Termux.
+
+### Publication et sécurité vérifiées
+
+- `pascalnanousympathie-alt/digital-learning-marketplace`, ID `1480220038`: passage **private → public**, champ `private=false`, GitHub `updated_at=2026-12-11T13:27:48Z` (**16:27:48 Madagascar**). PATCH autorisé, GET authentifié puis GET anonyme **HTTP 200/public** relus. Default branch main, code et HEAD de la branche préservés. Aucune modification de facturation ou abonnement.
+- Revue préalable dans un miroir Git temporaire isolé: **1 591 commits, 325 refs, 1 679 blobs / 64 093 241 octets**. Aucun nom de fichier de secret, dump ou média privé trouvé. Les 262 correspondances de patterns sont des fixtures de tests et deux adresses publiques de smart contract, pas des credentials opérationnels. Revue source courant 184 fichiers. L'historique contient des coordonnées de compte du propriétaire; aucune réécriture d'historique effectuée.
+- Logs échantillonnés des workflows sensibles: six runs disponibles contrôlés sans candidat credential, trois archives HTTP 404; ne pas présenter cette revue comme une lecture des 2 700 runs. Artifacts distants: **0**. Permissions Actions par défaut `read`, approbation des PR par Actions `false`. Aucun secret chiffré n'a été publié.
+
+### ClamAV réel sur GitHub — SUCCESS
+
+- [Run **48780839319**](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48780839319), workflow `449766485`, **tentative 2**, job **150008252347**: run/job **SUCCESS**, **9/9 étapes SUCCESS**. Une seule relance après la publication; le job a effectivement démarré, installé ClamAV et actualisé les bases officielles.
+- Preuve log à **2026-12-11T13:28:33.536Z / 16:28:33 Madagascar**: clean conforme et EICAR détecté, **ClamAV 1.5.5**, base **28208** datée `2026-12-11T06:28:04.000Z`. Runner GitHub Ubuntu; l'ancien mot « Local » dans le message du script ne désigne pas Termux.
+- Commit réellement exécuté: **`9d81c2ed90b032e8338e43623874ee8b09f9e971`**. Les trois entrées sont identiques au checkpoint **`25715f2fc7dab7e2373389d9d10295fe426aad59`**: workflow `51b88314e8fad08b65a1fc0d06673b92148a4a66`, selftest `9cf80228775949fa77afabf31186108b1243d74e`, lib `4f17a0fdbafe1fd32b81559b1e138bc444e59462`.
+- Zéro scan Termux dans cette reprise, zéro fichier vendeur, objet B2, claim, callback ou dispatch applicatif. Le refus de démarrage antérieur est résolu pour ce run; ne plus demander d'augmenter le budget GitHub pour ce résultat prouvé. Ne pas extrapoler ce succès à des jobs non exécutés.
+- [Runbook GitHub](docs/GITHUB_SCANNER_RUNBOOK_FR.md) ajouté; runbook local annoté comme diagnostic historique/facultatif. Les ressources du téléphone ne sont plus un prérequis de la voie choisie. Les contrôles de consentement et de processeur du workflow réel restent nécessaires; aucune activation de scan privé n'est déduite de ce self-test logiciel.
+
+### Google/Admin et suite
+
+- Le formulaire Google a été présenté directement via l'authentification sécurisée ChatGPT; résultat de soumission `submitted`. La page Google a ensuite affiché **« Something went wrong. Sorry, something went wrong there. Try again. »** avec bouton Restart. Erreur de site constatée, cause précise non prouvée; pas de diagnostic inventé de mauvais mot de passe, d'OAuth origin ou de blocage bot.
+- Aucune répétition automatique de cette erreur; navigateur conservé pour reprise humaine. Le parcours Admin reste non vérifié. Après connexion, conserver l'onglet application sans rechargement (identité en mémoire), vérifier Mon espace, éligibilité vendeur, Modération et Charger l'historique de l'Agent.
+- Tests ciblés cette reprise: Auth/GoogleUI/Turnstile/Admin **49/49 PASS**; selftest/lib simulés **15/15 PASS**. Ils sont distincts du verdict ClamAV GitHub réel ci-dessus. La suite complète du checkpoint précédent reste 450/450; les changements de cette reprise sont documentaires.
+- Branche de travail `fix/ops-agent-current-preview-origin-20261210`, [PR #170](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/pull/170) non fusionnée. Base main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567`; application Preview `87365b30...`/déploiement `6836934e...` non modifiés par cette reprise. Aucun merge, déploiement Production, paiement ou transfert de média réel.
+
 ## Checkpoint actuel — 11 décembre 2026, PR #170
 
 Ce checkpoint prévaut sur les états historiques ci-dessous. Les autorisations techniques demandées sont données. Le responsable a fourni **Pascal Nanou Sympathi**, **pascalnanousympathie@gmail.com**, **Antananarivo** pour les drafts publics; ne plus demander ces faits ni les présenter comme manquants. Aucune rue, code postal ou validation juridique n'est déduite.

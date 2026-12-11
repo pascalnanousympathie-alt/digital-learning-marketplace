@@ -1,3 +1,14 @@
+## Dépôt public et scanner GitHub — 11 décembre 2026
+
+Ce checkpoint prévaut sur les anciens blocages de facturation et de capacité Termux ci-dessous.
+
+- Dépôt devenu **public** sur demande explicite du propriétaire, vérifié à **16:27:48 Madagascar** par réponse GitHub puis GET anonyme HTTP 200. Aucune modification de facturation.
+- **Vrai ClamAV clean/EICAR PASS sur GitHub Actions** à **16:28:33 Madagascar**: [run 48780839319, tentative 2](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48780839319), job `150008252347`, neuf étapes SUCCESS, ClamAV 1.5.5, base 28208 fraîche. Une seule relance après le changement de visibilité.
+- Source exécutée `9d81c2ed90b032e8338e43623874ee8b09f9e971`; workflow/selftest/lib strictement identiques au checkpoint `25715f2fc7dab7e2373389d9d10295fe426aad59`. Le mot « Local » dans le log est un ancien libellé du script: le moteur tourne sur GitHub Ubuntu.
+- Le téléphone n'est plus une cible scanner: aucun nouvel essai antivirus Termux. Voir [le runbook GitHub](docs/GITHUB_SCANNER_RUNBOOK_FR.md). Aucun média vendeur, objet B2, claim ou callback traité; les gates du workflow réel restent en place.
+- Google: formulaire sécurisé ChatGPT présenté et soumis; Google a ensuite affiché « Something went wrong ». Pas de succès de connexion/Admin revendiqué; reprise humaine dans ce même navigateur nécessaire. Tests ciblés Auth/Admin 49/49 et scanner simulé 15/15 PASS.
+- Cette reprise ne modifie que la documentation. Main non fusionné, application Preview `87365b30...` inchangée. Détails et limites dans [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
 ## Checkpoint actuel — 11 décembre 2026, PR #170
 
 Ce checkpoint prévaut sur les états historiques ci-dessous. Code applicatif déployé [`87365b30b12c801cfbc0d7c076d6b6f69339180f`](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/commit/87365b30b12c801cfbc0d7c076d6b6f69339180f): coordonnées du responsable fournies par l'utilisateur intégrées aux drafts notice/consentement `draft-2`, versions UI/serveur alignées; contrôles de consentement, upload, auth et configuration conservés. **450/450 tests locaux PASS**, dont **20/20** pour le préflight local corrigé. La CI [48785852949](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48785852949) reste refusée avant toute step: annotation actuelle « paiements du compte ou limite de dépenses », cause précise non distinguée. Aucun changement de facturation.
