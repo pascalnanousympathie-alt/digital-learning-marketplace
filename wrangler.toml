@@ -18,6 +18,16 @@ B2_BUCKET = "academie-numerique-private"
 B2_S3_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
 # Add B2_KEY_ID and B2_APPLICATION_KEY as encrypted Pages Preview secrets only.
 # Never place either credential in this file or in Git.
+# Verified scanner key scope metadata; these declarations do not enable scans.
+PRIVATE_MEDIA_SCAN_B2_BUCKET_NAME = "academie-numerique-private"
+PRIVATE_MEDIA_SCAN_B2_PREFIX = "products/"
+PRIVATE_MEDIA_SCAN_B2_PERMISSIONS = "readFiles"
+PRIVATE_MEDIA_SCAN_B2_READONLY_SCOPE_VERIFIED = "true"
+# Technical attestations only. The policy and its governance records remain drafts.
+PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION = "draft-1"
+PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION = "draft-1"
+PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED = "true"
+PRIVATE_MEDIA_SCAN_ENABLED = "false"
 BSC_CHECKOUT_ENABLED = "false"
 # Public OAuth Web Client ID, scoped to Preview only.
 GOOGLE_CLIENT_ID = "831223867098-a8u2143uop23711vvjlegh364570imvj.apps.googleusercontent.com"
