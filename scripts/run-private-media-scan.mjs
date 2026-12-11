@@ -11,6 +11,7 @@ import {
   assertReadOnlyB2Authorization,
   assertValidScanClaim,
   buildB2DownloadUrl,
+  clamAvDatabaseArgs,
   interpretClamAvResult,
   parseClamAvVersion,
   signMediaScanCallback
@@ -50,6 +51,7 @@ async function runCommand(command, args, timeout = COMMAND_TIMEOUT_MS) {
 async function authorizeB2(keyId, applicationKey, bucketName, objectKey) {
   const response = await fetch("https://api.backblazeb2.com/b2api/v4/b2_authorize_account", {
     method: "GET",
+    redirect: "error",
     headers: {
       "Authorization": `Basic ${Buffer.from(`${keyId}:${applicationKey}`, "utf8").toString("base64")}`,
       "Accept": "application/json"
@@ -217,11 +219,16 @@ async function main() {
     const b2KeyId = requiredEnv("B2_READONLY_KEY_ID", 10);
     const b2ApplicationKey = requiredEnv("B2_READONLY_APPLICATION_KEY", 20);
     const bucketName = requiredEnv("B2_READONLY_BUCKET_NAME", 3);
+    const databaseArgs = clamAvDatabaseArgs(process.env);
+    const versionResult = await runCommand("clamscan", [...databaseArgs, "--version"], 15_000);
+    if (versionResult.code !== 0) throw new Error("ClamAV version check failed.");
+    const versions = parseClamAvVersion(versionResult.stdout);
     directory = await mkdtemp(join(tmpdir(), "academie-media-scan-"));
 
     const b2Auth = await authorizeB2(b2KeyId, b2ApplicationKey, bucketName, claim.objectKey);
     const downloaded = await downloadAndHash(claim, b2Auth, bucketName, directory);
     const clam = await runCommand("clamscan", [
+      ...databaseArgs,
       "--no-summary",
       "--alert-exceeds-max=yes",
       "--alert-encrypted=yes",
@@ -232,9 +239,9 @@ async function main() {
     ]);
     const clamOutput = `${clam.stdout || ""}\n${clam.stderr || ""}`;
     const status = interpretClamAvResult(clam.code ?? 0, clamOutput);
-    const versionResult = await runCommand("clamscan", ["--version"], 15_000);
-    const versions = parseClamAvVersion(versionResult.stdout);
     const mediaMetadata = await detectMediaMetadata(downloaded.filePath, claim.mimeType, status);
+    // A long download/scan must not let signatures age past the 24-hour limit.
+    parseClamAvVersion(versionResult.stdout);
     await postCallback(claim, {
       status,
       scannerVersion: versions.scannerVersion,

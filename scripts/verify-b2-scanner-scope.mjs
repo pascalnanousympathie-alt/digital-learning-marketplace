@@ -18,10 +18,13 @@ export async function verifyScannerB2Scope(env, fetchImpl = fetch) {
   if (typeof id !== "string" || id.length < 10 ||
       typeof secret !== "string" || secret.length < 20 ||
       /[\r\n\0]/.test(id) || /[\r\n\0]/.test(secret)) {
-    throw new Error("Dedicated scanner credentials are not configured.");
+    const error = new Error("Dedicated scanner credentials are not configured.");
+    error.code = "B2_SCANNER_CREDENTIALS_UNAVAILABLE";
+    throw error;
   }
   const response = await fetchImpl(AUTH_URL, {
     method: "GET",
+    redirect: "error",
     headers: {
       Authorization: "Basic " + Buffer.from(id + ":" + secret).toString("base64"),
       Accept: "application/json"
@@ -39,8 +42,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   verifyScannerB2Scope(process.env).then(result => {
     console.log("PASS: B2 scanner scope is readFiles-only for " + result.bucket + "/" + result.prefix);
     console.log("This does not authorize scanning or activate any governance gate.");
-  }).catch(() => {
-    console.error("BLOCKED: B2 scanner scope could not be verified.");
+  }).catch(error => {
+    console.error(error?.code === "B2_SCANNER_CREDENTIALS_UNAVAILABLE"
+      ? "BLOCKED: Configure valid B2_READONLY_KEY_ID and B2_READONLY_APPLICATION_KEY scanner credentials in the execution environment."
+      : "BLOCKED: B2 scanner scope could not be verified. Check credential validity and the exact readFiles-only bucket/prefix restriction.");
     process.exitCode = 1;
   });
 }

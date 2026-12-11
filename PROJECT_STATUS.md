@@ -1837,3 +1837,39 @@ No private media was transmitted to an external scanner. No database rows, objec
 - **BLOCKED — aucun scan réel**: aucun scan job dispatché, aucun objet vendeur B2 lu, aucun média envoyé à GitHub, aucun callback réel. Garder les six gates désactivées. Le Master Key reste dans Termux et n'est ni copié dans GitHub Actions ni lié au Worker; aucun nouveau B2 key n'a été créé. Un futur runner local Termux est une piste d'architecture à étudier séparément, pas une capacité actuellement vérifiée.
 - Aucun merge, paiement, wallet, retrait, payout, décision de modération, suppression B2 ou changement Production.
 
+
+
+## Checkpoint vérifié — 11 décembre 2026, 14:20 Madagascar (PR #170)
+
+Ce checkpoint corrige les preuves opérationnelles anciennes; un HTTP 200 seul ne prouve pas le fonctionnement d'une API.
+
+### Source, correctifs et tests
+- Base inspectée: PR #170 `fix/ops-agent-current-preview-origin-20261210`, HEAD `8d11b88632851b7408ee17236665cc07f9147503`; `main` `fbc4f4c636b1e325186c299e53b2c95fbe7c4567`. PR ouverte/draft/non fusionnée. Les trois CI de cette base sont SUCCESS: Linux PR `48768084006`, Linux push `48768077693`, Operations Agent `48768084144`.
+- Source isolée récupérée via GitHub: 175/175 blobs vérifiés par SHA Git et taille; aucun clone natif authentifié n'est prétendu. Le checkout Android séparé reste `work/commission-ledger-bsc` à `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, propre lors du contrôle.
+- Correctif scanner: `CLAMAV_DATABASE_DIRECTORY` facultatif mais absolu, appliqué à la version et au scan, dans le self-test et le runner. Validation des signatures avant tout téléchargement; fraîcheur recontrôlée avant attestation. Aucun gate assoupli.
+- Autorisation B2: refus des redirects dans le preflight et le runner. Workflow `b2-scanner-preflight.yml` limité à la branche PR interne et à ses fichiers pertinents; autorisation metadata uniquement, deux secrets scanner dédiés, aucun objet lu/listé, claim ou callback.
+- Validation locale Node v24.24.0: 409/409 tests, zéro échec; syntaxe des quatre scripts modifiés, build et 20 migrations SQLite/invariants financiers vérifiés. Le nouveau résultat CI et le vrai preflight B2 doivent être consultés sur le commit publié après ce checkpoint; les tests mock ne prouvent pas le scope réel.
+
+### OAuth et Preview
+- Le clic Google Sign-In depuis `https://scan-mainline-preview.academie-numerique-preview.pages.dev` atteint maintenant le vrai formulaire Google pour l'application: aucun `origin_mismatch` sur cette origin. La connexion et le consentement de l'utilisateur, puis la vérification Turnstile/Admin, restent à terminer.
+- Le clic depuis l'alias PR `https://fix-ops-agent-current-previe.academie-numerique-preview.pages.dev` renvoie encore `400 origin_mismatch`. Conserver la cible stable corrigée au lieu d'ajouter arbitrairement les aliases éphémères.
+- Le stable sert toujours le commit `c285b7765018935ad6220ce13f359746392c1c5e`, déploiement `d800c56c-06f3-49ae-ab94-60af8111828e`. À 14:14:58 Madagascar, readiness anonyme = **200 HTML de la SPA**, route absente de cette version; l'ancien constat « status secret accepté car HTTP200 » n'est donc pas une preuve valide.
+- L'alias PR sert le commit `8d11b886...`, déploiement `152d9b80-5a3b-42cd-a9be-26600e4b5b20`: readiness anonyme = **401 JSON**. Health y signale B2 et dispatch non configurés; le stable les signale configurés. Les fichiers health sont identiques: divergence de configuration runtime, mutation exacte non identifiée.
+- L'API Cloudflare masque les valeurs `secret_text` en chaînes vides, même pour les secrets fonctionnels. Ne jamais recopier ces valeurs vides pour « restaurer » des credentials. Récupérer uniquement une source sécurisée existante et autorisée; aucune nouvelle clé ni rotation spéculative.
+- Le widget Turnstile du stable affiche visuellement « Success! » dans le navigateur de test; la validation serveur de la connexion complète reste à vérifier après login. Turnstile managed autorise le domaine `academie-numerique-preview.pages.dev` et ses sous-domaines; aucun changement de domaine/secret effectué.
+
+### Scanner local réel
+- Root cause vérifiée sur Termux: `clamscan --version` retourne seulement `ClamAV 1.5.5`; avec `--database=/data/data/com.termux/files/usr/var/lib/clamav`, la base est trouvée. Les configurations du daemon ne remplacent pas cet argument du CLI.
+- `freshclam --update-db=daily` a terminé avec code 0; base `28208`, datée du 11 décembre 2026 09:28:04 UTC (12:28:04 Madagascar).
+- Un seul scan réel de deux fixtures synthétiques clean/EICAR (EICAR standard de 68 octets) a été lancé; timeout après 180,28 s, code -9 après arrêt, sortie vide. Fixtures supprimées et aucun clamscan restant. RAM disponible initiale environ 859 MiB, plafond d'espace virtuel 2 GiB; un OOM n'est pas prouvé. Ne pas déclarer la détection EICAR ou le scanner complet PASS.
+- Le runner local de polling n'est pas encore implémenté; la préparation/self-test ne doit pas être présentée comme un service opérationnel.
+- Aucun média vendeur, objet B2 ou fichier Trading Malagasy n'a été lu/transféré. Aucun job réel, gate activé, merge, Production, paiement ou retrait.
+
+### Vérification B2 réelle et autorisations de restauration — même session
+- Le fichier sécurisé local `~/.config/academie-numerique/b2-readonly-scan.env` a été autorisé par B2 Native API v4 (HTTP 200): capability exacte `readFiles`, seul bucket `academie-numerique-private`, prefix `products/`, endpoint de téléchargement valide. Aucun objet listé/téléchargé; le scope scanner est techniquement vérifié, sans activation d'un gate.
+- `b2-preview.env` a également été autorisé en local pour classification: scope non restreint, aucun bucket/prefix limité et 38 capabilities incluant la gestion des clés/buckets. Il a été refusé comme source de restauration Cloudflare; le filename ne prouve pas un scope uploader. Le fichier `backblaze.env` n'a pas été lu.
+- Les fichiers `scanner-shared-secrets.env` et `media-scan-status-secret` existent dans `~/.config/academie-numerique/`, mode 0600. Leurs valeurs n'ont pas été exposées dans le chat ni les rapports.
+- La requête authentifiée readiness de l'alias PR avec le secret local a reçu 403; cette réponse n'est pas un verdict de la route source (200/401/503). Ne pas conclure que le secret est invalide sans isoler la couche responsable.
+- Le contrôle automatique d'approbation a refusé la copie des deux HMAC secrets existants vers Pages Preview, faute d'autorisation spécifique pour cet egress sensible/persistent. Aucune restauration confirmée. Une demande explicite a été présentée à l'utilisateur; ne pas contourner ce refus via CLI ou un autre mécanisme.
+- Demande distincte présentée pour créer un uploader standard à scope `readFiles/writeFiles/deleteFiles`, bucket unique et prefix `products/`, et le lier uniquement à Preview. Aucune nouvelle clé créée à ce checkpoint.
+- Bundle Pages Functions préparé avec Wrangler officiel 4.172.1; les 10 hashes d'assets existent déjà dans Cloudflare (`check-missing` = tableau vide). Aucun déploiement manuel du stable effectué: attendre la configuration correcte pour ne pas dégrader son stockage existant.

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
-import { interpretClamAvResult, parseClamAvVersion } from "./private-media-scan-lib.mjs";
+import { clamAvDatabaseArgs, interpretClamAvResult, parseClamAvVersion } from "./private-media-scan-lib.mjs";
 
 const execFileAsync = promisify(execFile);
 const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
@@ -28,8 +28,9 @@ async function localCommand(command, args) {
   }
 }
 
-export async function runOfflineScannerSelftest(run = localCommand) {
-  const version = await run("clamscan", ["--version"]);
+export async function runOfflineScannerSelftest(run = localCommand, env = {}) {
+  const databaseArgs = clamAvDatabaseArgs(env);
+  const version = await run("clamscan", [...databaseArgs, "--version"]);
   if (version.code !== 0) throw new Error("ClamAV version check failed.");
   const signatures = parseClamAvVersion(version.output.trim());
   const directory = await mkdtemp(join(tmpdir(), "academie-clam-selftest-"));
@@ -39,20 +40,21 @@ export async function runOfflineScannerSelftest(run = localCommand) {
     await writeFile(clean, "Académie Numérique local scanner self-test.\n", { mode: 0o600, flag: "wx" });
     await writeFile(eicar, EICAR, { mode: 0o600, flag: "wx" });
     for (const [file, expected] of [[clean, "clean"], [eicar, "infected"]]) {
-      const scan = await run("clamscan", ["--no-summary", "--alert-exceeds-max=yes", "--alert-encrypted=yes", file]);
+      const scan = await run("clamscan", [...databaseArgs, "--no-summary", "--alert-exceeds-max=yes", "--alert-encrypted=yes", file]);
       if (interpretClamAvResult(scan.code, scan.output) !== expected) {
         throw new Error("Synthetic antivirus detection did not match expectation.");
       }
     }
-    return { ok: true, scannerVersion: signatures.scannerVersion };
+    return { ok: true, ...signatures };
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  runOfflineScannerSelftest().then(result => {
+  runOfflineScannerSelftest(localCommand, process.env).then(result => {
     console.log("PASS: Local ClamAV synthetic clean/EICAR checks (" + result.scannerVersion + ").");
+    console.log("Signature database: " + result.signatureDatabaseVersion);
     console.log("No B2 access, private media, callback, or scanner dispatch was used.");
   }).catch(() => {
     console.error("BLOCKED: Local ClamAV synthetic self-test did not complete successfully.");

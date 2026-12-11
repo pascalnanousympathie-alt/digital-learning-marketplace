@@ -475,3 +475,17 @@ GitHub's public Additional Product Terms state that Actions may only be used to 
 - Piste technique hors du périmètre déjà implémenté: étudier un runner local Termux utilisant le credential existant, après sécurisation du polling/callback et validation juridique/consentement. Ce runner n'est pas présent ni testé aujourd'hui.
 - Aucun merge, Production, paiement, mouvement wallet, retrait, payout, purge ou mutation de média.
 
+
+
+## Reprise — 11 décembre 2026: OAuth stable et scanner local
+
+- L'origine stable `https://scan-mainline-preview.academie-numerique-preview.pages.dev` atteint le formulaire Google. Reprendre le login/consent par handoff sécurisé puis vérifier visuellement la session et l'accès Admin. Ne pas demander de secrets dans le chat.
+- Attention au stable ancien: `/api/internal/media-scan-readiness` y retourne actuellement du HTML 200, pas l'API. Toute preuve doit inclure Content-Type et JSON attendu. Le code PR refuse déjà les réponses HTML; préserver ce contrôle.
+- Avant un éventuel upload manuel Preview du code PR vers l'alias stable, restaurer/vérifier les bindings B2/runner manquants dans les nouveaux déploiements depuis leur source sécurisée existante. Les GET Cloudflare renvoient des secrets masqués vides: ne jamais les réécrire. Ne pas fusionner/force-push les branches divergentes pour changer un alias.
+- Configuration locale vérifiée: `CLAMAV_DATABASE_DIRECTORY=/data/data/com.termux/files/usr/var/lib/clamav`. Le self-test peut être lancé par `node scripts/local-scanner-selftest.mjs` avec cette variable; il n'utilise que ses fixtures temporaires, sans réseau/B2/claim/callback. Les deux verdicts réels et une base récente sont obligatoires avant de déclarer le scanner disponible.
+- Dernier essai réel: signatures 28208 actualisées, mais scan synthétique interrompu au délai de 180 s sans verdict. Ne pas répéter le même test lourd sans nouveau diagnostic; ne pas désactiver les contrôles antivirus pour obtenir un PASS.
+- Le workflow B2 preflight n'autorise que l'API `b2_authorize_account`, sans fichiers. Lire son vrai résultat après push. Ses credentials dédiés ne sont pas les credentials uploader ou le Master local. Un résultat valide ne publie pas une notice et n'active aucun des six gates.
+- Continuer à préserver les six gates, la consent evidence par fichier, les secrets et les opérations Production. Aucune modification des autres projets.
+
+- Scope scanner vérifié réellement pendant cette session depuis `~/.config/academie-numerique/b2-readonly-scan.env`: readFiles seulement, bucket et prefix exacts. Ne plus le décrire comme absent. Le preflight Actions vérifiera séparément la copie des secrets GitHub.
+- Ne pas restaurer B2 uploader depuis `b2-preview.env`: scope réel non restreint. Autorisation spécifique de nouvelle clé uploader et de transfert des deux HMAC vers Preview en attente dans le chat après rejet auto-review; aucune copie confirmée. Reprendre seulement après réponse explicite couvrant ces actions.

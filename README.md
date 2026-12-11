@@ -1,3 +1,7 @@
+## Reprise du 11 décembre 2026 — PR #170
+
+Consulter le dernier checkpoint de [PROJECT_STATUS.md](PROJECT_STATUS.md) pour les preuves actuelles. L'origine OAuth stable atteint le formulaire Google; login/Turnstile/Admin restent à vérifier. Le Preview stable et le Preview PR servent des versions/configurations différentes. Le scanner local trouve désormais ses signatures avec un chemin explicite, mais son essai synthétique réel a expiré sans verdict; aucun fichier vendeur n'est autorisé au scan.
+
 ## État vérifié — 10 décembre 2026, après PR #164
 
 > Ce checkpoint prévaut sur les anciens snapshots. Les déclenchements automatiques Production sont désactivés, mais un ancien déploiement ad_hoc marqué Production existe; il n'est pas fonctionnel et ne doit pas être modifié.
