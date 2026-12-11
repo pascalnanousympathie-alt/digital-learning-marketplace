@@ -25,7 +25,7 @@ test("responsive navigation exposes an accessible mobile menu",()=>{
   assert.doesNotMatch(css,/#google-signin \{max-width:(?:92|112)px;overflow:hidden\}/);
   assert.match(css,/\.top-actions #turnstile-login \{display:block/);
 });
-test("theme switcher persists only a light or dark UI preference",()=>{
+test("theme switcher persists only a light, dark or automatic UI preference",()=>{
   assert.match(html,/id="theme-toggle"/);
   assert.match(js,/localStorage\.getItem\("an-theme"\)/);
   assert.match(js,/localStorage\.setItem\("an-theme",selected\)/);
@@ -73,6 +73,7 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
   const meta=makeElement();
   const documentListeners={};
   const windowListeners={};
+  const systemTheme={matches:false,addEventListener(name,fn){this[name]=fn;}};
   const store=new Map([["an-theme","dark"]]);
   const sandbox={
     document:{
@@ -88,6 +89,7 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
     },
     window:{
       innerWidth:390,
+      matchMedia:()=>systemTheme,
       addEventListener(name,callback){windowListeners[name]=callback}
     },
     localStorage:{
@@ -104,6 +106,19 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
   assert.equal(root.dataset.theme,"light");
   assert.equal(store.get("an-theme"),"light");
   assert.equal(meta.getAttribute("content"),"#f7f5ef");
+  themeButton.dispatch("click");
+  assert.equal(root.dataset.themeMode,"auto");
+  assert.equal(store.get("an-theme"),"auto");
+  systemTheme.matches=true;
+  systemTheme.change();
+  assert.equal(root.dataset.theme,"dark");
+  assert.equal(themeButton.getAttribute("aria-pressed"),"mixed");
+  assert.equal(store.get("an-theme"),"auto");
+  themeButton.dispatch("click");
+  assert.equal(root.dataset.themeMode,"dark");
+  systemTheme.matches=false;
+  systemTheme.change();
+  assert.equal(root.dataset.theme,"dark");
 
   menuButton.dispatch("click");
   assert.equal(menuButton.getAttribute("aria-expanded"),"true");

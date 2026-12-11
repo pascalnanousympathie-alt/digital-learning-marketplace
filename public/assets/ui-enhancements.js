@@ -8,26 +8,35 @@ const launcherDialog=document.querySelector("#quick-launcher");
 const launcherClose=document.querySelector("#launcher-close");
 let deferredInstallPrompt=null;
 
+const systemTheme=window.matchMedia?.("(prefers-color-scheme: dark)");
+const themeLabels={auto:"Automatique",light:"Clair",dark:"Sombre"};
+const nextTheme={auto:"dark",dark:"light",light:"auto"};
+
 function readTheme(){
   try {
     const saved=localStorage.getItem("an-theme");
-    return saved==="dark"||saved==="light"?saved:"light";
-  } catch {
-    return "light";
-  }
+    return Object.hasOwn(themeLabels,saved)?saved:"auto";
+  } catch { return "auto"; }
 }
 function applyTheme(theme,persist=true){
-  const selected=theme==="dark"?"dark":"light";
-  root.dataset.theme=selected;
-  const dark=selected==="dark";
-  themeButton?.setAttribute("aria-pressed",String(dark));
-  themeButton?.setAttribute("aria-label",dark?"Activer le thème clair":"Activer le thème sombre");
-  if(themeButton) themeButton.innerHTML=dark?'<span aria-hidden="true">☀</span>':'<span aria-hidden="true">◐</span>';
+  const selected=Object.hasOwn(themeLabels,theme)?theme:"auto";
+  const dark=selected==="dark"||(selected==="auto"&&Boolean(systemTheme?.matches));
+  root.dataset.themeMode=selected;
+  root.dataset.theme=dark?"dark":"light";
+  themeButton?.setAttribute("aria-pressed",selected==="auto"?"mixed":String(dark));
+  themeButton?.setAttribute("aria-label","Thème : "+themeLabels[selected]+". Passer au thème "+themeLabels[nextTheme[selected]].toLowerCase()+".");
+  themeButton?.setAttribute("title","Thème "+themeLabels[selected]);
+  if(themeButton) themeButton.innerHTML='<span aria-hidden="true">'+(selected==="auto"?"◐":dark?"☾":"☀")+'</span><span class="theme-current">'+(selected==="auto"?"Auto":themeLabels[selected])+'</span>';
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#111f2a":"#f7f5ef");
   if(persist){
-    try { localStorage.setItem("an-theme",selected); } catch { /* Theme remains available for this page view. */ }
+    try { localStorage.setItem("an-theme",selected); } catch { /* Only the visual preference is persisted. */ }
   }
 }
+function followSystemTheme(){
+  if(root.dataset.themeMode==="auto") applyTheme("auto",false);
+}
+if(systemTheme?.addEventListener) systemTheme.addEventListener("change",followSystemTheme);
+else systemTheme?.addListener?.(followSystemTheme);
 function closeNavigation(){
   if(!menuButton||!mainNavigation) return;
   mainNavigation.classList.remove("is-open");
@@ -36,7 +45,7 @@ function closeNavigation(){
 }
 applyTheme(readTheme(),false);
 themeButton?.addEventListener("click",()=>{
-  applyTheme(root.dataset.theme==="dark"?"light":"dark");
+  applyTheme(nextTheme[root.dataset.themeMode]||"auto");
 });
 menuButton?.addEventListener("click",()=>{
   const willOpen=menuButton.getAttribute("aria-expanded")!=="true";

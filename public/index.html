@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f5ef">
   <meta name="application-name" content="Académie Numérique">
   <link rel="manifest" href="/site.webmanifest">
@@ -10,7 +10,8 @@
   <meta name="description" content="Découvrez des formations pratiques, ebooks et ressources numériques.">
   <title>Académie Numérique — Apprendre, progresser, transmettre</title>
   <link rel="stylesheet" href="/assets/styles.css">
-  <link rel="stylesheet" href="/assets/premium-theme.css?v=20261211-atelier">
+  <link rel="stylesheet" href="/assets/premium-theme.css?v=20261211-adaptive">
+  <link rel="stylesheet" href="/assets/adaptive-ui.css?v=20261211-adaptive">
 </head>
 <body>
 <a class="skip-link" href="#main-content">Aller au contenu</a>
@@ -21,9 +22,9 @@
     <button class="nav-link active" data-view="catalogue" aria-current="page">Catalogue</button>
     <button class="nav-link" data-view="espace">Mon espace</button>
     <button class="nav-link" data-view="vendeur">Devenir vendeur</button>
-    <button class="nav-link" data-view="moderation">Modération <span id="pending-count" class="nav-count">0</span></button>
+    <button class="nav-link" data-view="moderation" data-team-nav hidden>Modération <span id="pending-count" class="nav-count">0</span></button>
   </nav>
-  <div class="top-actions"><button class="launcher-toggle" id="launcher-toggle" type="button" aria-label="Ouvrir les accès rapides" aria-controls="quick-launcher" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Espaces</span></button><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Activer le thème sombre" aria-pressed="false"><span aria-hidden="true">◐</span></button><button class="install-app" id="install-app" type="button" aria-label="Installer l’application sur cet appareil" hidden><span aria-hidden="true">↓</span> Installer</button><span id="auth-status" class="demo-pill">NON CONNECTÉ</span><div id="turnstile-login" aria-label="Vérification anti-robot avant connexion"></div><div id="google-signin"></div><button class="avatar" id="profile-button" title="Profil membre">?</button></div>
+  <div class="top-actions"><button class="launcher-toggle" id="launcher-toggle" type="button" aria-label="Ouvrir les accès rapides" aria-controls="quick-launcher" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Espaces</span></button><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Thème automatique : choisir le thème sombre" aria-pressed="mixed"><span aria-hidden="true">◐</span><span class="theme-current">Auto</span></button><button class="install-app" id="install-app" type="button" aria-label="Installer l’application sur cet appareil" hidden><span aria-hidden="true">↓</span> Installer</button><span id="auth-status" class="demo-pill">NON CONNECTÉ</span><div id="turnstile-login" aria-label="Vérification anti-robot avant connexion"></div><div id="google-signin"></div><button class="avatar" id="profile-button" type="button" title="Profil membre" aria-label="Profil membre">?</button></div>
 </header>
 
 <main id="main-content" tabindex="-1">
@@ -56,29 +57,48 @@
     <section class="catalog-section" id="catalogue-content" tabindex="-1">
       <div class="section-heading"><div><p class="eyebrow">LA CURIOSITÉ EST UN BON DÉPART</p><h2>Trouvez votre prochain déclic.</h2><p class="section-subtitle">Explorez les univers qui vous donnent envie d’avancer.</p></div><div class="catalog-tools"><label class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" placeholder="Une compétence, un sujet…" aria-label="Rechercher une formation"></label></div></div>
       <div class="filter-row" id="filters">
-        <button class="filter-chip active" data-category="Tous"><span aria-hidden="true">✦</span> Tous les contenus</button>
-        <button class="filter-chip" data-category="Business"><span aria-hidden="true">↗</span> Business</button>
-        <button class="filter-chip" data-category="Numérique"><span aria-hidden="true">◎</span> Numérique</button>
-        <button class="filter-chip" data-category="Design"><span aria-hidden="true">◇</span> Design</button>
-        <button class="filter-chip" data-category="Développement"><span aria-hidden="true">⌘</span> Développement</button>
+        <button class="filter-chip active" data-category="Tous" aria-pressed="true"><span aria-hidden="true">✦</span> Tous les contenus</button>
+        <button class="filter-chip" data-category="Business" aria-pressed="false"><span aria-hidden="true">↗</span> Business</button>
+        <button class="filter-chip" data-category="Numérique" aria-pressed="false"><span aria-hidden="true">◎</span> Numérique</button>
+        <button class="filter-chip" data-category="Design" aria-pressed="false"><span aria-hidden="true">◇</span> Design</button>
+        <button class="filter-chip" data-category="Développement" aria-pressed="false"><span aria-hidden="true">⌘</span> Développement</button>
       </div>
-      <div class="results-line"><span id="result-count">0 contenu</span><span class="sort-label">À explorer, à votre rythme</span></div>
+      <details class="catalogue-refinements" id="catalogue-refinements">
+        <summary><span class="refinement-symbol" aria-hidden="true">☷</span> Affiner les contenus chargés <span class="refinement-hint">Format · prix · ordre</span></summary>
+        <div class="refinement-fields">
+          <label>Format<select id="format-filter"><option value="all">Tous les formats</option><option value="video">Avec vidéo</option><option value="documents">Avec documents</option><option value="mixed">Vidéo et documents</option></select></label>
+          <label>Budget maximum (Ar)<input id="budget-filter" type="number" min="0" step="1" inputmode="numeric" placeholder="Sans limite"></label>
+          <label>Ordre<select id="catalogue-sort"><option value="default">Ordre du catalogue</option><option value="price-asc">Prix croissant</option><option value="price-desc">Prix décroissant</option><option value="title">Titre A–Z</option></select></label>
+        </div>
+        <p class="refinement-note">Ces options s’appliquent aux contenus déjà chargés. Chargez la suite du catalogue pour élargir les résultats.</p>
+      </details>
+      <div class="results-line"><span id="result-count" role="status">0 contenu</span><button class="btn-small catalogue-reset" id="catalogue-reset" type="button" hidden>Effacer les filtres</button></div>
       <div id="product-grid" class="product-grid" aria-live="polite"></div>
-      <div class="catalogue-more"><button class="btn-small" id="catalogue-load-more" type="button" hidden>Charger plus de contenus</button></div>
+      <div class="catalogue-more"><button class="btn-small" id="catalogue-retry" type="button" hidden>Réessayer</button><button class="btn-small" id="catalogue-load-more" type="button" hidden>Charger plus de contenus</button></div>
     </section>
     <section class="learning-path" aria-labelledby="learning-path-title"><div class="path-intro"><p class="eyebrow">DE L’ENVIE À L’ACTION</p><h2 id="learning-path-title">Un espace.<br><em>Vos possibilités.</em></h2><p>Le savoir se découvre, se pratique et se partage.</p></div><div class="path-steps"><article><span class="step-number">01</span><h3>Suivez votre curiosité.</h3><p>Explorez les formations et les ressources qui répondent à vos projets.</p></article><article><span class="step-number">02</span><h3>Faites-en quelque chose.</h3><p>Retrouvez vos contenus achetés dans votre espace et avancez à votre rythme.</p></article><article><span class="step-number">03</span><h3>Transmettez à votre tour.</h3><p>Après un premier achat, proposez votre expertise. Chaque contenu est examiné avant publication.</p></article></div></section>
+    <section class="help-section" aria-labelledby="help-title">
+      <div class="help-intro"><p class="eyebrow">REPÈRES &amp; CONFIANCE</p><h2 id="help-title">Avant de vous lancer.</h2><p>Comprendre l’accès aux contenus, la publication et le fonctionnement de votre espace.</p></div>
+      <div class="help-questions">
+        <details><summary>Quels contenus puis-je découvrir ?</summary><p>Le catalogue présente uniquement les contenus approuvés : formations vidéo, e-books, documents et packs de ressources. Les caractéristiques sont calculées à partir des fichiers validés.</p></details>
+        <details><summary>Où retrouver mes achats ?</summary><p>Connectez-vous et ouvrez Mon espace, puis Ma bibliothèque. Les fichiers privés restent accessibles uniquement selon les droits vérifiés par le serveur.</p></details>
+        <details><summary>Comment proposer une formation ?</summary><p>Les membres doivent avoir acheté une formation vidéo éligible. Le serveur vérifie cette condition; l’administrateur bénéficie d’une autorisation spécifique. Les propositions restent privées jusqu’à leur validation.</p></details>
+        <details><summary>Les paiements sont-ils disponibles ?</summary><p>Les moyens de paiement réellement activés sont indiqués sur la fiche du contenu. Une prévisualisation ne constitue ni un paiement réel ni une autorisation de retrait.</p></details>
+      </div>
+    </section>
     <section class="bottom-cta"><div class="creator-mark" aria-hidden="true">a<span>↗</span></div><div><p class="eyebrow">L’ESPACE DES CRÉATEURS</p><h2>Le prochain déclic<br>peut venir de vous.</h2><p>Transformez votre expérience en une ressource à partager.</p></div><button class="btn btn-orange" data-go="vendeur">Proposer un contenu <span aria-hidden="true">↗</span></button></section>
   </section>
 
   <section id="view-espace" class="view content-view">
     <div class="page-intro"><p class="eyebrow">VOTRE TABLEAU DE BORD</p><h1>Mon espace</h1><p>Suivez vos achats, votre activité et vos gains de parrainage.</p></div>
-    <div class="stats-grid">
+    <nav class="section-shortcuts" aria-label="Sections de Mon espace"><a href="#member-summary">Vue d’ensemble</a><a href="#member-library">Bibliothèque</a><a href="#member-wallet">Portefeuille</a><a href="#member-referral">Parrainage</a><a href="#member-activity">Activité</a></nav>
+    <div class="stats-grid" id="member-summary">
       <article class="stat-card"><span>Solde disponible</span><strong id="wallet-available">—</strong><small>Solde MGA réellement comptabilisé</small></article>
       <article class="stat-card"><span>Commissions en attente</span><strong id="wallet-pending">—</strong><small>Non encore créditées</small></article>
       <article class="stat-card"><span>Montant réservé</span><strong id="wallet-reserved">—</strong><small>Retraits en cours de traitement</small></article>
       <article class="stat-card accent-stat"><span>Mes achats terminés</span><strong id="purchase-count">—</strong><small>Achats confirmés et payés</small></article>
     </div>
-    <section class="panel wallet-accounts-panel">
+    <section class="panel wallet-accounts-panel" id="member-wallet">
       <div class="panel-head"><div><p class="eyebrow">REGISTRE MULTI-DEVISES</p><h2>Soldes par devise</h2><p class="section-subtitle">Les montants sont affichés dans l’unité native du registre. Les devises autres que MGA restent en unités mineures : aucun taux de change ni nombre de décimales n’est supposé.</p></div></div>
       <div id="wallet-accounts-list" class="wallet-account-grid"><div class="empty-state">Connectez-vous pour consulter les soldes multi-devises.</div></div>
     </section>
@@ -96,14 +116,15 @@
       <div id="withdrawal-request-list" class="activity-list"><div class="empty-state">Connectez-vous pour consulter vos demandes.</div></div>
     </section>
     <section class="panel wallet-history"><div class="panel-head"><div><p class="eyebrow">WALLET INTERNE · MGA</p><h2>Historique du portefeuille</h2><p class="section-subtitle">Mouvements comptabilisés uniquement. Aucun retrait ni transfert n’est activé.</p></div></div><div id="wallet-history-list" class="activity-list"><div class="empty-state">Connectez-vous pour consulter le portefeuille.</div></div></section>
-    <section class="panel purchased-library"><div class="panel-head"><div><p class="eyebrow">VOTRE BIBLIOTHÈQUE</p><h2>Mes contenus débloqués</h2><p class="section-subtitle">Consultez vos achats payés et téléchargez les fichiers autorisés.</p></div><button class="btn-small" id="refresh-purchases" type="button">Actualiser</button></div><div id="purchased-list" class="purchased-list"><div class="empty-state">Connectez-vous pour charger vos achats.</div></div></section>
-    <div class="panel referral-panel"><div><p class="eyebrow">VOTRE LIEN UNIQUE</p><h2>Un seul lien. Tous les contenus.</h2><p>Votre code de parrainage personnel fonctionne sur l'ensemble du catalogue.</p></div><div class="copy-row"><code id="referral-link">—</code><button class="btn btn-primary" id="copy-referral">Copier</button></div></div>
-    <div class="panel"><div class="panel-head"><div><p class="eyebrow">ACTIVITÉ</p><h2>Historique du compte</h2></div></div><div id="activity-list" class="activity-list"></div></div>
+    <section class="panel purchased-library" id="member-library"><div class="panel-head"><div><p class="eyebrow">VOTRE BIBLIOTHÈQUE</p><h2>Mes contenus débloqués</h2><p class="section-subtitle">Consultez vos achats payés et téléchargez les fichiers autorisés.</p></div><button class="btn-small" id="refresh-purchases" type="button">Actualiser</button></div><div id="purchased-list" class="purchased-list"><div class="empty-state">Connectez-vous pour charger vos achats.</div></div></section>
+    <div class="panel referral-panel" id="member-referral"><div><p class="eyebrow">VOTRE LIEN UNIQUE</p><h2>Un seul lien. Tous les contenus.</h2><p>Votre code de parrainage personnel fonctionne sur l'ensemble du catalogue.</p></div><div class="copy-row"><code id="referral-link">—</code><button class="btn btn-primary" id="copy-referral">Copier</button></div></div>
+    <div class="panel" id="member-activity"><div class="panel-head"><div><p class="eyebrow">ACTIVITÉ</p><h2>Historique du compte</h2></div></div><div id="activity-list" class="activity-list"></div></div>
   </section>
 
   <section id="view-vendeur" class="view content-view">
     <div class="page-intro"><p class="eyebrow">PARTAGEZ VOTRE EXPERTISE</p><h1>Devenir vendeur</h1><p>Proposez une formation ou une ressource. Chaque proposition reste privée jusqu'à sa validation.</p></div>
-    <div class="seller-layout"><div class="panel seller-rules"><p class="eyebrow">AVANT DE COMMENCER</p><h2>Un espace réservé aux vendeurs et aux administrateurs.</h2><p>Les membres doivent avoir au moins un achat payé. Le compte administrateur peut soumettre une formation sans achat préalable; chaque proposition reste privée jusqu’à sa validation.</p><div class="requirement"><span class="check-icon">✓</span><div><strong id="seller-eligibility">Connexion requise</strong><small id="seller-eligibility-detail">Membre : 1 achat payé minimum · Admin : soumission autorisée sous validation</small></div></div><p class="fine-print">Les dépôts acceptent tous les formats de fichiers jusqu’à la limite technique d’inspection complète. Ils restent privés jusqu’à l’inspection et la modération.</p></div>
+    <ol class="seller-roadmap" aria-label="Parcours de dépôt"><li><span>01</span><strong>Éligibilité</strong><small>Vérification du compte</small></li><li><span>02</span><strong>Présentation</strong><small>Informations du contenu</small></li><li><span>03</span><strong>Fichiers privés</strong><small>Contrôles et consentement</small></li><li><span>04</span><strong>Modération</strong><small>Examen avant publication</small></li></ol>
+    <div class="seller-layout"><div class="panel seller-rules"><p class="eyebrow">AVANT DE COMMENCER</p><h2>Un espace réservé aux vendeurs et aux administrateurs.</h2><p>Les membres doivent avoir au moins une formation vidéo éligible, payée et confirmée par le serveur. Le compte administrateur peut soumettre une formation sans achat préalable; chaque proposition reste privée jusqu’à sa validation.</p><div class="requirement"><span class="check-icon">✓</span><div><strong id="seller-eligibility">Connexion requise</strong><small id="seller-eligibility-detail">Membre : formation vidéo payée éligible · Admin : soumission autorisée sous validation</small></div></div><p class="fine-print">Les dépôts acceptent tous les formats de fichiers jusqu’à la limite technique d’inspection complète. Ils restent privés jusqu’à l’inspection et la modération.</p></div>
       <form id="seller-form" class="panel form-panel"><div class="form-title"><p class="eyebrow">NOUVELLE PROPOSITION</p><h2>Présentez votre contenu</h2></div><label>Titre du contenu<input name="title" required minlength="4" maxlength="120" placeholder="Ex. : Maîtriser les bases du marketing digital"></label><div class="form-grid"><label>Catégorie<select name="category" required><option value="Business">Business</option><option value="Numérique">Numérique</option><option value="Design">Design</option><option value="Développement">Développement</option></select></label><label>Prix souhaité (Ar)<input name="price" type="number" min="1000" step="500" required value="15000"></label></div><label>Description<textarea name="description" rows="4" required minlength="20" placeholder="Expliquez les objectifs et les acquis du contenu..."></textarea></label><label>Fichiers de la formation<input id="media-files" name="media" type="file" multiple ><small class="field-help">Tous les formats de fichiers sont acceptés (documents, archives, images, audio, vidéo et autres). Les fichiers restent privés jusqu’à l’inspection et la modération; seuls les formats sûrs sont prévisualisés.</small></label><div class="media-scan-consent" id="media-scan-consent-panel">
         <p><strong>Information sur le contrôle de sécurité (version provisoire)</strong></p>
         <p>Le fichier reste privé dans le stockage de l'application. Si le scanner est ultérieurement autorisé, son contenu et ses métadonnées pourront être transférés temporairement vers un runner GitHub Actions, potentiellement traité aux États-Unis ou dans d'autres pays où GitHub et ses sous-traitants opèrent. Ce transfert international n'est pas encore autorisé : les garanties et formalités prévues par l'article 20 de la loi malagasy n° 2014-038 doivent être vérifiées avant tout scan. Aucun fichier ne sera envoyé au runner tant que ces validations ne sont pas terminées.</p>
@@ -114,6 +135,7 @@
 
   <section id="view-moderation" class="view content-view">
     <div class="page-intro"><p class="eyebrow">ESPACE ÉQUIPE</p><h1>Modération des contenus</h1><p>Les propositions privées sont contrôlées avant toute publication publique.</p></div>
+    <nav class="section-shortcuts" aria-label="Sections de modération"><a href="#admin-content-queue">Contenus</a><a href="#withdrawal-review-panel" data-admin-nav hidden>Retraits</a><a href="#operations-agent-panel" data-admin-nav hidden>Diagnostics</a><a href="#ai-router-panel" data-admin-nav hidden>Assistant IA</a></nav>
     <div class="notice"><span>ⓘ</span><p>Accès réservé aux comptes moderator/admin. Les décisions sont vérifiées et enregistrées par le serveur. Les fichiers restent privés pendant leur examen.</p></div>
     <div id="moderation-scanner-warning" class="notice" role="status" aria-live="polite" hidden><span>ⓘ</span><p id="moderation-scanner-warning-text"></p></div>
     <section id="withdrawal-review-panel" class="panel withdrawal-review-panel" hidden aria-labelledby="withdrawal-review-title">
@@ -151,11 +173,17 @@
       <p id="operations-agent-status" class="form-message" role="status" aria-live="polite">Diagnostic manuel uniquement. Aucun scan n’est lancé automatiquement.</p>
       <div id="operations-agent-results" class="operations-agent-results" aria-live="polite"><div class="empty-state">Aucun diagnostic chargé.</div></div>
     </section>
-    <div id="moderation-list" class="moderation-list"></div>
+    <section id="admin-content-queue" class="panel admin-content-panel"><div class="panel-head"><div><p class="eyebrow">FILE DE REVUE</p><h2>Contenus à examiner</h2></div></div><div id="moderation-list" class="moderation-list" aria-live="polite"></div></section>
   </section>
 </main>
 <footer><a class="footer-brand" href="#" data-go="catalogue"><img src="/assets/brand-mark.svg" width="32" height="32" alt=""><span>académie numérique<small>Apprendre, progresser, transmettre.</small></span></a><nav class="footer-nav" aria-label="Navigation de pied de page"><button type="button" data-go="catalogue">Catalogue</button><button type="button" data-go="espace">Mon espace</button><button type="button" data-go="vendeur">Devenir vendeur</button></nav><span class="footer-note">© 2026 · Version de préparation<br>Paiements désactivés</span></footer>
-<dialog id="quick-launcher" class="quick-launcher" aria-labelledby="quick-launcher-title"><div class="launcher-heading"><div><p class="eyebrow">TOUT À PORTÉE DE MAIN</p><h2 id="quick-launcher-title">Vos accès rapides.</h2></div><button id="launcher-close" class="dialog-close" type="button" aria-label="Fermer les accès rapides">×</button></div><p class="launcher-description">Choisissez votre espace. Les accès dépendent de votre compte.</p><div class="launcher-grid"><button type="button" data-go="catalogue"><span class="launcher-icon launcher-icon-catalogue" aria-hidden="true">✦</span><strong>Le catalogue</strong><small>Explorer de nouvelles idées</small><span class="launcher-arrow" aria-hidden="true">↗</span></button><button type="button" data-go="espace"><span class="launcher-icon launcher-icon-espace" aria-hidden="true">▤</span><strong>Mon espace</strong><small>Retrouver mes contenus</small><span class="launcher-arrow" aria-hidden="true">↗</span></button><button type="button" data-go="vendeur"><span class="launcher-icon launcher-icon-vendeur" aria-hidden="true">↗</span><strong>Créer & transmettre</strong><small>Proposer une ressource</small><span class="launcher-arrow" aria-hidden="true">↗</span></button><button type="button" data-go="moderation"><span class="launcher-icon launcher-icon-admin" aria-hidden="true">◇</span><strong>Espace équipe</strong><small>Modération · accès réservé</small><span class="launcher-arrow" aria-hidden="true">↗</span></button></div></dialog>
+<dialog id="quick-launcher" class="quick-launcher" aria-labelledby="quick-launcher-title"><div class="launcher-heading"><div><p class="eyebrow">TOUT À PORTÉE DE MAIN</p><h2 id="quick-launcher-title">Vos accès rapides.</h2></div><button id="launcher-close" class="dialog-close" type="button" aria-label="Fermer les accès rapides">×</button></div><p class="launcher-description">Choisissez votre espace. Les accès dépendent de votre compte.</p><div class="launcher-grid"><button type="button" data-go="catalogue"><span class="launcher-icon launcher-icon-catalogue" aria-hidden="true">✦</span><strong>Le catalogue</strong><small>Explorer de nouvelles idées</small><span class="launcher-arrow" aria-hidden="true">↗</span></button><button type="button" data-go="espace"><span class="launcher-icon launcher-icon-espace" aria-hidden="true">▤</span><strong>Mon espace</strong><small>Retrouver mes contenus</small><span class="launcher-arrow" aria-hidden="true">↗</span></button><button type="button" data-go="vendeur"><span class="launcher-icon launcher-icon-vendeur" aria-hidden="true">↗</span><strong>Créer & transmettre</strong><small>Proposer une ressource</small><span class="launcher-arrow" aria-hidden="true">↗</span></button><button type="button" data-go="moderation" data-team-nav hidden><span class="launcher-icon launcher-icon-admin" aria-hidden="true">◇</span><strong>Espace équipe</strong><small>Modération · accès réservé</small><span class="launcher-arrow" aria-hidden="true">↗</span></button></div></dialog>
+<nav class="mobile-dock" aria-label="Navigation rapide mobile">
+  <button class="nav-link active" type="button" data-view="catalogue" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v10h-6v-7H9v7H3z"/></svg><span>Catalogue</span></button>
+  <button class="nav-link" type="button" data-view="espace"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17c1-4 8-4 9 0"/></svg><span>Mon espace</span></button>
+  <button class="nav-link" type="button" data-view="vendeur"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span>Créer</span></button>
+  <button class="nav-link" type="button" data-view="moderation" data-team-nav hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v6c0 5-5 8-8 9-3-1-8-4-8-9V6zM8 12l3 3 5-6"/></svg><span>Équipe</span></button>
+</nav>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <dialog id="product-detail-dialog" class="product-detail-dialog" aria-labelledby="product-detail-title">
   <div class="product-detail-header"><div><p class="eyebrow">FICHE DU CONTENU</p><h2 id="product-detail-title">Détail du contenu</h2></div><button id="product-detail-close" class="btn-small" type="button">Fermer</button></div>
@@ -167,7 +195,7 @@
 </dialog>
 <script async src="https://accounts.google.com/gsi/client"></script>
 <script async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
-<script type="module" src="/assets/app.js?v=20261211-atelier"></script>
-<script type="module" src="/assets/ui-enhancements.js?v=20261211-atelier"></script>
+<script type="module" src="/assets/app.js?v=20261211-adaptive"></script>
+<script type="module" src="/assets/ui-enhancements.js?v=20261211-adaptive"></script>
 </body>
 </html>

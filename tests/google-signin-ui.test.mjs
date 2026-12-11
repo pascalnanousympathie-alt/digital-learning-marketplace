@@ -24,7 +24,10 @@ async function harness(meResponse = async () => response(200, { user })) {
     get(_target, name) { storageAccess.push(String(name)); throw new Error("Credential persistence is forbidden."); },
     set(_target, name) { storageAccess.push(String(name)); throw new Error("Credential persistence is forbidden."); }
   });
+  const teamNav = [{hidden:true},{hidden:true}];
+  const adminNav = [{hidden:true}];
   const document = {
+    querySelectorAll(selector) { return selector === "[data-team-nav]" ? teamNav : selector === "[data-admin-nav]" ? adminNav : []; },
     querySelector(selector) {
       if (!nodes.has(selector)) nodes.set(selector, {
         textContent: "", hidden: false, classList: { contains: () => false }
@@ -61,7 +64,7 @@ async function harness(meResponse = async () => response(200, { user })) {
   vm.runInContext(authSource, context);
   await vm.runInContext("initializeGoogleSignIn()", context);
   return {
-    calls, notices, storageAccess,
+    calls, notices, storageAccess, teamNav, adminNav,
     google: value => googleCallback({ credential: value }),
     challenge: token => loginWidget.callback(token),
     expire: () => loginWidget["expired-callback"](),
@@ -79,6 +82,8 @@ test("Google login exchanges one challenge and keeps identity only in memory aft
   assert.equal(h.calls[0].headers["X-Turnstile-Token"], "challenge-1");
   assert.deepEqual(h.state(), { signedIn: true, hasIdentity: true, displayName: user.displayName });
   assert.deepEqual(h.storageAccess, []);
+  assert.ok(h.teamNav.every(node => !node.hidden));
+  assert.ok(h.adminNav.every(node => !node.hidden));
 });
 
 test("expired challenge during Google popup resumes login when a fresh challenge arrives", async () => {
@@ -159,4 +164,16 @@ test("missing Google credential never starts an authentication request", async (
   await h.google(undefined);
   assert.equal(h.calls.length, 0);
   assert.deepEqual(h.state(), { signedIn: false, hasIdentity: false });
+});
+
+test("navigation reflects only the role returned by the authenticated server", async () => {
+  for (const role of ["member","moderator","admin"]) {
+    const h = await harness(async () => response(200,{user:{...user,role}}));
+    assert.ok(h.teamNav.every(node => node.hidden));
+    assert.ok(h.adminNav.every(node => node.hidden));
+    await h.challenge("synthetic-challenge");
+    await h.google(credential);
+    assert.ok(h.teamNav.every(node => node.hidden === (role === "member")));
+    assert.ok(h.adminNav.every(node => node.hidden === (role !== "admin")));
+  }
 });

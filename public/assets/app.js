@@ -61,6 +61,10 @@ function updateAuthUI() {
   status.textContent = currentUser ? "CONNECTÉ" : "NON CONNECTÉ";
   profile.textContent = currentUser ? (currentUser.displayName || "M").trim().slice(0,1).toUpperCase() : "?";
   profile.title = currentUser ? currentUser.displayName : "Profil non connecté";
+  profile.setAttribute?.("aria-label", currentUser ? "Profil : " + (currentUser.displayName || "Membre") : "Profil non connecté");
+  const canModerate = ["moderator", "admin"].includes(currentUser?.role);
+  document.querySelectorAll?.("[data-team-nav]").forEach(node => { node.hidden = !canModerate; });
+  document.querySelectorAll?.("[data-admin-nav]").forEach(node => { node.hidden = currentUser?.role !== "admin"; });
   if (googleSignIn) googleSignIn.hidden = Boolean(currentUser);
   const loginChallenge = document.querySelector("#turnstile-login");
   if (loginChallenge) loginChallenge.hidden = Boolean(currentUser);
@@ -126,6 +130,7 @@ function renderTurnstileWidgets() {
     if (loginTurnstileWidgetId === null && document.querySelector("#turnstile-login")) {
       loginTurnstileWidgetId = window.turnstile.render("#turnstile-login", {
         sitekey: turnstileSiteKey, action:"login",
+        size: window.matchMedia?.("(max-width: 620px)")?.matches ? "compact" : "normal",
         callback: token => {
           if (currentUser) return;
           loginTurnstileToken = typeof token === "string" ? token : "";
@@ -139,6 +144,7 @@ function renderTurnstileWidgets() {
     if (sellerTurnstileWidgetId === null && sellerView?.classList.contains("active")) {
       sellerTurnstileWidgetId = window.turnstile.render("#turnstile-seller", {
         sitekey: turnstileSiteKey, action:"seller_submission",
+        size: window.matchMedia?.("(max-width: 980px)")?.matches ? "compact" : "normal",
         callback: token => { sellerTurnstileToken = token; },
         "expired-callback": () => { sellerTurnstileToken = ""; },
         "error-callback": () => { sellerTurnstileToken = ""; }
@@ -225,13 +231,41 @@ function setView(name) {
   }
   window.scrollTo({top:0,behavior:scrollBehavior()});
 }
+function cataloguePreferences() {
+  const format = document.querySelector("#format-filter")?.value || "all";
+  const budgetRaw = document.querySelector("#budget-filter")?.value || "";
+  const sort = document.querySelector("#catalogue-sort")?.value || "default";
+  const budget = budgetRaw !== "" && Number.isSafeInteger(Number(budgetRaw)) && Number(budgetRaw) >= 0 ? Number(budgetRaw) : null;
+  return { format, budget, sort };
+}
+function refineLoadedProducts(products, { format = "all", budget = null, sort = "default" } = {}) {
+  const filtered = products.filter(product => {
+    const stats = product.stats || getContentStats(product.media);
+    if (format === "video" && !(stats.videos > 0)) return false;
+    if (format === "documents" && !(stats.documents > 0)) return false;
+    if (format === "mixed" && !(stats.videos > 0 && stats.documents > 0)) return false;
+    return budget === null || product.price <= budget;
+  });
+  if (sort === "price-asc") filtered.sort((a,b) => a.price - b.price);
+  if (sort === "price-desc") filtered.sort((a,b) => b.price - a.price);
+  if (sort === "title") filtered.sort((a,b) => a.title.localeCompare(b.title,"fr"));
+  return filtered;
+}
 function renderProducts() {
-  const products = allProducts().filter(isPublicProduct).filter(product => {
+  const prefs = cataloguePreferences();
+  const filtered = prefs.format !== "all" || prefs.budget !== null;
+  const refined = filtered || prefs.sort !== "default";
+  const searchActive = Boolean(query || activeCategory !== "Tous" || filtered);
+  const products = refineLoadedProducts(allProducts().filter(isPublicProduct).filter(product => {
     const categoryMatch = activeCategory === "Tous" || product.category === activeCategory;
     const haystack = (product.title + " " + product.description + " " + product.seller).toLowerCase();
     return categoryMatch && haystack.includes(query.toLowerCase());
-  });
-  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Catalogue indisponible");
+  }), prefs);
+  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Catalogue indisponible") + (refined ? " · Résultats chargés" : "");
+  const reset = document.querySelector("#catalogue-reset");
+  if (reset) reset.hidden = !(searchActive || refined);
+  const retry = document.querySelector("#catalogue-retry");
+  if (retry) retry.hidden = catalogueSource !== "unavailable";
   document.querySelector("#catalogue-load-more").hidden = catalogueSource !== "api" || !catalogueHasMore;
   document.querySelector("#catalogue-load-more").disabled = catalogueLoading;
   document.querySelector("#product-grid").innerHTML = products.length ? products.map(product => {
@@ -243,7 +277,7 @@ function renderProducts() {
         <div class="content-stats"><span>▶ ${stats.videos} vidéos</span><span>▤ ${stats.documents} documents</span><span>◷ ${formatDuration(stats.durationSeconds)}</span><span>↓ ${formatBytes(stats.bytes)}</span></div>
         <div class="card-bottom"><div class="price">${money(product.price)} <small>/ accès</small></div><button class="card-link" data-product="${escapeHtml(product.id)}">Découvrir →</button></div>
       </div></article>`;
-  }).join("") : `<div class="empty-state catalogue-empty"><span class="empty-mark" aria-hidden="true">${catalogueSource === "unavailable" ? "↻" : "✦"}</span><div><h3>${catalogueSource === "unavailable" ? "Catalogue temporairement indisponible" : query || activeCategory !== "Tous" ? "Aucun résultat pour cette recherche" : "Le catalogue prend forme"}</h3><p>${catalogueSource === "unavailable" ? "Réessayez dans quelques instants pour découvrir les contenus disponibles." : query || activeCategory !== "Tous" ? "Essayez un autre mot-clé ou sélectionnez Tous les contenus." : "Les premières formations et ressources apparaîtront ici après leur validation. Revenez découvrir la sélection."}</p></div></div>`;
+  }).join("") : `<div class="empty-state catalogue-empty"><span class="empty-mark" aria-hidden="true">${catalogueSource === "unavailable" ? "↻" : "✦"}</span><div><h3>${catalogueSource === "unavailable" ? "Catalogue temporairement indisponible" : searchActive ? "Aucun résultat pour cette recherche" : "Le catalogue prend forme"}</h3><p>${catalogueSource === "unavailable" ? "Réessayez dans quelques instants pour découvrir les contenus disponibles." : searchActive ? "Modifiez les filtres, le mot-clé ou chargez d’autres contenus si disponibles." : "Les premières formations et ressources apparaîtront ici après leur validation. Revenez découvrir la sélection."}</p></div></div>`;
 }
 async function openProductDetail(product) {
   const requestId = ++productDetailRequestId;
@@ -778,7 +812,9 @@ async function loadCatalogue(reset = true) {
     catalogueOffset = 0;
     catalogueHasMore = false;
     document.querySelector("#result-count").textContent = "Chargement du catalogue…";
-    document.querySelector("#product-grid").innerHTML = '<div class="empty-state">Chargement des contenus approuvés…</div>';
+    document.querySelector("#product-grid").innerHTML = '<div class="empty-state catalogue-loading"><span class="loading-indicator" aria-hidden="true"></span>Chargement des contenus approuvés…</div>';
+    const retry = document.querySelector("#catalogue-retry");
+    if (retry) retry.hidden = true;
   }
   catalogueLoading = true;
   document.querySelector("#catalogue-load-more").disabled = true;
@@ -1309,7 +1345,10 @@ document.querySelector("#browse-button").addEventListener("click", () => documen
 document.querySelector("#filters").addEventListener("click", event => {
   const button = event.target.closest("[data-category]"); if (!button) return;
   activeCategory = button.dataset.category;
-  document.querySelectorAll(".filter-chip").forEach(chip => chip.classList.toggle("active", chip === button));
+  document.querySelectorAll(".filter-chip").forEach(chip => {
+    chip.classList.toggle("active", chip === button);
+    chip.setAttribute("aria-pressed", String(chip === button));
+  });
   loadCatalogue(true);
 });
 document.querySelector("#search-input").addEventListener("input", event => {
@@ -1318,6 +1357,24 @@ document.querySelector("#search-input").addEventListener("input", event => {
   catalogueSearchTimer = setTimeout(() => loadCatalogue(true), 250);
 });
 document.querySelector("#catalogue-load-more").addEventListener("click", () => loadCatalogue(false));
+for (const selector of ["#format-filter", "#budget-filter", "#catalogue-sort"]) {
+  document.querySelector(selector)?.addEventListener("change", () => { if (!catalogueLoading) renderProducts(); });
+}
+document.querySelector("#catalogue-retry")?.addEventListener("click", () => { if (!catalogueLoading) loadCatalogue(true); });
+document.querySelector("#catalogue-reset")?.addEventListener("click", () => {
+  clearTimeout(catalogueSearchTimer);
+  activeCategory = "Tous"; query = "";
+  for (const [selector, value] of [["#search-input", ""], ["#format-filter", "all"], ["#budget-filter", ""], ["#catalogue-sort", "default"]]) {
+    const control = document.querySelector(selector);
+    if (control) control.value = value;
+  }
+  document.querySelectorAll(".filter-chip").forEach(chip => {
+    const active = chip.dataset.category === "Tous";
+    chip.classList.toggle("active", active);
+    chip.setAttribute("aria-pressed", String(active));
+  });
+  loadCatalogue(true);
+});
 document.querySelector("#product-grid").addEventListener("click", event => {
   const button = event.target.closest("[data-product]"); if (!button) return;
   const product = allProducts().find(item => item.id === button.dataset.product);
