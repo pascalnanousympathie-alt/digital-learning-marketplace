@@ -13,6 +13,9 @@ import { onRequestPost as callback } from "../functions/api/webhooks/papi.js";
 import { onRequestPost as reverse } from "../functions/api/admin/purchases/[id]/reverse-papi.js";
 import { onRequestGet as library } from "../functions/api/me/purchases.js";
 import { onRequestGet as wallet } from "../functions/api/me/wallet.js";
+import { onRequestPost as requestWithdrawal, onRequestGet as withdrawalHistory } from "../functions/api/me/withdrawals.js";
+import { onRequestGet as withdrawalQueue } from "../functions/api/admin/withdrawals.js";
+import { onRequestPost as reviewWithdrawal } from "../functions/api/admin/withdrawals/[id]/review.js";
 import { onRequestGet as download } from "../functions/api/purchases/[id]/media/[mediaId].js";
 
 function sqliteD1() {
@@ -320,6 +323,71 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     assert.equal(await balance(actor.admin),15005);
     assert.equal(await balance(actor.affiliate),9000);
     assert.equal(await balance(actor.seller),12002);
+    // Exercise actual reservation and reversal guards on the same financial state.
+    const withdrawalPath = "/api/me/withdrawals";
+    const withdrawal = (amountMinor, key, status = 202) => call(requestWithdrawal, withdrawalPath, {
+      who: actor.seller, body: { amountMinor, currency: "MGA" },
+      headers: { "idempotency-key": key }, status
+    });
+    const initialHistory = await call(withdrawalHistory, withdrawalPath, { who: actor.seller });
+    assert.equal(initialHistory.requestEnabled, false);
+    await withdrawal(4000, "fixture-disabled", 503);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM withdrawal_requests").get().n, 0);
+    // Explicit test-only limits; no deployed settings changed.
+    env.WITHDRAWAL_DAILY_LIMIT_MGA = "8000";
+    env.WITHDRAWAL_MAX_REQUESTS_PER_DAY = "2";
+    const first = await withdrawal(4000, "fixture-withdrawal-1");
+    assert.equal(first.request.status, "compliance_hold");
+    assert.equal(first.request.riskReason, "kyc_not_verified");
+    assert.equal(first.payout, "disabled");
+    const repeated = await withdrawal(4000, "fixture-withdrawal-1", 200);
+    assert.equal(repeated.reused, true);
+    assert.equal(repeated.request.id, first.request.id);
+    await withdrawal(3999, "fixture-withdrawal-1", 409);
+    await withdrawal(5000, "fixture-daily-limit", 409);
+    // KYC verified is simulated only in the isolated database; review is still required.
+    sql.prepare("UPDATE users SET kyc_status='verified' WHERE auth_subject=?").run(actor.seller);
+    const second = await withdrawal(4000, "fixture-withdrawal-2");
+    assert.equal(second.request.riskReason, "manual_risk_review_required");
+    assert.equal(second.request.status, "compliance_hold");
+    assert.equal(second.payout, "disabled");
+    await withdrawal(1, "fixture-frequency-limit", 409);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM withdrawal_requests").get().n, 2);
+    const summary = await call(wallet, "/api/me/wallet", { who: actor.seller });
+    assert.equal(summary.balanceMGA, 12002);
+    assert.equal(summary.reservedMGA, 8000);
+    assert.equal(summary.availableMGA, 4002);
+    assert.equal((await call(withdrawalHistory, withdrawalPath, { who: actor.affiliate })).items.length, 0);
+    await call(withdrawalQueue, "/api/admin/withdrawals", { who: actor.seller, status: 403 });
+    assert.equal((await call(withdrawalQueue, "/api/admin/withdrawals", { who: actor.admin })).items.length, 2);
+    const beforeReversal = sql.prepare("SELECT COUNT(*) AS n FROM wallet_transactions").get().n;
+    const reversalPath = "/api/admin/purchases/" + thirdSale.purchaseId + "/reverse-papi";
+    await call(reverse, reversalPath, { who: actor.admin, params: { id: thirdSale.purchaseId }, status: 409,
+      body: { kind: "refund", reason: "Synthetic reserved balance conflict", externalReference: "fixture-reserved-conflict", providerReference: "fixture-provider-reserved" } });
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM purchase_reversals").get().n, 0);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM wallet_transactions").get().n, beforeReversal);
+    assert.equal(sql.prepare("SELECT status FROM purchases WHERE id=?").get(thirdSale.purchaseId).status, "paid");
+    assert.ok(ledgerFor(thirdSale.purchaseId).every(x=>x.status==="available"));
+    assert.equal(await balance(actor.seller),12002);
+    const reviewOne = (who, id, action, reason, status = 200) => call(reviewWithdrawal, "/api/admin/withdrawals/"+id+"/review", {
+      who, params: { id }, body: { action, reason }, status
+    });
+    await reviewOne(actor.seller, first.request.id, "reject", "Synthetic risk review", 403);
+    await reviewOne(actor.admin, first.request.id, "approve", "Synthetic risk review", 400);
+    const held = await reviewOne(actor.admin, first.request.id, "hold", "Synthetic risk review");
+    assert.equal(held.status, "compliance_hold"); assert.equal(held.payout, "disabled");
+    for (const id of [first.request.id, second.request.id]) {
+      const rejected = await reviewOne(actor.admin, id, "reject", "Synthetic rejection");
+      assert.equal(rejected.status, "rejected"); assert.equal(rejected.payout, "disabled");
+    }
+    const auditCount = () => sql.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='withdrawal_rejected' AND resource_id=?").get(first.request.id).n;
+    assert.equal(auditCount(),1);
+    await reviewOne(actor.admin, first.request.id, "reject", "Synthetic rejection", 409);
+    assert.equal(auditCount(),1,"A rejected review replay must not create a second rejection audit");
+    assert.equal((await call(wallet, "/api/me/wallet", { who: actor.seller })).reservedMGA,0);
+    assert.equal((await call(withdrawalQueue, "/api/admin/withdrawals", { who: actor.admin })).items.length,0);
+    assert.equal(await balance(actor.seller),12002);
+    console.log("PASS withdrawal gates, KYC/manual hold, daily and count limits, ownership, reserved-balance reversal rollback, no payout");
     await reversal(thirdSale, "refund", "third-party");
     assert.equal(await balance(actor.admin),12003);
     assert.equal(await balance(actor.affiliate),6000);
