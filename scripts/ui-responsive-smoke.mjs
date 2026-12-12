@@ -46,7 +46,7 @@ const server=createServer(async(req,res)=>{
   }
   const path=resolve(root,"."+decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname));
   if(!path.startsWith(root+sep)){res.writeHead(403).end();return;}
-  const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json"};
+  const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".webmanifest":"application/manifest+json"};
   try{const data=await readFile(path);res.writeHead(200,{"Content-Type":types[extname(path)]||"application/octet-stream","Cache-Control":"no-store"});res.end(req.method==="HEAD"?undefined:data);}
   catch{res.writeHead(404).end();}
 });
@@ -243,6 +243,19 @@ try {
         await noOverflow(page,"expanded launcher "+width);
         await contrast(page,".launcher-description","launcher supporting text "+width);
         await contrast(page,".launcher-grid small","launcher tile supporting text "+width);
+        await page.waitForFunction(()=>{const image=document.querySelector("#launcher-wallpaper-image");return !image.hidden&&image.complete&&image.naturalWidth>0;});
+        const wallpaper=page.locator("#launcher-wallpaper-image");
+        assert.equal(await page.locator("#launcher-wallpaper-pause").getAttribute("aria-pressed"),"true","Reduced motion starts paused");
+        const firstScene=await wallpaper.getAttribute("src");
+        await page.locator("#launcher-wallpaper-next").click();
+        await page.waitForFunction(old=>{const image=document.querySelector("#launcher-wallpaper-image");return image.getAttribute("src")!==old&&image.complete&&image.naturalWidth>0;},firstScene);
+        const secondScene=await wallpaper.getAttribute("src");
+        await page.locator("#launcher-wallpaper-prev").click();
+        await page.waitForFunction(old=>{const image=document.querySelector("#launcher-wallpaper-image");return image.getAttribute("src")!==old&&image.complete&&image.naturalWidth>0;},secondScene);
+        assert.equal(await wallpaper.getAttribute("src"),firstScene);
+        await contrast(page,"#launcher-wallpaper-count","launcher wallpaper counter "+width);
+        await contrast(page,"#launcher-wallpaper-next","launcher wallpaper control "+width);
+        await noOverflow(page,"launcher wallpapers "+width);
         await screenshot(page,"launcher-"+width);
         await page.locator("#quick-launcher [data-open-preferences]").click();
         await visible(page,"#preferences-dialog[open]");

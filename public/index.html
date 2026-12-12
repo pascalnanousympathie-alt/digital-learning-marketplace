@@ -11,7 +11,7 @@
   <title>Académie Numérique — Apprendre, progresser, transmettre</title>
   <link rel="stylesheet" href="/assets/styles.css?v=20261211-gold-v3">
   <link rel="stylesheet" href="/assets/premium-theme.css?v=20261211-gold-v3">
-  <link rel="stylesheet" href="/assets/adaptive-ui.css?v=20261211-gold-v3">
+  <link rel="stylesheet" href="/assets/adaptive-ui.css?v=20261212-wallpaper-v2">
 </head>
 <body>
 <a class="skip-link" href="#main-content">Aller au contenu</a>
@@ -182,8 +182,14 @@
 </main>
 <footer><a class="footer-brand" href="#" data-go="catalogue"><img src="/assets/brand-mark.svg" width="32" height="32" alt=""><span>académie numérique<small>Apprendre, progresser, transmettre.</small></span></a><nav class="footer-nav" aria-label="Navigation de pied de page"><button type="button" data-go="catalogue">Catalogue</button><button type="button" data-go="espace">Mon espace</button><button type="button" data-go="vendeur">Devenir vendeur</button></nav><span class="footer-note">© 2026 · Version de préparation<br>Paiements désactivés</span></footer>
 <dialog id="quick-launcher" class="quick-launcher" aria-labelledby="quick-launcher-title">
+  <div class="launcher-wallpaper" aria-hidden="true"><img id="launcher-wallpaper-image" alt="" decoding="async" hidden></div>
+  <div class="launcher-content">
   <div class="launcher-heading"><div><p class="eyebrow">TOUT À PORTÉE DE MAIN</p><h2 id="quick-launcher-title">À vous de choisir.</h2></div><button id="launcher-close" class="dialog-close" type="button" aria-label="Fermer les accès rapides">×</button></div>
   <p class="launcher-description">Vos contenus, vos projets et vos préférences, réunis au même endroit.</p>
+  <div id="launcher-wallpaper-controls" class="launcher-wallpaper-controls" role="group" aria-label="Fonds d’écran des accès rapides" hidden>
+    <span id="launcher-wallpaper-count" aria-live="off">Fonds d’écran</span>
+    <div class="launcher-wallpaper-actions"><button id="launcher-wallpaper-prev" type="button" aria-label="Image précédente">←</button><button id="launcher-wallpaper-pause" type="button" aria-pressed="false">Pause</button><button id="launcher-wallpaper-next" type="button" aria-label="Image suivante">Suivant →</button></div>
+  </div>
   <div class="launcher-grid">
     <button type="button" data-go="catalogue" data-section="catalogue-content"><span class="launcher-icon launcher-icon-catalogue" aria-hidden="true">✦</span><strong>Explorer</strong><small>Formations &amp; ressources</small><span class="launcher-arrow" aria-hidden="true">↗</span></button>
     <button type="button" data-go="espace" data-section="member-library"><span class="launcher-icon launcher-icon-espace" aria-hidden="true">▤</span><strong>Ma bibliothèque</strong><small>Mes contenus débloqués</small><span class="launcher-arrow" aria-hidden="true">↗</span></button>
@@ -197,6 +203,7 @@
     <button type="button" data-go="moderation" data-section="admin-content-queue" data-team-nav hidden><span class="launcher-icon launcher-icon-admin" aria-hidden="true">◇</span><strong>Espace équipe</strong><small>Modération · accès réservé</small><span class="launcher-arrow" aria-hidden="true">↗</span></button>
   </div>
   <p class="launcher-footnote">Les contenus privés et les outils d’équipe restent soumis aux droits de votre compte.</p>
+  </div>
 </dialog>
 <dialog id="preferences-dialog" class="preferences-dialog" aria-labelledby="preferences-title">
   <div class="launcher-heading"><div><p class="eyebrow">VOTRE CONFORT DE LECTURE</p><h2 id="preferences-title">À votre image.</h2></div><button id="preferences-close" class="dialog-close" type="button" aria-label="Fermer les préférences">×</button></div>
@@ -232,5 +239,6 @@
 <script async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
 <script type="module" src="/assets/app.js?v=20261211-gold-v3"></script>
 <script type="module" src="/assets/ui-enhancements.js?v=20261211-gold-v3"></script>
+<script type="module" src="/assets/launcher-wallpapers.js?v=20261212-wallpaper-v2"></script>
 </body>
 </html>
