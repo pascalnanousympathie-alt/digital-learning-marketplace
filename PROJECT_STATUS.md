@@ -1,3 +1,13 @@
+## Checkpoint — OAuth candidate v2 déployée, 12 décembre 2026
+
+- Source 972c8ea, CI 7/7 success, Linux 551/551 (48975280834), auth bundle 3/3, Worker 24/24 (48975276204), artifact 16617650390. Ancien blocage readiness traité et nouvelle exécution réussie.
+- Export OAuth fourni par utilisateur vérifié (client Web dédié/projet/origine exacte); seul ID public utilisé. Config candidate v2 alignée, secret Turnstile conservé. Déploiement Preview be6b3056-7899-4e18-a2f6-6e3a79bff47e success. [Alias v2](https://fix-ops-agent-current-previe.academie-numerique-candidate.pages.dev/).
+- Smoke 20/20: health/config/catalogue et HTML 200, compte privé anonyme 401, routes hors scope/hash 503, stable historique 200. DB candidate + Turnstile configured, storage/scan non configurés, paiements disabled. D1 candidate après smoke: 24 migrations, 1 user système, 0 produit/achat/média/brouillon/reçu. Ancien D1/Production intacts.
+- Login Google et Turnstile réels encore NON testés; utilisateur doit se connecter sur alias exact. Workspace métadonnées activé, éligibilité inchangée. B2 clé/canal et phase média, scanner, Papi sandbox, conformité et production restent fermés. Aucun upload, scan réel, paiement, abonnement ni changement production.
+- [Preuves et séquence](docs/CANDIDATE_OAUTH_ACTIVATION_FR.md).
+
+---
+
 ## Checkpoint — client OAuth reçu et profil v2 préparé, 12 décembre 2026
 
 - Départ fa5bbac: CI 5 success, QA compilée 48974414437 failure job 150632386336 à readiness après build success; logs modules SQL/cache home et reload. Harness isolé runtime/home/tmp/state et diagnostic HTTP; checks 24 conservés et auth test bundle exact ajouté. Cause précise des probes précédents inconnue, nouveau CI à vérifier.
