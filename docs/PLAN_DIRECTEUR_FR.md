@@ -121,3 +121,8 @@ LAUNCH-01 / MKT-01: bf68867, CI 6/6, 541/541, Worker 24/24, artifact 16613901598
 ## Avancement authentification candidate — 12 décembre 2026
 
 MKT-01 / LAUNCH-01 : widget Turnstile dédié créé et secret installé dans projet candidat; ancien runtime v1 intact. Mode v2 auth et métadonnées sécurisé, 72/72 tests locaux, build PASS. [Preuves](CANDIDATE_AUTHENTICATION_FR.md). Activation BLOCKED sur client OAuth Web dédié/origine Google et login réel; aucun paiement, upload, scanner ou production activé.
+
+
+## Avancement transport B2 — 12 décembre 2026
+
+MKT-01 / SEC-01 / LAUNCH-01 : auth v2 65f0161 CI 7/7, 544/544, Worker 24/24. Google projet confirmé mais actions Clients bloquées; action opérateur requise. Transport B2 signé refuse redirection/fallback ambigu et erreurs brutes; health exact. 101/101 régression, 27/27 final ciblé; [preuves](CANDIDATE_B2_TRANSPORT_FR.md). Bucket candidat privé existant, aucune clé créée; préparation phase média avant installation sécurisée. Aucun déploiement ou transfert réel.

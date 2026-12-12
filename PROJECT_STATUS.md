@@ -1,3 +1,12 @@
+## Checkpoint — transport B2 durci et projet OAuth identifié, 12 décembre 2026
+
+- Base 65f0161 CI 7/7 success; Linux 544/544, Worker local 24/24, artifact 16614233221. Candidate déployée bf68867 health curl 200 (DB configurée, storage/Turnstile non configurés dans le déploiement, paiement fermé). Config projet v1 avec secret Turnstile préparé, aucun client Google, autos désactivés.
+- Opera projet academie-numerique-2026 confirmé dans URL Clients, lecture explicitement bloquée par le connecteur. Ne pas contourner. Opérateur doit créer client Web dédié, origine exacte et ID public seulement; pas de client secret. Aucun changement Google.
+- B2 candidate relue: allPrivate SSE-B2, ID 48122637d0a36b9ead230917, 0 clé candidate, 4 clés historiques. Transport S3 refuse redirects et texte d'erreur brut, ne bascule pas vers R2 si config B2 partielle; health rapporte adaptateur sélectionné. Tests régression 101/101, puis B2+health finaux 27/27, build/diff/syntaxe PASS. CI nouveau à relire. Aucun upload ou mutation B2.
+- [Preuves et suite](docs/CANDIDATE_B2_TRANSPORT_FR.md). Auth v2 non activée, ne pas redéployer v1 avec secrets auth, B2 phase média et canal sécurisé restent à préparer. Scanner/Papi/production restent fermés.
+
+---
+
 ## Checkpoint — Turnstile dédié provisionné et auth v2 préparée, 12 décembre 2026
 
 - Départ 199991c, CI 5/5 success, Vanessa Online, repo propre. Pages candidate/D1/B2 existants à conserver.

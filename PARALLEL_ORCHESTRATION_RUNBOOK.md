@@ -1,3 +1,9 @@
+## Reprise prioritaire — OAuth opérateur et transport B2 durci
+
+[Preuves](docs/CANDIDATE_B2_TRANSPORT_FR.md). 65f0161 CI 7/7, 544/544, Worker 24/24, artifact 16614233221. Google projet academie-numerique-2026 identifié; actions Clients explicitement bloquées, ne pas contourner. Client Web dédié/origine exacte et ID public à obtenir par opérateur. B2 candidate privée existante 0 clé, transport durci et health exact, 101/101 puis 27/27 ciblés. Relire nouveau CI. Ne pas recréer ressources, installer B2 en v1/v2, exposer secrets, scanner/payer/upload lourd ou déployer production.
+
+---
+
 ## Reprise prioritaire — auth candidate et Turnstile déjà installé
 
 [Preuves](docs/CANDIDATE_AUTHENTICATION_FR.md). NE PAS recréer widget Pages/D1/B2. Turnstile candidate créé et secret installé dans configuration Preview; déploiement v1 actuel intact. Nouveau mode v2 non activé, 72/72 ciblés. Google Console Opera inaccessible (timeouts); client Web dédié et origine exacte à vérifier, ID public uniquement. Ne pas redéployer profil v1 avec credentials. Après validation Google, préparer profil v2 exact et CI, smoke puis login utilisateur. B2/scan/Papi restent fermés, pas d'upload lourd/production.

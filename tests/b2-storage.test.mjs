@@ -237,3 +237,40 @@ test("B2 rejects oversized streamed XML while confirming multipart abort", async
   await assert.rejects(upload.abort(), /configured size limit/i);
   assert.equal(abortResponse, true);
 });
+
+test("B2 signed requests refuse redirects without following a second endpoint",async()=>{
+  for(const status of [301,302,303,307,308]){
+    let calls=0,cancelled=false;
+    const storage=createBackblazeB2Storage(config,async (url,init)=>{
+      calls++;
+      assert.equal(init.redirect,"manual");
+      assert.equal(new URL(url).hostname,"s3.us-west-004.backblazeb2.com");
+      return new Response(new ReadableStream({cancel(){cancelled=true;}}),{
+        status,headers:{Location:"https://unexpected.example.test/secret-fixture"}
+      });
+    });
+    await assert.rejects(storage.createMultipartUpload(objectKey),error=>
+      /redirect refused/i.test(error.message)&&!error.message.includes("unexpected.example"));
+    assert.equal(calls,1);
+    assert.equal(cancelled,true);
+  }
+});
+
+test("B2 provider errors cannot echo private object names or credentials in exceptions",async()=>{
+  const storage=createBackblazeB2Storage(config,async(_url,init)=>{
+    assert.equal(init.redirect,"manual");
+    return response("<Error><Message>private-fixture.pdf signed-credential-secret</Message></Error>",403);
+  });
+  await assert.rejects(storage.get(objectKey),error=>
+    error.message==="Backblaze B2 S3 request failed (403)."&&
+    !/private-fixture|signed-credential/.test(error.message));
+});
+
+test("partial B2 configuration never falls back to a different storage backend",()=>{
+  const legacy={get(){throw Error("legacy storage must not be touched");}};
+  for(const partial of [
+    {B2_BUCKET:"candidate-bucket"}, {B2_APPLICATION_KEY:""}, {B2_KEY_ID:undefined},
+    {...config,B2_S3_ENDPOINT:"https://unexpected.example.test"}
+  ]) assert.equal(getMediaBucket({MEDIA_BUCKET:legacy,...partial}),null);
+  assert.equal(getMediaBucket({MEDIA_BUCKET:legacy}),legacy);
+});

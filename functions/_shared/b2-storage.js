@@ -153,16 +153,25 @@ export function createBackblazeB2Storage(env, fetchImpl = fetch) {
     requestHeaders.set("Authorization", "AWS4-HMAC-SHA256 Credential=" + keyId + "/" + scope +
       ", SignedHeaders=" + signedHeaders + ", Signature=" + signature);
 
-    const response = await fetchImpl(url, { method, headers: requestHeaders, ...(body === undefined ? {} : { body }) });
+    // A signed private-media request is valid only for this exact endpoint.
+    // Never forward the signature or upload body to a redirect destination.
+    const response = await fetchImpl(url, {
+      method, headers: requestHeaders, redirect: "manual", ...(body === undefined ? {} : { body })
+    });
+    if (response.redirected || (response.status >= 300 && response.status < 400)) {
+      try { await response.body?.cancel(); } catch { /* No follow-up request. */ }
+      throw new Error("Backblaze B2 S3 redirect refused.");
+    }
     if (allowNotFound && response.status === 404) return response;
     if (!response.ok) {
-      let detail = "";
       try {
-        detail = (await readBoundedResponseText(response, MAX_B2_ERROR_RESPONSE_BYTES)).slice(0, 300);
+        await readBoundedResponseText(response, MAX_B2_ERROR_RESPONSE_BYTES);
       } catch {
         throw new Error("Backblaze B2 S3 request failed (" + response.status + "; response invalid or too large).");
       }
-      throw new Error("Backblaze B2 S3 request failed (" + response.status + ")" + (detail ? ": " + detail.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : ""));
+      // Provider messages can echo object names, signatures or request details.
+      // Return only the HTTP status; do not include the raw XML or Location.
+      throw new Error("Backblaze B2 S3 request failed (" + response.status + ").");
     }
     return response;
   }
@@ -259,7 +268,10 @@ export function getMediaBucket(env) {
   // Backblaze B2 is the configured source of truth for this marketplace.
   // Prefer it whenever its dedicated credentials are present; retain the
   // legacy binding fallback only for isolated tests/older preview setups.
-  if (env?.B2_S3_ENDPOINT && env?.B2_BUCKET && env?.B2_KEY_ID && env?.B2_APPLICATION_KEY) {
+  // Once any B2 binding is present, an incomplete or invalid B2
+  // configuration must fail closed, not read/write another storage backend.
+  if (["B2_S3_ENDPOINT","B2_BUCKET","B2_KEY_ID","B2_APPLICATION_KEY"]
+    .some(name=>env && Object.hasOwn(env,name))) {
     try { return createBackblazeB2Storage(env); } catch { return null; }
   }
   if (env?.MEDIA_BUCKET) return env.MEDIA_BUCKET;

@@ -115,3 +115,15 @@ test("health reports GitHub Actions queue readiness without exposing scanner sec
   assert.equal(serialized.includes(env.MEDIA_SCAN_RUNNER_SECRET), false);
   assert.equal(serialized.includes(env.MEDIA_SCAN_CALLBACK_SECRET), false);
 });
+
+test("health reports the selected storage adapter, never an inherited R2 binding",async()=>{
+  const env={MEDIA_BUCKET:{get(){}},B2_S3_ENDPOINT:"https://s3.us-east-005.backblazeb2.com",
+    B2_BUCKET:"candidate-test",B2_KEY_ID:"fixture",B2_APPLICATION_KEY:"fixture-secret"};
+  const valid=await readHealth(env);
+  assert.equal(valid.storageProvider,"b2");
+  const partial=await readHealth({...env,B2_APPLICATION_KEY:""});
+  assert.equal(partial.storage,"not-configured");
+  assert.equal(partial.storageProvider,null);
+  const legacy=await readHealth({MEDIA_BUCKET:env.MEDIA_BUCKET});
+  assert.equal(legacy.storageProvider,"r2");
+});
