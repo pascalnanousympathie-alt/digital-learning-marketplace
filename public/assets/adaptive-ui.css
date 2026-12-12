@@ -442,3 +442,11 @@ html[data-theme="dark"] .launcher-icon-activity,html[data-theme="dark"] .launche
 .verified-transfer{border-top:1px solid var(--line);padding-top:12px}
 .verified-transfer label{display:grid;gap:6px;min-width:0;font-size:12px}
 .verified-transfer input[type=file]{width:100%;max-width:100%;min-width:0;font-size:12px}
+
+.seller-cover-field{display:grid;gap:8px;min-width:0}
+.seller-cover-field input[type=file]{width:100%;max-width:100%;min-width:0}
+.seller-cover-preview{width:100%;max-width:440px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.product-cover-photo,.detail-cover-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2}
+.product-cover:has(.product-cover-photo:not([hidden])) .cover-category{z-index:3;background:#131313;color:#fff;padding:5px 8px;border-radius:5px}
+.detail-format-art{position:relative;overflow:hidden}
+.product-cover-photo[hidden],.detail-cover-photo[hidden],.seller-cover-preview[hidden]{display:none!important}

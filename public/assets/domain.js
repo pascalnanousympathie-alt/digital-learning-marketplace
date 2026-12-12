@@ -138,6 +138,7 @@ export function normalizeCatalogueItem(item) {
     },
     status: "approved",
     icon: "✦",
+    ...(item.has_cover===1||item.has_cover===true?{hasCover:true}:{}),
     cover: ({ Business: "cover-1", Numérique: "cover-2", Design: "cover-3", Développement: "cover-4" })[category],
     source: "api"
   };
@@ -197,6 +198,6 @@ export function sellerDepositLabel(item) {
   if(item.unfinishedTransfers>0)return "Transfert à vérifier";
   if(item.issueCount>0)return "Contrôle à revoir";
   if(item.canCompleteEmpty===true)return "Dépôt à compléter";
-  if(item.fileCount>0&&item.cleanCount===item.fileCount)return "En attente de modération";
+  if(item.fileCount>0&&item.cleanCount===item.fileCount&&!item.coverPending)return "En attente de modération";
   return "En attente du contrôle de sécurité";
 }

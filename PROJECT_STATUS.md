@@ -1,3 +1,14 @@
+## Checkpoint — couverture facultative et formats, 12 décembre 2026
+
+- PR #170 draft; base 12b3d9f, quatre CI précédentes completed/success: Linux 48953566144, Browser 48953566185, Operations 48953566156, Devcontainer 48953566148.
+- Couverture facultative JPEG/PNG/WebP, 5 Mio pour l'illustration uniquement. Aperçu local, rôle explicite et immuable, transfert privé verified-v1, consentement et scan complets, approbation Admin avant diffusion. Route publique dédiée liée au produit et à l'attestation SHA-256. Couverture exclue des compteurs et accès payants; ne suffit pas seule à publier. Migration additive 0022.
+- Correctif EPUB/MOBI: détection existante mais CHECK MIME multipart 0018 incompatible; reçu du premier bloc conserve le type détecté, puis finalisation restaure le MIME exact. Formats inconnus en téléchargement octet-stream; scan complet et modération toujours requis.
+- Suite Node locale 510/510, 0 fail/skipped/cancelled; 22 migrations SQLite et invariants, build et diff PASS. Vérificateur Python adapté à l'extraction des deux variantes SQL réelles; aucune assertion de sécurité supprimée. Browser QA étendue, résultat Chromium de ce nouveau commit à relire. Fixtures exclusivement synthétiques.
+- Demande utilisateur: supprimer les plafonds arbitraires de taille de contenu. BLOCKED: limite interne ClamAV 2 GB/fichier; plafond actuel 2 Gio maintenu dans l'admission, le manifeste et le scanner. Aucun contournement ni promesse illimitée. Quota de 30 contenus inchangé, couverture distincte. Prochaine étape: preuve d'un processeur autorisé capable de scanner intégralement de plus grands objets et adaptation cohérente des limites/protocole.
+- PRODUCT_COVERS_ENABLED et VERIFIED_MULTIPART_RESUME_ENABLED non activés, migrations 0021/0022 non appliquées à D1 distant; alignement écrivains et runtime requis. Main/stable non promus, aucun déploiement manuel, traitement réel ou paiement. Voir [preuves, décisions et limites](docs/PRODUCT_COVER_AND_UPLOAD_CAPACITY_FR.md).
+
+---
+
 ## Checkpoint — reprise multipart vérifiée, 12 décembre 2026
 
 - PR #170 draft, base 9257389. Relecture des quatre workflows du correctif Papi précédent: Linux 48952029291, Browser 48952029253, Operations 48952029256 et Devcontainer 48952029269 completed/success.

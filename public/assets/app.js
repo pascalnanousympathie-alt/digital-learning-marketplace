@@ -1,4 +1,4 @@
-import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData, validateSellerFileSelection, sellerDepositLabel } from "./domain.js?v=20261212-seller-v1";
+import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData, validateSellerFileSelection, sellerDepositLabel } from "./domain.js?v=20261212-seller-cover-v1";
 
 const member = { name:"", referralCode:"" };
 let idToken = null;
@@ -14,6 +14,8 @@ let activeCategory = "Tous";
 let query = "";
 let pendingUploadProductId = null;
 let pendingUploadFiles = [];
+let pendingCoverFile = null;
+let selectedCoverPreviewUrl = null;
 let uploadedPendingFiles = new Set();
 let pendingMultipartIds = new Map();
 let pendingMultipartMediaIds = new Map();
@@ -38,6 +40,7 @@ let checkoutState = null;
 let papiCheckoutState = null;
 let papiSandboxPaymentsEnabled = false;
 let verifiedMultipartResumeEnabled = false;
+let productCoversEnabled = false;
 let bscCheckoutEnabled = false;
 const checkoutStatesByProduct = new Map();
 const papiCheckoutStatesByProduct = new Map();
@@ -181,6 +184,9 @@ async function initializeGoogleSignIn() {
     if (response.ok && typeof config.papiSandboxPaymentsEnabled === "boolean") papiSandboxPaymentsEnabled = config.papiSandboxPaymentsEnabled;
     if (response.ok && typeof config.bscCheckoutEnabled === "boolean") bscCheckoutEnabled = config.bscCheckoutEnabled;
     if (response.ok && config.verifiedMultipartResumeEnabled === true) verifiedMultipartResumeEnabled = true;
+    productCoversEnabled = response.ok && config.productCoversEnabled === true && verifiedMultipartResumeEnabled;
+    const coverField = document.querySelector("#seller-cover-field");
+    if (coverField) coverField.hidden = !productCoversEnabled;
   } catch {
     // Keep authentication unavailable rather than guessing or using a stale client ID.
   }
@@ -281,6 +287,11 @@ function refineLoadedProducts(products, { format = "all", budget = null, sort = 
   if (sort === "title") filtered.sort((a,b) => a.title.localeCompare(b.title,"fr"));
   return filtered;
 }
+function productCoverMarkup(product, className) {
+  if ((product?.hasCover !== true && product?.hasCover !== 1) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(product.id||"")) return "";
+  return '<img class="'+className+'" src="/api/products/'+encodeURIComponent(product.id)+'/cover" alt="" loading="lazy" decoding="async">';
+}
 function renderProducts() {
   const prefs = cataloguePreferences();
   const filtered = prefs.format !== "all" || prefs.budget !== null;
@@ -301,7 +312,7 @@ function renderProducts() {
   document.querySelector("#product-grid").innerHTML = products.length ? products.map(product => {
     const stats = product.stats || getContentStats(product.media);
     return `<article class="product-card">
-      <div class="product-cover ${escapeHtml(product.cover || "cover-2")}"><span class="cover-category">${escapeHtml(product.category)}</span><span class="cover-icon">${escapeHtml(product.icon || "✦")}</span></div>
+      <div class="product-cover ${escapeHtml(product.cover || "cover-2")}"><span class="cover-icon">${escapeHtml(product.icon || "✦")}</span>${productCoverMarkup(product,"product-cover-photo")}<span class="cover-category">${escapeHtml(product.category)}</span></div>
       <div class="card-body"><div class="card-meta"><span>PAR ${escapeHtml(product.seller)}</span><span>${product.rating ? "★ " + escapeHtml(product.rating) : "Sans avis"}</span></div>
         <h3>${escapeHtml(product.title)}</h3><p class="product-desc">${escapeHtml(product.description)}</p>
         <div class="content-stats"><span>▶ ${stats.videos} vidéos</span><span>▤ ${stats.documents} documents</span><span>◷ ${formatDuration(stats.durationSeconds)}</span><span>↓ ${formatBytes(stats.bytes)}</span></div>
@@ -366,7 +377,7 @@ async function openProductDetail(product) {
       paymentActions.push('<small class="payment-unavailable">Aucun moyen de paiement n’est activé sur cet environnement de prévisualisation.</small>');
     }
     content.innerHTML = `
-      <div class="product-detail-overview"><div class="detail-format-art" aria-hidden="true"><span>${formatIcon}</span><i></i><i></i></div><div>
+      <div class="product-detail-overview"><div class="detail-format-art" aria-hidden="true"><span>${formatIcon}</span><i></i><i></i>${productCoverMarkup(detail,"detail-cover-photo")}</div><div>
         <span class="detail-format-tag">${formatLabel}</span>
         <div class="product-detail-meta"><span>${escapeHtml(detail.category || product.category)}</span><span>Par ${escapeHtml(detail.seller || product.seller)}</span></div>
         <p class="product-detail-description">${escapeHtml(detail.description || "Aucune description supplémentaire.")}</p>
@@ -1182,6 +1193,9 @@ function updateSellerFormLock() {
   for(const name of ["title","description","price"])form.elements.namedItem(name).readOnly=locked;
   form.elements.namedItem("category").disabled=locked;
   document.querySelector("#media-files").disabled=Boolean(pendingUploadProductId||sellerProposalAttempt||sellerSubmissionBusy);
+  const coverField=document.querySelector("#seller-cover-field"),coverInput=document.querySelector("#seller-cover-file");
+  if(coverField)coverField.hidden=!productCoversEnabled||Boolean(sellerRecovery?.hasCover);
+  if(coverInput)coverInput.disabled=!productCoversEnabled||Boolean(sellerRecovery?.hasCover||pendingUploadProductId||sellerProposalAttempt||sellerSubmissionBusy);
   document.querySelector("#media-scan-consent").disabled=sellerSubmissionBusy;
   const clear=document.querySelector("#seller-recovery-clear");
   clear.hidden=!sellerRecovery&&!sellerProposalAttempt;
@@ -1213,6 +1227,9 @@ async function renderSellerDeposits({append=false}={}) {
       const state=document.createElement("p");state.textContent=sellerDepositLabel(item);
       const detail=document.createElement("small");detail.textContent=String(item.fileCount)+" fichier(s) enregistré(s) · "+formatBytes(item.byteSize)+" · "+String(item.cleanCount)+" contrôle(s) clean";
       card.append(title,state,detail);
+      if(item.hasCover){
+        const illustration=document.createElement("small");illustration.textContent=item.coverPending?"Image de couverture : contrôle en attente":"Image de couverture enregistrée";card.append(illustration);
+      }
       if(item.rejectionReason){
         const reason=document.createElement("p");reason.textContent="Motif : "+item.rejectionReason;card.append(reason);
       }
@@ -1259,7 +1276,7 @@ async function loadVerifiedSellerTransfers(productId, region, button) {
     }
     for(const item of items){
       const row=document.createElement("div");row.className="verified-transfer";
-      const title=document.createElement("strong");title.textContent=item.filename;
+      const title=document.createElement("strong");title.textContent=(item.cover===true?"Couverture · ":"")+item.filename;
       const detail=document.createElement("small");detail.textContent=formatBytes(item.totalSize)+" · "+item.uploadedCount+"/"+item.partCount+" blocs reconnus";
       const label=document.createElement("label");label.textContent="Resélectionnez le fichier d’origine";
       const input=document.createElement("input");input.type="file";label.append(input);
@@ -1291,7 +1308,7 @@ async function recoverVerifiedSellerTransfer(productId,item,input,button,status)
     await uploadSellerMedia(productId,file,(sent,total)=>{
       status.textContent="Transfert : "+formatBytes(sent)+" / "+formatBytes(total)+" reconnus.";
     },null,item.mediaId,false,{
-      verified:true,resumeOnly:true,assertSession,
+      verified:true,resumeOnly:true,cover:item.cover===true,assertSession,
       onHashProgress:(read,total)=>{status.textContent="Vérification du fichier : "+formatBytes(read)+" / "+formatBytes(total)+".";}
     });
     assertSession();
@@ -1320,7 +1337,7 @@ async function recoverEmptySellerDeposit(id,button) {
     if(item?.id!==id||item.canCompleteEmpty!==true||item.status!=="pending"||item.fileCount!==0||item.unfinishedTransfers!==0)throw new Error("Ce dépôt a changé. Actualisez le suivi avant de continuer.");
     const form=document.querySelector("#seller-form");
     // Never silently discard a typed proposal or a selected file.
-    if(form.elements.namedItem("title").value||form.elements.namedItem("description").value||document.querySelector("#media-files").files.length){
+    if(form.elements.namedItem("title").value||form.elements.namedItem("description").value||document.querySelector("#media-files").files.length||currentSellerCover()){
       if(!sellerRecovery||sellerRecovery.id!==id)throw new Error("Terminez d'abord le formulaire actuel ou effacez volontairement sa sélection.");
     }
     sellerRecovery=item;
@@ -1345,11 +1362,12 @@ document.querySelector("#seller-recovery-clear").addEventListener("click",()=>{
   if(sellerProposalAttempt){
     if(!window.confirm("Quitter cette tentative ? Un dépôt déjà enregistré reste dans Mes dépôts. Aucun fichier du serveur ne sera supprimé."))return;
     sellerProposalAttempt=null;
-  }else if(document.querySelector("#media-files").files.length){
+  }else if(document.querySelector("#media-files").files.length||currentSellerCover()){
     notify("Retirez d'abord les fichiers sélectionnés.");return;
   }
   sellerRecovery=null;
   document.querySelector("#seller-form").reset();
+  clearSellerCoverPreview();
   document.querySelector("#media-scan-consent").required=false;
   document.querySelector("#media-summary").textContent="Aucun fichier sélectionné.";
   document.querySelector("#seller-message").textContent="Le dépôt précédent est conservé sur votre compte.";
@@ -1390,7 +1408,7 @@ function renderModeration() {
       const canApprove = canAttemptMediaApproval(product.media, scannerState);
       const media = productMedia.map(file => {
         const safe = ["application/pdf", "video/mp4", "video/webm"].includes(file.mimeType) && file.reviewStatus === "pending";
-        const label = file.mimeType === "application/pdf" ? "PDF" : file.mimeType === "video/mp4" ? "Vidéo MP4" : file.mimeType === "video/webm" ? "Vidéo WebM" : "Fichier non prévisualisable";
+        const label = file.cover===1||file.cover===true ? "Image de couverture" : file.mimeType === "application/pdf" ? "PDF" : file.mimeType === "video/mp4" ? "Vidéo MP4" : file.mimeType === "video/webm" ? "Vidéo WebM" : "Fichier non prévisualisable";
         const filename = escapeHtml(file.filename || "Fichier sans nom");
         const size = formatBytes(Number(file.byteSize) || 0);
         const jobState = file.scanJobStatus || "";
@@ -1508,13 +1526,13 @@ async function multipartRequest(productId, method, body, query = "") {
   }
   return payload;
 }
-async function readSellerMediaReceipt(productId,mediaId,file) {
+async function readSellerMediaReceipt(productId,mediaId,file,cover=false) {
   const response=await fetch("/api/me/seller-deposits?id="+encodeURIComponent(productId)+"&mediaId="+encodeURIComponent(mediaId),{headers:authHeaders(),cache:"no-store"});
   if(response.status===404)return null;
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||"La confirmation du fichier reste indisponible.");
   const media=data.media;
-  if(data.recorded!==true||media?.id!==mediaId||media.productId!==productId||media.byteSize!==file.size||!["pending","approved","rejected"].includes(media.reviewStatus)){
+  if(data.recorded!==true||media?.id!==mediaId||media.productId!==productId||media.byteSize!==file.size||Boolean(media.cover)!==cover||!["pending","approved","rejected"].includes(media.reviewStatus)){
     throw new Error("La confirmation reçue ne correspond pas au fichier. Ne recommencez pas le dépôt.");
   }
   return {media,recoveredReceipt:true};
@@ -1541,16 +1559,17 @@ async function computeVerifiedFileManifest(file, onProgress, assertSession=()=>{
 async function uploadSellerMedia(productId, file, onProgress, existingUploadId = null, existingMediaId = null, checkReceipt = true, options = {}) {
   const mimeType = uploadMime(file);
   let uploadId=existingUploadId, mediaId=existingMediaId;
-  const verified=options.verified===true, resumeOnly=options.resumeOnly===true;
+  const verified=options.verified===true, resumeOnly=options.resumeOnly===true, cover=options.cover===true;
   const assertSession=options.assertSession||(()=>{});
   let verifiedIdentity=false;
   try {
     assertSession();
     if(resumeOnly&&(!verified||!mediaId))throw new Error("Identité du transfert manquante.");
+    if(cover&&(!verified||file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(mimeType)))throw new Error("Couverture JPG, PNG ou WebP de 5 Mio maximum requise.");
     // An acknowledged completion may have lost its HTTP response. Ask the
     // owner-scoped receipt endpoint before trying to use an expired upload ID.
     if(mediaId&&checkReceipt&&!resumeOnly){
-      const receipt=await readSellerMediaReceipt(productId,mediaId,file);
+      const receipt=await readSellerMediaReceipt(productId,mediaId,file,cover);
       assertSession();
       if(receipt){onProgress?.(file.size,file.size);return receipt;}
     }
@@ -1562,7 +1581,7 @@ async function uploadSellerMedia(productId, file, onProgress, existingUploadId =
       if(resumeOnly||uploadId){
         const resumed=await multipartRequest(productId,"POST",{action:"resume",mediaId,partHashes},"?protocol=verified-v1");
         assertSession();
-        if(resumed.mediaId!==mediaId||!resumed.uploadId||(uploadId&&resumed.uploadId!==uploadId)||resumed.verifiedResume!==true)throw new Error("Identité du transfert inattendue.");
+        if(resumed.mediaId!==mediaId||!resumed.uploadId||(uploadId&&resumed.uploadId!==uploadId)||resumed.verifiedResume!==true||Boolean(resumed.cover)!==cover)throw new Error("Identité du transfert inattendue.");
         uploadId=resumed.uploadId;state=resumed;verifiedIdentity=true;
       }
     }
@@ -1571,10 +1590,10 @@ async function uploadSellerMedia(productId, file, onProgress, existingUploadId =
         action:"create",filename:file.name,mimeType,totalSize:file.size,
         ...(mediaId?{clientMediaId:mediaId}:{}),
         scanConsentAccepted:true,noticeVersion:"draft-2",consentVersion:"draft-2",
-        ...(verified?{partHashes}:{})
+        ...(verified?{partHashes}:{}),...(cover?{cover:true}:{})
       },verified?"?protocol=verified-v1":"");
       assertSession();
-      if(verified&&started.verifiedResume!==true)throw new Error("Le serveur n’a pas confirmé le protocole vérifié.");
+      if(verified&&(started.verifiedResume!==true||Boolean(started.cover)!==cover))throw new Error("Le serveur n’a pas confirmé le protocole vérifié.");
       if(mediaId&&started.mediaId!==mediaId)throw new Error("Identité de transfert inattendue; vérifiez Mes dépôts.");
       uploadId=started.uploadId;mediaId=started.mediaId||mediaId;
       if(!uploadId)throw new Error("Identifiant de transfert indisponible.");
@@ -1582,7 +1601,7 @@ async function uploadSellerMedia(productId, file, onProgress, existingUploadId =
     assertSession();
     if(!state)state=await multipartRequest(productId, "GET", null, "?uploadId="+encodeURIComponent(uploadId));
     assertSession();
-    if(verified&&(state.verifiedResume!==true||state.mediaId!==mediaId||state.uploadId!==uploadId||state.totalSize!==file.size||state.partSize!==8*1024*1024))throw new Error("Le transfert vérifié ne correspond pas au fichier.");
+    if(verified&&(state.verifiedResume!==true||state.mediaId!==mediaId||state.uploadId!==uploadId||state.totalSize!==file.size||state.partSize!==8*1024*1024||Boolean(state.cover)!==cover))throw new Error("Le transfert vérifié ne correspond pas au fichier.");
     if(!verified&&state.verifiedResume===true)throw new Error("Ce transfert exige une vérification cryptographique. Retrouvez-le dans Mes dépôts.");
     if(verified)verifiedIdentity=true;
     if(state.mediaId&&mediaId&&state.mediaId!==mediaId)throw new Error("Identité du fichier à vérifier.");
@@ -1608,7 +1627,7 @@ async function uploadSellerMedia(productId, file, onProgress, existingUploadId =
       assertSession();
       const completed=await multipartRequest(productId,"POST",{action:"complete",uploadId});
       assertSession();
-      if(!completed.media?.id||(mediaId&&(completed.media.id!==mediaId||completed.media.productId!==productId||completed.media.byteSize!==file.size))){
+      if(!completed.media?.id||(mediaId&&(completed.media.id!==mediaId||completed.media.productId!==productId||completed.media.byteSize!==file.size||Boolean(completed.media.cover)!==cover))){
         throw new Error("La confirmation du fichier est indisponible. Conservez ce dépôt pour vérification.");
       }
       return completed;
@@ -1616,7 +1635,7 @@ async function uploadSellerMedia(productId, file, onProgress, existingUploadId =
       // Do not issue a second create or complete merely because the response
       // was lost. At most one read-only receipt check; keep both references.
       if(mediaId&&(!verified||verifiedIdentity)){
-        try{assertSession();const receipt=await readSellerMediaReceipt(productId,mediaId,file);assertSession();if(receipt)return receipt;}
+        try{assertSession();const receipt=await readSellerMediaReceipt(productId,mediaId,file,cover);assertSession();if(receipt)return receipt;}
         catch{/* Preserve the original transfer error and retry references. */}
       }
       throw error;
@@ -1758,6 +1777,9 @@ document.querySelector("#catalogue-reset")?.addEventListener("click", () => {
   });
   loadCatalogue(true);
 });
+document.addEventListener("error",event=>{
+  if(event.target?.matches?.(".product-cover-photo,.detail-cover-photo"))event.target.hidden=true;
+},true);
 document.querySelector("#product-grid").addEventListener("click", event => {
   const button = event.target.closest("[data-product]"); if (!button) return;
   const product = allProducts().find(item => item.id === button.dataset.product);
@@ -1780,6 +1802,35 @@ document.querySelector("#copy-referral").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(buildReferralUrl(location.origin, member.referralCode)); notify("Lien global copié."); }
   catch { notify("Copie non disponible dans ce navigateur."); }
 });
+function clearSellerCoverPreview() {
+  if(selectedCoverPreviewUrl)URL.revokeObjectURL(selectedCoverPreviewUrl);
+  selectedCoverPreviewUrl=null;
+  const preview=document.querySelector("#seller-cover-preview");
+  if(preview){preview.hidden=true;preview.removeAttribute("src");}
+}
+function currentSellerCover() {
+  if(!productCoversEnabled||sellerRecovery?.hasCover)return null;
+  return document.querySelector("#seller-cover-file")?.files[0]||null;
+}
+function syncSellerMediaConsent() {
+  const consent=document.querySelector("#media-scan-consent");
+  if(consent)consent.required=Boolean(document.querySelector("#media-files")?.files.length||currentSellerCover());
+}
+function validateSellerCover(file) {
+  if(file&&(!Number.isSafeInteger(file.size)||file.size<=0||file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type)))throw new Error("Choisissez une image JPG, PNG ou WebP de 5 Mio maximum.");
+}
+document.querySelector("#seller-cover-file")?.addEventListener("change",event=>{
+  clearSellerCoverPreview();
+  try{
+    const file=currentSellerCover();validateSellerCover(file);
+    if(file){
+      selectedCoverPreviewUrl=URL.createObjectURL(file);
+      const preview=document.querySelector("#seller-cover-preview");
+      preview.src=selectedCoverPreviewUrl;preview.hidden=false;
+    }
+  }catch(error){event.target.value="";notify(error.message);}
+  syncSellerMediaConsent();
+});
 document.querySelector("#media-files").addEventListener("change", async event => {
   if(pendingUploadProductId||sellerSubmissionBusy)return;
   const revision=++sellerSelectionRevision;
@@ -1791,13 +1842,12 @@ document.querySelector("#media-files").addEventListener("change", async event =>
   }catch(error){
     if(revision!==sellerSelectionRevision)return;
     event.target.value="";
-    document.querySelector("#media-scan-consent").required=false;
+    syncSellerMediaConsent();
     document.querySelector("#media-summary").textContent=error.message;
     return;
   }
   if(revision!==sellerSelectionRevision||pendingUploadProductId||sellerSubmissionBusy)return;
-  const consent = document.querySelector("#media-scan-consent");
-  if (consent) consent.required = media.length > 0;
+  syncSellerMediaConsent();
   const stats = getContentStats(media);
   const names = media.map(item => escapeHtml(item.name) + (item.type === "video" ? " · " + formatDuration(item.durationSeconds) : "")).join("<br>");
   document.querySelector("#media-summary").innerHTML = media.length ? names + `<hr><strong>${stats.videos} vidéo(s)</strong> · <strong>${stats.documents} document(s)</strong> · ${formatDuration(stats.durationSeconds)} · ${formatBytes(stats.bytes)}<br><small>Informations calculées depuis les fichiers sélectionnés.</small>` : "Aucun fichier sélectionné.";
@@ -1822,9 +1872,11 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
   const form = event.currentTarget;
   const submitButton = form.querySelector("button[type=submit]");
   const fileInput = document.querySelector("#media-files");
-  const selectedFiles = pendingUploadProductId ? pendingUploadFiles : (sellerProposalAttempt?.files || [...fileInput.files]);
+  const selectedFiles = pendingUploadProductId ? pendingUploadFiles.filter(file=>file!==pendingCoverFile) : (sellerProposalAttempt?.files || [...fileInput.files]);
+  const coverFile = pendingUploadProductId ? pendingCoverFile : (sellerProposalAttempt ? sellerProposalAttempt.coverFile||null : currentSellerCover());
+  const transferFiles = coverFile ? [coverFile,...selectedFiles] : selectedFiles;
   const scanConsent = document.querySelector("#media-scan-consent");
-  if (selectedFiles.length && !scanConsent?.checked) {
+  if (transferFiles.length && !scanConsent?.checked) {
     notify("Acceptez l'information sur le contrôle de sécurité pour chaque fichier avant le transfert.");
     scanConsent?.focus();
     return;
@@ -1839,6 +1891,8 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
   }
   try {
     validateSellerFileSelection(selectedFiles);
+    validateSellerCover(coverFile);
+    if(coverFile&&!productCoversEnabled)throw new Error("Le transfert de couverture est momentanément indisponible.");
     selectedFiles.forEach(uploadMime);
     if (sellerRecovery && !selectedFiles.length) throw new Error("Ajoutez au moins un fichier au dépôt existant.");
   } catch (error) { notify(error.message); return; }
@@ -1849,14 +1903,15 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
   sellerSelectionRevision++;
   updateSellerFormLock();
   submitButton.textContent = "Enregistrement et transfert…";
-  renderUploadProgress({ phase: "preparing", fileCount: selectedFiles.length });
+  renderUploadProgress({ phase: "preparing", fileCount: transferFiles.length });
   try {
     if (!pendingUploadProductId && sellerRecovery) {
       const fresh = await api("/api/me/seller-deposits?id="+encodeURIComponent(sellerRecovery.id));
       const item = fresh.items?.[0];
       if (item?.id !== sellerRecovery.id || item.canCompleteEmpty !== true || item.fileCount !== 0 || item.unfinishedTransfers !== 0) throw new Error("Ce dépôt a changé. Vérifiez son état avant de continuer.");
       pendingUploadProductId = item.id;
-      pendingUploadFiles = selectedFiles;
+      pendingUploadFiles = transferFiles;
+      pendingCoverFile = coverFile;
       uploadedPendingFiles = new Set();
     }
     if (!pendingUploadProductId && sellerProposalAttempt) {
@@ -1864,7 +1919,8 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       const receipt=await readSellerProposalReceipt(sellerProposalAttempt);
       if(receipt){
         pendingUploadProductId=receipt.id;
-        pendingUploadFiles=selectedFiles;
+        pendingUploadFiles=transferFiles;
+        pendingCoverFile=coverFile;
         uploadedPendingFiles=new Set();
         sellerProposalAttempt=null;
       }
@@ -1875,7 +1931,7 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       sellerTurnstileToken = "";
       if (sellerTurnstileWidgetId !== null) window.turnstile?.reset(sellerTurnstileWidgetId);
       const isFirstAttempt=!sellerProposalAttempt;
-      if(!sellerProposalAttempt)sellerProposalAttempt={id:crypto.randomUUID(),ownerId:currentUser.id,product,files:selectedFiles};
+      if(!sellerProposalAttempt)sellerProposalAttempt={id:crypto.randomUUID(),ownerId:currentUser.id,product,files:selectedFiles,coverFile};
       let created;
       try {
         created=await api("/api/products", {
@@ -1891,12 +1947,14 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       }
       if (created.product?.id!==sellerProposalAttempt.id||created.product?.status!=="pending") throw new Error("La confirmation du dépôt est incertaine. Vérifiez Mes dépôts avant de recommencer.");
       pendingUploadProductId = created.product.id;
-      pendingUploadFiles = selectedFiles;
+      pendingUploadFiles = transferFiles;
+      pendingCoverFile = coverFile;
       uploadedPendingFiles = new Set();
       sellerProposalAttempt=null;
     }
     for (const [index, file] of pendingUploadFiles.entries()) {
-      const signature = fileSignature(file);
+      const isCover=file===pendingCoverFile;
+      const signature = (isCover?"cover:":"content:")+fileSignature(file);
       if (uploadedPendingFiles.has(signature)) continue;
       message.textContent = `Transfert de ${file.name}…`;
       renderUploadProgress({ phase: "uploading", filename: file.name, fileIndex: index + 1, fileCount: pendingUploadFiles.length, completedFiles: uploadedPendingFiles.size, total: file.size });
@@ -1906,7 +1964,7 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
         message.textContent = `Transfert de ${file.name} : ${formatBytes(sent)} / ${formatBytes(total)}…`;
         renderUploadProgress({ phase: "uploading", filename: file.name, fileIndex: index + 1, fileCount: pendingUploadFiles.length, completedFiles: uploadedPendingFiles.size, sent, total });
       }, pendingMultipartIds.get(signature) || null, pendingMultipartMediaIds.get(signature) || null,retryFile,{
-        verified:verifiedMultipartResumeEnabled,assertSession:assertUploadSession,
+        verified:verifiedMultipartResumeEnabled,cover:isCover,assertSession:assertUploadSession,
         onHashProgress:(read,total)=>{
           message.textContent="Vérification de "+file.name+" : "+formatBytes(read)+" / "+formatBytes(total)+"…";
         }
@@ -1915,27 +1973,32 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       pendingMultipartMediaIds.delete(signature);
       uploadedPendingFiles.add(signature);
     }
-    const uploadedCount = uploadedPendingFiles.size;
-    renderUploadProgress({ phase: "complete", fileCount: uploadedCount });
+    const totalConfirmed = uploadedPendingFiles.size;
+    const uploadedCover = Boolean(pendingCoverFile);
+    const uploadedCount = totalConfirmed - (uploadedCover?1:0);
+    renderUploadProgress({ phase: "complete", fileCount: totalConfirmed });
     form.reset();
+    clearSellerCoverPreview();
     document.querySelector("#media-scan-consent").required = false;
     sellerRecovery = null;
     sellerProposalAttempt = null;
     pendingUploadProductId = null;
     pendingUploadFiles = [];
+    pendingCoverFile = null;
     uploadedPendingFiles = new Set();
     pendingMultipartIds = new Map();
     pendingMultipartMediaIds = new Map();
     document.querySelector("#media-summary").textContent = uploadedCount ? `${uploadedCount} fichier(s) transféré(s) dans le stockage privé et soumis à modération.` : "Proposition enregistrée sans fichier joint.";
-    message.textContent = uploadedCount ? "Fichiers enregistrés. Vous pouvez quitter cette page et retrouver le statut dans Mes dépôts." : "Dépôt privé enregistré. Ajoutez vos fichiers plus tard depuis Mes dépôts.";
+    if(uploadedCover)document.querySelector("#media-summary").textContent+=" Image de couverture privée enregistrée.";
+    message.textContent = totalConfirmed ? "Fichiers enregistrés. Vous pouvez quitter cette page et retrouver le statut dans Mes dépôts." : "Dépôt privé enregistré. Ajoutez vos fichiers plus tard depuis Mes dépôts.";
     if (["admin","moderator"].includes(currentUser?.role)) renderModeration();
     notify(uploadedCount ? "Proposition et transferts terminés." : "Dépôt enregistré.");
   } catch (error) {
-    renderUploadProgress({ phase: "error", fileCount: pendingUploadFiles.length || selectedFiles.length, completedFiles: uploadedPendingFiles.size });
+    renderUploadProgress({ phase: "error", fileCount: pendingUploadFiles.length || transferFiles.length, completedFiles: uploadedPendingFiles.size });
     if ((error.uploadId||error.mediaId) && pendingUploadFiles.length) {
-      const failedFile = pendingUploadFiles.find(file => !uploadedPendingFiles.has(fileSignature(file)));
+      const failedFile = pendingUploadFiles.find(file => !uploadedPendingFiles.has((file===pendingCoverFile?"cover:":"content:")+fileSignature(file)));
       if (failedFile) {
-        const signature=fileSignature(failedFile);
+        const signature=(failedFile===pendingCoverFile?"cover:":"content:")+fileSignature(failedFile);
         if(error.uploadId)pendingMultipartIds.set(signature,error.uploadId);
         if(error.mediaId)pendingMultipartMediaIds.set(signature,error.mediaId);
       }

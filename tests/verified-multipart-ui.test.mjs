@@ -98,3 +98,35 @@ test("new verified upload submits the complete manifest with consent before any 
   assert.equal(h.calls[0].body.action,"create");
   assert.equal(h.calls[4].body.action,"complete");
 });
+
+test("optional cover is uploaded with explicit verified cover role; mismatched role never sends bytes",async()=>{
+  const selectedFile=new File([Buffer.from("synthetic-image-fixture")],"illustration.png",{type:"image/png"});
+  const manifest=[digest(Buffer.from(await selectedFile.arrayBuffer()))];
+  for(const wrongRole of [false,true]){
+    const calls=[];
+    const context=vm.createContext({Blob,crypto:webcrypto,selectedFile,mediaId,productId,authHeaders:()=>({}),
+      fetch:async(path,options)=>{
+        const body=typeof options.body==="string"?JSON.parse(options.body):options.body;
+        calls.push({path,method:options.method,body});
+        if(body?.action==="create"){
+          assert.equal(body.cover,true);assert.equal(body.scanConsentAccepted,true);assert.deepEqual(body.partHashes,manifest);
+          assert.match(path,/protocol=verified-v1$/);
+          return response({uploadId,mediaId,verifiedResume:true,cover:true});
+        }
+        if(options.method==="GET")return response({mediaId,uploadId,totalSize:selectedFile.size,partSize,partCount:1,uploadedParts:[],verifiedResume:true,cover:!wrongRole});
+        if(options.method==="PUT")return response({partNumber:1,etag:"fixture"});
+        if(body?.action==="complete")return response({media:{id:mediaId,productId,byteSize:selectedFile.size,reviewStatus:"pending",cover:true}},201);
+        throw new Error("Unexpected request");
+      }
+    });
+    vm.runInContext(app.slice(start,end),context);
+    const result=vm.runInContext("uploadSellerMedia(productId,selectedFile,null,null,mediaId,false,{verified:true,cover:true})",context);
+    if(wrongRole){
+      await assert.rejects(result,/ne correspond pas/);
+      assert.deepEqual(calls.map(x=>x.method),["POST","GET"]);
+    }else{
+      assert.equal((await result).media.cover,true);
+      assert.deepEqual(calls.map(x=>x.method),["POST","GET","PUT","POST"]);
+    }
+  }
+});

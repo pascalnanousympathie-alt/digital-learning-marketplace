@@ -8,8 +8,10 @@ import { chromium } from "playwright";
 const root=resolve("public");
 const screenshotDir=resolve("ui-qa-artifacts");
 const widths=[320,360,390,430,768,1024,1366,1920,2560];
+const syntheticCoverId="10000000-0000-4000-8000-000000000095";
+const syntheticCover=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAABAUlEQVR4nA3LobJGERSA0fs4f5Z3MyNINKMoRvMlQZZlWZZlz3bP6uvvJyhBBCM4IQpZQOjCEKawhC0c4QpP+PtplEY0RuM0UZM1aLpmaKZmabbmaK7m6S9YlEUsxuIs0ZItWLplWKZlWbblWK7l2S94lEc8xuM80ZM9eLpneKZnebbneK7n+S8EVEACJuACMZADBHpgBGZgBXbgBG7ghS8kVEISJuESMZETJHpiJGZiJXbiJG7ipS8UVEEKpuAKsZALFHphFGZhFXbhFG7hlS9UVEUqpuIqsZIrVHplVGZlVXblVG7l1S80VEMapuEasZEbNHpjNGZjNXbjNG7jNf4BRfiwEQSfP3AAAAAASUVORK5CYII=","base64");
 const catalogue=[
-  {id:"fixture-video",title:"Formation vidéo de démonstration",seller:"Créateur de test",category:"Business",description:"Fixture synthétique destinée exclusivement au contrôle visuel.",price_mga:15000,video_count:3,document_count:0,duration_seconds:3600,byte_size:50000000},
+  {id:syntheticCoverId,has_cover:1,title:"Formation vidéo de démonstration",seller:"Créateur de test",category:"Business",description:"Fixture synthétique destinée exclusivement au contrôle visuel.",price_mga:15000,video_count:3,document_count:0,duration_seconds:3600,byte_size:50000000},
   {id:"fixture-doc",title:"Guide PDF et ressources de démonstration",seller:"Créateur de test",category:"Design",description:"Fixture sans document réel, pour tester les cartes et les filtres.",price_mga:8000,video_count:0,document_count:2,duration_seconds:0,byte_size:4000000},
   {id:"fixture-mixed",title:"Formation et documents — titre long pour vérifier les retours à la ligne sur tous les écrans",seller:"Créateur de test",category:"Numérique",description:"Données synthétiques uniquement.",price_mga:25000,video_count:4,document_count:3,duration_seconds:5400,byte_size:80000000}
 ];
@@ -20,7 +22,7 @@ const server=createServer(async(req,res)=>{
   if(req.method!=="GET"&&req.method!=="HEAD"){json(res,{error:"Mutations interdites en QA."},405);return;}
   if(url.pathname.startsWith("/api/")){
     const path=url.pathname;
-    if(path==="/api/config")return json(res,{googleClientId:"fixture.apps.googleusercontent.com",turnstileSiteKey:"fixture-site-key",papiSandboxPaymentsEnabled:false,bscCheckoutEnabled:false,verifiedMultipartResumeEnabled:true});
+    if(path==="/api/config")return json(res,{googleClientId:"fixture.apps.googleusercontent.com",turnstileSiteKey:"fixture-site-key",papiSandboxPaymentsEnabled:false,bscCheckoutEnabled:false,verifiedMultipartResumeEnabled:true,productCoversEnabled:true});
     if(path==="/api/health")return json(res,{ok:true,mediaScanDispatch:"github-actions-queue"});
     if(path==="/api/products"){
       if(unavailable)return json(res,{error:"Fixture indisponible"},503);
@@ -34,10 +36,13 @@ const server=createServer(async(req,res)=>{
       if(req.headers.authorization!=="Bearer fixture-identity")return json(res,{error:"Authentification de test requise"},401);
       return json(res,{items:[{mediaId:"10000000-0000-4000-8000-000000000096",filename:"<img src=x onerror=alert(1)> — fichier synthétique.txt",totalSize:8388612,partSize:8388608,partCount:2,uploadedCount:1}]});
     }
+    if(path==="/api/products/"+syntheticCoverId+"/cover"){
+      res.writeHead(200,{"Content-Type":"image/png","Cache-Control":"no-store"});res.end(syntheticCover);return;
+    }
     if(path.startsWith("/api/products/")){
       const product=catalogue.find(p=>p.id===path.split("/").at(-1));
       if(!product)return json(res,{error:"Fixture introuvable"},404);
-      return json(res,{product:{...product,priceMga:product.price_mga,stats:{videos:product.video_count,documents:product.document_count,durationSeconds:product.duration_seconds,bytes:product.byte_size},media:[{type:"pdf",filename:"document-synthetique-sans-fichier-reel.pdf",byteSize:4000000}]}});
+      return json(res,{product:{...product,hasCover:product.has_cover===1,priceMga:product.price_mga,stats:{videos:product.video_count,documents:product.document_count,durationSeconds:product.duration_seconds,bytes:product.byte_size},media:[{type:"pdf",filename:"document-synthetique-sans-fichier-reel.pdf",byteSize:4000000}]}});
     }
     if(req.headers.authorization!=="Bearer fixture-identity")return json(res,{error:"Authentification de test requise"},401);
     if(path==="/api/me"){
@@ -335,6 +340,7 @@ try {
       await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===3);
       await page.locator(".card-link").first().click();
       await visible(page,"#product-detail-dialog[open] .product-detail-files");
+      await page.waitForFunction(()=>{const image=document.querySelector(".detail-cover-photo");return image&&image.complete&&image.naturalWidth>0;});
       await singleLineText(page,"#product-detail-close","Product detail close label "+width);
       assert.equal(await page.locator("#product-detail-papi-checkout").count(),0);
       assert.equal(await page.locator("#product-detail-checkout").count(),0);
@@ -400,6 +406,17 @@ try {
         assert.equal(await page.locator('#seller-form input[name="title"]').inputValue(),"");
         assert.equal(await page.locator('#seller-form select[name="category"]').isDisabled(),false);
         assert.equal(await page.locator("#seller-deposits-list [data-seller-resume]").count(),1);
+        await visible(page,"#seller-cover-file");
+        await page.locator("#seller-cover-file").setInputFiles({name:"synthetic-cover.png",mimeType:"image/png",buffer:syntheticCover});
+        await page.waitForFunction(()=>{const image=document.querySelector("#seller-cover-preview");return !image.hidden&&image.complete&&image.naturalWidth>0;});
+        assert.equal(await page.locator("#media-files").evaluate(el=>el.files.length),0);
+        assert.equal(await page.locator("#media-scan-consent").evaluate(el=>el.required),true);
+        assert.match(await page.locator("#media-summary").innerText(),/Aucun fichier sélectionné/);
+        await noOverflow(page,"seller cover "+width);
+        await screenshot(page,"vendeur-couverture-"+width);
+        await page.locator("#seller-cover-file").setInputFiles([]);
+        assert.equal(await page.locator("#seller-cover-preview").isVisible(),false);
+        assert.equal(await page.locator("#media-scan-consent").evaluate(el=>el.required),false);
         await page.getByRole("button",{name:"Retrouver les transferts vérifiables",exact:true}).click();
         await visible(page,".verified-transfer input[type=file]");
         const transfer=page.locator(".verified-transfer");

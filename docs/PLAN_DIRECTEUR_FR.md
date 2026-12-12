@@ -71,3 +71,8 @@ Correctif statut/reprise Papi après refund et chargeback; 22/22 tests ciblés e
 ## Avancement reprise multipart vérifiée — 12 décembre 2026
 
 MKT-01: protocole verified-v1, manifeste ordonné SHA-256, contrôle serveur des octets, CAS des reçus, liste propriétaire et reprise inter-session d'un fichier déjà admis. 504/504 tests locaux, 21 migrations et invariants/build PASS. [Preuves et limites](VERIFIED_MULTIPART_RESUME_FR.md). Migration 0021 et flag désactivés/non appliqués à distance; validation Worker compilé, alignement de tous les écrivains et QA navigateur du commit nécessaires avant activation. Reste la reprise du lot non commencé, brouillons persistants, notifications, test B2 réel autorisé et les gates de gouvernance.
+
+
+## Avancement couverture et formats — 12 décembre 2026
+
+MKT-01: couverture facultative avec aperçu, rôle distinct, diffusion après scan et approbation; correction admission/finalisation EPUB/MOBI. Suite locale 510/510, 22 migrations et invariants/build PASS. [Preuves et limites](PRODUCT_COVER_AND_UPLOAD_CAPACITY_FR.md). Activation distante non effectuée. Nouvelle exigence: supprimer les plafonds arbitraires de taille des contenus; BLOCKED sur limite ClamAV et absence de preuve de scan intégral au-delà de 2 Gio. Qualifier la capacité du processeur autorisé, ressources/coût et adapter le protocole, les migrations et validations ensemble. Ne pas contourner la sécurité. La limite illustration 5 Mio et quota actuel 30 contenus sont distincts.

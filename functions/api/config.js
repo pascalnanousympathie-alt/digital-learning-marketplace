@@ -1,5 +1,6 @@
 import { papiSandboxEnabled } from "../_shared/papi.js";
 import { verifiedResumeEnabled } from "../_shared/verified-multipart.js";
+import { coverUploadReady } from "../_shared/product-cover.js";
 
 // Client IDs and feature-state booleans are public by design. Never expose server secrets.
 export async function onRequestGet({ env }) {
@@ -21,7 +22,8 @@ export async function onRequestGet({ env }) {
     turnstileSiteKey,
     papiSandboxPaymentsEnabled,
     bscCheckoutEnabled,
-    verifiedMultipartResumeEnabled
+    verifiedMultipartResumeEnabled,
+    productCoversEnabled: verifiedMultipartResumeEnabled && await coverUploadReady(env)
   }, {
     headers: {
       "Cache-Control": "no-store",

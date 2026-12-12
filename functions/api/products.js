@@ -1,5 +1,6 @@
 import { authenticateRequest, authErrorResponse } from "../_shared/rbac.js";
 import { readBoundedJson } from "../_shared/http.js";
+import { withCoverSchema } from "../_shared/product-cover.js";
 
 const allowedCategories = new Set(["Business","Numérique","Design","Développement"]);
 
@@ -132,21 +133,21 @@ export async function onRequestGet({ request, env }) {
     values.push(pattern, pattern);
   }
   values.push(limit, offset);
-  const sql = `
+  const result = await withCoverSchema(hasSchema => env.DB.prepare(`
     SELECT p.id, p.title, p.description, p.category, p.price_mga, p.created_at,
       u.display_name AS seller,
+      ${hasSchema?"EXISTS (SELECT 1 FROM media_assets c WHERE c.product_id=p.id AND c.is_cover=1 AND c.review_status='approved') AS has_cover,":""}
       COALESCE(SUM(CASE WHEN m.media_type = 'video' THEN 1 ELSE 0 END), 0) AS video_count,
       COALESCE(SUM(CASE WHEN m.media_type IN ('pdf','document','ebook') THEN 1 ELSE 0 END), 0) AS document_count,
       COALESCE(SUM(CASE WHEN m.media_type = 'video' THEN m.duration_seconds ELSE 0 END), 0) AS duration_seconds,
       COALESCE(SUM(m.byte_size), 0) AS byte_size
     FROM products p
     JOIN users u ON u.id = p.owner_user_id
-    LEFT JOIN media_assets m ON m.product_id = p.id AND m.review_status = 'approved'
+    LEFT JOIN media_assets m ON m.product_id = p.id AND m.review_status = 'approved' ${hasSchema?"AND m.is_cover=0":""}
     WHERE ${conditions.join(" AND ")}
     GROUP BY p.id
     ORDER BY p.created_at DESC
-    LIMIT ? OFFSET ?`;
-  const result = await env.DB.prepare(sql).bind(...values).all();
+    LIMIT ? OFFSET ?`).bind(...values).all());
   return Response.json({ items: result.results || [], limit, offset }, {
     headers: {
       "Cache-Control": "public, max-age=30, s-maxage=60",

@@ -557,18 +557,40 @@ print("PASS complete media-scan attestation constraints")
 # This catches drift between the API gate and the SQLite migration invariants.
 moderation_source = (ROOT / "functions/api/admin/moderation.js").read_text(encoding="utf-8")
 moderation_match = re.search(
-    r"uninspectedMedia = await env\.DB\.prepare\(\s*`(.*?)`\s*\)\.bind\(productId,\s*productId\)",
+    r"uninspectedMedia = await withCoverSchema\(hasSchema=>env\.DB\.prepare\(\s*`(.*?)`\s*\)\.bind\(productId,\s*\.\.\.\(hasSchema\?\[productId\]:\[\]\),\s*productId\)\.first\(\)\);",
     moderation_source,
     re.DOTALL,
 )
 if not moderation_match:
     raise AssertionError("could not extract the moderation approval query from the route")
-moderation_gate_sql = moderation_match.group(1)
+moderation_gate_template = moderation_match.group(1)
+
+def moderation_sql(has_schema: bool) -> str:
+    sql = moderation_gate_template
+    for expression, replacement in (
+        ('${hasSchema?" AND is_cover=0":""}', " AND is_cover=0"),
+        ('${hasSchema?"EXISTS (SELECT 1 FROM media_multipart_uploads WHERE product_id = ? AND is_cover=1) AS unfinished_cover,":""}',
+         "EXISTS (SELECT 1 FROM media_multipart_uploads WHERE product_id = ? AND is_cover=1) AS unfinished_cover,"),
+    ):
+        assert sql.count(expression) == 1, "unexpected moderation SQL interpolation"
+        sql = sql.replace(expression, replacement if has_schema else "")
+    assert "${" not in sql, "unresolved moderation SQL interpolation"
+    return sql
+
+moderation_gate_sql = moderation_sql(True)
+legacy_moderation_gate_sql = moderation_sql(False)
 
 def moderation_gate(product_id: str) -> str:
-    row = db.execute(moderation_gate_sql, (product_id, product_id)).fetchone()
+    row = db.execute(moderation_gate_sql, (product_id, product_id, product_id)).fetchone()
+    # Historical fixtures contain no cover. Both actual route branches must
+    # preserve their original content-count and inspection decisions.
+    legacy = db.execute(legacy_moderation_gate_sql, (product_id, product_id)).fetchone()
+    assert row["media_count"] == legacy["media_count"]
+    assert row["uninspected_media_id"] == legacy["uninspected_media_id"]
     if int(row["media_count"] or 0) < 1:
         return "no_media"
+    if row["unfinished_cover"]:
+        return "unfinished_cover"
     if row["uninspected_media_id"] is not None:
         return "uninspected"
     return "eligible"

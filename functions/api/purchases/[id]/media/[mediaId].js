@@ -1,5 +1,6 @@
 import { authenticateRequest, authErrorResponse } from "../../../../_shared/rbac.js";
 import { getMediaBucket } from "../../../../_shared/b2-storage.js";
+import { withCoverSchema } from "../../../../_shared/product-cover.js";
 import { isSafeInlineMediaType, isSafeMediaObjectKey, isStoredMediaMimeType } from "../../../../_shared/media-types.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -24,16 +25,16 @@ export async function onRequestGet({ request, env, params }) {
     return errorResponse({ error: "Identifiant invalide." }, 400);
   }
   try {
-    const media = await env.DB.prepare(`
+    const media = await withCoverSchema(hasSchema=>env.DB.prepare(`
       SELECT m.product_id AS productId, m.private_object_key AS objectKey,
              m.original_filename AS filename, m.mime_type AS mimeType,
              m.byte_size AS byteSize
       FROM purchases p
       JOIN products pr ON pr.id = p.product_id AND pr.status = 'approved'
-      JOIN media_assets m ON m.product_id = pr.id AND m.id = ? AND m.review_status = 'approved'
+      JOIN media_assets m ON m.product_id = pr.id AND m.id = ? AND m.review_status = 'approved' ${hasSchema?"AND m.is_cover=0":""}
       WHERE p.id = ? AND p.buyer_user_id = ? AND p.status = 'paid'
       LIMIT 1
-    `).bind(mediaId, purchaseId, user.id).first();
+    `).bind(mediaId, purchaseId, user.id).first());
     if (!media) return errorResponse({ error: "Achat ou fichier introuvable, non payé ou non autorisé." }, 404);
     const mediaBucket = getMediaBucket(env);
     if (!mediaBucket) {

@@ -24,7 +24,8 @@ test("public config exposes only public identifiers and disabled payment feature
     turnstileSiteKey: "0x-test-site-key",
     papiSandboxPaymentsEnabled: true,
     bscCheckoutEnabled: false,
-    verifiedMultipartResumeEnabled: false
+    verifiedMultipartResumeEnabled: false,
+    productCoversEnabled: false
   });
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
@@ -67,7 +68,8 @@ test("public config remains safe when OAuth and payment gateways are not configu
     turnstileSiteKey: "",
     papiSandboxPaymentsEnabled: false,
     bscCheckoutEnabled: false,
-    verifiedMultipartResumeEnabled: false
+    verifiedMultipartResumeEnabled: false,
+    productCoversEnabled: false
   });
 });
 
@@ -80,4 +82,14 @@ test("verified multipart config requires explicit flag and available migration",
   assert.equal(probes,1);
   const unavailable={prepare(){throw new Error("missing migration");}};
   assert.equal((await (await onRequestGet({env:{DB:unavailable,VERIFIED_MULTIPART_RESUME_ENABLED:"true"}})).json()).verifiedMultipartResumeEnabled,false);
+});
+
+test("optional cover config needs both verified resume and cover schema readiness",async()=>{
+  const DB={prepare(){return{async all(){return{results:[]};}};}};
+  const read=async env=>(await (await onRequestGet({env})).json()).productCoversEnabled;
+  assert.equal(await read({DB,PRODUCT_COVERS_ENABLED:"true"}),false);
+  assert.equal(await read({DB,VERIFIED_MULTIPART_RESUME_ENABLED:"true"}),false);
+  assert.equal(await read({DB,VERIFIED_MULTIPART_RESUME_ENABLED:"true",PRODUCT_COVERS_ENABLED:"true"}),true);
+  const old={prepare(sql){if(sql.includes("is_cover"))throw new Error("no such column: is_cover");return{async all(){return{results:[]};}};}};
+  assert.equal(await read({DB:old,VERIFIED_MULTIPART_RESUME_ENABLED:"true",PRODUCT_COVERS_ENABLED:"true"}),false);
 });

@@ -6,6 +6,13 @@ import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { onRequestGet, onRequestPost, onRequestPut } from "../functions/api/products/[id]/media.js";
 import { canonicalManifest, VERIFIED_PART_SIZE, sha256Bytes } from "../functions/_shared/verified-multipart.js";
 import { PRIVATE_MEDIA_SCAN_POLICY } from "../config/private-media-scan-policy.js";
+import { onRequestGet as getCover } from "../functions/api/products/[id]/cover.js";
+import { onRequestGet as getCatalogue } from "../functions/api/products.js";
+import { onRequestGet as getDetail } from "../functions/api/products/[id].js";
+import { onRequestGet as getDeposits } from "../functions/api/me/seller-deposits.js";
+import { onRequestGet as getLibrary } from "../functions/api/me/purchases.js";
+import { onRequestGet as downloadMedia } from "../functions/api/purchases/[id]/media/[mediaId].js";
+import { onRequestPost as moderate } from "../functions/api/admin/moderation.js";
 
 const clientId = "synthetic-verified-resume.apps.googleusercontent.com";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -31,7 +38,7 @@ function fixture({ migrate = true } = {}) {
   sql.exec("PRAGMA foreign_keys=ON");
   const dir = new URL("../migrations/",import.meta.url);
   for (const name of readdirSync(dir).filter(n => /^\d+.*\.sql$/.test(n)).sort()) {
-    if (!migrate && name.startsWith("0021_")) continue;
+    if (!migrate && name >= "0021_") continue;
     sql.exec(readFileSync(new URL(name,dir),"utf8"));
   }
   const productId=randomUUID(),owner=randomUUID(),other=randomUUID();
@@ -69,7 +76,7 @@ function fixture({ migrate = true } = {}) {
           return {partNumber,etag};
         },
         async complete(parts){
-          assert.equal(parts.length,2);
+          assert.ok(parts.length>0);assert.equal(parts.length,u.parts.size);
           for(const part of parts){assert.deepEqual(Object.keys(part).sort(),["etag","partNumber"]);assert.equal(part.etag,u.parts.get(part.partNumber).etag);}
           state.completions++;
           state.objects.set(key,Buffer.concat(parts.map(part=>u.parts.get(part.partNumber).copy)));
@@ -78,7 +85,7 @@ function fixture({ migrate = true } = {}) {
         async abort(){state.uploads.delete(uploadId);}
       };
     },
-    async get(key){return state.objects.get(key)||null;},
+    async get(key){state.reads=(state.reads||0)+1;const bytes=state.objects.get(key);return bytes?{size:bytes.length,body:new Response(bytes).body}:null;},
     async delete(key){state.objects.delete(key);}
   };
   const env={DB:adapter,GOOGLE_CLIENT_ID:clientId,MEDIA_BUCKET,VERIFIED_MULTIPART_RESUME_ENABLED:"true"};
@@ -197,4 +204,128 @@ test("parallel verified chunks retain both receipts and stale consent refuses re
   await f.call("GET",stateQuery(uploadId),undefined,"owner-fixture",409);
   await f.call("POST","",{action:"complete",uploadId},"owner-fixture",409);
   assert.equal(f.state.completions,0);
+}));
+
+const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAABAUlEQVR4nA3LobJGERSA0fs4f5Z3MyNINKMoRvMlQZZlWZZlz3bP6uvvJyhBBCM4IQpZQOjCEKawhC0c4QpP+PtplEY0RuM0UZM1aLpmaKZmabbmaK7m6S9YlEUsxuIs0ZItWLplWKZlWbblWK7l2S94lEc8xuM80ZM9eLpneKZnebbneK7n+S8EVEACJuACMZADBHpgBGZgBXbgBG7ghS8kVEISJuESMZETJHpiJGZiJXbiJG7ipS8UVEEKpuAKsZALFHphFGZhFXbhFG7hlS9UVEUqpuIqsZIrVHplVGZlVXblVG7l1S80VEMapuEasZEbNHpjNGZjNXbjNG7jNf4BRfiwEQSfP3AAAAAASUVORK5CYII=","base64");
+const pdf=Buffer.from("%PDF-1.7 synthetic fixture");
+const imageBody=f=>({...f.createBody(randomUUID(),[hash(png)]),cover:true,filename:"fixture.png",mimeType:"image/png",totalSize:png.length});
+const authRequest=(path,who,body)=>new Request("https://marketplace.test"+path,{
+  method:body===undefined?"GET":"POST",headers:{...(who?{Authorization:"Bearer "+token(who)}:{}),...(body===undefined?{}:{"Content-Type":"application/json"})},
+  ...(body===undefined?{}:{body:JSON.stringify(body)})
+});
+const run=async(f,handler,path,expected,who,body,params={id:f.productId})=>{
+  const response=await handler({request:authRequest(path,who,body),env:f.env,params});
+  assert.equal(response.status,expected,path+" "+await response.clone().text());
+  return response;
+};
+function attestLocal(f,id,bytes) {
+  // Local database fixture ONLY: existing scanner callback integration is
+  // covered separately; never claim this is a real antivirus result.
+  f.sql.prepare(`UPDATE media_inspections SET status='clean',scanner_name='fixture',
+    scanner_version='fixture',signature_database_version='fixture',sha256=?,
+    scanned_at='2026-12-12T08:00:00Z',bytes_scanned=?,scan_complete=1,limits_exceeded=0
+    WHERE media_id=?`).run(hash(bytes),bytes.length,id);
+}
+test("optional cover upload requires explicit gate, exact image bytes and immutable single cover role",()=>withFixture(async f=>{
+  const body=imageBody(f);
+  await f.call("POST",protocol,body,"owner-fixture",503);
+  f.env.PRODUCT_COVERS_ENABLED="true";
+  await f.call("POST",protocol,{...body,mimeType:"image/svg+xml"},"owner-fixture",400);
+  await f.call("POST",protocol,{...body,totalSize:5*1024*1024+1},"owner-fixture",400);
+  await f.call("POST",protocol,{...body,scanConsentAccepted:false},"owner-fixture",400);
+  await f.call("POST",protocol,body,"other-fixture",404);
+  assert.equal(f.state.allocations,0);
+  const created=await f.call("POST",protocol,body);
+  assert.equal(created.cover,true);assert.equal(created.verifiedResume,true);
+  assert.equal((await f.call("POST",protocol,body)).uploadId,created.uploadId);
+  await f.call("POST",protocol,{...body,cover:false},"owner-fixture",409);
+  await f.call("POST",protocol,imageBody(f),"owner-fixture",409);
+  const wrong=Buffer.from(png);wrong[wrong.length-1]^=1;
+  await f.call("PUT",partQuery(created.uploadId,1),wrong,"owner-fixture",409);
+  assert.equal(f.state.puts,0);
+  await f.call("PUT",partQuery(created.uploadId,1),png);
+  const listed=await f.call("GET","?transfers=1");
+  assert.equal(listed.items[0].cover,true);
+  const resumed=await f.call("POST",protocol,{action:"resume",mediaId:created.mediaId,partHashes:[hash(png)]});
+  assert.equal(resumed.cover,true);assert.deepEqual(resumed.uploadedParts,[1]);
+  await run(f,getCover,"/api/products/"+f.productId+"/cover",404);
+  assert.equal(f.state.reads||0,0);
+  const completed=await f.call("POST","",{action:"complete",uploadId:created.uploadId},"owner-fixture",201);
+  assert.equal(completed.media.cover,true);assert.equal(completed.media.reviewStatus,"pending");
+  const row=f.sql.prepare("SELECT is_cover,mime_type,media_type FROM media_assets WHERE id=?").get(created.mediaId);
+  assert.deepEqual({...row},{is_cover:1,mime_type:"image/png",media_type:"document"});
+  assert.throws(()=>f.sql.prepare("UPDATE media_assets SET is_cover=0 WHERE id=?").run(created.mediaId));
+  await f.call("POST",protocol,imageBody(f),"owner-fixture",409);
+  attestLocal(f,created.mediaId,png);
+  await run(f,moderate,"/api/admin/moderation",409,"owner-fixture",{productId:f.productId,decision:"approved"});
+  assert.throws(()=>f.sql.prepare("UPDATE products SET status='approved' WHERE id=?").run(f.productId),/needs content/);
+  const deposits=await (await run(f,getDeposits,"/api/me/seller-deposits",200,"owner-fixture")).json();
+  assert.equal(deposits.items[0].fileCount,0);assert.equal(deposits.items[0].byteSize,0);assert.equal(deposits.items[0].canCompleteEmpty,true);
+  assert.equal(deposits.items[0].hasCover,1);
+}));
+test("a cover declared as raster but containing nonimage bytes cannot reach storage",()=>withFixture(async f=>{
+  f.env.PRODUCT_COVERS_ENABLED="true";
+  const fake={...imageBody(f),partHashes:[hash(pdf)],totalSize:pdf.length};
+  const {uploadId}=await f.call("POST",protocol,fake);
+  await f.call("PUT",partQuery(uploadId,1),pdf,"owner-fixture",415);
+  assert.equal(f.state.puts,0);
+  await f.call("POST","",{action:"complete",uploadId},"owner-fixture",409);
+  assert.equal(f.state.completions,0);
+}));
+test("published cover is separate from sold content and requires exact approved clean bytes",()=>withFixture(async f=>{
+  f.env.PRODUCT_COVERS_ENABLED="true";
+  const cover=await f.call("POST",protocol,imageBody(f));
+  await f.call("PUT",partQuery(cover.uploadId,1),png);
+  await f.call("POST","",{action:"complete",uploadId:cover.uploadId},"owner-fixture",201);
+  const content=await f.call("POST",protocol,{...f.createBody(randomUUID(),[hash(pdf)]),totalSize:pdf.length});
+  await f.call("PUT",partQuery(content.uploadId,1),pdf);
+  await f.call("POST","",{action:"complete",uploadId:content.uploadId},"owner-fixture",201);
+  attestLocal(f,content.mediaId,pdf);
+  const productPath="/api/products/"+f.productId;
+  await run(f,moderate,"/api/admin/moderation",409,"owner-fixture",{productId:f.productId,decision:"approved"});
+  await run(f,getCover,productPath+"/cover",404);
+  attestLocal(f,cover.mediaId,png);
+  await run(f,moderate,"/api/admin/moderation",200,"owner-fixture",{productId:f.productId,decision:"approved"});
+  // Disabling new creation must not reclassify published covers as paid files.
+  f.env.PRODUCT_COVERS_ENABLED="false";
+  const catalogue=await (await run(f,getCatalogue,"/api/products",200)).json();
+  assert.equal(catalogue.items[0].has_cover,1);assert.equal(catalogue.items[0].document_count,1);
+  assert.equal(catalogue.items[0].byte_size,pdf.length);
+  const detail=(await (await run(f,getDetail,productPath,200)).json()).product;
+  assert.equal(detail.hasCover,1);assert.deepEqual(detail.media.map(m=>m.id),[content.mediaId]);
+  const image=await getCover({env:f.env,params:{id:f.productId}});
+  assert.equal(image.status,200);assert.equal(image.headers.get("content-type"),"image/png");
+  assert.equal(image.headers.get("cache-control"),"no-store");
+  assert.equal(hash(Buffer.from(await image.arrayBuffer())),hash(png));
+  const buyer=f.sql.prepare("SELECT id FROM users WHERE auth_subject='other-fixture'").get().id;
+  const purchase=randomUUID();
+  f.sql.prepare("INSERT INTO purchases(id,buyer_user_id,product_id,gross_amount_mga,net_paid_mga,status) VALUES(?,?,?,?,?,'paid')").run(purchase,buyer,f.productId,5000,5000);
+  const library=await (await run(f,getLibrary,"/api/me/purchases",200,"other-fixture")).json();
+  assert.deepEqual(library.items[0].media.map(m=>m.id),[content.mediaId]);
+  await run(f,downloadMedia,"/api/purchases/"+purchase+"/media/"+cover.mediaId,404,"other-fixture",undefined,{id:purchase,mediaId:cover.mediaId});
+  const key="products/"+f.productId+"/"+cover.mediaId;
+  const modified=Buffer.from(png);modified[modified.length-1]^=1;
+  f.state.objects.set(key,modified);
+  await run(f,getCover,productPath+"/cover",409);
+  f.state.objects.set(key,png);
+  f.sql.prepare("UPDATE media_scan_consents SET revoked_at=accepted_at WHERE media_id=?").run(cover.mediaId);
+  await run(f,getCover,productPath+"/cover",404);
+  assert.equal(f.sql.prepare("PRAGMA foreign_key_check").all().length,0);
+}));
+test("EPUB and MOBI magic bytes survive real SQLite multipart CHECK and become ebook metadata",()=>withFixture(async f=>{
+  const epub=Buffer.alloc(58);
+  epub.set([0x50,0x4b,0x03,0x04]);epub[26]=8;epub.write("mimetype",30);epub.write("application/epub+zip",38);
+  const mobi=Buffer.alloc(80);mobi.write("BOOKMOBI",60);
+  for(const [bytes,mime] of [[epub,"application/epub+zip"],[mobi,"application/x-mobipocket-ebook"]]){
+    for(const verified of [false,true]){
+      const body={...f.createBody(randomUUID(),[hash(bytes)]),totalSize:bytes.length,mimeType:mime};
+      if(!verified)delete body.partHashes;
+      const {uploadId,mediaId}=await f.call("POST",verified?protocol:"",body);
+      await f.call("PUT",partQuery(uploadId,1),bytes);
+      const result=await f.call("POST","",{action:"complete",uploadId},"owner-fixture",201);
+      assert.equal(result.media.mediaType,"ebook");
+      const row=f.sql.prepare("SELECT mime_type,media_type,is_cover FROM media_assets WHERE id=?").get(mediaId);
+      assert.deepEqual({...row},{mime_type:mime,media_type:"ebook",is_cover:0});
+    }
+  }
 }));

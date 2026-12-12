@@ -2,6 +2,7 @@ import { authenticateRequest, authErrorResponse } from "../../../_shared/rbac.js
 import { getMediaBucket } from "../../../_shared/b2-storage.js";
 import { readBoundedBytes, readBoundedJson } from "../../../_shared/http.js";
 import { MAX_SCANNABLE_MEDIA_BYTES } from "../../../_shared/media-limits.js";
+import { MAX_COVER_BYTES, isCoverMime, coverUploadEnabled, coverUploadReady, coverResult, withCoverSchema } from "../../../_shared/product-cover.js";
 import { classifyMediaType, detectMediaMimeType } from "../../../_shared/media-types.js";
 import { PRIVATE_MEDIA_SCAN_POLICY } from "../../../../config/private-media-scan-policy.js";
 import { canonicalManifest, readVerifiedManifest, readVerifiedParts, sha256Bytes, verifiedResumeEnabled, VERIFIED_PROTOCOL } from "../../../_shared/verified-multipart.js";
@@ -15,6 +16,15 @@ function choosePartSize(totalSize) {
   return Math.ceil(required / (1024 * 1024)) * 1024 * 1024;
 }
 const FALLBACK_MIME_TYPE = "application/octet-stream";
+// Historical multipart CHECK permits ZIP/octet-stream but not the two
+// detected ebook MIME types. Keep its storage label and record exact
+// server-detected ebook evidence on the first part receipt.
+const ebookStorageMime = mime => mime==="application/epub+zip"?"application/zip":
+  mime==="application/x-mobipocket-ebook"?FALLBACK_MIME_TYPE:null;
+const effectiveCompletedMime = (record,parts) => {
+  const ebook=parts[0]?.ebookMimeType;
+  return ebookStorageMime(ebook)===record.mime_type?ebook:record.mime_type;
+};
 
 async function sha256Text(value) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -93,14 +103,14 @@ export async function onRequestPost({ request, env, params }) {
       const record = await env.DB.prepare("SELECT * FROM media_multipart_uploads WHERE media_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1").bind(body.mediaId, ctx.user.id, productId).first();
       if (!record) return json({ error: "Transfert introuvable." }, 404);
       if (record.status !== "uploading" || record.cleanup_state !== "active" || record.completion_state !== "open" ||
-          !await currentScanConsent(record)) return json({ error: "Transfert ou consentement à réconcilier." }, 409);
+          !await currentScanConsent(record) || (record.is_cover===1&&!coverUploadEnabled(env))) return json({ error: "Transfert ou consentement à réconcilier." }, 409);
       const hashes = readVerifiedManifest(record);
       if (!hashes || canonicalManifest(body.partHashes, Number(record.total_size), Number(record.part_size)) !== record.resume_manifest_json) {
         return json({ error: "Le fichier sélectionné ne correspond pas exactement au transfert." }, 409);
       }
       const parts = readVerifiedParts(record, hashes);
       return json({ uploadId: record.upload_id, mediaId: record.media_id, totalSize: Number(record.total_size),
-        partSize: Number(record.part_size), partCount: hashes.length, uploadedParts: parts.map(part => part.partNumber), verifiedResume: true });
+        partSize: Number(record.part_size), partCount: hashes.length, uploadedParts: parts.map(part => part.partNumber), verifiedResume: true, ...coverResult(record) });
     } catch {
       return json({ error: "Identité ou état du transfert à vérifier. Aucun nouveau transfert créé." }, 409);
     }
@@ -131,6 +141,10 @@ export async function onRequestPost({ request, env, params }) {
     const mimeType = FALLBACK_MIME_TYPE;
     const filename = safeFilename(body.filename);
     const totalSize = body.totalSize;
+    if (body.cover !== undefined && typeof body.cover !== "boolean") return json({ error: "Rôle du fichier invalide." }, 400);
+    const cover = body.cover === true;
+    if (cover && (!verified || !await coverUploadReady(env))) return json({ error: "Couverture non disponible sur cet environnement." }, 503);
+    if (cover && (!isCoverMime(declaredMimeType) || totalSize > MAX_COVER_BYTES)) return json({ error: "Couverture JPG, PNG ou WebP de 5 Mio maximum requise." }, 400);
     if (!Number.isSafeInteger(totalSize) || totalSize <= 0) return json({ error: "Taille de fichier invalide." }, 400);
     if (totalSize > MAX_SCANNABLE_MEDIA_BYTES) return json({ error: "La taille maximale pour une inspection antivirus complète est de 2 Gio." }, 413);
     const partSize = choosePartSize(totalSize);
@@ -154,14 +168,15 @@ export async function onRequestPost({ request, env, params }) {
     ).bind(mediaId,ctx.user.id,productId).first();
     const replay=record=>{
       if(record.media_id!==mediaId||record.original_filename!==filename||Number(record.total_size)!==totalSize||
-        (record.resume_manifest_json ?? null)!==manifest||
+        (record.resume_manifest_json ?? null)!==manifest||Boolean(record.is_cover)!==cover||
         Number(record.part_size)!==partSize||record.status!=="uploading"||record.cleanup_state!=="active"||record.completion_state!=="open"||
         record.scan_consent_accepted!==1||record.scan_consent_notice_version!==notice.version||record.scan_consent_version!==consent.version||
         record.scan_consent_notice_sha256!==noticeTextSha256||record.scan_consent_text_sha256!==consentTextSha256||!record.scan_consent_accepted_at){
         return json({error:"Ce transfert existe mais ne correspond plus à la tentative. Consultez Mes dépôts."},409);
       }
-      return json({uploadId:record.upload_id,mediaId,partSize,partCount,reused:true,...(manifest?{verifiedResume:true}:{})});
+      return json({uploadId:record.upload_id,mediaId,partSize,partCount,reused:true,...(manifest?{verifiedResume:true}:{}),...coverResult(record)});
     };
+    let roleFilter="";
     try {
       if(body.clientMediaId){
         const prior=await lookup();
@@ -169,9 +184,14 @@ export async function onRequestPost({ request, env, params }) {
         const completed=await env.DB.prepare("SELECT id FROM media_assets WHERE id = ? LIMIT 1").bind(mediaId).first();
         if(completed)return json({error:"Cette tentative de fichier est déjà enregistrée. Vérifiez Mes dépôts."},409);
       }
-      const count = await env.DB.prepare("SELECT COUNT(*) AS media_count FROM media_assets WHERE product_id = ?").bind(productId).first();
-      const active = await env.DB.prepare("SELECT COUNT(*) AS upload_count FROM media_multipart_uploads WHERE product_id = ? AND status = 'uploading'").bind(productId).first();
-      if (Number(count?.media_count || 0) + Number(active?.upload_count || 0) >= MAX_MEDIA_PER_PRODUCT) return json({ error: "Limite de 30 fichiers par produit atteinte." }, 409);
+      const used = await withCoverSchema(async hasSchema => {
+        if (cover&&!hasSchema) throw new Error("Cover schema unavailable");
+        roleFilter = hasSchema?" AND is_cover = "+(cover?1:0):"";
+        const count = await env.DB.prepare("SELECT COUNT(*) AS media_count FROM media_assets WHERE product_id = ?"+roleFilter).bind(productId).first();
+        const active = await env.DB.prepare("SELECT COUNT(*) AS upload_count FROM media_multipart_uploads WHERE product_id = ? AND status = 'uploading'"+roleFilter).bind(productId).first();
+        return Number(count?.media_count || 0) + Number(active?.upload_count || 0);
+      });
+      if (used >= (cover?1:MAX_MEDIA_PER_PRODUCT)) return json({ error: cover?"Une couverture est déjà enregistrée ou en cours de transfert.":"Limite de 30 fichiers par produit atteinte." }, 409);
     } catch { return json({ error: "Vérification du quota indisponible." }, 503); }
 
     const rowId=crypto.randomUUID();
@@ -188,23 +208,23 @@ export async function onRequestPost({ request, env, params }) {
           original_filename, mime_type, total_size, part_size, uploaded_parts_json,
           status, last_activity_at, cleanup_state, scan_consent_accepted,
           scan_consent_notice_version, scan_consent_version,
-          scan_consent_notice_sha256, scan_consent_text_sha256, scan_consent_accepted_at${manifest?", resume_manifest_json":""}
+          scan_consent_notice_sha256, scan_consent_text_sha256, scan_consent_accepted_at${manifest?", resume_manifest_json":""}${cover?", is_cover":""}
         ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'uploading',
-          strftime('%Y-%m-%dT%H:%M:%fZ','now'), 'active', 1, ?, ?, ?, ?, ?${manifest?", ?":""}
+          strftime('%Y-%m-%dT%H:%M:%fZ','now'), 'active', 1, ?, ?, ?, ?, ?${manifest?", ?":""}${cover?", 1":""}
           WHERE NOT EXISTS (SELECT 1 FROM media_assets WHERE id = ?)
             AND EXISTS (SELECT 1 FROM products WHERE id = ? AND owner_user_id = ? AND status IN ('draft','pending'))
-            AND (SELECT COUNT(*) FROM media_assets WHERE product_id = ?) +
-                (SELECT COUNT(*) FROM media_multipart_uploads WHERE product_id = ? AND status = 'uploading') < ?
+            AND (SELECT COUNT(*) FROM media_assets WHERE product_id = ?${roleFilter}) +
+                (SELECT COUNT(*) FROM media_multipart_uploads WHERE product_id = ? AND status = 'uploading'${roleFilter}) < ?
         `).bind(
           rowId, productId, ctx.user.id, mediaId, objectKey,
           multipart.uploadId, filename, mimeType, totalSize, partSize,
           notice.version, consent.version, noticeTextSha256, consentTextSha256, acceptedAt,
-          ...(manifest?[manifest]:[]), mediaId,productId,ctx.user.id,productId,productId,MAX_MEDIA_PER_PRODUCT
+          ...(manifest?[manifest]:[]), mediaId,productId,ctx.user.id,productId,productId,cover?1:MAX_MEDIA_PER_PRODUCT
         ),
         env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json)
           SELECT ?, ?, 'seller_media_upload_started', 'media_asset', ?, ?
           WHERE EXISTS (SELECT 1 FROM media_multipart_uploads WHERE id = ? AND owner_user_id = ? AND upload_id = ?)
-        `).bind(crypto.randomUUID(), ctx.user.id, mediaId, JSON.stringify({ productId, declaredMimeType, totalSize, partSize }),rowId,ctx.user.id,multipart.uploadId)
+        `).bind(crypto.randomUUID(), ctx.user.id, mediaId, JSON.stringify({ productId, declaredMimeType, totalSize, partSize, cover }),rowId,ctx.user.id,multipart.uploadId)
       ]);
       if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)throw new Error("Multipart admission was not committed.");
     } catch {
@@ -222,7 +242,7 @@ export async function onRequestPost({ request, env, params }) {
       }
       return json({ error: "Impossible de démarrer le transfert multipart." }, 503);
     }
-    return json({ uploadId: multipart.uploadId, mediaId, partSize, partCount, ...(manifest?{verifiedResume:true}:{}) });
+    return json({ uploadId: multipart.uploadId, mediaId, partSize, partCount, ...(manifest?{verifiedResume:true}:{}), ...(cover?{cover:true}:{}) });
   }
 
 
@@ -240,6 +260,9 @@ export async function onRequestPost({ request, env, params }) {
     if (record.cleanup_state && record.cleanup_state !== "active") return json({ error: "Transfert en cours de réconciliation." }, 409);
     if (record.completion_state !== "open") return json({ error: "Finalisation ou annulation déjà en cours." }, 409);
 
+    if (record.is_cover===1 && (!coverUploadEnabled(env) || !isCoverMime(record.mime_type) || Number(record.total_size)>MAX_COVER_BYTES)) {
+      return json({ error: "Couverture non vérifiée ou indisponible." }, 409);
+    }
     let parts, hashes;
     try {
       hashes = readVerifiedManifest(record);
@@ -277,12 +300,13 @@ export async function onRequestPost({ request, env, params }) {
       return json({ error: "Une autre action traite déjà ce transfert." }, 409);
     }
 
-    const type = { mediaType: classifyMediaType(record.mime_type || FALLBACK_MIME_TYPE) };
+    const completedMime = effectiveCompletedMime(record,parts) || FALLBACK_MIME_TYPE;
+    const type = { mediaType: classifyMediaType(completedMime) };
     try {
       const multipart = ctx.mediaBucket.resumeMultipartUpload(record.object_key, uploadId);
       await multipart.complete(parts.map(({partNumber, etag}) => ({partNumber, etag})));
       const writes = await env.DB.batch([
-        env.DB.prepare(`INSERT INTO media_assets (id, product_id, media_type, private_object_key, original_filename, mime_type, byte_size, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`).bind(record.media_id, productId, type.mediaType, record.object_key, record.original_filename, record.mime_type, record.total_size),
+        env.DB.prepare(`INSERT INTO media_assets (id, product_id, media_type, private_object_key, original_filename, mime_type, byte_size, review_status${record.is_cover===1?', is_cover':''}) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending'${record.is_cover===1?', 1':''})`).bind(record.media_id, productId, type.mediaType, record.object_key, record.original_filename, completedMime, record.total_size),
         env.DB.prepare(`INSERT INTO media_inspections (id, media_id, status) VALUES (?, ?, 'pending')`).bind(crypto.randomUUID(), record.media_id),
         env.DB.prepare(`INSERT INTO media_scan_consents (
           id, media_id, seller_user_id, notice_version, consent_version,
@@ -297,7 +321,7 @@ export async function onRequestPost({ request, env, params }) {
           crypto.randomUUID(), ctx.user.id, record.media_id,
           JSON.stringify({ productId, noticeVersion: record.scan_consent_notice_version, consentVersion: record.scan_consent_version, acceptedAt: record.scan_consent_accepted_at })
         ),
-        env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_media_uploaded', 'media_asset', ?, ?)`).bind(crypto.randomUUID(), ctx.user.id, record.media_id, JSON.stringify({ productId, mimeType: record.mime_type, byteSize: record.total_size, multipart: true, inspection: 'pending' })),
+        env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_media_uploaded', 'media_asset', ?, ?)`).bind(crypto.randomUUID(), ctx.user.id, record.media_id, JSON.stringify({ productId, mimeType: completedMime, byteSize: record.total_size, multipart: true, inspection: 'pending', cover: record.is_cover===1 })),
         env.DB.prepare("DELETE FROM media_multipart_uploads WHERE id = ? AND upload_id = ? AND owner_user_id = ? AND completion_token = ? AND completion_state = 'claimed'").bind(record.id, uploadId, ctx.user.id, completionToken)
       ]);
       if (Number(writes?.[0]?.meta?.changes || 0) !== 1 ||
@@ -311,11 +335,11 @@ export async function onRequestPost({ request, env, params }) {
       // already has a media row. Check the reference before aborting/deleting.
       let referenced;
       try {
-        referenced = await env.DB.prepare(`
+        referenced = await withCoverSchema(hasSchema=>env.DB.prepare(`
           SELECT id, product_id, media_type, original_filename, mime_type,
-                 byte_size, review_status
+                 byte_size, review_status${hasSchema?", is_cover":""}
           FROM media_assets WHERE private_object_key = ? LIMIT 1
-        `).bind(record.object_key).first();
+        `).bind(record.object_key).first());
       } catch {
         await markCompletionRetry(env, record, completionToken, "completion_reference_check_failed");
         return json({ error: "Finalisation incertaine; la référence privée est conservée pour réconciliation." }, 503);
@@ -333,7 +357,7 @@ export async function onRequestPost({ request, env, params }) {
           await markCompletionRetry(env, record, completionToken, "completion_reference_unverified");
           return json({ error: "Média enregistré mais vérification finale indisponible; objet conservé." }, 503);
         }
-        if (inspection && consentEvidence && object) {
+        if (inspection && consentEvidence && object && Boolean(referenced.is_cover)===Boolean(record.is_cover)) {
           try {
             await env.DB.prepare("DELETE FROM media_multipart_uploads WHERE id = ? AND completion_token = ? AND completion_state = 'claimed'").bind(record.id, completionToken).run();
           } catch {
@@ -342,7 +366,7 @@ export async function onRequestPost({ request, env, params }) {
           return json({ media: {
             id: referenced.id, productId: referenced.product_id,
             mediaType: referenced.media_type, filename: referenced.original_filename,
-            byteSize: Number(referenced.byte_size), reviewStatus: referenced.review_status
+            byteSize: Number(referenced.byte_size), reviewStatus: referenced.review_status, ...coverResult(referenced)
           } }, 201);
         }
         await markCompletionRetry(env, record, completionToken, "completion_reference_incomplete");
@@ -380,7 +404,7 @@ export async function onRequestPost({ request, env, params }) {
       }
       return json({ error: "Finalisation du média indisponible; le fichier n'a pas été publié." }, 503);
     }
-    return json({ media: { id: record.media_id, productId, mediaType: type.mediaType, filename: record.original_filename, byteSize: Number(record.total_size), reviewStatus: "pending" } }, 201);
+    return json({ media: { id: record.media_id, productId, mediaType: type.mediaType, filename: record.original_filename, byteSize: Number(record.total_size), reviewStatus: "pending", ...coverResult(record) } }, 201);
   }
   return json({ error: "Action multipart inconnue." }, 400);
 }
@@ -405,7 +429,12 @@ export async function onRequestPut({ request, env, params }) {
   if (!body.ok) return json({ error: body.error }, body.status);
   const bytes = body.value;
   if (bytes.byteLength !== expectedSize) return json({ error: "Taille du bloc incorrecte." }, 400);
-  const detectedMimeType = partNumber === 1 ? detectMediaMimeType(bytes.subarray(0, 80)) : (record.mime_type || FALLBACK_MIME_TYPE);
+  const exactMime = partNumber === 1 ? detectMediaMimeType(bytes.subarray(0, 80)) : (record.mime_type || FALLBACK_MIME_TYPE);
+  const ebookMimeType = partNumber===1 && ebookStorageMime(exactMime) ? exactMime : null;
+  const detectedMimeType = ebookStorageMime(exactMime) || exactMime;
+  if (record.is_cover===1 && (!coverUploadEnabled(env) || partNumber!==1 || !isCoverMime(detectedMimeType) || bytes.byteLength>MAX_COVER_BYTES)) {
+    return json({ error: "La couverture doit être une image JPG, PNG ou WebP vérifiable." }, 415);
+  }
   // Verified transfers commit to the exact bytes before any provider write.
   if (record.resume_manifest_json != null) {
     try {
@@ -424,7 +453,7 @@ export async function onRequestPut({ request, env, params }) {
       // Retrying the same verified bytes cannot mix a different file.
       for (let attempt = 0; attempt < 3; attempt++) {
         const next = parts.filter(item => item.partNumber !== partNumber);
-        next.push({ partNumber, etag: part.etag, sha256: hash });
+        next.push({ partNumber, etag: part.etag, sha256: hash, ...(ebookMimeType?{ebookMimeType}:{}) });
         next.sort((a,b) => a.partNumber-b.partNumber);
         const updated = await env.DB.prepare(`UPDATE media_multipart_uploads SET uploaded_parts_json = ?,
           mime_type = CASE WHEN ? = 1 THEN ? ELSE mime_type END, last_activity_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
@@ -451,7 +480,7 @@ export async function onRequestPut({ request, env, params }) {
     const multipart = ctx.mediaBucket.resumeMultipartUpload(record.object_key, uploadId);
     const part = await multipart.uploadPart(partNumber, bytes);
     uploadedParts = uploadedParts.filter(item => item.partNumber !== partNumber);
-    uploadedParts.push({ partNumber: part.partNumber, etag: part.etag });
+    uploadedParts.push({ partNumber: part.partNumber, etag: part.etag, ...(ebookMimeType?{ebookMimeType}:{}) });
     uploadedParts.sort((a, b) => a.partNumber - b.partNumber);
     const updated = await env.DB.prepare("UPDATE media_multipart_uploads SET uploaded_parts_json = ?, mime_type = ?, last_activity_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE upload_id = ? AND owner_user_id = ? AND status = 'uploading' AND cleanup_state = 'active' AND completion_state = 'open'").bind(JSON.stringify(uploadedParts), detectedMimeType, uploadId, ctx.user.id).run();
     if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: "Transfert en cours de réconciliation; le bloc doit être renvoyé sur un nouveau transfert." }, 409);
@@ -467,19 +496,19 @@ export async function onRequestGet({ request, env, params }) {
   if (query.get("transfers") === "1") {
     if (!verifiedResumeEnabled(env)) return json({ error: "Reprise vérifiée non activée." }, 503);
     try {
-      const result = await env.DB.prepare(`SELECT media_id, original_filename, total_size, part_size,
-        uploaded_parts_json, resume_manifest_json, scan_consent_accepted, scan_consent_notice_version,
+      const result = await withCoverSchema(hasSchema=>env.DB.prepare(`SELECT media_id, original_filename, total_size, part_size,
+        uploaded_parts_json, resume_manifest_json${hasSchema?", is_cover":""}, scan_consent_accepted, scan_consent_notice_version,
         scan_consent_version, scan_consent_notice_sha256, scan_consent_text_sha256, scan_consent_accepted_at
         FROM media_multipart_uploads WHERE owner_user_id = ? AND product_id = ? AND status = 'uploading'
           AND cleanup_state = 'active' AND completion_state = 'open' AND resume_manifest_json IS NOT NULL
-        ORDER BY created_at, media_id LIMIT 30`).bind(ctx.user.id, productId).all();
+        ORDER BY created_at, media_id LIMIT 31`).bind(ctx.user.id, productId).all());
       const items = [];
       for (const row of result.results || []) {
-        if (!await currentScanConsent(row)) continue;
+        if (!await currentScanConsent(row) || (row.is_cover===1&&!coverUploadEnabled(env))) continue;
         const hashes = readVerifiedManifest(row);
         const parts = readVerifiedParts(row, hashes);
         items.push({ mediaId: row.media_id, filename: row.original_filename, totalSize: Number(row.total_size),
-          partSize: Number(row.part_size), partCount: hashes.length, uploadedCount: parts.length });
+          partSize: Number(row.part_size), partCount: hashes.length, uploadedCount: parts.length, ...coverResult(row) });
       }
       return json({ items });
     } catch { return json({ error: "Liste des transferts à réconcilier." }, 503); }
@@ -492,11 +521,11 @@ export async function onRequestGet({ request, env, params }) {
   let parts, hashes;
   try {
     hashes = readVerifiedManifest(record);
-    if (hashes && (!verifiedResumeEnabled(env) || !await currentScanConsent(record))) return json({ error: "Reprise vérifiée ou consentement non disponible." }, 409);
+    if (hashes && (!verifiedResumeEnabled(env) || !await currentScanConsent(record) || (record.is_cover===1&&!coverUploadEnabled(env)))) return json({ error: "Reprise vérifiée ou consentement non disponible." }, 409);
     parts = hashes ? readVerifiedParts(record, hashes) : JSON.parse(record.uploaded_parts_json || "[]");
   }
   catch { return json({ error: "État du transfert invalide." }, 409); }
-  return json({ uploadId, mediaId: record.media_id, totalSize: Number(record.total_size), partSize: Number(record.part_size), partCount: Math.ceil(Number(record.total_size) / Number(record.part_size)), uploadedParts: parts.map(part => part.partNumber), ...(hashes?{verifiedResume:true}:{}) });
+  return json({ uploadId, mediaId: record.media_id, totalSize: Number(record.total_size), partSize: Number(record.part_size), partCount: Math.ceil(Number(record.total_size) / Number(record.part_size)), uploadedParts: parts.map(part => part.partNumber), ...(hashes?{verifiedResume:true}:{}), ...coverResult(record) });
 }
 
 

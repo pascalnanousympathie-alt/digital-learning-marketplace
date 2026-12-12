@@ -1,3 +1,9 @@
+## Reprise prioritaire — couverture et capacité des contenus
+
+Voir [preuves et limites](docs/PRODUCT_COVER_AND_UPLOAD_CAPACITY_FR.md). Couverture facultative distincte du contenu vendu, correction MIME EPUB/MOBI; suite locale 510/510, 22 migrations/invariants/build PASS. Migrations 0021/0022 et flags non activés à distance; aligner tous les écrivains, vérifier Worker compilé et QA avant activation. Demande de suppression plafond de taille enregistrée; BLOCKED sur capacité de scan complet au-delà de 2 Gio, ne pas supprimer les gates ou marquer clean des blocs séparés. Poursuivre qualification scanner et chantiers vendeurs indépendants; aucune répétition ClamAV lourd/SSH sans diagnostic, aucun paiement ou déploiement réel.
+
+---
+
 ## Reprise prioritaire — multipart verified-v1
 
 Voir [preuves et contrat](docs/VERIFIED_MULTIPART_RESUME_FR.md) et PROJECT_STATUS. Tests locaux 504/504, 21 migrations/invariants/build PASS. Migration 0021 et flag non activés. Le probe de colonne ne certifie pas la migration; tous les écrivains D1/B2 doivent être alignés avant ouverture, pas de promotion UI-only. Suite indépendante: persistance du lot de fichiers non commencés et ajout contrôlé au dépôt partiellement rempli, notifications vendeur. Ne pas répéter ClamAV lourd/SSH sans diagnostic. Pas de scan réel/paiement/production.
