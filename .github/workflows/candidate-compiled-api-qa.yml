@@ -1,0 +1,50 @@
+name: Candidate compiled API QA (local only)
+on:
+  push:
+    branches:
+      - fix/ops-agent-current-preview-origin-20261210
+    paths:
+      - '.github/workflows/candidate-compiled-api-qa.yml'
+      - 'scripts/compiled-candidate-api-qa.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: candidate-compiled-api-qa
+  cancel-in-progress: true
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Compile candidate from exact Git source, without deployment
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          root="$(mktemp -d "$RUNNER_TEMP/academie-candidate.XXXXXX")"
+          mkdir "$root/source" "$root/worker" "$root/home"
+          git archive "$GITHUB_SHA" | tar -x -C "$root/source"
+          (
+            cd "$root/source"
+            export HOME="$root/home"
+            npm run build
+            npm exec --yes --package=wrangler@4.172.1 -- wrangler pages functions build functions --outdir "$root/worker" --project-directory "$root/source" --build-output-directory "$root/source/dist"
+          )
+          sha256sum "$root/worker/index.js"
+          printf 'CANDIDATE_WORKER=%s\n' "$root/worker/index.js" >> "$GITHUB_ENV"
+      - name: Exercise compiled candidate on synthetic local D1 only
+        run: |
+          set -euo pipefail
+          node scripts/compiled-candidate-api-qa.mjs "$CANDIDATE_WORKER"
+          git diff --exit-code

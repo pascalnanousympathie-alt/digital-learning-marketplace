@@ -1,3 +1,14 @@
+## Checkpoint — espace vendeur et QA compilée candidate, 12 décembre 2026
+
+- Vanessa Desktop Commander répond de nouveau. Worktree détaché sur 73d0aa6, 13 fichiers non commités du chantier précédent retrouvés et vérifiés; pas de reset ni écrasement.
+- Brouillon privé persistant (métadonnées seulement), révision/CAS et consommation atomique à la soumission. Notifications de modération privées, reçus de lecture idempotents. Protection contre les réponses d'un ancien compte et affichage privé pendant une opération concurrente.
+- 37/37 tests ciblés, zéro échec/skipped/cancelled; 24 migrations SQLite, invariants financiers et sécurité, build, syntaxe/diff PASS. Aucun upload ou scan réel, aucun fichier client téléchargé. CI complet et Browser QA à relire sur le nouveau commit.
+- Workflow candidat compilé distinct de la promotion UI-only: Wrangler épinglé, D1 locale synthétique, 24 requêtes attendues, aucun déploiement; résultat non encore établi.
+- Préflight D1 Preview SELECT 4/4, 0 lignes écrites: colonnes resume_manifest_json/is_cover et tables seller_submission_items/seller_drafts/seller_notification_reads absentes, 0 produits approved. Migrations 0021–0024/flags non activés. Préparer sauvegarde/restauration et alignement des écrivains; pas de mutation distante sans autorisation. Main et stable non promus.
+- [Détails et limites](docs/SELLER_WORKSPACE_AND_CANDIDATE_QA_FR.md). Suite: relire CI et QA compilée, préparer migration Preview contrôlée, scanner autorisé et Papi sandbox; aucune dépense ou upload lourd.
+
+---
+
 ## Checkpoint — lot vendeur persistant et qualification grands fichiers, 12 décembre 2026
 
 - PR #170 draft, base 829da9c: les quatre CI précédentes sont completed/success (Linux 48956066585, Browser 48956066561, Operations 48956066567, Devcontainer 48956066623).

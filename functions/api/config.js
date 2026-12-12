@@ -2,6 +2,7 @@ import { papiSandboxEnabled } from "../_shared/papi.js";
 import { verifiedResumeEnabled } from "../_shared/verified-multipart.js";
 import { coverUploadReady } from "../_shared/product-cover.js";
 import { sellerPlanReady } from "../_shared/seller-plan.js";
+import { sellerWorkspaceReady } from "../_shared/seller-workspace.js";
 
 // Client IDs and feature-state booleans are public by design. Never expose server secrets.
 export async function onRequestGet({ env }) {
@@ -25,7 +26,8 @@ export async function onRequestGet({ env }) {
     bscCheckoutEnabled,
     verifiedMultipartResumeEnabled,
     productCoversEnabled: verifiedMultipartResumeEnabled && await coverUploadReady(env),
-    sellerSubmissionPlanEnabled: verifiedMultipartResumeEnabled && await sellerPlanReady(env)
+    sellerSubmissionPlanEnabled: verifiedMultipartResumeEnabled && await sellerPlanReady(env),
+    sellerWorkspaceEnabled: await sellerWorkspaceReady(env)
   }, {
     headers: {
       "Cache-Control": "no-store",

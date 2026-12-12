@@ -26,7 +26,8 @@ test("public config exposes only public identifiers and disabled payment feature
     bscCheckoutEnabled: false,
     verifiedMultipartResumeEnabled: false,
     productCoversEnabled: false,
-    sellerSubmissionPlanEnabled: false
+    sellerSubmissionPlanEnabled: false,
+    sellerWorkspaceEnabled: false
   });
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
@@ -71,7 +72,8 @@ test("public config remains safe when OAuth and payment gateways are not configu
     bscCheckoutEnabled: false,
     verifiedMultipartResumeEnabled: false,
     productCoversEnabled: false,
-    sellerSubmissionPlanEnabled: false
+    sellerSubmissionPlanEnabled: false,
+    sellerWorkspaceEnabled: false
   });
 });
 

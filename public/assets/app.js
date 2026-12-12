@@ -42,6 +42,12 @@ let papiSandboxPaymentsEnabled = false;
 let verifiedMultipartResumeEnabled = false;
 let productCoversEnabled = false;
 let sellerSubmissionPlanEnabled = false;
+let sellerWorkspaceEnabled = false;
+let sellerWorkspaceOwner = null;
+let sellerWorkspaceRequestId = 0;
+let sellerServerDraft = null;
+let sellerDraftLoaded = false;
+let sellerEditingDraft = null;
 let bscCheckoutEnabled = false;
 const checkoutStatesByProduct = new Map();
 const papiCheckoutStatesByProduct = new Map();
@@ -187,6 +193,11 @@ async function initializeGoogleSignIn() {
     if (response.ok && config.verifiedMultipartResumeEnabled === true) verifiedMultipartResumeEnabled = true;
     productCoversEnabled = response.ok && config.productCoversEnabled === true && verifiedMultipartResumeEnabled;
     sellerSubmissionPlanEnabled = response.ok && config.sellerSubmissionPlanEnabled === true && verifiedMultipartResumeEnabled;
+    sellerWorkspaceEnabled = response.ok && config.sellerWorkspaceEnabled === true;
+    const workspace = document.querySelector("#seller-workspace");
+    if(workspace)workspace.hidden=!sellerWorkspaceEnabled;
+    const draftSave = document.querySelector("#seller-draft-save");
+    if(draftSave)draftSave.hidden=!sellerWorkspaceEnabled;
     const coverField = document.querySelector("#seller-cover-field");
     if (coverField) coverField.hidden = !productCoversEnabled;
   } catch {
@@ -1207,8 +1218,10 @@ function updateSellerFormLock() {
   note.hidden=!sellerRecovery&&!sellerProposalAttempt;
   note.textContent=sellerProposalAttempt?"La tentative est conservée dans cette page. Vérifiez son enregistrement avant de créer un autre dépôt.":"Vous complétez un dépôt existant. Ses informations restent inchangées.";
   renderEligibility();
+  updateSellerDraftControls();
 }
 async function renderSellerDeposits({append=false}={}) {
+  if(!append)refreshSellerWorkspace();
   const requestId=++sellerDepositRequestId;
   const owner=currentUser?.id;
   const list=document.querySelector("#seller-deposits-list");
@@ -1268,6 +1281,152 @@ async function renderSellerDeposits({append=false}={}) {
     status.textContent=error.message+" Utilisez Actualiser pour réessayer.";
   }
 }
+// Workspace stores text and read receipts, never File objects or identity tokens.
+function sellerDraftFields(form) {
+  const value=name=>form.elements.namedItem(name).value;
+  return {title:value("title").trim(),description:value("description").trim(),category:value("category"),
+    priceMga:value("price").trim()===""?null:Number(value("price"))};
+}
+function sellerDraftMatches(a,b) {
+  return Boolean(a&&b&&a.title===b.title&&a.description===b.description&&a.category===b.category&&a.priceMga===b.priceMga);
+}
+function updateSellerDraftControls() {
+  const save=document.querySelector("#seller-draft-save"),resume=document.querySelector("#seller-draft-resume");
+  if(!save||!resume)return;
+  const blocked=!sellerWorkspaceEnabled||!idToken||!currentUser||currentUser.id!==sellerWorkspaceOwner||sellerSubmissionBusy||sellerRecovery||sellerProposalAttempt||pendingUploadProductId;
+  save.hidden=!sellerWorkspaceEnabled;
+  save.disabled=Boolean(blocked||!currentUser?.canSubmitFormation||!sellerDraftLoaded||
+    (sellerServerDraft&&sellerEditingDraft?.id!==sellerServerDraft.id));
+  resume.hidden=!sellerServerDraft;
+  resume.disabled=Boolean(blocked||!sellerDraftLoaded);
+}
+function renderSellerDraftStatus() {
+  const status=document.querySelector("#seller-draft-status");
+  if(!status)return;
+  if(!idToken||!currentUser){status.textContent="Connectez-vous pour retrouver votre brouillon privé.";}
+  else if(!sellerDraftLoaded){status.textContent="Brouillon indisponible. Actualisez pour réessayer.";}
+  else if(sellerServerDraft){
+    status.textContent="Brouillon enregistré : "+(sellerServerDraft.title||"Sans titre")+" · version "+sellerServerDraft.revision+".";
+    if(sellerEditingDraft?.id===sellerServerDraft.id&&sellerEditingDraft.revision!==sellerServerDraft.revision)
+      status.textContent+=" Une version plus récente existe : reprenez-la avant d’enregistrer.";
+  }else status.textContent="Aucun brouillon enregistré.";
+  updateSellerDraftControls();
+}
+function renderSellerNotifications(payload,owner) {
+  const list=document.querySelector("#seller-notifications-list"),status=document.querySelector("#seller-notifications-status");
+  list.replaceChildren();
+  const items=Array.isArray(payload.items)?payload.items:[];
+  status.textContent=String(payload.unreadCount||0)+" non lue(s) · jusqu’à 20 décisions, non lues en priorité.";
+  if(!items.length){status.textContent="Aucune décision de modération à afficher.";return;}
+  for(const item of items){
+    const card=document.createElement("article");card.className="seller-deposit-card seller-notification";
+    const title=document.createElement("strong");title.textContent=item.title;
+    const label=document.createElement("p");label.textContent=({approved:"Produit approuvé",rejected:"Produit refusé",requested_changes:"Modifications demandées"}[item.action]||"Décision de modération")+(item.readAt?" · Lue":" · Nouvelle");
+    card.append(title,label);
+    if(item.reason){const reason=document.createElement("small");reason.textContent="Motif : "+item.reason;card.append(reason);}
+    if(!item.readAt){
+      const read=document.createElement("button");read.type="button";read.className="btn-small";read.textContent="Marquer comme lue";
+      read.addEventListener("click",async()=>{
+        if(!idToken||currentUser?.id!==owner||read.disabled)return;
+        read.disabled=true;
+        try{
+          const receipt=await api("/api/me/seller-notifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({eventId:item.id})});
+          if(currentUser?.id!==owner||!card.isConnected)return;
+          if(receipt.eventId!==item.id||!receipt.readAt)throw new Error("Confirmation de lecture invalide.");
+          read.remove();label.textContent=label.textContent.replace(/ · Nouvelle$/," · Lue");
+          // Explicit refresh after a read; no timers or background polling.
+          await refreshSellerWorkspace();
+        }catch(error){if(currentUser?.id===owner&&card.isConnected){read.disabled=false;notify(error.message);}}
+      });
+      card.append(read);
+    }
+    list.append(card);
+  }
+}
+async function refreshSellerWorkspace() {
+  if(!sellerWorkspaceEnabled)return;
+  const owner=idToken?currentUser?.id||null:null;
+  // Clear private presentation even while an earlier submission is busy.
+  // A same-owner refresh must not invalidate an outstanding save receipt.
+  if(sellerSubmissionBusy&&sellerWorkspaceOwner===owner)return;
+  const requestId=++sellerWorkspaceRequestId;
+  const list=document.querySelector("#seller-notifications-list"),status=document.querySelector("#seller-notifications-status");
+  if(sellerWorkspaceOwner!==owner){
+    // Never expose a restored draft from a previous authenticated account.
+    if(sellerWorkspaceOwner&&sellerEditingDraft&&!pendingUploadProductId&&!sellerProposalAttempt&&!sellerRecovery){
+      document.querySelector("#seller-form").reset();
+      clearSellerCoverPreview();
+      syncSellerMediaConsent();
+      document.querySelector("#media-summary").textContent="Aucun fichier sélectionné.";
+    }
+    sellerWorkspaceOwner=owner;sellerServerDraft=null;sellerEditingDraft=null;sellerDraftLoaded=false;
+    list.replaceChildren();
+    status.textContent=owner?"Chargement de vos notifications…":"Connectez-vous pour consulter vos notifications.";
+    renderSellerDraftStatus();
+  }
+  if(!owner||!idToken){status.textContent="Connectez-vous pour consulter vos notifications.";renderSellerDraftStatus();return;}
+  if(sellerSubmissionBusy)return;
+  const [draft,notifications]=await Promise.allSettled([
+    api("/api/me/seller-draft",{cache:"no-store"}),
+    api("/api/me/seller-notifications",{cache:"no-store"})
+  ]);
+  if(currentUser?.id!==owner||requestId!==sellerWorkspaceRequestId)return;
+  sellerDraftLoaded=draft.status==="fulfilled"&&Object.hasOwn(draft.value,"draft");
+  if(sellerDraftLoaded)sellerServerDraft=draft.value.draft;
+  else sellerServerDraft=null;
+  renderSellerDraftStatus();
+  if(notifications.status==="fulfilled")renderSellerNotifications(notifications.value,owner);
+  else{list.replaceChildren();status.textContent="Notifications indisponibles. Actualisez pour réessayer.";}
+}
+async function saveSellerDraft() {
+  const form=document.querySelector("#seller-form");
+  if(!sellerWorkspaceEnabled||!sellerDraftLoaded||!idToken||!currentUser?.canSubmitFormation||currentUser.id!==sellerWorkspaceOwner||
+    sellerSubmissionBusy||sellerRecovery||sellerProposalAttempt||pendingUploadProductId)return;
+  if(sellerServerDraft&&sellerEditingDraft?.id!==sellerServerDraft.id){notify("Reprenez le brouillon déjà enregistré.");return;}
+  const owner=currentUser.id,fields=sellerDraftFields(form);
+  // Preserve a new id across an uncertain save; never create a second draft.
+  if(!sellerEditingDraft)sellerEditingDraft={id:crypto.randomUUID(),revision:0};
+  const attempt={id:sellerEditingDraft.id,revision:sellerEditingDraft.revision,...fields};
+  sellerSubmissionBusy=true;updateSellerFormLock();
+  // Invalidate an earlier GET so it cannot replace the newly saved receipt.
+  ++sellerWorkspaceRequestId;
+  try{
+    const reply=await api("/api/me/seller-draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(attempt)});
+    if(currentUser?.id!==owner||!idToken)return;
+    const saved=reply.draft;
+    if(saved?.id!==attempt.id||!Number.isSafeInteger(saved.revision)||saved.revision<1||
+      ![attempt.revision,attempt.revision+1].includes(saved.revision)||!sellerDraftMatches(saved,fields))
+      throw new Error("Confirmation du brouillon incohérente.");
+    sellerServerDraft=saved;sellerEditingDraft=saved;sellerDraftLoaded=true;
+    notify("Brouillon enregistré. Les fichiers ne sont pas envoyés.");
+  }catch(error){if(currentUser?.id===owner)notify(error.message);}
+  finally{
+    sellerSubmissionBusy=false;updateSellerFormLock();
+    if(currentUser?.id===owner&&idToken)renderSellerDraftStatus();
+    else await refreshSellerWorkspace();
+  }
+}
+function resumeSellerDraft() {
+  if(!sellerWorkspaceEnabled||!sellerDraftLoaded||!sellerServerDraft||!idToken||currentUser?.id!==sellerWorkspaceOwner||
+    sellerSubmissionBusy||sellerRecovery||sellerProposalAttempt||pendingUploadProductId)return;
+  const form=document.querySelector("#seller-form"),fields=sellerDraftFields(form);
+  if(document.querySelector("#media-files").files.length||currentSellerCover()){notify("Retirez d’abord les fichiers sélectionnés.");return;}
+  if((fields.title||fields.description)&&!sellerDraftMatches(fields,sellerServerDraft)&&
+    !window.confirm("Remplacer les informations saisies par le brouillon enregistré ?"))return;
+  const draft=sellerServerDraft;
+  form.elements.namedItem("title").value=draft.title;
+  form.elements.namedItem("description").value=draft.description;
+  form.elements.namedItem("category").value=draft.category;
+  form.elements.namedItem("price").value=draft.priceMga??"";
+  sellerEditingDraft=draft;
+  renderSellerDraftStatus();
+  form.elements.namedItem("title").focus();
+  notify("Brouillon retrouvé. Sélectionnez vos fichiers lorsque vous êtes prêt.");
+}
+document.querySelector("#seller-draft-save")?.addEventListener("click",saveSellerDraft);
+document.querySelector("#seller-draft-resume")?.addEventListener("click",resumeSellerDraft);
+document.querySelector("#seller-workspace-refresh")?.addEventListener("click",refreshSellerWorkspace);
+
 function sellerPlanFilename(value) {
   const cleaned=String(value||"file").replace(/[\\/\x00-\x1f\x7f]/g,"_").replace(/^\.+/,"").trim().slice(0,180);
   return cleaned||"file";
@@ -1462,6 +1621,7 @@ document.querySelector("#seller-recovery-clear").addEventListener("click",()=>{
     notify("Retirez d'abord les fichiers sélectionnés.");return;
   }
   sellerRecovery=null;
+  sellerEditingDraft=null;
   document.querySelector("#seller-form").reset();
   clearSellerCoverPreview();
   document.querySelector("#media-scan-consent").required=false;
@@ -1997,6 +2157,11 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     if (sellerRecovery && !selectedFiles.length) throw new Error("Ajoutez au moins un fichier au dépôt existant.");
   } catch (error) { notify(error.message); return; }
 
+  if(!pendingUploadProductId&&!sellerRecovery&&!sellerProposalAttempt&&sellerEditingDraft){
+    if(currentUser.id!==sellerWorkspaceOwner||sellerEditingDraft.revision<1||!sellerDraftMatches(sellerEditingDraft,product)){
+      notify("Enregistrez les modifications du brouillon avant de soumettre.");return;
+    }
+  }
   const uploadOwner=currentUser.id;
   const assertUploadSession=()=>{if(!idToken||currentUser?.id!==uploadOwner)throw new Error("Reconnectez le compte à l’origine du dépôt.");};
   sellerSubmissionBusy = true;
@@ -2035,7 +2200,7 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       const isFirstAttempt=!sellerProposalAttempt;
       if(!sellerProposalAttempt){
         const submitted= sellerSubmissionPlanEnabled&&selectedFiles.length?{...product,plan:makeSellerPlan(transferFiles,coverFile)}:product;
-        sellerProposalAttempt={id:crypto.randomUUID(),ownerId:currentUser.id,product:submitted,files:selectedFiles,coverFile};
+        sellerProposalAttempt={id:sellerEditingDraft?.id||crypto.randomUUID(),ownerId:currentUser.id,product:submitted,files:selectedFiles,coverFile};
       }
       let created;
       try {
@@ -2047,7 +2212,7 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       }catch(error){
         // Definite pre-insert validation/auth refusal on the first call
         // allows correction. Never discard a previously uncertain attempt.
-        if(isFirstAttempt&&[400,401,403,415].includes(error.status))sellerProposalAttempt=null;
+        if(isFirstAttempt&&([400,401,403,415].includes(error.status)||(sellerEditingDraft&&error.status===409)))sellerProposalAttempt=null;
         throw error;
       }
       assertUploadSession();
@@ -2088,6 +2253,7 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     clearSellerCoverPreview();
     document.querySelector("#media-scan-consent").required = false;
     sellerRecovery = null;
+    sellerEditingDraft = null;
     sellerProposalAttempt = null;
     pendingUploadProductId = null;
     pendingUploadFiles = [];

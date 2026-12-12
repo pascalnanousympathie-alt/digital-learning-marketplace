@@ -1,3 +1,9 @@
+## Reprise prioritaire — espace vendeur et QA compilée
+
+Voir PROJECT_STATUS et [preuves](docs/SELLER_WORKSPACE_AND_CANDIDATE_QA_FR.md). 37/37 tests ciblés, 24 migrations/invariants/build PASS; QA compilée candidate distincte du workflow UI-only, verdict CI à relire. D1 Preview en lecture seule: schéma 0021–0024 absent, catalogue approuvé vide. Pas de migration/flag distant ni promotion. Aligner écrivains, sauvegarde/restauration, activation autorisée et gates scanner/Papi. Pas d'upload lourd, scan réel ni service payant.
+
+---
+
 ## Reprise prioritaire — lot vendeur planned-v1
 
 Consulter PROJECT_STATUS et [contrat](docs/SELLER_SUBMISSION_PLAN_FR.md). Suite 515/515 locale, 23 migrations/invariants/build PASS. Lot immuable enregistré avant transfert, identité des octets liée à la première admission, refus publication partielle et réallocation non réconciliée. Pas de migration/flag distant. Ne pas promouvoir via la procédure UI-only. [Qualification grands fichiers](docs/LARGE_FILE_SCANNER_QUALIFICATION_FR.md): capacité ClamAV toujours bloquante; aucun achat/activation de provider. Continuer brouillons avant soumission, notifications et QA Worker compilé; préserver gates et budget. Smoke stable curl 6/6; Python 403 non diagnostiqué, ne pas modifier WAF.

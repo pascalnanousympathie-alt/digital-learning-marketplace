@@ -454,3 +454,8 @@ html[data-theme="dark"] .launcher-icon-activity,html[data-theme="dark"] .launche
 .planned-file-notice {max-width:100%;font-size:.8rem;line-height:1.5;overflow-wrap:anywhere}
 .planned-file .checkbox-label {display:flex;align-items:flex-start;gap:8px;max-width:100%;white-space:normal}
 .planned-file .checkbox-label input {flex-shrink:0;width:auto}
+
+.seller-workspace-draft,.seller-workspace-notifications{display:grid;gap:8px;min-width:0;overflow-wrap:anywhere}
+.seller-workspace-notifications{border-top:1px solid var(--line);padding-top:12px}
+.seller-notification{margin-top:8px}
+#seller-workspace[hidden],#seller-draft-resume[hidden],#seller-draft-save[hidden]{display:none!important}

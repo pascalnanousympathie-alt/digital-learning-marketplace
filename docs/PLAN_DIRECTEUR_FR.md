@@ -81,3 +81,8 @@ MKT-01: couverture facultative avec aperçu, rôle distinct, diffusion après sc
 ## Avancement lot vendeur planned-v1 — 12 décembre 2026
 
 MKT-01: lot persistant soumis avant tout transfert, reprise par élément non commencé, reprise verified-v1 des éléments admis, état réconciliation durable et blocage de publication partielle. 515/515 tests locaux, 23 migrations/invariants/build PASS. [Preuves](SELLER_SUBMISSION_PLAN_FR.md). Flags et migrations distants non activés; QA Chromium du commit et Worker compilé à vérifier. Restent brouillons persistants avant soumission, modifications du lot contrôlées et notifications vendeur. [Qualification scanner grands fichiers](LARGE_FILE_SCANNER_QUALIFICATION_FR.md): aucun candidat gratuit autorisé démontré pour >2 Gio; plafond conservé, pas de service payant ou transfert réel.
+
+
+## Avancement espace vendeur et QA compilée — 12 décembre 2026
+
+MKT-01: brouillon privé persistant et notifications internes, lecture durable, révision et consommation atomique. 37/37 ciblés, 24 migrations/invariants/build PASS. [Preuves et limites](SELLER_WORKSPACE_AND_CANDIDATE_QA_FR.md). QA compilée candidate prête à exécution CI, verdict non établi; préflight D1 Preview confirme l'absence des migrations nouvelles. Activation distante, sauvegarde/restauration et alignement des écrivains restent à préparer. Scanner autorisé et Papi sandbox réel restent des gates séparées. Pas de test upload lourd.

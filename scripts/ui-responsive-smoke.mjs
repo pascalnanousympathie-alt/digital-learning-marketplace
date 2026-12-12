@@ -22,7 +22,7 @@ const server=createServer(async(req,res)=>{
   if(req.method!=="GET"&&req.method!=="HEAD"){json(res,{error:"Mutations interdites en QA."},405);return;}
   if(url.pathname.startsWith("/api/")){
     const path=url.pathname;
-    if(path==="/api/config")return json(res,{googleClientId:"fixture.apps.googleusercontent.com",turnstileSiteKey:"fixture-site-key",papiSandboxPaymentsEnabled:false,bscCheckoutEnabled:false,verifiedMultipartResumeEnabled:true,productCoversEnabled:true,sellerSubmissionPlanEnabled:true});
+    if(path==="/api/config")return json(res,{googleClientId:"fixture.apps.googleusercontent.com",turnstileSiteKey:"fixture-site-key",papiSandboxPaymentsEnabled:false,bscCheckoutEnabled:false,verifiedMultipartResumeEnabled:true,productCoversEnabled:true,sellerSubmissionPlanEnabled:true,sellerWorkspaceEnabled:true});
     if(path==="/api/health")return json(res,{ok:true,mediaScanDispatch:"github-actions-queue"});
     if(path==="/api/products"){
       if(unavailable)return json(res,{error:"Fixture indisponible"},503);
@@ -59,6 +59,16 @@ const server=createServer(async(req,res)=>{
     }
     if(path==="/api/me/wallet")return json(res,{availableMGA:0,pendingCommissionsMGA:0,reservedMGA:0,accounts:[{currency:"MGA",balanceMinor:0,availableMinor:0,reservedMinor:0}],history:[]});
     if(path==="/api/me/withdrawals")return json(res,{requestEnabled:false,items:[]});
+    if(path==="/api/me/seller-draft")return json(res,{draft:{
+      id:"10000000-0000-4000-8000-000000000090",revision:3,title:"Brouillon privé — fixture",
+      description:"Description enregistrée sans aucun fichier.",category:"Design",priceMga:12500,updatedAt:"2026-12-12T00:00:00Z"
+    }});
+    if(path==="/api/me/seller-notifications")return json(res,{items:[
+      {id:"10000000-0000-4000-8000-000000000089",productId:"10000000-0000-4000-8000-000000000098",
+        title:"Dépôt refusé",action:"rejected",reason:"<img src=x onerror=alert(1)>",createdAt:"2026-12-12T00:00:00Z",readAt:null},
+      {id:"10000000-0000-4000-8000-000000000088",productId:syntheticCoverId,
+        title:"Formation approuvée",action:"approved",reason:null,createdAt:"2026-12-11T00:00:00Z",readAt:"2026-12-12T00:00:00Z"}
+    ],unreadCount:1});
     if(path==="/api/me/seller-deposits"){
       const items=[{id:"10000000-0000-4000-8000-000000000099",title:"Dépôt à retrouver — fixture",description:"Description synthétique du dépôt déjà enregistré.",category:"Numérique",priceMga:15000,status:"pending",fileCount:0,byteSize:0,cleanCount:0,issueCount:0,unfinishedTransfers:0,canCompleteEmpty:true},{id:"10000000-0000-4000-8000-000000000098",title:"Dépôt refusé",status:"rejected",fileCount:1,byteSize:8,cleanCount:0,issueCount:1,unfinishedTransfers:0,canCompleteEmpty:false,rejectionReason:"<img src=x onerror=alert(1)>"},{id:"10000000-0000-4000-8000-000000000097",title:"Transfert interrompu — fixture",status:"pending",fileCount:0,byteSize:0,cleanCount:0,issueCount:0,unfinishedTransfers:1,canCompleteEmpty:false},{id:"10000000-0000-4000-8000-000000000094",title:"Lot persistant — fixture",status:"pending",fileCount:1,byteSize:100,cleanCount:1,issueCount:0,unfinishedTransfers:0,plannedCount:3,plannedRemaining:2,canCompleteEmpty:false}];
       return json(res,{items:items.filter(x=>!url.searchParams.has("id")||x.id===url.searchParams.get("id")),nextOffset:null});
@@ -458,6 +468,21 @@ try {
         await page.waitForFunction(()=>document.querySelector(".seller-plan-list [role=status]").textContent.includes("même nom et taille"));
         await noOverflow(page,"seller persistent lot "+width);
         await screenshot(page,"vendeur-lot-persistant-"+width);
+        await visible(page,"#seller-draft-resume");
+        assert.match(await page.locator("#seller-draft-status").innerText(),/version 3/);
+        assert.equal(await page.locator("#seller-draft-save").isDisabled(),true);
+        await visible(page,"#seller-notifications-list .seller-notification");
+        assert.equal(await page.locator("#seller-notifications-list .seller-notification").count(),2);
+        assert.equal(await page.locator("#seller-notifications-list img").count(),0);
+        assert.match(await page.locator("#seller-notifications-list").innerText(),/<img src=x onerror=alert\(1\)>/);
+        assert.match(await page.locator("#seller-notifications-status").innerText(),/1 non lue/);
+        await page.locator("#seller-draft-resume").click();
+        assert.equal(await page.locator('#seller-form input[name="title"]').inputValue(),"Brouillon privé — fixture");
+        assert.equal(await page.locator('#seller-form select[name="category"]').inputValue(),"Design");
+        assert.equal(await page.locator('#seller-form input[name="price"]').inputValue(),"12500");
+        assert.equal(await page.locator("#media-files").evaluate(el=>el.files.length),0);
+        assert.equal(await page.locator("#seller-draft-save").isDisabled(),false);
+        await noOverflow(page,"seller workspace "+width);
         await screenshot(page,"vendeur-"+width);
         await openView(page,"moderation",width);
         await visible(page,"#operations-agent-panel");

@@ -118,6 +118,7 @@ export async function onRequestPost({ request, env }) {
       // second product/audit. Only the exact existing owner row can recover.
       const committed = await replay();
       if (committed) return committed;
+      if(/Seller draft conflicts with submission/.test(String(error?.message||error)))return Response.json({error:"Le brouillon a changé. Actualisez avant de soumettre."},{status:409,headers:{"Cache-Control":"no-store"}});
       throw error;
     }
     return Response.json({ product: { id, title, category, priceMga: price, status: "pending" },...(plan?{planned:true}:{}) }, {
