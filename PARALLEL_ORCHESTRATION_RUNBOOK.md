@@ -1,3 +1,9 @@
+## Reprise prioritaire — garde et liaison candidate
+
+Voir [contrat](docs/CANDIDATE_WORKSPACE_MODE_FR.md). Ressources D1/B2 déjà créées, NE PAS recréer. Wrangler Android en cache incompatible workerd; GitHub auth OK, aucun token Cloudflare; permission_groups compte 403. Ne pas réessayer à l'identique ni extraire secrets. Profil inactif et middleware mode texte strict, 34/34 ciblés. Relire CI. Pages Preview partagé, anciennes clés/services présents; aucune bascule avant isolation/installation sécurisée. Aucune suppression des secrets, upload lourd, scan réel, paiement, production.
+
+---
+
 ## Reprise prioritaire — ressources candidate existantes
 
 Voir [preuves](docs/CANDIDATE_RESOURCE_PROVISIONING_FR.md). Autorisation reçue, e53c2ca CI 6/6, artifact 16612945905. NE PAS recréer D1 candidate d2f844d4-d5dd-46d0-a985-d0d31efeeb13 ni bucket privé academie-numerique-candidate-20261212; schéma distant candidate 24/24 et FK PASS, ressources historiques intactes. Liaison runtime/credentials encore à faire: config actuelle historique, aucun canal sécurisé B2->Pages établi sur Vanessa, pas de clé candidate créée. Préparer configuration et origines strictes, installation sécurisée des secrets, preuve d'isolement effective; aucune copie de données privées, activation scan/paiement, déploiement production ou upload lourd.

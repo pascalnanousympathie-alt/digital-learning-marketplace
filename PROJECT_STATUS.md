@@ -1,3 +1,12 @@
+## Checkpoint — garde runtime candidate et transfert sécurisé, 12 décembre 2026
+
+- Vanessa répond, GitHub CLI authentifié, repo initial 539f852 clean. Six noms de secrets GitHub existants, aucun token Cloudflare. Wrangler 4.171.0 déjà en cache mais exit 1 Unsupported platform: android arm64 LE (workerd/miniflare). Cloudflare GET account token permission_groups 403 code 9109. Aucune création de token/clé B2, aucune valeur secrète exposée.
+- Pages configuration Preview commune à toutes branches; API confirme DB, clés B2/scanner et service historique toujours présents. Alias PR exact retourné: fix-ops-agent-current-previe.academie-numerique-preview.pages.dev. Production auto=false, stable et historique intacts. Pas de bascule ou suppression de secrets.
+- Nouveau profil inactif config/candidate-workspace-preview.toml, middleware API candidat strict: uniquement métadonnées et brouillon/lecture, flags exacts, origine exacte, migration 0024, refus des credentials/bindings hérités et routes stockage/scan/paiement. Mode absent = historique inchangé. Identité D1 réelle à vérifier via métadonnée déploiement. Tests 34/34 ciblés (8 nouveaux), build/syntaxe/TOML/diff PASS; CI compilée du nouveau commit à relire.
+- BLOCKED liaison effective: canal officiel sécurisé CF local non établi et configuration Preview partagée; une ressource d'hébergement candidate distincte du même repo ou une bascule sécurisée revue sera nécessaire. Voir [diagnostic et contrat](docs/CANDIDATE_WORKSPACE_MODE_FR.md). Aucun upload lourd, service payant, scan, paiement ou production.
+
+---
+
 ## Checkpoint — ressources candidate créées et schéma appliqué, 12 décembre 2026
 
 - Autorisation utilisateur reçue. Source e53c2ca : CI 6/6 success, Worker 24/24, récupération locale PASS; artifact 16612945905 relu (métadonnées/logs, pas de téléchargement).

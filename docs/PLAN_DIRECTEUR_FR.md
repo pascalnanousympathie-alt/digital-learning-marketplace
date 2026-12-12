@@ -101,3 +101,8 @@ MKT-01 / LAUNCH-01: b922e5e CI 5/5; partage du D1 entre candidat et ancien stabl
 ## Avancement provisionnement candidate — 12 décembre 2026
 
 MKT-01 / LAUNCH-01 : e53c2ca CI 6/6, artifact 16612945905; autorisation reçue et ressources candidate créées. D1 distante isolée d2f844d4-d5dd-46d0-a985-d0d31efeeb13, journal 24/24, FK 0, aucune donnée privée copiée. Bucket B2 candidate allPrivate SSE-B2, aucun upload. Ressources historiques intactes. [Preuves](CANDIDATE_RESOURCE_PROVISIONING_FR.md). Liaison Pages et clés isolées non effectuées, canal sécurisé des secrets et configuration des origines/jobs à établir. Pas de répétition de création, scan réel, paiement ni production.
+
+
+## Avancement garde runtime candidate — 12 décembre 2026
+
+MKT-01 / LAUNCH-01 : profil inactif candidate-workspace-v1 et garde API métadonnées strictes, séparation des origines et refus des secrets/bindings historiques; 34/34 tests ciblés, build/syntaxe/TOML PASS. [Diagnostic et contrat](CANDIDATE_WORKSPACE_MODE_FR.md). Liaison effective encore bloquée par canal sécurisé CF sur Android et partage configuration Preview. Ressources D1/B2 existantes intactes, aucun secret créé ou exposé, aucun upload lourd. Relire CI puis isoler le runtime avant activation.
