@@ -86,3 +86,8 @@ MKT-01: lot persistant soumis avant tout transfert, reprise par élément non co
 ## Avancement espace vendeur et QA compilée — 12 décembre 2026
 
 MKT-01: brouillon privé persistant et notifications internes, lecture durable, révision et consommation atomique. 37/37 ciblés, 24 migrations/invariants/build PASS. [Preuves et limites](SELLER_WORKSPACE_AND_CANDIDATE_QA_FR.md). QA compilée candidate prête à exécution CI, verdict non établi; préflight D1 Preview confirme l'absence des migrations nouvelles. Activation distante, sauvegarde/restauration et alignement des écrivains restent à préparer. Scanner autorisé et Papi sandbox réel restent des gates séparées. Pas de test upload lourd.
+
+
+## Avancement migration et récupération vendeur — 12 décembre 2026
+
+MKT-01: e3f4ccf, CI 7/7, suite 525/525 et Worker compilé 24/24. Préflight distant D1 0001–0020, aucun transfert/job/achat, bookmark accessible, zéro mutation. Répétition synthétique backup/migration/restauration/réapplication PASS; aucune restauration distante. [Procédure et preuves](SELLER_D1_UPGRADE_AND_RECOVERY_FR.md). Activation 0021–0024 BLOCKED sur alignement/isolement vérifié des anciens écrivains D1/B2, revue release backend et autorisation. Scanner autorisé et Papi sandbox réel restent des gates indépendantes; pas d'upload lourd ou production.

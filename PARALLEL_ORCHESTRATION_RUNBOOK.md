@@ -1,3 +1,9 @@
+## Reprise prioritaire — récupération et activation D1 vendeur
+
+Voir PROJECT_STATUS et [procédure](docs/SELLER_D1_UPGRADE_AND_RECOVERY_FR.md). Candidat e3f4ccf : CI 7/7, suite 525/525, Worker 24/24. Répétition SQLite 0020→0024 et restauration exacte PASS. D1 distante non migrée, bookmark disponible. BLOCKED sur preuve d'isolement/alignement des anciens écrivains et autorisation; l'alias stable et l'ancien candidat restent accessibles. Ne pas confondre sauvegarde locale et Time Travel distant, ni restaurer D1 sans traiter les opérations B2/financières après bookmark. Pas de test lourd, mutation, merge ou déploiement manuel. Continuer les travaux indépendants sur fixtures, scanner gouvernance et Papi sandbox selon leurs gates.
+
+---
+
 ## Reprise prioritaire — espace vendeur et QA compilée
 
 Voir PROJECT_STATUS et [preuves](docs/SELLER_WORKSPACE_AND_CANDIDATE_QA_FR.md). 37/37 tests ciblés, 24 migrations/invariants/build PASS; QA compilée candidate distincte du workflow UI-only, verdict CI à relire. D1 Preview en lecture seule: schéma 0021–0024 absent, catalogue approuvé vide. Pas de migration/flag distant ni promotion. Aligner écrivains, sauvegarde/restauration, activation autorisée et gates scanner/Papi. Pas d'upload lourd, scan réel ni service payant.

@@ -1,3 +1,13 @@
+## Checkpoint — migration vendeur et récupération, 12 décembre 2026
+
+- Source applicative e3f4ccf : 7/7 workflows push/PR success. Linux 525/525, 0 fail/skipped/cancelled (48962249082), Worker compilé 24/24 (48962245161), Browser, Operations, Devcontainer success. Preview candidate e6845e88 success; six GET config/health sur candidat actuel, ancien et stable, 200. Nouveaux flags false/absents; paiements disabled.
+- D1 Preview lecture seule : journal 0001–0020, 1 pending + 1 rejected, 0 approved, aucun multipart/job/achat, 0 violation FK et 0 ligne écrite. Bookmark Time Travel disponible, pas de restauration réelle.
+- Nouveau script de répétition locale sur fixtures synthétiques : sauvegarde exacte, migration 0021–0024, conservation 26 tables applicatives/19 lignes, defaults et identité legacy, restauration dans autre base puis migration reproductible. Exit 0; aucun réseau, upload ou accès réel dans ce script.
+- BLOCKED activation distante : anciens runtimes accessibles avec D1/B2 configured; source stable ne distingue pas couverture dans catalogue et écrit une part B2 avant UPDATE reçu D1. L'isolement de tous les écrivains n'est pas établi (1432 déploiements historiques déclarés, pas 1432 origines actives vérifiées). Préparer alignement/isolement, fenêtre autorisée, bookmark frais et release backend exacte. Aucun changement distant, main/stable non promus. Gates scanner/Papi inchangées.
+- [Procédure, preuves et limites](docs/SELLER_D1_UPGRADE_AND_RECOVERY_FR.md).
+
+---
+
 ## Checkpoint — espace vendeur et QA compilée candidate, 12 décembre 2026
 
 - Vanessa Desktop Commander répond de nouveau. Worktree détaché sur 73d0aa6, 13 fichiers non commités du chantier précédent retrouvés et vérifiés; pas de reset ni écrasement.
