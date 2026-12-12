@@ -52,3 +52,20 @@ Après chaque session : vérifier le diff, sauvegarder et relire le commit, arr�
 - https://docs.github.com/en/codespaces/troubleshooting/troubleshooting-included-usage
 - https://cli.github.com/manual/gh_codespace_create
 - https://github.com/devcontainers/images/tree/main/src/javascript-node
+
+## Rebuild réel et suite SSH — 12 décembre 2026
+
+L'instance unique précédemment créée a été reconstruite une fois (commande `gh codespace rebuild -c <instance>`, sans --full, metadata clean). La requête est revenue avec succès, état Rebuilding puis Available. Nouvelle tentative SSH : `failed to start SSH server`, même erreur de démarrage; les logs de création n'ont pas pu être obtenus. Le correctif openssh-server dans GitHub est validé en CI, mais le HEAD et le Dockerfile réellement utilisés par l'instance ne sont pas attestés. Ne pas déduire que le paquet est installé dans cette instance, ne pas répéter rebuild/SSH à l'aveugle. Stop ciblé effectué et état Shutdown relu. Aucun coût ou permission modifié.
+
+L'accès VS Code Web à l'instance existante est nécessaire pour inspecter le worktree, sans dépendre du SSH. Le connecteur Opera disponible permet navigation/lecture mais pas saisie terminal. Ouvrir [Codespaces](https://github.com/codespaces), instance academie-numerique-dev, puis terminal. Vérifier repo, branche, HEAD et état avant toute action. Si et seulement si clean, fetch de la branche officielle puis inspection du commit vérifié en checkout détaché (préserve le ref local, pas de reset/merge/pull). Exemple source validée au checkpoint :
+
+```sh
+cd /workspaces/digital-learning-marketplace
+git branch --show-current
+git rev-parse HEAD
+git status --short
+test -z "$(git status --porcelain)" && git fetch origin fix/ops-agent-current-preview-origin-20261210 && git switch --detach 0aaad13d622370d520158bbfcec53625a5c44743
+grep -n openssh-server .devcontainer/Dockerfile
+````
+
+Si dirty, arrêter et préserver. Vérifier que la ligne openssh-server existe, puis palette VS Code → Codespaces: Rebuild Container (pas Full Rebuild). Confirmer dans le terminal `test -x /usr/sbin/sshd`; ensuite seulement tester SSH par le CLI et exécuter le preflight/tests. Un detached checkout n'est pas une branche de développement à pousser; garder le ref existant intact. Arrêter l'instance après usage. Aucun nouveau Codespace ni changement de budget.
