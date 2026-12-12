@@ -246,7 +246,7 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     assert.equal(duplicate.duplicate, true);
     assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM wallet_transactions WHERE reference_id=? AND status='posted'").get(purchaseId).n, posted);
     assert.ok((await books(who)).items.some(item => item.purchaseId === purchaseId));
-    await call(download, mediaPath, { who: actor.outsider, params, status: 404 });
+    await call(download, mediaPath, { who: actor.affiliate, params, status: 404 });
     assert.equal(network.objectReads, reads);
     const file = await call(download, mediaPath, { who, params, raw: true });
     assert.equal(file.headers.get("cache-control"), "private, no-store");
