@@ -246,13 +246,42 @@ try {
         await page.waitForFunction(()=>{const image=document.querySelector("#launcher-wallpaper-image");return !image.hidden&&image.complete&&image.naturalWidth>0;});
         const wallpaper=page.locator("#launcher-wallpaper-image");
         assert.equal(await page.locator("#launcher-wallpaper-pause").getAttribute("aria-pressed"),"true","Reduced motion starts paused");
-        const firstScene=await wallpaper.getAttribute("src");
+        // Independent expected order: exercise all six decoded images, not just a changed URL.
+        const scenes=["01-mentorat","02-formation","03-collaboration","04-bibliotheque","05-entrepreneuriat","06-antananarivo"].map(name=>"/assets/launcher/"+name+".webp");
+        const assertScene=async(index)=>{
+          const path=scenes[index];
+          await page.waitForFunction(expected=>{const image=document.querySelector("#launcher-wallpaper-image");return image.getAttribute("src")===expected&&!image.hidden&&image.complete&&image.naturalWidth>0;},path);
+          assert.equal(await wallpaper.getAttribute("src"),path);
+          assert.equal(await wallpaper.isVisible(),true);
+          assert.equal(await page.locator("#launcher-wallpaper-count").innerText(),"Fond "+(index+1)+" / 6");
+          await noOverflow(page,"launcher scene "+(index+1)+" at "+width);
+        };
+        await assertScene(0);
+        for(let i=1;i<scenes.length;i++){
+          await page.locator("#launcher-wallpaper-next").click();
+          await assertScene(i);
+        }
+        await screenshot(page,"launcher-fond-06-"+width);
         await page.locator("#launcher-wallpaper-next").click();
-        await page.waitForFunction(old=>{const image=document.querySelector("#launcher-wallpaper-image");return image.getAttribute("src")!==old&&image.complete&&image.naturalWidth>0;},firstScene);
-        const secondScene=await wallpaper.getAttribute("src");
+        await assertScene(0);
         await page.locator("#launcher-wallpaper-prev").click();
-        await page.waitForFunction(old=>{const image=document.querySelector("#launcher-wallpaper-image");return image.getAttribute("src")!==old&&image.complete&&image.naturalWidth>0;},secondScene);
-        assert.equal(await wallpaper.getAttribute("src"),firstScene);
+        await assertScene(5);
+        await page.locator("#launcher-wallpaper-next").click();
+        await assertScene(0);
+        if(width===1366){
+          const pause=page.locator("#launcher-wallpaper-pause");
+          // Respect reduced-motion by default, then explicitly resume and let the real timer fire.
+          await pause.click();
+          assert.equal(await pause.getAttribute("aria-pressed"),"false");
+          await page.waitForFunction(expected=>{const image=document.querySelector("#launcher-wallpaper-image");return image.getAttribute("src")===expected&&image.complete&&image.naturalWidth>0;},scenes[1],{timeout:15000});
+          await pause.click();
+          assert.equal(await pause.getAttribute("aria-pressed"),"true");
+          await assertScene(1);
+          await page.locator("#launcher-wallpaper-prev").click();
+          await assertScene(0);
+          console.log("PASS: real launcher autoplay after explicit resume at "+width);
+        }
+        console.log("PASS: six decoded launcher scenes and bidirectional wrap at "+width);
         await contrast(page,"#launcher-wallpaper-count","launcher wallpaper counter "+width);
         await contrast(page,"#launcher-wallpaper-next","launcher wallpaper control "+width);
         await noOverflow(page,"launcher wallpapers "+width);
