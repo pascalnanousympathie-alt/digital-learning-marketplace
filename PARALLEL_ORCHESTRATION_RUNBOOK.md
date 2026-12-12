@@ -1,3 +1,9 @@
+## Reprise prioritaire — intégration et correctif retrait
+
+Consulter le checkpoint en tête de [PROJECT_STATUS.md](PROJECT_STATUS.md) : source 6e0fb9b192d328e02d35dda8774142bb7408d16e, Linux 483/483; [preuves marketplace/finance/scanner](docs/MARKETPLACE_LIFECYCLE_QA_FR.md). Le seul changement runtime de cette session concerne l'audit atomique de revue retrait. Preview candidate vérifiée, stable conservée. Codespace unique Shutdown; pas de répétition SSH/rebuild sans diagnostic nouveau. Scanner réel non autorisé, travaux indépendants validés sur fixtures.
+
+---
+
 ## Checkpoint prioritaire — Preview stable livrée, 12 décembre 2026, 08:20 Madagascar
 
 - **[Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/)** : deployment `e14967a3-055e-4979-b509-a64b4a2c67bf`, source applicative `0aaad13d622370d520158bbfcec53625a5c44743`, branche de déploiement Preview `scan-mainline-preview`, étape deploy success à 08:20:47 Madagascar. Main et le ref Git stable historique ne sont pas déplacés. Production `da1f1528-f708-46ba-a963-1b88ab4c613f` inchangée, production_auto=false.

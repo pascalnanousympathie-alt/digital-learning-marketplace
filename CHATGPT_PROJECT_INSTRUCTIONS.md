@@ -1,3 +1,9 @@
+## Reprise — checkpoint 12 décembre 2026
+
+Source 6e0fb9b192d328e02d35dda8774142bb7408d16e, tests 483/483; lire le dernier checkpoint [PROJECT_STATUS.md](PROJECT_STATUS.md) et [preuves intégration](docs/MARKETPLACE_LIFECYCLE_QA_FR.md). Preview stable e14967a3 conservée, candidate 37a6aae7 vérifiée. Le correctif backend retrait n'est pas sur stable. Codespace unique Shutdown, logs dépendants SSH; ne pas relancer à l'identique. Aucun traitement réel, paiement/payout live ni activation scanner sans les autorisations prévues. Ce document Git n'est pas une preuve de sauvegarde du champ Instructions du Project ChatGPT.
+
+---
+
 ## Checkpoint prioritaire — Preview stable livrée, 12 décembre 2026, 08:20 Madagascar
 
 - **[Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/)** : deployment `e14967a3-055e-4979-b509-a64b4a2c67bf`, source applicative `0aaad13d622370d520158bbfcec53625a5c44743`, branche de déploiement Preview `scan-mainline-preview`, étape deploy success à 08:20:47 Madagascar. Main et le ref Git stable historique ne sont pas déplacés. Production `da1f1528-f708-46ba-a963-1b88ab4c613f` inchangée, production_auto=false.

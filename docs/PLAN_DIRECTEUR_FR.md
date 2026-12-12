@@ -33,3 +33,22 @@ Les tests marketplace/finance avec fixtures avancent indépendamment des gates d
 - Les détails du média pilote restent dans le registre privé; modifier les snapshots publics courants ne supprime pas les commits historiques.
 
 [Runbook Codespaces](CODESPACES_RUNBOOK_FR.md) · [Etat](../PROJECT_STATUS.md) · [Runbook](../PARALLEL_ORCHESTRATION_RUNBOOK.md) · [Gouvernance scan](PRIVATE_MEDIA_SCAN_GOVERNANCE_FR.md).
+
+## Avancement vérifié — 12 décembre 2026, intégration locale
+
+| ID | Résultat / limite restante |
+|---|---|
+| CS-01/02/03 | Budget bloquant attesté historiquement, instance unique, devcontainer CI success |
+| CS-04 | SSH réel non validé; instance Shutdown; diagnostic logs dépendant SSH |
+| UI-01/02 | Stable launcher validée, 6 fonds; smoke stable revalidé 9/9 |
+| SEC-01/03 | Gouvernance et autorisation de traitement réel requises; inchangées |
+| SEC-02 | Pipeline claim/callback et triggers PASS sur fixtures; ClamAV synthétique déjà validé |
+| MKT-01 | Lifecycle authentifié SQLite PASS, publication, accès/refund; upload réel complet distinct |
+| FIN-01 | Trois providers simulés et callbacks HMAC PASS; compte/API Papi sandbox réel non vérifiés dans cette session |
+| FIN-02 | Trois splits, attribution et réversions équilibrées PASS; frais distincts; scénario remise réelle reste à valider |
+| FIN-03 | Wallet MGA, réservations, solde et rollback PASS; multi-devises/external signing à poursuivre |
+| FIN-04 | Gates limites/KYC/hold/rejet et audit atomique PASS sur fixtures; aucun payout et aucune validation réglementaire réelle |
+| OPS-01 | Operations Agent CI success; diagnostic SSH isolé, aucun faux succès |
+| LAUNCH-01 | Pas prêt pour lancement réel; ne pas publier en production |
+
+Source applicative 6e0fb9b192d328e02d35dda8774142bb7408d16e. Linux CI 48947142578 : 483/483. [Preuves et limites](MARKETPLACE_LIFECYCLE_QA_FR.md). Ne pas répéter les tests lourds déjà passés ni contourner les gates.
