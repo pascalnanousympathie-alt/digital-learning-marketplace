@@ -1,5 +1,28 @@
 # Qualification du stockage candidat et diagnostic de connexion — 12 décembre 2026
 
+
+## État nouveau — clé Candidate effectivement créée et autorisée, 12 décembre 2026
+
+**Mise à jour postérieure aux checkpoints historiques ci-dessous.** Un credential Backblaze stocké localement sous permission `0600`, différent de la clé `backblaze.env` antérieure rejetée, a passé `b2_authorize_account` v4 avec la capacité `writeKeys`. L'inventaire en lecture seule `b2 key list --long` a donné **5 clés existantes et 0 clé Candidate** avant création; aucune clé existante écrasée.
+
+Avec l'autorisation explicite du propriétaire de créer une clé si nécessaire, **une seule clé applicative nouvelle** a été créée pour le bucket existant `academie-numerique-candidate-20261212`, préfixe `products/`, capacités demandées `readFiles,writeFiles,deleteFiles`. La valeur est conservée uniquement sur l'appareil Vanessa dans un fichier local non versionné, mode `0600`; aucune valeur ni identifiant secret ne figurent dans Git, les logs du rapport, les messages ou Cloudflare.
+
+**Preuve réelle de portée, après création**, autorisation Native v4 sous HTTPS effectuée sur les credentials de la nouvelle clé (sans lister, lire, écrire ou supprimer d'objet) :
+- `B2_CANDIDATE_SCOPE_VERIFIED=true`
+- `B2_BUCKET_MATCH=true` (nom et ID exacts)
+- `B2_PREFIX_MATCH=true` pour `products/`
+- `B2_CAPABILITIES_MATCH=true` pour exactement `deleteFiles,readFiles,writeFiles`
+- `B2_ENDPOINT_MATCH=true` pour `https://s3.us-east-005.backblazeb2.com`
+- `OBJECTS_ACCESSED=false`
+
+La première tentative d'exécuter `scripts/verify-b2-candidate-scope.mjs` depuis le checkout local ancien `d6d03b2` a échoué avec `MODULE_NOT_FOUND`, car le script n'y était pas présent. Cet échec de chemin **n'est pas un refus B2**. Le même contrat a ensuite été vérifié directement en Python contre la réponse B2 Native v4 réelle, exit 0. Ne pas attribuer ce test au bundle Node du dernier HEAD distant.
+
+**RESTE À FAIRE** : transférer les variables en tant que secrets dans le **seul** projet Cloudflare Pages Candidate après synchronisation contrôlée du profil `candidate-storage-v3` et du déploiement Preview; le runtime actuel `candidate-workspace-v2` interdit explicitement les quatre bindings B2 et retournerait un refus en cas de déploiement prématuré. Aucun secret ajouté à Pages, aucun déploiement v3 ni activation des routes média; Google et Turnstile existants préservés. Ne pas déclarer `storage live` avant un smoke de la version déployée. La session Papi sandbox et la revue de gouvernance du scanner restent des gates distincts.
+
+Sources officielles : https://www.backblaze.com/apidocs/b2-create-key ; https://www.backblaze.com/docs/cloud-storage-native-api-versions .
+
+---
+
 ## État vérifié avant modification
 
 PR #170 draft, base 7c6a693c044b177da097a03a6863ab103c482fa6, main fbc4f4c, CI documentation 5/5 success. Vanessa répond; les deux fichiers locaux non suivis de la session précédente (scripts/verify-b2-candidate-scope.mjs et tests/candidate-b2-scope.test.mjs) retrouvés sans écrasement, tests précédents 34/34. La dernière erreur device not found de la session précédente comportait un identifiant appareil mal saisi; ne pas la présenter comme une panne confirmée du téléphone.
