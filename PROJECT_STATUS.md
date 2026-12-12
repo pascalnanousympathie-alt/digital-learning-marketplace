@@ -1,3 +1,12 @@
+## Checkpoint — candidate isolée déployée en lecture seule, 12 décembre 2026
+
+- Source bf68867, CI 6/6 success, Linux 541/541 (48967277880), Worker 24/24 et staging 78 fichiers (48967273641), artifact 16613901598. Projet Pages candidat dédié même repo, autos production=false/preview=none, DB Preview candidate, aucun secret/service/AI/R2/DB Production.
+- Déploiement Preview ad_hoc 35aa692a-80f5-4fcf-a849-0f4832e049c4, deploy success, uses_functions=true. Alias [candidate isolée](https://fix-ops-agent-current-previe.academie-numerique-candidate.pages.dev/). Root/health/config/catalogue 200; smoke curl 13/13, routes compte/écriture/admin/scan/paiement/wallet et hash API 503 attendus. D1 configured, storage/Turnstile/scan non configurés, paiements disabled. Premier urllib 403 HTML, curl PASS; cause exacte 403 non établie.
+- D1 candidate relue après smoke: 24 migrations, 1 user système, 0 produit/média/achat/brouillon/reçu. D1 historique toujours pending=1/rejected=1, stable e14967a3 et ancien Production da1f1528 inchangés. Aucun upload, scan réel ou paiement.
+- [Preuves](docs/DEDICATED_CANDIDATE_HOSTING_FR.md). Isolation runtime anonyme vérifiée. Prochain chantier auth Google origine exacte + widget Turnstile dédié, puis seller workspace après revue; clé B2 dédiée via canal secret sécurisé, scan et Papi gates. Ne pas recréer ressources, ne pas activer Production.
+
+---
+
 ## Checkpoint — hébergement candidate dédié, 12 décembre 2026
 
 - Autorisation utilisateur reçue. ee6a735 CI 6/6 success. Nouveau projet Pages academie-numerique-candidate créé et relu, même repo GitHub, root candidate-hosting, production_auto=false, preview setting none, Preview DB d2f844d4-d5dd-46d0-a985-d0d31efeeb13, aucun secret/DB Production. D1 24 migrations, 0 produit/média/achat, 1 user système. Ancien projet et Production inchangés.

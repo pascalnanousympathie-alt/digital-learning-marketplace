@@ -1,3 +1,9 @@
+## Reprise prioritaire — candidate isolée lecture seule livrée
+
+[Preuves](docs/DEDICATED_CANDIDATE_HOSTING_FR.md). NE PAS recréer le projet Pages candidate/D1/B2. Source bf68867, CI 6/6, 541/541, Worker 24/24, artifact 16613901598; deployment Preview 35aa692a success, alias exact, smoke 13/13. Ancien stable/production/D1 inchangés. Auth et stockage non configurés: préparer OAuth origine exacte, Turnstile dédiée et garde workspace authentifiée, puis clé B2 via canal sécurisé. Autos désactivés; aucun scan réel, paiement ou upload lourd.
+
+---
+
 ## Reprise prioritaire — hébergement candidate dédié
 
 Voir [preuves](docs/DEDICATED_CANDIDATE_HOSTING_FR.md). Nouveau projet Pages academie-numerique-candidate existe, même repo, Preview DB candidate 24 migrations, autos désactivés. NE PAS recréer. Profil lecture seule anonyme, staging exact Git, 27/27 ciblés. Relire CI/staging, déployer une seule Preview autorisée, vérifier bindings/alias et requêtes légères; auth et B2 restent désactivés, anciennes ressources intactes. Pas de scan, paiement, upload lourd ou production.
