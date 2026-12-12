@@ -1,3 +1,13 @@
+## Checkpoint — ressources candidate créées et schéma appliqué, 12 décembre 2026
+
+- Autorisation utilisateur reçue. Source e53c2ca : CI 6/6 success, Worker 24/24, récupération locale PASS; artifact 16612945905 relu (métadonnées/logs, pas de téléchargement).
+- D1 candidate digital-learning-marketplace-candidate, UUID d2f844d4-d5dd-46d0-a985-d0d31efeeb13, créée et relue. Migrations 0001–0024 appliquées depuis e53c2ca, journal vérifié après chaque batch et relecture finale 24/24; 30 tables, 0 violation FK, 0 produit/achat/média, seed système users=1. D1 historique toujours 0001–0020 et deux produits (pending/rejected), aucune écriture historique.
+- B2 candidate academie-numerique-candidate-20261212 créée allPrivate SSE-B2 et relue; bucket historique intact. Quatre clés Académie existantes limitées au bucket historique/products/, aucune clé candidate générée ou révoquée; 0 upload. Pas de plan payant. Statut subscriptions Cloudflare non vérifiable (403); limites publiques incluses respectées pour ressources neuves.
+- BLOCKED liaison runtime/stockage: bindings Pages et wrangler.toml encore historiques, nouvelle base non liée; pas de canal sécurisé de transmission clé B2 depuis Vanessa vers Cloudflare (Wrangler/OAuth local/API token absents). Ne jamais exposer la valeur ni créer de clé orpheline. Préparer origines et config isolées, installation directe en secret store, vérification runtime sans upload. Production auto=false, DB Production absent, gates scanner/Papi inchangées.
+- [Preuves et limites](docs/CANDIDATE_RESOURCE_PROVISIONING_FR.md).
+
+---
+
 ## Checkpoint — revue backend et isolation, 12 décembre 2026
 
 - Base b922e5e: CI 5/5 success; Preview c208add4 deploy success, health/config GET 200, D1/B2 configurés et nouveaux flags false; main et stable non promus, production auto=false.

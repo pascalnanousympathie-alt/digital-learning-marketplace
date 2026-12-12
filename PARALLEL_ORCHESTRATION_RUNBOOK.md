@@ -1,3 +1,9 @@
+## Reprise prioritaire — ressources candidate existantes
+
+Voir [preuves](docs/CANDIDATE_RESOURCE_PROVISIONING_FR.md). Autorisation reçue, e53c2ca CI 6/6, artifact 16612945905. NE PAS recréer D1 candidate d2f844d4-d5dd-46d0-a985-d0d31efeeb13 ni bucket privé academie-numerique-candidate-20261212; schéma distant candidate 24/24 et FK PASS, ressources historiques intactes. Liaison runtime/credentials encore à faire: config actuelle historique, aucun canal sécurisé B2->Pages établi sur Vanessa, pas de clé candidate créée. Préparer configuration et origines strictes, installation sécurisée des secrets, preuve d'isolement effective; aucune copie de données privées, activation scan/paiement, déploiement production ou upload lourd.
+
+---
+
 ## Reprise prioritaire — package backend et isolation des ressources
 
 Voir [preuve et architecture proposée](docs/BACKEND_RELEASE_AND_ISOLATION_FR.md). CI b922e5e 5/5; partage D1 des trois deployments confirmé, une base dans le compte. Nouveau workflow de revue (sans déploiement) et 10/10 tests ciblés. Relire le nouveau CI et archive. Isolation D1/B2 et jobs à préparer sans créer de service ni modifier permissions sans autorisation; scanner/Papi origines spécifiques, migrations et gates opérationnels inchangés. Ne pas promouvoir par l'ancien workflow UI-only, ne pas supprimer les anciens deployments ni uploader de fichiers lourds.
