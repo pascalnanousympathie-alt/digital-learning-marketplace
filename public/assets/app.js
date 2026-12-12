@@ -43,6 +43,7 @@ let verifiedMultipartResumeEnabled = false;
 let productCoversEnabled = false;
 let sellerSubmissionPlanEnabled = false;
 let sellerWorkspaceEnabled = false;
+let candidateMetadataOnly = false;
 let sellerWorkspaceOwner = null;
 let sellerWorkspaceRequestId = 0;
 let sellerServerDraft = null;
@@ -194,6 +195,8 @@ async function initializeGoogleSignIn() {
     productCoversEnabled = response.ok && config.productCoversEnabled === true && verifiedMultipartResumeEnabled;
     sellerSubmissionPlanEnabled = response.ok && config.sellerSubmissionPlanEnabled === true && verifiedMultipartResumeEnabled;
     sellerWorkspaceEnabled = response.ok && config.sellerWorkspaceEnabled === true;
+    candidateMetadataOnly = response.ok && config.candidateMetadataOnly === true;
+    if(candidateMetadataOnly)updateSellerFormLock();
     const workspace = document.querySelector("#seller-workspace");
     if(workspace)workspace.hidden=!sellerWorkspaceEnabled;
     const draftSave = document.querySelector("#seller-draft-save");
@@ -1197,6 +1200,12 @@ function renderEligibility() {
     if (detail) detail.textContent = "Aucune formation payée avec vidéo approuvée n'est associée à ce compte. Un achat d'ebook ou de documents seul ne suffit pas.";
   }
 
+  if(candidateMetadataOnly){
+    button.disabled=true;
+    button.title="Les dépôts de fichiers ne sont pas ouverts dans cet environnement de validation.";
+    if(detail)detail.textContent += " Espace de validation : brouillons et notifications uniquement.";
+    return;
+  }
   button.disabled = !eligible || sellerSubmissionBusy;
   button.title = eligible ? "Envoyer la proposition pour modération" : "Soumission indisponible tant que les conditions ne sont pas remplies";
 }
@@ -1205,7 +1214,7 @@ function updateSellerFormLock() {
   const locked=Boolean(sellerRecovery||sellerProposalAttempt||pendingUploadProductId||sellerSubmissionBusy);
   for(const name of ["title","description","price"])form.elements.namedItem(name).readOnly=locked;
   form.elements.namedItem("category").disabled=locked;
-  document.querySelector("#media-files").disabled=Boolean(pendingUploadProductId||sellerProposalAttempt||sellerSubmissionBusy);
+  document.querySelector("#media-files").disabled=candidateMetadataOnly||Boolean(pendingUploadProductId||sellerProposalAttempt||sellerSubmissionBusy);
   const coverField=document.querySelector("#seller-cover-field"),coverInput=document.querySelector("#seller-cover-file");
   if(coverField)coverField.hidden=!productCoversEnabled||Boolean(sellerRecovery?.hasCover);
   if(coverInput)coverInput.disabled=!productCoversEnabled||Boolean(sellerRecovery?.hasCover||pendingUploadProductId||sellerProposalAttempt||sellerSubmissionBusy);
@@ -2126,6 +2135,7 @@ async function readSellerProposalReceipt(attempt) {
 
 document.querySelector("#seller-form").addEventListener("submit", async event => {
   event.preventDefault();
+  if(candidateMetadataOnly){notify("Le dépôt de fichiers n’est pas encore ouvert dans cet environnement.");return;}
   if (!idToken || !currentUser) { notify("Connectez-vous avec Google avant de proposer un contenu."); return; }
   if (sellerSubmissionBusy) return;
   if (!currentUser.canSubmitFormation) { notify("Une formation vidéo payée est nécessaire pour proposer un contenu."); return; }

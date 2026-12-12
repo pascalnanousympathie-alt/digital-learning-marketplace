@@ -1,3 +1,13 @@
+## Checkpoint — Turnstile dédié provisionné et auth v2 préparée, 12 décembre 2026
+
+- Départ 199991c, CI 5/5 success, Vanessa Online, repo propre. Pages candidate/D1/B2 existants à conserver.
+- Widget Turnstile dédié créé, mode managed, hostname alias candidate exact, sitekey publique 0x4AAAAAAGsKBuJFlV-hr3Fb, 2 widgets compte. Secret installé directement en secret_text dans config Preview du nouveau projet via API Cloudflare sans valeur divulguée. Relecture conforme, ancien widget/ressources intacts, autos désactivés. Déploiement anonyme 35aa692a reste success sans secret; aucun nouveau deploy.
+- Code mode candidate-workspace-v2: client Google distinct, widget exact, garde routes métadonnées, inscription seulement GET /api/me avec JWT/Turnstile valide, hostname strict, pas de création via route privée, rôles/éligibilité D1. UI bloque dépôt/fichiers; brouillon/notifications sous droits. Profil reste v1 inactif pour auth, ne pas le redéployer avec nouveaux secrets. 72/72 ciblés SQLite/VM/auth et build/syntaxe/diff PASS; CI nouveau à relire.
+- BLOCKED activation Google: Opera clients ouvert, navigation/read timeout 10 s puis connecteur 30 s. Aucun nouveau client Google vérifié. Créer/valider client Web dédié dans projet Google approprié, origine exacte, ID public seulement; ensuite profil v2, CI, Preview et login utilisateur. Aucun secret à demander. B2/scanner/Papi restent séparés.
+- [Preuves et procédure](docs/CANDIDATE_AUTHENTICATION_FR.md). Pas de scan, upload lourd, paiement ou production.
+
+---
+
 ## Checkpoint — candidate isolée déployée en lecture seule, 12 décembre 2026
 
 - Source bf68867, CI 6/6 success, Linux 541/541 (48967277880), Worker 24/24 et staging 78 fichiers (48967273641), artifact 16613901598. Projet Pages candidat dédié même repo, autos production=false/preview=none, DB Preview candidate, aucun secret/service/AI/R2/DB Production.

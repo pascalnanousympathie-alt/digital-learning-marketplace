@@ -1,3 +1,4 @@
+import { candidateAuthMode } from "../_shared/candidate-workspace-mode.js";
 import { papiSandboxEnabled } from "../_shared/papi.js";
 import { verifiedResumeEnabled } from "../_shared/verified-multipart.js";
 import { coverUploadReady } from "../_shared/product-cover.js";
@@ -27,7 +28,8 @@ export async function onRequestGet({ env }) {
     verifiedMultipartResumeEnabled,
     productCoversEnabled: verifiedMultipartResumeEnabled && await coverUploadReady(env),
     sellerSubmissionPlanEnabled: verifiedMultipartResumeEnabled && await sellerPlanReady(env),
-    sellerWorkspaceEnabled: await sellerWorkspaceReady(env)
+    sellerWorkspaceEnabled: await sellerWorkspaceReady(env),
+    ...(candidateAuthMode(env)?{candidateMetadataOnly:true}:{})
   }, {
     headers: {
       "Cache-Control": "no-store",

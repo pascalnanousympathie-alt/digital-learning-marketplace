@@ -116,3 +116,8 @@ LAUNCH-01 / MKT-01 : projet Pages candidat séparé créé avec D1 existante, m�
 ## Avancement livraison candidate isolée — 12 décembre 2026
 
 LAUNCH-01 / MKT-01: bf68867, CI 6/6, 541/541, Worker 24/24, artifact 16613901598. Déploiement Preview dédié 35aa692a success, smoke 13/13, D1 candidate exacte, aucun secret, catalogue anonyme en lecture seule, protections actives. [Preuves](DEDICATED_CANDIDATE_HOSTING_FR.md). Anciennes ressources intactes. Prochaines gates: origine OAuth, Turnstile dédiée, workspace authentifié, B2, scanner et Papi sandbox. Pas de production.
+
+
+## Avancement authentification candidate — 12 décembre 2026
+
+MKT-01 / LAUNCH-01 : widget Turnstile dédié créé et secret installé dans projet candidat; ancien runtime v1 intact. Mode v2 auth et métadonnées sécurisé, 72/72 tests locaux, build PASS. [Preuves](CANDIDATE_AUTHENTICATION_FR.md). Activation BLOCKED sur client OAuth Web dédié/origine Google et login réel; aucun paiement, upload, scanner ou production activé.

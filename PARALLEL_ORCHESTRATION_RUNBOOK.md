@@ -1,3 +1,9 @@
+## Reprise prioritaire — auth candidate et Turnstile déjà installé
+
+[Preuves](docs/CANDIDATE_AUTHENTICATION_FR.md). NE PAS recréer widget Pages/D1/B2. Turnstile candidate créé et secret installé dans configuration Preview; déploiement v1 actuel intact. Nouveau mode v2 non activé, 72/72 ciblés. Google Console Opera inaccessible (timeouts); client Web dédié et origine exacte à vérifier, ID public uniquement. Ne pas redéployer profil v1 avec credentials. Après validation Google, préparer profil v2 exact et CI, smoke puis login utilisateur. B2/scan/Papi restent fermés, pas d'upload lourd/production.
+
+---
+
 ## Reprise prioritaire — candidate isolée lecture seule livrée
 
 [Preuves](docs/DEDICATED_CANDIDATE_HOSTING_FR.md). NE PAS recréer le projet Pages candidate/D1/B2. Source bf68867, CI 6/6, 541/541, Worker 24/24, artifact 16613901598; deployment Preview 35aa692a success, alias exact, smoke 13/13. Ancien stable/production/D1 inchangés. Auth et stockage non configurés: préparer OAuth origine exacte, Turnstile dédiée et garde workspace authentifiée, puis clé B2 via canal sécurisé. Autos désactivés; aucun scan réel, paiement ou upload lourd.
