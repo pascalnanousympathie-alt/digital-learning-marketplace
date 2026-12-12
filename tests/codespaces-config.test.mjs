@@ -11,7 +11,8 @@ test("Codespaces uses explicit Node 24 Debian development image and non-root use
   assert.deepEqual(config.build, {dockerfile:"Dockerfile",context:"."});
   assert.equal(config.remoteUser,"node");
   assert.match(dockerfile,/^FROM mcr\.microsoft\.com\/devcontainers\/javascript-node:24-bookworm$/m);
-  assert.match(dockerfile,/^USER node\s*$/);
+  const users = dockerfile.split(/\r?\n/).filter(line => /^USER\s/.test(line));
+  assert.deepEqual(users,["USER root","USER node"]);
   assert.match(dockerfile,/apt-get install -y --no-install-recommends python3 sqlite3/);
 });
 
