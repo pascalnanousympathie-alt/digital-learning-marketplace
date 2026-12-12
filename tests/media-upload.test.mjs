@@ -26,7 +26,7 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
   const state = {
     upload: null, objects: new Map(), audits: [], media: [], inspections: [], consents: [],
     nextUpload: 1, failComplete: false, failDelete: false, failAbort: false,
-    failCompleteBatch: false, throwAfterCompleteBatch: false,
+    failCompleteBatch: false, throwAfterCompleteBatch: false, throwAfterCreateBatch: false,
     uploadReadBarrier: null, uploadReadCount: 0, releaseUploadReads: null
   };
   const DB = {
@@ -43,9 +43,11 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
           if (sql.includes("FROM media_inspections")) return state.inspections.find(item => item.media_id === args[0]) || null;
           if (sql.includes("FROM media_scan_consents")) return state.consents.find(item => item.media_id === args[0] && item.seller_user_id === args[1] && item.revoked_at === null) || null;
           if (sql.includes("media_count")) return { media_count:mediaCount };
+          if (sql.includes("SELECT id FROM media_assets WHERE id = ?")) return state.media.find(media=>media.id===args[0])||null;
           if (sql.includes("upload_count")) return { upload_count:activeCount + (state.upload ? 1 : 0) };
           if (sql.includes("FROM media_multipart_uploads")) {
-            if (!state.upload || state.upload.upload_id !== args[0] || state.upload.owner_user_id !== args[1] || state.upload.product_id !== args[2]) return null;
+            const key=sql.includes("WHERE media_id = ?")?"media_id":"upload_id";
+            if (!state.upload || state.upload[key] !== args[0] || state.upload.owner_user_id !== args[1] || state.upload.product_id !== args[2]) return null;
             const projection = sql.slice(sql.indexOf("SELECT") + 6, sql.indexOf("FROM media_multipart_uploads"));
             const snapshot = Object.fromEntries(projection.split(",").map(column => {
               const name = column.trim().split(/\s+AS\s+/i).at(-1).trim().split(/\s+/).at(-1);
@@ -155,6 +157,9 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
           }
           state.upload = null;
         }
+      }
+      if (state.throwAfterCreateBatch && statements.some(statement => statement.sql.includes("INSERT INTO media_multipart_uploads"))) {
+        throw new Error("Simulated lost D1 create response after commit.");
       }
       if (state.throwAfterCompleteBatch && statements.some(statement => statement.sql.includes("INSERT INTO media_assets"))) {
         throw new Error("Simulated lost D1 completion response after commit.");
@@ -531,4 +536,25 @@ test("multipart create aborts the R2 upload when the D1 transaction fails", asyn
   const response = await onRequestPost({request:req,env,params});
   assert.equal(response.status,503);
   assert.equal(env.state.objects.size,0);
+}));
+
+
+test("multipart create reuses the exact owner attempt after a lost acknowledgment",async()=>withKeys(async()=>{
+  const env=makeEnv();
+  const clientMediaId="10000000-0000-4000-8000-000000000088";
+  const data={action:"create",clientMediaId,filename:"fixture.pdf",mimeType:"application/pdf",totalSize:pdf.length};
+  const create=body=>onRequestPost({request:request("POST",route,JSON.stringify(body),{"Content-Type":"application/json"}),env,params});
+  env.state.throwAfterCreateBatch=true;
+  const recovered=await create(data);
+  assert.equal(recovered.status,200);
+  const first=await recovered.json();
+  assert.equal(first.mediaId,clientMediaId);assert.equal(first.reused,true);
+  assert.ok(env.state.objects.has(first.uploadId),"Committed upload must not be aborted");
+  env.state.throwAfterCreateBatch=false;
+  const retry=await create(data);assert.equal(retry.status,200);assert.equal((await retry.json()).uploadId,first.uploadId);
+  assert.equal((await create({...data,totalSize:pdf.length+1})).status,409);
+  assert.equal((await create({...data,filename:"different.pdf"})).status,409);
+  assert.equal((await create({...data,clientMediaId:"invalid"})).status,400);
+  assert.equal(env.state.nextUpload,2);
+  assert.equal(env.state.audits.filter(x=>x.action==="seller_media_upload_started").length,1);
 }));

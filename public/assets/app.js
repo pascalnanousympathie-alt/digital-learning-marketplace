@@ -1404,21 +1404,23 @@ async function readSellerMediaReceipt(productId,mediaId,file) {
   }
   return {media,recoveredReceipt:true};
 }
-async function uploadSellerMedia(productId, file, onProgress, existingUploadId = null, existingMediaId = null) {
+async function uploadSellerMedia(productId, file, onProgress, existingUploadId = null, existingMediaId = null, checkReceipt = true) {
   const mimeType = uploadMime(file);
   let uploadId=existingUploadId, mediaId=existingMediaId;
   try {
     // An acknowledged completion may have lost its HTTP response. Ask the
     // owner-scoped receipt endpoint before trying to use an expired upload ID.
-    if(uploadId&&mediaId){
+    if(mediaId&&checkReceipt){
       const receipt=await readSellerMediaReceipt(productId,mediaId,file);
       if(receipt){onProgress?.(file.size,file.size);return receipt;}
     }
     if(!uploadId){
       const started=await multipartRequest(productId,"POST",{
         action:"create",filename:file.name,mimeType,totalSize:file.size,
+        ...(mediaId?{clientMediaId:mediaId}:{}),
         scanConsentAccepted:true,noticeVersion:"draft-2",consentVersion:"draft-2"
       });
+      if(mediaId&&started.mediaId!==mediaId)throw new Error("Identité de transfert inattendue; vérifiez Mes dépôts.");
       uploadId=started.uploadId;mediaId=started.mediaId||mediaId;
       if(!uploadId)throw new Error("Identifiant de transfert indisponible.");
     }
@@ -1730,10 +1732,12 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       if (uploadedPendingFiles.has(signature)) continue;
       message.textContent = `Transfert de ${file.name}…`;
       renderUploadProgress({ phase: "uploading", filename: file.name, fileIndex: index + 1, fileCount: pendingUploadFiles.length, completedFiles: uploadedPendingFiles.size, total: file.size });
+      const retryFile=pendingMultipartMediaIds.has(signature);
+      if(!retryFile)pendingMultipartMediaIds.set(signature,crypto.randomUUID());
       const result = await uploadSellerMedia(pendingUploadProductId, file, (sent, total) => {
         message.textContent = `Transfert de ${file.name} : ${formatBytes(sent)} / ${formatBytes(total)}…`;
         renderUploadProgress({ phase: "uploading", filename: file.name, fileIndex: index + 1, fileCount: pendingUploadFiles.length, completedFiles: uploadedPendingFiles.size, sent, total });
-      }, pendingMultipartIds.get(signature) || null, pendingMultipartMediaIds.get(signature) || null);
+      }, pendingMultipartIds.get(signature) || null, pendingMultipartMediaIds.get(signature) || null,retryFile);
       pendingMultipartIds.delete(signature);
       pendingMultipartMediaIds.delete(signature);
       uploadedPendingFiles.add(signature);
@@ -1755,11 +1759,11 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     notify(uploadedCount ? "Proposition et transferts terminés." : "Dépôt enregistré.");
   } catch (error) {
     renderUploadProgress({ phase: "error", fileCount: pendingUploadFiles.length || selectedFiles.length, completedFiles: uploadedPendingFiles.size });
-    if (error.uploadId && pendingUploadFiles.length) {
+    if ((error.uploadId||error.mediaId) && pendingUploadFiles.length) {
       const failedFile = pendingUploadFiles.find(file => !uploadedPendingFiles.has(fileSignature(file)));
       if (failedFile) {
         const signature=fileSignature(failedFile);
-        pendingMultipartIds.set(signature,error.uploadId);
+        if(error.uploadId)pendingMultipartIds.set(signature,error.uploadId);
         if(error.mediaId)pendingMultipartMediaIds.set(signature,error.mediaId);
       }
     }

@@ -101,37 +101,80 @@ export async function onRequestPost({ request, env, params }) {
     const partSize = choosePartSize(totalSize);
     const partCount = Math.ceil(totalSize / partSize);
     if (partSize > MAX_PART_SIZE || partCount > MAX_PARTS) return json({ error: "Le fichier dépasse la capacité maximale autorisée par le service d'hébergement." }, 413);
+    if (body.clientMediaId !== undefined && (typeof body.clientMediaId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(body.clientMediaId))) {
+      return json({error:"Identifiant de tentative de transfert invalide."},400);
+    }
+    const mediaId=body.clientMediaId||crypto.randomUUID();
+    const lookup=()=>env.DB.prepare(
+      "SELECT media_id,upload_id,original_filename,total_size,part_size,status,cleanup_state,completion_state,scan_consent_accepted,scan_consent_notice_version,scan_consent_version,scan_consent_notice_sha256,scan_consent_text_sha256,scan_consent_accepted_at FROM media_multipart_uploads WHERE media_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1"
+    ).bind(mediaId,ctx.user.id,productId).first();
+    const replay=record=>{
+      if(record.media_id!==mediaId||record.original_filename!==filename||Number(record.total_size)!==totalSize||
+        Number(record.part_size)!==partSize||record.status!=="uploading"||record.cleanup_state!=="active"||record.completion_state!=="open"||
+        record.scan_consent_accepted!==1||record.scan_consent_notice_version!==notice.version||record.scan_consent_version!==consent.version||
+        record.scan_consent_notice_sha256!==noticeTextSha256||record.scan_consent_text_sha256!==consentTextSha256||!record.scan_consent_accepted_at){
+        return json({error:"Ce transfert existe mais ne correspond plus à la tentative. Consultez Mes dépôts."},409);
+      }
+      return json({uploadId:record.upload_id,mediaId,partSize,partCount,reused:true});
+    };
     try {
+      if(body.clientMediaId){
+        const prior=await lookup();
+        if(prior)return replay(prior);
+        const completed=await env.DB.prepare("SELECT id FROM media_assets WHERE id = ? LIMIT 1").bind(mediaId).first();
+        if(completed)return json({error:"Cette tentative de fichier est déjà enregistrée. Vérifiez Mes dépôts."},409);
+      }
       const count = await env.DB.prepare("SELECT COUNT(*) AS media_count FROM media_assets WHERE product_id = ?").bind(productId).first();
       const active = await env.DB.prepare("SELECT COUNT(*) AS upload_count FROM media_multipart_uploads WHERE product_id = ? AND status = 'uploading'").bind(productId).first();
       if (Number(count?.media_count || 0) + Number(active?.upload_count || 0) >= MAX_MEDIA_PER_PRODUCT) return json({ error: "Limite de 30 fichiers par produit atteinte." }, 409);
     } catch { return json({ error: "Vérification du quota indisponible." }, 503); }
 
-    const mediaId = crypto.randomUUID();
-    const objectKey = `products/${productId}/${mediaId}`;
+    const rowId=crypto.randomUUID();
+    const objectKey = "products/"+productId+"/"+mediaId;
     let multipart;
     try {
       multipart = await ctx.mediaBucket.createMultipartUpload(objectKey, {
         httpMetadata: { contentType: FALLBACK_MIME_TYPE, cacheControl: "private, no-store" },
         customMetadata: { productId, mediaId }
       });
-      await env.DB.batch([
+      const writes=await env.DB.batch([
         env.DB.prepare(`INSERT INTO media_multipart_uploads (
           id, product_id, owner_user_id, media_id, object_key, upload_id,
           original_filename, mime_type, total_size, part_size, uploaded_parts_json,
           status, last_activity_at, cleanup_state, scan_consent_accepted,
           scan_consent_notice_version, scan_consent_version,
           scan_consent_notice_sha256, scan_consent_text_sha256, scan_consent_accepted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'uploading',
-          strftime('%Y-%m-%dT%H:%M:%fZ','now'), 'active', 1, ?, ?, ?, ?, ?)`).bind(
-          crypto.randomUUID(), productId, ctx.user.id, mediaId, objectKey,
+        ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'uploading',
+          strftime('%Y-%m-%dT%H:%M:%fZ','now'), 'active', 1, ?, ?, ?, ?, ?
+          WHERE NOT EXISTS (SELECT 1 FROM media_assets WHERE id = ?)
+            AND EXISTS (SELECT 1 FROM products WHERE id = ? AND owner_user_id = ? AND status IN ('draft','pending'))
+            AND (SELECT COUNT(*) FROM media_assets WHERE product_id = ?) +
+                (SELECT COUNT(*) FROM media_multipart_uploads WHERE product_id = ? AND status = 'uploading') < ?
+        `).bind(
+          rowId, productId, ctx.user.id, mediaId, objectKey,
           multipart.uploadId, filename, mimeType, totalSize, partSize,
-          notice.version, consent.version, noticeTextSha256, consentTextSha256, acceptedAt
+          notice.version, consent.version, noticeTextSha256, consentTextSha256, acceptedAt,
+          mediaId,productId,ctx.user.id,productId,productId,MAX_MEDIA_PER_PRODUCT
         ),
-        env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, 'seller_media_upload_started', 'media_asset', ?, ?)`).bind(crypto.randomUUID(), ctx.user.id, mediaId, JSON.stringify({ productId, declaredMimeType, totalSize, partSize }))
+        env.DB.prepare(`INSERT INTO audit_log (id, actor_user_id, action, resource_type, resource_id, metadata_json)
+          SELECT ?, ?, 'seller_media_upload_started', 'media_asset', ?, ?
+          WHERE EXISTS (SELECT 1 FROM media_multipart_uploads WHERE id = ? AND owner_user_id = ? AND upload_id = ?)
+        `).bind(crypto.randomUUID(), ctx.user.id, mediaId, JSON.stringify({ productId, declaredMimeType, totalSize, partSize }),rowId,ctx.user.id,multipart.uploadId)
       ]);
+      if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)throw new Error("Multipart admission was not committed.");
     } catch {
-      if (multipart) { try { await multipart.abort(); } catch { /* best-effort cleanup */ } }
+      if(multipart){
+        // A lost database acknowledgment must not abort the upload which
+        // was already committed. Only abort this newly allocated upload
+        // after an authoritative read proves it is not the retained row.
+        let retained;
+        try { retained=await lookup(); }
+        catch { return json({error:"Démarrage à réconcilier; aucune suppression automatique."},503); }
+        if(retained?.upload_id===multipart.uploadId)return replay(retained);
+        try { await multipart.abort(); }
+        catch { return json({error:"Démarrage à réconcilier; nettoyage non confirmé."},503); }
+        if(retained)return replay(retained);
+      }
       return json({ error: "Impossible de démarrer le transfert multipart." }, 503);
     }
     return json({ uploadId: multipart.uploadId, mediaId, partSize, partCount });

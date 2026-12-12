@@ -245,3 +245,27 @@ test("uncertain proposal recovery accepts only the exact empty owner deposit",as
   await assert.rejects(vm.runInContext("readSellerProposalReceipt(attempt)",context),/unavailable/);
   assert.equal(calls,5);
 });
+
+
+test("lost multipart creation response retains one media identity and resumes without a second allocation",async()=>{
+  const {context}=progressHarness(),selectedFile=new File(["abcdefghij"],"fixture.txt");
+  const mediaId="10000000-0000-4000-8000-000000000088";
+  let allocations=0,creates=0,puts=0;
+  Object.assign(context,{Blob,selectedFile,mediaId,authHeaders:()=>({}),fetch:async(path,options)=>{
+    const body=typeof options.body==="string"?JSON.parse(options.body):options.body;
+    if(path.startsWith("/api/me/seller-deposits?"))return {status:404,ok:false,json:async()=>({})};
+    if(body?.action==="create"){
+      assert.equal(body.clientMediaId,mediaId);creates++;
+      if(allocations===0){allocations++;throw new Error("Lost initial response");}
+      return {ok:true,json:async()=>({uploadId:"fixture-upload",mediaId,reused:true})};
+    }
+    if(options.method==="GET")return {ok:true,json:async()=>({mediaId,totalSize:10,uploadedParts:[1],partCount:2,partSize:5})};
+    if(options.method==="PUT"){puts++;assert.match(path,/partNumber=2$/);return {ok:true,json:async()=>({})};}
+    assert.equal(body.action,"complete");
+    return {ok:true,json:async()=>({media:{id:mediaId,productId:"fixture-product",byteSize:10,reviewStatus:"pending"}})};
+  }});
+  vm.runInContext(sourceBetween("function uploadMime(","function renderUploadProgress("),context);
+  await assert.rejects(vm.runInContext('uploadSellerMedia("fixture-product",selectedFile,null,null,mediaId,false)',context),e=>e.mediaId===mediaId);
+  const recovered=await vm.runInContext('uploadSellerMedia("fixture-product",selectedFile,null,null,mediaId,true)',context);
+  assert.equal(recovered.media.id,mediaId);assert.equal(allocations,1);assert.equal(creates,2);assert.equal(puts,1);
+});

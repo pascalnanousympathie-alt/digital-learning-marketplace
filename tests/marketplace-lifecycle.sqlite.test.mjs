@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { generateKeyPairSync, sign, createHmac, createHash, randomUUID } from "node:crypto";
 import { onRequestGet as me } from "../functions/api/me.js";
 import { onRequestGet as sellerDeposits } from "../functions/api/me/seller-deposits.js";
+import { onRequestPost as createMedia } from "../functions/api/products/[id]/media.js";
 import { onRequestPost as submit, onRequestGet as catalogue } from "../functions/api/products.js";
 import { onRequestGet as moderation, onRequestPost as review } from "../functions/api/admin/moderation.js";
 import { onRequestPost as checkout } from "../functions/api/papi/checkout.js";
@@ -420,6 +421,33 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     assert.equal(partial.canCompleteEmpty,false);
     assert.doesNotMatch(JSON.stringify(partial),/synthetic-private-key|fixture-private-upload-id|secret-synthetic.pdf/);
     sql.prepare("DELETE FROM media_multipart_uploads WHERE id=?").run(transferId);
+    const createMediaId=randomUUID(),liveParts=new Set();
+    let multipartAllocations=0;
+    env.MEDIA_BUCKET.createMultipartUpload=async()=>{
+      multipartAllocations++;const uploadId="synthetic-resume-"+multipartAllocations;liveParts.add(uploadId);
+      return {uploadId,abort:async()=>liveParts.delete(uploadId)};
+    };
+    const createAttempt={action:"create",clientMediaId:createMediaId,filename:"synthetic-upload.pdf",mimeType:"application/pdf",totalSize:8,
+      scanConsentAccepted:true,noticeVersion:PRIVATE_MEDIA_SCAN_POLICY.records.privacyNotice.version,consentVersion:PRIVATE_MEDIA_SCAN_POLICY.records.sellerConsent.version};
+    const createFor=(body,status=200)=>call(createMedia,"/api/products/"+adminProduct.id+"/media",{who:actor.admin,params:{id:adminProduct.id},body,status});
+    const batchBeforeCreate=adapter.batch.bind(adapter);
+    adapter.batch=async statements=>{
+      await batchBeforeCreate(statements);
+      throw new Error("Synthetic lost multipart database acknowledgment");
+    };
+    let createdTransfer;
+    try{createdTransfer=await createFor(createAttempt);}finally{adapter.batch=batchBeforeCreate;}
+    assert.equal(createdTransfer.mediaId,createMediaId);assert.equal(createdTransfer.reused,true);
+    assert.ok(liveParts.has(createdTransfer.uploadId));
+    assert.equal((await createFor(createAttempt)).uploadId,createdTransfer.uploadId);
+    await createFor({...createAttempt,totalSize:9},409);
+    assert.equal(multipartAllocations,1);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM media_multipart_uploads WHERE media_id=?").get(createMediaId).n,1);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE resource_id=? AND action='seller_media_upload_started'").get(createMediaId).n,1);
+    sql.prepare("DELETE FROM media_multipart_uploads WHERE media_id=?").run(createMediaId);
+    liveParts.clear();
+    delete env.MEDIA_BUCKET.createMultipartUpload;
+    console.log("PASS multipart create: real SQLite atomic admission, lost acknowledgment, one retained upload and audit");
     assert.deepEqual((await call(catalogue, "/api/products")).items, []);
     await approve(actor.admin, adminProduct.id, 409);
     const video = attachFixture(adminProduct.id, "video");
