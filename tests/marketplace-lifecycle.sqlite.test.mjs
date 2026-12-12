@@ -384,6 +384,26 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     assert.equal(auditCount(),1);
     await reviewOne(actor.admin, first.request.id, "reject", "Synthetic rejection", 409);
     assert.equal(auditCount(),1,"A rejected review replay must not create a second rejection audit");
+    // Unknown IDs and different reasons on terminal requests are also non-mutations.
+    await reviewOne(actor.admin, first.request.id, "reject", "Another synthetic reason", 409);
+    assert.equal(auditCount(),1);
+    const unknownId = randomUUID();
+    await reviewOne(actor.admin, unknownId, "hold", "Unknown synthetic request", 409);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE resource_type='withdrawal_request' AND resource_id=?").get(unknownId).n,0);
+    // D1 batch semantics: if the UPDATE fails, the preceding audit INSERT rolls back.
+    // Use a TEMP trigger only in this in-memory fixture; no migration or deployed data changes.
+    sql.exec("CREATE TEMP TRIGGER fixture_reject_review_failure BEFORE UPDATE ON withdrawal_requests WHEN NEW.risk_reason='Synthetic injected write failure' BEGIN SELECT RAISE(ABORT,'fixture write failure'); END");
+    // Create another independently funded synthetic request through the ordinary route.
+    // The prior daily count must still block new requests: use a separate actor's wallet.
+    const otherRequest = await call(requestWithdrawal, withdrawalPath, { who: actor.affiliate, status: 202,
+      body: { amountMinor: 500, currency: "MGA" }, headers: { "idempotency-key": "fixture-rollback-review" } });
+    const countOther = () => sql.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE resource_id=? AND action='withdrawal_held'").get(otherRequest.request.id).n;
+    assert.equal(countOther(),0);
+    await reviewOne(actor.admin, otherRequest.request.id, "hold", "Synthetic injected write failure", 503);
+    assert.equal(countOther(),0);
+    assert.equal(sql.prepare("SELECT risk_reason FROM withdrawal_requests WHERE id=?").get(otherRequest.request.id).risk_reason,"kyc_not_verified");
+    sql.exec("DROP TRIGGER fixture_reject_review_failure");
+    await reviewOne(actor.admin, otherRequest.request.id, "reject", "Synthetic rollback verified");
     assert.equal((await call(wallet, "/api/me/wallet", { who: actor.seller })).reservedMGA,0);
     assert.equal((await call(withdrawalQueue, "/api/admin/withdrawals", { who: actor.admin })).items.length,0);
     assert.equal(await balance(actor.seller),12002);
