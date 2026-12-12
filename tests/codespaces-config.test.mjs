@@ -13,7 +13,7 @@ test("Codespaces uses explicit Node 24 Debian development image and non-root use
   assert.match(dockerfile,/^FROM mcr\.microsoft\.com\/devcontainers\/javascript-node:24-bookworm$/m);
   const users = dockerfile.split(/\r?\n/).filter(line => /^USER\s/.test(line));
   assert.deepEqual(users,["USER root","USER node"]);
-  assert.match(dockerfile,/apt-get install -y --no-install-recommends python3 sqlite3/);
+  assert.match(dockerfile,/apt-get install -y --no-install-recommends python3 sqlite3 openssh-server/);
 });
 
 test("only intended development ports are forwarded", () => {
@@ -34,4 +34,10 @@ test("runtime validation checks non-root Linux, Node 24 and in-memory SQLite", (
   assert.match(preflight,/process\.platform !== "linux"/);
   assert.match(preflight,/process\.versions\.node\.split\("\."\)\[0\] !== "24"/);
   assert.match(preflight,/sqlite3\.connect\(":memory:"\)/);
+});
+
+test("GitHub Codespaces SSH server is installed and checked without a startup daemon", () => {
+  assert.match(dockerfile,/apt-get install[^\n]*\bopenssh-server\b/);
+  assert.match(preflight,/^test -x \/usr\/sbin\/sshd$/m);
+  assert.doesNotMatch(preflight,/^(?:\s*)(?:service|systemctl|\/usr\/sbin\/sshd|sshd)\s/m);
 });
