@@ -1,0 +1,26 @@
+{
+  "name": "Academie Numerique - development only",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "remoteUser": "node",
+  "forwardPorts": [
+    4173,
+    8788
+  ],
+  "portsAttributes": {
+    "4173": {
+      "label": "Static development",
+      "onAutoForward": "silent"
+    },
+    "8788": {
+      "label": "Local Pages Functions",
+      "onAutoForward": "silent"
+    }
+  },
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
+  },
+  "postCreateCommand": "bash .devcontainer/preflight.sh"
+}
