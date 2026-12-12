@@ -9,6 +9,8 @@ on:
       - 'tests/preview-release.test.mjs'
       - 'scripts/diagnose-preview-worker.py'
       - 'tests/preview-worker-diagnostic.test.mjs'
+      - 'scripts/compiled-preview-api-qa.mjs'
+      - 'tests/fixtures/compiled-preview-api.sql'
   workflow_dispatch:
 permissions:
   contents: read
@@ -80,6 +82,8 @@ jobs:
           cp -R "$compare_root/source/dist" "$release/static"
           node scripts/verify-preview-release.mjs "$release" "$compare_root/baseline-worker/index.js" "$diagnostic/candidate.js"
           git diff --exit-code
+      - name: Exercise compiled Worker with local D1 and synthetic data
+        run: node scripts/compiled-preview-api-qa.mjs "$RUNNER_TEMP/academie-preview-release"
       - name: Archive exact public runtime only
         uses: actions/upload-artifact@v4
         with:

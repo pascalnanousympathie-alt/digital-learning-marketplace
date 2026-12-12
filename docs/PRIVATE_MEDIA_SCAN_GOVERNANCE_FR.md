@@ -1,3 +1,9 @@
+## État de reprise — 12 décembre 2026
+
+Le test ClamAV clean/EICAR sur GitHub Actions a réussi (48780839319, attempt 2). Le refus CI et les limites RAM du téléphone ci-dessous sont historiques; ne pas les réintroduire comme blockers actuels. Codespaces et Actions sont dédiés au développement/tests. L'usage opérationnel de GitHub-hosted runners pour les médias vendeurs reste soumis à une confirmation contractuelle écrite ou un processeur compatible distinct, plus revue de protection des données et consentement. Aucun scan réel ou transfert nouveau autorisé par ce checkpoint.
+
+---
+
 # Gouvernance du scan des fichiers privés — Académie Numérique
 
 ## Checkpoint factuel — 11 décembre 2026
