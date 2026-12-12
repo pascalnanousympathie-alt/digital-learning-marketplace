@@ -1,4 +1,4 @@
-import { candidateConfigSafe, candidateRouteAllowed, candidateSchemaReady } from "../_shared/candidate-workspace-mode.js";
+import { candidateConfigSafe, candidateRouteAllowed, candidateSchemaReady, isCandidateHost } from "../_shared/candidate-workspace-mode.js";
 
 function unavailable() {
   return Response.json({error:"Service indisponible dans cet environnement candidat."},{
@@ -9,7 +9,7 @@ function unavailable() {
 export async function onRequest(context) {
   const {env,request}=context;
   // Legacy runtime and existing synthetic QA keep their unchanged behavior.
-  if (env?.ACADEMIE_RUNTIME_MODE === undefined) return context.next();
+  if (env?.ACADEMIE_RUNTIME_MODE === undefined) return isCandidateHost(request) ? unavailable() : context.next();
   // Reject unknown modes, inherited provider capabilities, other origins and
   // unapproved routes before any handler or provider request is invoked.
   if (!candidateConfigSafe(env) || !candidateRouteAllowed(request)) return unavailable();

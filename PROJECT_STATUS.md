@@ -1,3 +1,11 @@
+## Checkpoint — hébergement candidate dédié, 12 décembre 2026
+
+- Autorisation utilisateur reçue. ee6a735 CI 6/6 success. Nouveau projet Pages academie-numerique-candidate créé et relu, même repo GitHub, root candidate-hosting, production_auto=false, preview setting none, Preview DB d2f844d4-d5dd-46d0-a985-d0d31efeeb13, aucun secret/DB Production. D1 24 migrations, 0 produit/média/achat, 1 user système. Ancien projet et Production inchangés.
+- Profil dédié et build par blobs Git exacts, middleware lecture seule (health/config/catalogue), refuse auth/écritures/scanner/paiements et credentials hérités, refuse mode absent sur le domaine candidate. Root legacy intact. 27/27 tests ciblés, syntaxe/diff PASS. CI compile désormais le staging dédié; verdict CI et déploiement à relire.
+- [Preuves et contrat](docs/DEDICATED_CANDIDATE_HOSTING_FR.md). Ne pas recréer ressources. Nouveau projet sans release vérifiée; déployer Preview uniquement après revue CI, vérifier alias/bindings. Auth OAuth/Turnstile et clé B2 dédiée restent à établir. Aucun upload lourd, paiement, scan réel ou production.
+
+---
+
 ## Checkpoint — garde runtime candidate et transfert sécurisé, 12 décembre 2026
 
 - Vanessa répond, GitHub CLI authentifié, repo initial 539f852 clean. Six noms de secrets GitHub existants, aucun token Cloudflare. Wrangler 4.171.0 déjà en cache mais exit 1 Unsupported platform: android arm64 LE (workerd/miniflare). Cloudflare GET account token permission_groups 403 code 9109. Aucune création de token/clé B2, aucune valeur secrète exposée.

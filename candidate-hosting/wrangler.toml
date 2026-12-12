@@ -1,7 +1,6 @@
-# INACTIVE release profile. Do not pass directly to a deployment command.
-# Copy only into an approved, isolated build root after review and CI.
-# Pages Preview configuration is shared across branches, not per branch.
-name = "academie-numerique-preview"
+# Dedicated hosting project. No production bindings or inherited secrets.
+# Build only from the reviewed candidate branch; never from the legacy root.
+name = "academie-numerique-candidate"
 compatibility_date = "2026-12-02"
 pages_build_output_dir = "./dist"
 
@@ -12,7 +11,7 @@ database_id = "d2f844d4-d5dd-46d0-a985-d0d31efeeb13"
 
 [env.preview.vars]
 ACADEMIE_RUNTIME_MODE = "candidate-workspace-v1"
-SELLER_WORKSPACE_ENABLED = "true"
+SELLER_WORKSPACE_ENABLED = "false"
 VERIFIED_MULTIPART_RESUME_ENABLED = "false"
 PRODUCT_COVERS_ENABLED = "false"
 SELLER_SUBMISSION_PLAN_ENABLED = "false"
@@ -20,10 +19,9 @@ PRIVATE_MEDIA_SCAN_ENABLED = "false"
 PAPI_SANDBOX_ONLY = "false"
 BSC_CHECKOUT_ENABLED = "false"
 BSC_LIVE_PAYMENTS_APPROVED = "false"
-GOOGLE_CLIENT_ID = "831223867098-a8u2143uop23711vvjlegh364570imvj.apps.googleusercontent.com"
-TURNSTILE_SITE_KEY = "0x4AAAAAAGlhUveFR7rb5Vxj"
-TURNSTILE_ALLOWED_HOSTNAME = "fix-ops-agent-current-previe.academie-numerique-preview.pages.dev"
+TURNSTILE_ALLOWED_HOSTNAME = "fix-ops-agent-current-previe.academie-numerique-candidate.pages.dev"
 NODE_VERSION = "24"
-# TURNSTILE_SECRET_KEY requires an encrypted secret binding and valid hostname.
+# Google OAuth and a dedicated Turnstile widget are not configured yet.
+# Do not copy historical credentials or permit authentication before review.
 # No B2 credentials, legacy scan secrets, Operations Agent, AI or production
 # bindings are allowed in this first metadata-only candidate phase.

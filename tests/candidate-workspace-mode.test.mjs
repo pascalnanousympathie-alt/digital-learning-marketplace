@@ -23,7 +23,7 @@ function fixture(overrides={}) {
 }
 test("legacy mode unchanged only when explicit mode is absent",async()=>{
   const f=fixture({ACADEMIE_RUNTIME_MODE:undefined,B2_KEY_ID:"synthetic-legacy"});
-  assert.equal((await f.call("/api/internal/media-scan-claim","POST")).status,200);
+  assert.equal((await f.call("/api/internal/media-scan-claim","POST","https://scan-mainline-preview.academie-numerique-preview.pages.dev")).status,200);
   assert.deepEqual(f.counts(),[0,1]);
 });
 test("unknown explicit runtime mode fails closed before DB or downstream",async()=>{
@@ -36,19 +36,17 @@ test("unknown explicit runtime mode fails closed before DB or downstream",async(
 test("candidate permits only reviewed metadata routes at the exact alias",async()=>{
   const f=fixture();
   assert.equal(candidateConfigSafe(f.env),true);
-  for(const path of ["/api/health","/api/config","/api/products","/api/me",
-    "/api/me/seller-deposits","/api/me/seller-draft","/api/me/seller-notifications",
-    "/api/me/purchases","/api/products/10000000-0000-4000-8000-000000000001"]){
+  for(const path of ["/api/health","/api/config","/api/products",
+    "/api/products/10000000-0000-4000-8000-000000000001"]){
     assert.equal((await f.call(path)).status,200,path);
   }
-  for(const path of ["/api/me/seller-draft","/api/me/seller-notifications"])
-    assert.equal((await f.call(path,"POST")).status,200,path);
-  assert.deepEqual(f.counts(),[11,11]);
+  assert.deepEqual(f.counts(),[4,4]);
 });
 test("candidate blocks scanner, media, publication, operations, payment and unknown routes",async()=>{
   const f=fixture();
   for(const [path,method] of [
-    ["/api/products","POST"],["/api/products/10000000-0000-4000-8000-000000000001/media","POST"],
+    ["/api/me","GET"],["/api/me/seller-draft","GET"],["/api/me/seller-draft","POST"],
+    ["/api/me/seller-notifications","POST"],["/api/me/purchases","GET"],["/api/products","POST"],["/api/products/10000000-0000-4000-8000-000000000001/media","POST"],
     ["/api/products/10000000-0000-4000-8000-000000000001/cover","GET"],
     ["/api/products/10000000-0000-4000-8000-000000000001/plan","GET"],
     ["/api/internal/media-scan-claim","POST"],["/api/internal/media-scan-callback","POST"],
@@ -107,5 +105,20 @@ test("old schema or query failure cannot fall back to another database",async()=
     const f=fixture({DB});
     assert.equal((await f.call()).status,503);
     assert.equal(f.counts()[1],0);
+  }
+});
+
+test("dedicated project never falls back to legacy handlers when the mode is absent",async()=>{
+  const f=fixture({ACADEMIE_RUNTIME_MODE:undefined});
+  for(const origin of [CANDIDATE_ORIGIN,"https://academie-numerique-candidate.pages.dev",
+    "https://hash-fixture.academie-numerique-candidate.pages.dev"])
+    assert.equal((await f.call("/api/health","GET",origin)).status,503);
+  assert.deepEqual(f.counts(),[0,0]);
+});
+test("anonymous candidate rejects accidental OAuth and Turnstile credential inheritance",async()=>{
+  for(const name of ["GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","TURNSTILE_SITE_KEY","TURNSTILE_SECRET_KEY"]){
+    const f=fixture({[name]:"fixture"});
+    assert.equal((await f.call()).status,503,name);
+    assert.deepEqual(f.counts(),[0,0]);
   }
 });

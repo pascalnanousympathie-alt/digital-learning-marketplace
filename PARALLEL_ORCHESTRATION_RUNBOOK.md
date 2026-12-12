@@ -1,3 +1,9 @@
+## Reprise prioritaire — hébergement candidate dédié
+
+Voir [preuves](docs/DEDICATED_CANDIDATE_HOSTING_FR.md). Nouveau projet Pages academie-numerique-candidate existe, même repo, Preview DB candidate 24 migrations, autos désactivés. NE PAS recréer. Profil lecture seule anonyme, staging exact Git, 27/27 ciblés. Relire CI/staging, déployer une seule Preview autorisée, vérifier bindings/alias et requêtes légères; auth et B2 restent désactivés, anciennes ressources intactes. Pas de scan, paiement, upload lourd ou production.
+
+---
+
 ## Reprise prioritaire — garde et liaison candidate
 
 Voir [contrat](docs/CANDIDATE_WORKSPACE_MODE_FR.md). Ressources D1/B2 déjà créées, NE PAS recréer. Wrangler Android en cache incompatible workerd; GitHub auth OK, aucun token Cloudflare; permission_groups compte 403. Ne pas réessayer à l'identique ni extraire secrets. Profil inactif et middleware mode texte strict, 34/34 ciblés. Relire CI. Pages Preview partagé, anciennes clés/services présents; aucune bascule avant isolation/installation sécurisée. Aucune suppression des secrets, upload lourd, scan réel, paiement, production.

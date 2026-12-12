@@ -1,12 +1,17 @@
-// The first isolated candidate phase handles text metadata only.
+// The first isolated candidate phase exposes anonymous read-only metadata.
 // A distinct, explicitly reviewed contract is needed for media/payment activation.
 export const CANDIDATE_MODE = "candidate-workspace-v1";
-export const CANDIDATE_ORIGIN = "https://fix-ops-agent-current-previe.academie-numerique-preview.pages.dev";
+export const CANDIDATE_HOST = "academie-numerique-candidate.pages.dev";
+export const CANDIDATE_ORIGIN = "https://fix-ops-agent-current-previe.academie-numerique-candidate.pages.dev";
+export function isCandidateHost(request) {
+  const host=new URL(request.url).hostname;
+  return host===CANDIDATE_HOST || host.endsWith("."+CANDIDATE_HOST);
+}
 export const CANDIDATE_DB_ID = "d2f844d4-d5dd-46d0-a985-d0d31efeeb13";
 export const CANDIDATE_LAST_MIGRATION = "0024_seller_workspace.sql";
 
 export const CANDIDATE_FLAGS = Object.freeze({
-  SELLER_WORKSPACE_ENABLED: "true",
+  SELLER_WORKSPACE_ENABLED: "false",
   VERIFIED_MULTIPART_RESUME_ENABLED: "false",
   PRODUCT_COVERS_ENABLED: "false",
   SELLER_SUBMISSION_PLAN_ENABLED: "false",
@@ -31,19 +36,14 @@ export function candidateConfigSafe(env) {
     typeof env.DB?.prepare === "function" &&
     Object.entries(CANDIDATE_FLAGS).every(([name,value])=>env[name]===value) &&
     env.TURNSTILE_ALLOWED_HOSTNAME === new URL(CANDIDATE_ORIGIN).hostname &&
+    !["GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","TURNSTILE_SITE_KEY","TURNSTILE_SECRET_KEY"].some(name=>Object.hasOwn(env,name)) &&
     !Object.keys(env).some(candidateForbiddenBinding);
 }
 
-const getRoutes = new Set([
-  "/api/health", "/api/config", "/api/products", "/api/me",
-  "/api/me/seller-deposits", "/api/me/seller-draft",
-  "/api/me/seller-notifications", "/api/me/purchases"
-]);
-const postRoutes = new Set(["/api/me/seller-draft","/api/me/seller-notifications"]);
+const getRoutes = new Set(["/api/health", "/api/config", "/api/products"]);
 export function candidateRouteAllowed(request) {
   const url = new URL(request.url);
   if (url.origin !== CANDIDATE_ORIGIN) return false;
-  if (request.method === "POST") return postRoutes.has(url.pathname);
   if (request.method !== "GET") return false;
   return getRoutes.has(url.pathname) ||
     /^\/api\/products\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(url.pathname);

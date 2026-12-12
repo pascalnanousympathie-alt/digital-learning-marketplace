@@ -106,3 +106,8 @@ MKT-01 / LAUNCH-01 : e53c2ca CI 6/6, artifact 16612945905; autorisation reçue e
 ## Avancement garde runtime candidate — 12 décembre 2026
 
 MKT-01 / LAUNCH-01 : profil inactif candidate-workspace-v1 et garde API métadonnées strictes, séparation des origines et refus des secrets/bindings historiques; 34/34 tests ciblés, build/syntaxe/TOML PASS. [Diagnostic et contrat](CANDIDATE_WORKSPACE_MODE_FR.md). Liaison effective encore bloquée par canal sécurisé CF sur Android et partage configuration Preview. Ressources D1/B2 existantes intactes, aucun secret créé ou exposé, aucun upload lourd. Relire CI puis isoler le runtime avant activation.
+
+
+## Avancement hébergement candidate dédié — 12 décembre 2026
+
+LAUNCH-01 / MKT-01 : projet Pages candidat séparé créé avec D1 existante, même repo et aucune configuration Production/secret; build dédié exact Git et garde anonyme lecture seule, 27/27 ciblés. [Contrat et preuves](DEDICATED_CANDIDATE_HOSTING_FR.md). CI/staging et déploiement à relire; auth, B2, scanner et paiement restent des gates.

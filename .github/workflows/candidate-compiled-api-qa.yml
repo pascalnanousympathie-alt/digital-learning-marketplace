@@ -16,6 +16,10 @@ on:
       - 'public/**'
       - 'wrangler.toml'
       - 'scripts/build.mjs'
+      - 'candidate-hosting/**'
+      - 'scripts/build-candidate-hosting.mjs'
+      - 'tests/candidate-hosting.test.mjs'
+      - 'tests/candidate-workspace-mode.test.mjs'
       - 'package.json'
       - 'tests/fixtures/compiled-preview-api.sql'
   workflow_dispatch:
@@ -46,11 +50,12 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           root="$(mktemp -d "$RUNNER_TEMP/academie-candidate.XXXXXX")"
           mkdir "$root/source" "$root/worker" "$root/home"
-          git archive "$GITHUB_SHA" | tar -x -C "$root/source"
+          git show "$GITHUB_SHA:candidate-hosting/wrangler.toml" > "$root/source/wrangler.toml"
+          node --test tests/candidate-hosting.test.mjs tests/candidate-workspace-mode.test.mjs
+          CANDIDATE_STAGE="$root/source" node --input-type=module -e 'import {stageCandidate,candidateBranch} from "./scripts/build-candidate-hosting.mjs"; console.log(JSON.stringify(await stageCandidate({source:process.cwd(),target:process.env.CANDIDATE_STAGE,branch:candidateBranch,commit:process.env.GITHUB_SHA})));'
           (
             cd "$root/source"
             export HOME="$root/home"
-            npm run build
             npm exec --yes --package=wrangler@4.172.1 -- wrangler pages functions build functions --outdir "$root/worker" --project-directory "$root/source" --build-output-directory "$root/source/dist"
           )
           sha256sum "$root/worker/index.js"
