@@ -1,3 +1,12 @@
+## Checkpoint — feedback login v2 livré, qualification stockage préparée, 12 décembre 2026
+
+- Source 7ff72a5, CI 7/7 success, Linux 564/564, auth bundle 4/4, Worker 24/24, artifact 16618171809. 67/67 ciblés locaux. Déploiement Preview 35dd62ee-c6c0-4924-99ad-a1b237c02bd1 success, v2 et DB candidate inchangées, un secret Turnstile; [alias](https://fix-ops-agent-current-previe.academie-numerique-candidate.pages.dev/).
+- Smoke curl 14/14, HTML feedback login et version asset confirmés, routes anonymes 401 et interdites 503, ancien stable health 200. Dernière D1: 0 membre hors système, 0 referral/produit/achat/média, aucune écriture. Connexion Google réelle toujours non confirmée; opérateur doit terminer challenge sur alias exact.
+- B2 candidate privée vérifiée, zéro clé, scope verifier et mode v3 préparés mais non activés. Aucun stockage ajouté au profil v2, token Cloudflare local absent. Canal de secrets sécurisé et scope réel requis avant v3. Aucune activation médias/scan/paiements/production.
+- [Preuves](docs/CANDIDATE_STORAGE_QUALIFICATION_FR.md). Ne pas recréer ressources, pas de faux compte/rôle, pas d'upload lourd.
+
+---
+
 ## Checkpoint — diagnostic login et qualification B2 v3 préparée, 12 décembre 2026
 
 - D1 candidate relue après déclaration utilisateur: toujours 1 user système, 0 referral/achat/produit/draft, FK 0, aucune écriture. Opera candidate tab 555880668 indique NON CONNECTÉ et bouton Google; pas de cause provider précise. Feedback login persistant ajouté, validation de réponse et attente SDK bornée, gates inchangées. Login réel encore non confirmé.

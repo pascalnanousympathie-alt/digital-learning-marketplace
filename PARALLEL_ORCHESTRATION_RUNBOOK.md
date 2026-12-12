@@ -1,3 +1,9 @@
+## Reprise prioritaire — feedback login v2 livré
+
+[Preuves](docs/CANDIDATE_STORAGE_QUALIFICATION_FR.md). Source 7ff72a5, CI 7/7, 564/564, auth bundle 4/4, Worker 24/24, artifact 16618171809, Preview 35dd62ee success et smoke 14/14. D1 toujours 0 membre hors système après déclaration login; feedback persistant publié, opérateur doit vérifier CONNECTÉ sur alias exact. B2 candidate privée 0 clé, scope verifier/v3 préparés non activés. Canal secret et scope réel avant v3; aucun upload lourd, scan, paiement ou production. Anciennes ressources intactes.
+
+---
+
 ## Reprise prioritaire — feedback login et qualification stockage
 
 [Preuves](docs/CANDIDATE_STORAGE_QUALIFICATION_FR.md). D1 candidate toujours uniquement système après déclaration de login; Opera candidate NON CONNECTÉ. Diagnostic UI persistant ajouté; ne pas fabriquer compte/role. B2 candidate privée, 0 clé, token Cloudflare local absent, vérificateur scope et mode v3 préparés non actifs; profil reste v2. 67/67 ciblés, CI à relire. Déployer correction UI v2 uniquement après CI; installer future clé par canal sécurisé et vérifier scope avant v3. Aucun accès objet, upload lourd, scan, paiement ou production.

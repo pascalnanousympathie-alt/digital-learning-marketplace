@@ -141,3 +141,8 @@ MKT-01 / LAUNCH-01 : 972c8ea CI 7/7, Linux 551/551, auth bundle 3/3, Worker 24/2
 ## Avancement qualification stockage candidate — 12 décembre 2026
 
 MKT-01 / SEC-01 / LAUNCH-01 : D1 relue, login réel non confirmé (aucun membre nouveau), diagnostic UI persistant. B2 privée vérifiée, 0 clé, préflight Native v4 et mode v3 strict préparés, profil reste v2. 67/67 tests ciblés; [preuves](CANDIDATE_STORAGE_QUALIFICATION_FR.md). CI et feedback v2 à relire; canal secret/scope réel nécessaires avant qualification v3. Média, scanner, paiement et production fermés.
+
+
+## Livraison feedback login v2 — 12 décembre 2026
+
+7ff72a5 CI 7/7, Linux 564/564, auth bundle 4/4 et Worker 24/24. Déploiement Preview 35dd62ee success, smoke 14/14, diagnostic login disponible; D1 encore 0 membre hors système. [Preuves](CANDIDATE_STORAGE_QUALIFICATION_FR.md). v3 stockage préparé non activé; clé dédiée et canal sécurisé, scanner/Papi et production encore bloqués.
