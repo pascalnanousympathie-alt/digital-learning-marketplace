@@ -1,3 +1,12 @@
+## Checkpoint — B2 Candidate qualifiee et installateur securise prepare, 12 decembre 2026
+
+- La cle Candidate existe, mode local 0600, et sa portee exacte a ete reverifiee **par le script officiel du projet** (checkout propre c4f716c8): bucket/ID, products/, readFiles/writeFiles/deleteFiles, endpoint us-east-005; scopeVerified=true, aucun objet accede. Tests de scope, mode v2/v3 et auth sur ce SHA: **24/24 PASS**.
+- Nouveau scripts/install-candidate-b2-bindings.mjs et tests associes: **8/8 PASS**. Mode --check en lecture seule, --apply refuse un profil autre que v3 strictement approuve, une mauvaise DB, les autos, les flags/bindings supplementaires et une portee B2 incorrecte; PATCH limite aux cinq variables Preview et relecture de la configuration, aucune relance automatique si resultat inconnu. Aucun secret imprime; aucun deploiement effectue. Tests de PATCH synthetiques, pas une preuve d'installation distante.
+- Preflight reel sur Vanessa: **CLOUDFLARE_CREDENTIALS_UNAVAILABLE**. Le connecteur Cloudflare lit le projet, mais l'appareil qui conserve la cle B2 ne dispose pas d'un token API local ni d'une session Wrangler verifiee. Ne pas copier de secrets dans les outils de conversation, CI ou Git. Etablir un canal d'authentification local autorise, verifier --check, puis aligner le profil v3 et la configuration Preview avant deploiement explicitement controle. Le profil deployable reste v2; conserver Google/Turnstile.
+- Google: inscription D1 reelle deja verifiee. Papi: session navigateur encore sur page de connexion marchand, aucun credential sandbox verifie. Scanner: tests ClamAV synthetiques historiques PASS; inspection actuelle de Vanessa, 835 MiB de RAM disponible et 5891 MiB temporaires, ClamAV 1.5.5, sous les budgets conservateurs du projet. Ne pas lancer de scan lourd ni traiter de media vendeur; processeur distinct compatible et revue de gouvernance restent necessaires. Aucun paiement, upload, scan prive, merge, modification de role ou production.
+
+---
+
 ## Checkpoint — inscription Google Candidate verifiee en D1, 12 decembre 2026
 
 - **Nouveau fait apres les checkpoints historiques** : lecture SELECT seule de la D1 Candidate `d2f844d4-d5dd-46d0-a985-d0d31efeeb13` : **2 utilisateurs**, dont **1 compte systeme** et **1 compte reel de role member** cree le `2026-12-12 16:49:51` (horodatage D1), plus **1 code de parrainage** associe au membre reel. Les checkpoints ci-dessous mentionnant 0 utilisateur reel decrivent un etat anterieur, maintenant depasse. Aucune adresse, nom, identifiant Google ni jeton lus ou publies.

@@ -1,3 +1,9 @@
+## Reprise prioritaire — installation B2 Candidate v3
+
+La cle dediee existe et le verificateur officiel a confirme sa portee reelle, sans objet accede. Checkout exact c4f716c8: 24/24 tests; nouvel installateur securise 8/8. Preflight reel: CLOUDFLARE_CREDENTIALS_UNAVAILABLE sur Vanessa. Ne pas recreer la cle. Utiliser une authentification Cloudflare autorisee localement, --check puis profil v3 approuve et --apply; conserver le mode deploye v2 jusqu'a la release controlee. Aucun secret en chat/Git/CI. Papi marchand et gouvernance scanner restent independants. Google inscription D1 deja validee. [Details](docs/CANDIDATE_STORAGE_QUALIFICATION_FR.md).
+
+---
+
 ## Reprise prioritaire — feedback login v2 livré
 
 [Preuves](docs/CANDIDATE_STORAGE_QUALIFICATION_FR.md). Source 7ff72a5, CI 7/7, 564/564, auth bundle 4/4, Worker 24/24, artifact 16618171809, Preview 35dd62ee success et smoke 14/14. D1 toujours 0 membre hors système après déclaration login; feedback persistant publié, opérateur doit vérifier CONNECTÉ sur alias exact. B2 candidate privée 0 clé, scope verifier/v3 préparés non activés. Canal secret et scope réel avant v3; aucun upload lourd, scan, paiement ou production. Anciennes ressources intactes.
