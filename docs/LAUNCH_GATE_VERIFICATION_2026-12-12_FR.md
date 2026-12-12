@@ -31,3 +31,19 @@
 ## Critère de sortie
 
 Les quatre gates ne passent à **PASS** qu'après preuve du flux réel correspondant. L'état technique des tests synthétiques n'efface pas les exigences d'autorisation, de confidentialité ou de signature du fournisseur. Poursuivre les tests et corrections indépendants sans desserrer les protections.
+
+
+## Contrôle complémentaire après autorisation de renouvellement des clés — 12 décembre 2026
+
+Nouvelle inspection **non destructive**, effectuée sur les comptes connectés et l'appareil Vanessa, sans copie de secret.
+
+1. **Google Candidate** : navigateur isolé ouvert sur l'alias exact et snapshot `NON CONNECTÉ`; D1 Candidate : zéro utilisateur réel (une seule ligne système), zéro produit, zéro achat, zéro tentative Papi, zéro scan job. Aucune session Google ni Turnstile réelle certifiée. Le connecteur Opera a expiré sans résultat, ce qui ne constitue pas un succès d'authentification. Une intervention sur le compte Google/Turnstile avec consentement du propriétaire demeure indispensable ; aucun credential JWT ni rôle inventé.
+2. **B2** : outil local `b2` version 5.0.4. Clé d'administration historique trouvée sous permission locale 0600 : `b2 account authorize` avec session éphémère en cache isolé a répondu `AUTH_REJECTED`, code retour 1. Clé uploader historique : nouvelle tentative d'autorisation sans fuite de secrets, code retour 1, classe d'échec non encore caractérisée. Le simple `b2 key list` effectué avant l'autorisation ne prouvait pas que zéro clé existait ; aucune conclusion de cet ordre n'est retenue. **Aucune capacité `writeKeys` vérifiée**, donc aucune clé Candidate créée : il faut un accès B2 capable de `writeKeys` dans un canal de confiance, créer la clé limitée au bucket Candidate et au préfixe `products/`, vérifier `deleteFiles/readFiles/writeFiles` par Native v4, stocker dans le secret store Pages Candidate, puis et seulement puis qualifier le profil v3. Ne pas élargir l'ancien bucket ou réutiliser une clé historique sans preuve.
+3. **Papi** : browser isolé sur `https://dashboard.papi.mg/authentication/login`, page affichant la connexion marchand ; **aucune session marchand ouverte** et aucune clé API sandbox vérifiée. Aucun compte ou clé Papi créés. Même après authentification du marchand, vérifier que l'application est un vrai sandbox, que le webhook signé fonctionne et que les frais et statuts sont réconciliés sans mouvement réel ; `isTestMode` seul ne suffit pas.
+4. **Scanner** : revue contractuelle/opérationnelle GitHub Actions et transfert international non approuvés. ClamAV clean/EICAR sur fixtures déjà PASS; **aucun scan réel de Trading Malagasy ni transfert vers GitHub**. Qualifier un processeur autorisé, établir la notice, la rétention, les droits et le consentement à jour par fichier, puis approbation documentée avant toute lecture du média privé.
+
+**Code & CI :** sur HEAD précédent `f2a947b163bc16a0fe5737be3d7444f276a621da`, les quatre workflows Linux, Browser QA, Operations Agent et Devcontainer `completed/success`. Les tests ciblés Papi/Google/B2 ont déjà donné 63/63 PASS sur checkout local ancien `d6d03b2`, sans prétention à un test réel fournisseur.
+
+**Données sensibles et mutations :** aucune valeur de clé, mot de passe ou jeton diffusée. Pas de clé créée, pas de paiement, de scan privé, de mutation D1, de déploiement Production ni de merge. La permission générale de poursuivre les travaux ne remplace pas une authentification fournisseur valide, un accord juridique ou un consentement OAuth réel.
+
+**Actions indispensables avant le lancement :** (a) validation login utilisateur sur Candidate, (b) accès B2 administratif valide `writeKeys` et installation sécurisée d'une clé Candidate à portée minimale, (c) approbation processeur/notice/consentement scan, (d) accès marchand Papi sandbox officiel et clés API de test installées directement dans le secret store.
