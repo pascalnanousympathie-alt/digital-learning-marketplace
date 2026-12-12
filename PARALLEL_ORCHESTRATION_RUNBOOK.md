@@ -1,3 +1,9 @@
+## Reprise prioritaire — package backend et isolation des ressources
+
+Voir [preuve et architecture proposée](docs/BACKEND_RELEASE_AND_ISOLATION_FR.md). CI b922e5e 5/5; partage D1 des trois deployments confirmé, une base dans le compte. Nouveau workflow de revue (sans déploiement) et 10/10 tests ciblés. Relire le nouveau CI et archive. Isolation D1/B2 et jobs à préparer sans créer de service ni modifier permissions sans autorisation; scanner/Papi origines spécifiques, migrations et gates opérationnels inchangés. Ne pas promouvoir par l'ancien workflow UI-only, ne pas supprimer les anciens deployments ni uploader de fichiers lourds.
+
+---
+
 ## Reprise prioritaire — récupération et activation D1 vendeur
 
 Voir PROJECT_STATUS et [procédure](docs/SELLER_D1_UPGRADE_AND_RECOVERY_FR.md). Candidat e3f4ccf : CI 7/7, suite 525/525, Worker 24/24. Répétition SQLite 0020→0024 et restauration exacte PASS. D1 distante non migrée, bookmark disponible. BLOCKED sur preuve d'isolement/alignement des anciens écrivains et autorisation; l'alias stable et l'ancien candidat restent accessibles. Ne pas confondre sauvegarde locale et Time Travel distant, ni restaurer D1 sans traiter les opérations B2/financières après bookmark. Pas de test lourd, mutation, merge ou déploiement manuel. Continuer les travaux indépendants sur fixtures, scanner gouvernance et Papi sandbox selon leurs gates.

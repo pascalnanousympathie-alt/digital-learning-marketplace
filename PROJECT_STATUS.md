@@ -1,3 +1,13 @@
+## Checkpoint — revue backend et isolation, 12 décembre 2026
+
+- Base b922e5e: CI 5/5 success; Preview c208add4 deploy success, health/config GET 200, D1/B2 configurés et nouveaux flags false; main et stable non promus, production auto=false.
+- Preuve Cloudflare: détails de c208add4/e6845e88/e14967a3, même identifiant D1 Preview pour les trois, noms B2 présents; 1433 déploiements historiques déclarés. D1 du compte: une base, 544768 octets. Aucun changement distant. Ne pas assimiler alias ou Access seul à l'isolement des écrivains.
+- Nouveau package de revue backend: Worker exact testé, assets/migrations conformes aux blobs Git, preuves QA/récupération et SHA-256 relus. CI-only, pas de données, logs bruts, secrets ni déploiement; writerIsolationVerified=false et releaseReviewRequired=true. Tests ciblés 10/10, syntaxe/build/diff PASS; verdict CI du nouveau commit et archive à relire.
+- Préférence proposée: ressources D1/B2 séparées dans le même projet Pages, sans suppression des anciens déploiements; autorisation/quota/gestion des données historiques à valider avant mutation. Scanner claim/runner/callback et validation Papi ont des origines Preview spécifiques à aligner avant production. Migrations distantes et activation restent BLOCKED; scanner/Papi gates inchangées.
+- [Preuves et procédure](docs/BACKEND_RELEASE_AND_ISOLATION_FR.md). Pas de test upload lourd ou scan réel.
+
+---
+
 ## Checkpoint — migration vendeur et récupération, 12 décembre 2026
 
 - Source applicative e3f4ccf : 7/7 workflows push/PR success. Linux 525/525, 0 fail/skipped/cancelled (48962249082), Worker compilé 24/24 (48962245161), Browser, Operations, Devcontainer success. Preview candidate e6845e88 success; six GET config/health sur candidat actuel, ancien et stable, 200. Nouveaux flags false/absents; paiements disabled.

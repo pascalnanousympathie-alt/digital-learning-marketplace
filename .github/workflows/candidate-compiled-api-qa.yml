@@ -6,6 +6,18 @@ on:
     paths:
       - '.github/workflows/candidate-compiled-api-qa.yml'
       - 'scripts/compiled-candidate-api-qa.mjs'
+      - 'scripts/prepare-backend-review.mjs'
+      - 'scripts/verify-preview-release.mjs'
+      - 'scripts/rehearse-seller-d1-upgrade.py'
+      - 'tests/backend-review.test.mjs'
+      - 'functions/**'
+      - 'migrations/**'
+      - 'config/**'
+      - 'public/**'
+      - 'wrangler.toml'
+      - 'scripts/build.mjs'
+      - 'package.json'
+      - 'tests/fixtures/compiled-preview-api.sql'
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,8 +55,23 @@ jobs:
           )
           sha256sum "$root/worker/index.js"
           printf 'CANDIDATE_WORKER=%s\n' "$root/worker/index.js" >> "$GITHUB_ENV"
+          printf 'CANDIDATE_STATIC=%s\n' "$root/source/dist" >> "$GITHUB_ENV"
       - name: Exercise compiled candidate on synthetic local D1 only
         run: |
           set -euo pipefail
-          node scripts/compiled-candidate-api-qa.mjs "$CANDIDATE_WORKER"
+          node scripts/compiled-candidate-api-qa.mjs "$CANDIDATE_WORKER" | tee "$RUNNER_TEMP/academie-candidate-api.log"
           git diff --exit-code
+      - name: Rehearse recovery and prepare exact backend review package
+        run: |
+          set -euo pipefail
+          node --test tests/backend-review.test.mjs
+          python3 scripts/rehearse-seller-d1-upgrade.py | tee "$RUNNER_TEMP/academie-candidate-recovery.log"
+          node scripts/prepare-backend-review.mjs "$RUNNER_TEMP/academie-backend-review" "$CANDIDATE_WORKER" "$CANDIDATE_STATIC" "$RUNNER_TEMP/academie-candidate-api.log" "$RUNNER_TEMP/academie-candidate-recovery.log"
+          git diff --exit-code
+      - name: Archive review-only public runtime, migrations and proofs
+        uses: actions/upload-artifact@v4
+        with:
+          name: academie-backend-review
+          path: ${{ runner.temp }}/academie-backend-review/
+          if-no-files-found: error
+          retention-days: 2

@@ -91,3 +91,8 @@ MKT-01: brouillon privé persistant et notifications internes, lecture durable, 
 ## Avancement migration et récupération vendeur — 12 décembre 2026
 
 MKT-01: e3f4ccf, CI 7/7, suite 525/525 et Worker compilé 24/24. Préflight distant D1 0001–0020, aucun transfert/job/achat, bookmark accessible, zéro mutation. Répétition synthétique backup/migration/restauration/réapplication PASS; aucune restauration distante. [Procédure et preuves](SELLER_D1_UPGRADE_AND_RECOVERY_FR.md). Activation 0021–0024 BLOCKED sur alignement/isolement vérifié des anciens écrivains D1/B2, revue release backend et autorisation. Scanner autorisé et Papi sandbox réel restent des gates indépendantes; pas d'upload lourd ou production.
+
+
+## Avancement revue backend et isolation — 12 décembre 2026
+
+MKT-01 / LAUNCH-01: b922e5e CI 5/5; partage du D1 entre candidat et ancien stable confirmé. Package de revue automatique exact avec preuve QA/récupération et hash, aucun déploiement; 10/10 tests ciblés, build et diff PASS, résultat CI/artefact nouveau à relire. [Preuves et séparation proposée](BACKEND_RELEASE_AND_ISOLATION_FR.md). D1/B2 et origines scanner/Papi à isoler, autorisation nécessaire avant mutations. Aucun scan, paiement, upload lourd ni production.
