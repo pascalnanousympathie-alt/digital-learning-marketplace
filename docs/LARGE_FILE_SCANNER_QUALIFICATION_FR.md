@@ -1,0 +1,24 @@
+# Qualification d'un scanner de grands fichiers — décision non activée
+
+12 décembre 2026. Exigence métier: supprimer les plafonds arbitraires des contenus numériques sans supprimer l'inspection complète, ni engager de dépenses ou de transferts privés sans autorisation.
+
+## Vérification documentaire
+
+- Backblaze B2: Native large-file API annonce jusqu'à 10 TB; 10 000 parties et contraintes de taille des parties. Cela ne valide pas automatiquement les limites de l'adapter S3 utilisé, Cloudflare Workers, D1 ou scanner. Les parties stockées sont facturables. https://www.backblaze.com/docs/cloud-storage-large-files ; https://www.backblaze.com/docs/cloud-storage-create-large-files-with-the-native-api
+- ClamAV: la documentation actuelle de MaxFileSize indique une limite interne de 2 GB, y compris pour un fichier extrait d'archive. MaxScanSize est distinct; augmenter ce dernier ne résout pas MaxFileSize. https://github.com/Cisco-Talos/clamav/blob/main/docs/man/clamd.conf.5.in
+- AWS GuardDuty Malware Protection for S3: limite d'objet 100 GB non ajustable, limites d'extraction et de profondeur. Requiert un bucket AWS S3 (pas simplement l'API S3 compatible de B2). Le free tier documenté de 1 GB et 1000 requêtes par mois ne couvre pas un essai de fichier de plus de 2 Gio; l'on-demand et certaines opérations connexes ne sont pas inclus. L'exemple officiel US East (N. Virginia) utilise 0,09 USD/GB + 0,215 USD/1000 objets; vérifier région, taxes, stockage et transfert avant tout engagement. https://docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-quotas-guardduty.html ; https://docs.aws.amazon.com/guardduty/latest/ug/pricing-malware-protection-for-s3-guardduty.html ; https://aws.amazon.com/guardduty/pricing/ ; https://docs.aws.amazon.com/guardduty/latest/ug/monitoring-malware-protection-s3-scans-gdu.html
+- Microsoft Defender for Storage: jusqu'à 50 GB/blob, archives prises en charge sous réserve de limites et timeouts, pas de blob chiffré côté client. Facturation par volume scanné et services connexes, stockage Azure requis. La documentation déconseille de considérer les fragments comme le fichier complet. https://learn.microsoft.com/en-us/azure/defender-for-cloud/introduction-malware-scanning ; https://learn.microsoft.com/en-us/azure/defender-for-cloud/on-upload-malware-scanning
+- VirusTotal Private Scanning: maximum annoncé de 650 MB pour la route dédiée, ne résout pas la capacité. Ne jamais envoyer des contenus privés au scanner public. https://docs.virustotal.com/reference/upload-file-private-scanning
+
+## Décision de sécurité et coût
+
+BLOCKED pour la levée immédiate du plafond. Aucun processeur gratuit, autorisé et démontré capable de scanner intégralement au-delà de 2 Gio n'a été établi. Les candidats AWS/Azure exigent architecture, contrat, confidentialité, budget et test réel distincts; ce sont des capacités annoncées, non des validations du projet. Ni installation ni activation, ni transfert externe ni paiement. Conserver le plafond existant et l'attestation intégrale. Pour une formation, des vidéos autonomes de taille inspectable peuvent être vendues ensemble; ce n'est pas le scan intégral d'un fichier original de grande taille. Pas de contournement par scans de tranches, pas de faux clean, pas de publication de fichiers chiffrés/ignorés.
+
+## Plan d'acceptation préalable à tout changement
+
+1. Confirmer le processeur, région et conditions de traitement/suppression; validation légale et consentement exact avant traitement réel.
+2. Évaluer les coûts de scan, stockage, egress, quotas de requêtes et limites de temps; définir plafond de budget et blocage d'admission si le budget ou la capacité manque. Ne pas activer d'auto-recharge.
+3. Dans un environnement isolé et autorisé, qualifier des fichiers synthétiques non sensibles de tailles limites (juste sous, à et au-dessus du plafond actuel), formats vidéo/document/archive, contenu de test antivirus reconnu par le moteur; pas de fichiers clients. Vérifier que timeout, skipped, unsupported, chiffré, échec, extraction incomplète restent non publiables. Aucun test réseau ou fichier volumineux exécuté ici.
+4. Lier le résultat au SHA-256 des octets de l'objet immuable, sa taille et identité/version, préserver preuve de scan intégral, lease, callback signé, idempotence et audit. Un tag clean sans identité et preuve suffisantes ne suffit pas.
+5. Adapter simultanément les limites du protocole multipart, manifeste durable, migration, admission, scanner et UI. Préférer une capacité effective annoncée par serveur, bornée par scanner/stockage/budget. Évaluer part sizing, pagination et mémoire; D1 Free limite notamment 50 requêtes/invocation, 100 paramètres/requête et environ 2 MB/ligne. https://developers.cloudflare.com/d1/platform/limits/
+6. Vérifier toutes les routes/anciens écrivains, non-régression, données synthétiques >2 Gio, runtime compilé et activation contrôlée. Maintenir les autres gates du plan directeur.

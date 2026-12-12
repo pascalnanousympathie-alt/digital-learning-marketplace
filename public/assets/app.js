@@ -1,4 +1,4 @@
-import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData, validateSellerFileSelection, sellerDepositLabel } from "./domain.js?v=20261212-seller-cover-v1";
+import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData, validateSellerFileSelection, sellerDepositLabel } from "./domain.js?v=20261212-seller-plan-v1";
 
 const member = { name:"", referralCode:"" };
 let idToken = null;
@@ -41,6 +41,7 @@ let papiCheckoutState = null;
 let papiSandboxPaymentsEnabled = false;
 let verifiedMultipartResumeEnabled = false;
 let productCoversEnabled = false;
+let sellerSubmissionPlanEnabled = false;
 let bscCheckoutEnabled = false;
 const checkoutStatesByProduct = new Map();
 const papiCheckoutStatesByProduct = new Map();
@@ -185,6 +186,7 @@ async function initializeGoogleSignIn() {
     if (response.ok && typeof config.bscCheckoutEnabled === "boolean") bscCheckoutEnabled = config.bscCheckoutEnabled;
     if (response.ok && config.verifiedMultipartResumeEnabled === true) verifiedMultipartResumeEnabled = true;
     productCoversEnabled = response.ok && config.productCoversEnabled === true && verifiedMultipartResumeEnabled;
+    sellerSubmissionPlanEnabled = response.ok && config.sellerSubmissionPlanEnabled === true && verifiedMultipartResumeEnabled;
     const coverField = document.querySelector("#seller-cover-field");
     if (coverField) coverField.hidden = !productCoversEnabled;
   } catch {
@@ -1230,6 +1232,13 @@ async function renderSellerDeposits({append=false}={}) {
       if(item.hasCover){
         const illustration=document.createElement("small");illustration.textContent=item.coverPending?"Image de couverture : contrôle en attente":"Image de couverture enregistrée";card.append(illustration);
       }
+      if(Number(item.plannedCount||0)>0){
+        const planned=document.createElement("p");planned.textContent=(item.plannedCount-item.plannedRemaining)+"/"+item.plannedCount+" éléments enregistrés dans le lot.";card.append(planned);
+        const button=document.createElement("button");button.type="button";button.className="btn-small";button.textContent="Voir le lot de fichiers";
+        const region=document.createElement("div");region.className="verified-transfer-list seller-plan-list";region.hidden=true;
+        button.addEventListener("click",()=>loadSellerPlan(item.id,region,button));
+        card.append(button,region);
+      }
       if(item.rejectionReason){
         const reason=document.createElement("p");reason.textContent="Motif : "+item.rejectionReason;card.append(reason);
       }
@@ -1257,6 +1266,93 @@ async function renderSellerDeposits({append=false}={}) {
   }catch(error){
     if(requestId!==sellerDepositRequestId||currentUser?.id!==owner)return;
     status.textContent=error.message+" Utilisez Actualiser pour réessayer.";
+  }
+}
+function sellerPlanFilename(value) {
+  const cleaned=String(value||"file").replace(/[\\/\x00-\x1f\x7f]/g,"_").replace(/^\.+/,"").trim().slice(0,180);
+  return cleaned||"file";
+}
+function makeSellerPlan(files,coverFile) {
+  return files.map(file=>({mediaId:crypto.randomUUID(),filename:sellerPlanFilename(file.name),byteSize:file.size,cover:file===coverFile}));
+}
+function sameSellerPlan(actual,expected) {
+  return JSON.stringify(actual.map(({mediaId,filename,byteSize,cover})=>({mediaId,filename,byteSize,cover})))===JSON.stringify(expected);
+}
+function seedSellerPlanIds(attempt,files,coverFile) {
+  const plan=attempt.product.plan;
+  if(!plan)return;
+  if(plan.length!==files.length||plan.some((item,index)=>item.filename!==sellerPlanFilename(files[index].name)||item.byteSize!==files[index].size||item.cover!==(files[index]===coverFile)))throw new Error("La sélection ne correspond plus au lot.");
+  for(const [index,file] of files.entries())pendingMultipartMediaIds.set((file===coverFile?"cover:":"content:")+fileSignature(file),plan[index].mediaId);
+}
+async function loadSellerPlan(productId,region,button) {
+  if(!idToken||!currentUser||sellerSubmissionBusy)return;
+  const owner=currentUser.id;
+  button.disabled=true;region.hidden=false;region.textContent="Chargement du lot privé…";
+  try{
+    const payload=await api("/api/products/"+encodeURIComponent(productId)+"/plan");
+    if(currentUser?.id!==owner||!region.isConnected)return;
+    if(payload.productId!==productId||!Array.isArray(payload.items))throw new Error("Lot incohérent.");
+    region.replaceChildren();
+    for(const item of payload.items){
+      const row=document.createElement("div");row.className="verified-transfer planned-file";
+      const title=document.createElement("strong");title.textContent=(item.cover?"Couverture · ":"")+item.filename;
+      const detail=document.createElement("small");
+      detail.textContent=formatBytes(item.byteSize)+" · "+({recorded:"Enregistré",transferring:"Transfert à reprendre",not_started:"Non commencé",reconcile:"À réconcilier"}[item.state]||"Statut à vérifier");
+      row.append(title,detail);
+      if(item.state==="not_started"&&payload.status==="pending"&&verifiedMultipartResumeEnabled&&currentUser?.canSubmitFormation&&(!item.cover||productCoversEnabled)){
+        const label=document.createElement("label");label.textContent="Resélectionnez le fichier prévu (aucun octet encore reçu)";
+        const input=document.createElement("input");input.type="file";label.append(input);
+        if(item.cover)input.accept="image/jpeg,image/png,image/webp";
+        // Copy the visible, current provisional notice as text; not HTML.
+        const notice=document.createElement("div");notice.className="planned-file-notice";
+        const original=document.querySelector("#media-scan-consent");
+        if(!original?.parentElement?.parentElement)throw new Error("Notice de contrôle indisponible.");
+        for(const paragraph of original.parentElement.parentElement.querySelectorAll("p")){
+          const copy=document.createElement("p");copy.textContent=paragraph.textContent;notice.append(copy);
+        }
+        const consentLabel=document.createElement("label");consentLabel.className="checkbox-label";
+        const consent=document.createElement("input");consent.type="checkbox";consentLabel.append(consent,document.createTextNode(original.parentElement.textContent.trim()));
+        const action=document.createElement("button");action.type="button";action.className="btn-small";action.textContent="Transférer ce fichier";action.disabled=true;
+        const status=document.createElement("p");status.setAttribute("role","status");
+        const sync=()=>{action.disabled=input.files.length!==1||!consent.checked;};
+        input.addEventListener("change",sync);consent.addEventListener("change",sync);
+        action.addEventListener("click",()=>startPlannedSellerFile(productId,item,input,consent,action,status,owner));
+        row.append(label,notice,consentLabel,action,status);
+      }else if(item.state==="transferring"){
+        const help=document.createElement("small");help.textContent="Utilisez « Retrouver les transferts vérifiables » pour continuer les blocs manquants.";row.append(help);
+      }else if(item.state==="reconcile"){
+        const help=document.createElement("small");help.textContent="Le transfert doit être réconcilié avant tout nouvel envoi.";row.append(help);
+      }
+      region.append(row);
+    }
+  }catch(error){if(currentUser?.id===owner&&region.isConnected)region.textContent=error.message;}
+  finally{button.disabled=false;}
+}
+async function startPlannedSellerFile(productId,item,input,consent,button,status,owner) {
+  if(!idToken||currentUser?.id!==owner||!currentUser?.canSubmitFormation||!verifiedMultipartResumeEnabled||sellerSubmissionBusy||pendingUploadProductId||sellerProposalAttempt)return;
+  const file=input.files[0];
+  if(input.files.length!==1||!file||file.size!==item.byteSize||sellerPlanFilename(file.name)!==item.filename||!consent.checked){
+    status.textContent="Choisissez le fichier prévu, de même nom et taille, puis acceptez la notice.";return;
+  }
+  const assertSession=()=>{if(!idToken||currentUser?.id!==owner)throw new Error("Reconnectez le compte à l’origine du dépôt.");};
+  sellerSubmissionBusy=true;sellerSelectionRevision++;
+  input.disabled=true;consent.disabled=true;button.disabled=true;updateSellerFormLock();
+  try{
+    if(item.cover){if(!productCoversEnabled)throw new Error("Couverture indisponible.");validateSellerCover(file);}
+    const fresh=await api("/api/products/"+encodeURIComponent(productId)+"/plan");
+    assertSession();
+    const same=fresh.items?.find(x=>x.mediaId===item.mediaId);
+    if(fresh.productId!==productId||fresh.status!=="pending"||!same||same.state!=="not_started"||same.filename!==item.filename||same.byteSize!==item.byteSize||same.cover!==item.cover)throw new Error("Le lot a changé. Actualisez Mes dépôts.");
+    await uploadSellerMedia(productId,file,(sent,total)=>{status.textContent="Transfert : "+formatBytes(sent)+" / "+formatBytes(total);},null,item.mediaId,true,{
+      verified:true,cover:item.cover===true,assertSession,onHashProgress:(read,total)=>{status.textContent="Vérification : "+formatBytes(read)+" / "+formatBytes(total);}
+    });
+    assertSession();status.textContent="Fichier enregistré. Le contrôle de sécurité reste obligatoire.";notify("Fichier du lot enregistré.");
+  }catch(error){if(currentUser?.id===owner)status.textContent=error.message+" Actualisez le lot avant de réessayer.";}
+  finally{
+    sellerSubmissionBusy=false;input.disabled=false;consent.disabled=false;
+    // Refresh state after any attempted write; never blindly recreate.
+    button.disabled=true;updateSellerFormLock();
+    if(currentUser?.id===owner)renderSellerDeposits();
   }
 }
 async function loadVerifiedSellerTransfers(productId, region, button) {
@@ -1857,9 +1953,13 @@ async function readSellerProposalReceipt(attempt) {
   try { result=await api("/api/me/seller-deposits?id="+encodeURIComponent(attempt.id)); }
   catch(error) { if(error.status===404)return null;throw error; }
   const item=result.items?.[0], original=attempt.product;
-  if(item?.id!==attempt.id||item.status!=="pending"||item.canCompleteEmpty!==true||item.fileCount!==0||item.unfinishedTransfers!==0||
+  if(item?.id!==attempt.id||item.status!=="pending"||(!original.plan&&item.canCompleteEmpty!==true)||item.fileCount!==0||item.unfinishedTransfers!==0||
     item.title!==original.title||item.description!==original.description||item.category!==original.category||item.priceMga!==original.priceMga){
     throw new Error("Ce dépôt est enregistré mais a changé. Consultez Mes dépôts avant toute nouvelle soumission.");
+  }
+  if(original.plan){
+    const saved=await api("/api/products/"+encodeURIComponent(attempt.id)+"/plan");
+    if(saved.productId!==attempt.id||saved.status!=="pending"||!Array.isArray(saved.items)||!sameSellerPlan(saved.items,original.plan)||saved.items.some(x=>x.state!=="not_started"))throw new Error("Le lot enregistré a changé. Consultez Mes dépôts.");
   }
   return item;
 }
@@ -1918,6 +2018,8 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       if (sellerProposalAttempt.ownerId!==currentUser.id) throw new Error("Reconnectez le compte à l'origine du dépôt.");
       const receipt=await readSellerProposalReceipt(sellerProposalAttempt);
       if(receipt){
+        assertUploadSession();
+        seedSellerPlanIds(sellerProposalAttempt,transferFiles,coverFile);
         pendingUploadProductId=receipt.id;
         pendingUploadFiles=transferFiles;
         pendingCoverFile=coverFile;
@@ -1931,10 +2033,13 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       sellerTurnstileToken = "";
       if (sellerTurnstileWidgetId !== null) window.turnstile?.reset(sellerTurnstileWidgetId);
       const isFirstAttempt=!sellerProposalAttempt;
-      if(!sellerProposalAttempt)sellerProposalAttempt={id:crypto.randomUUID(),ownerId:currentUser.id,product,files:selectedFiles,coverFile};
+      if(!sellerProposalAttempt){
+        const submitted= sellerSubmissionPlanEnabled&&selectedFiles.length?{...product,plan:makeSellerPlan(transferFiles,coverFile)}:product;
+        sellerProposalAttempt={id:crypto.randomUUID(),ownerId:currentUser.id,product:submitted,files:selectedFiles,coverFile};
+      }
       let created;
       try {
-        created=await api("/api/products", {
+        created=await api("/api/products"+(sellerProposalAttempt.product.plan?"?protocol=planned-v1":""), {
           method:"POST",
           headers:{ "Content-Type":"application/json", "X-Turnstile-Token":turnstileToken, "Idempotency-Key":sellerProposalAttempt.id },
           body:JSON.stringify(sellerProposalAttempt.product)
@@ -1945,7 +2050,9 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
         if(isFirstAttempt&&[400,401,403,415].includes(error.status))sellerProposalAttempt=null;
         throw error;
       }
-      if (created.product?.id!==sellerProposalAttempt.id||created.product?.status!=="pending") throw new Error("La confirmation du dépôt est incertaine. Vérifiez Mes dépôts avant de recommencer.");
+      assertUploadSession();
+      if (created.product?.id!==sellerProposalAttempt.id||created.product?.status!=="pending"||Boolean(created.planned)!==Boolean(sellerProposalAttempt.product.plan)) throw new Error("La confirmation du dépôt est incertaine. Vérifiez Mes dépôts avant de recommencer.");
+      seedSellerPlanIds(sellerProposalAttempt,transferFiles,coverFile);
       pendingUploadProductId = created.product.id;
       pendingUploadFiles = transferFiles;
       pendingCoverFile = coverFile;

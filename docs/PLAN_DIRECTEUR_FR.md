@@ -76,3 +76,8 @@ MKT-01: protocole verified-v1, manifeste ordonné SHA-256, contrôle serveur des
 ## Avancement couverture et formats — 12 décembre 2026
 
 MKT-01: couverture facultative avec aperçu, rôle distinct, diffusion après scan et approbation; correction admission/finalisation EPUB/MOBI. Suite locale 510/510, 22 migrations et invariants/build PASS. [Preuves et limites](PRODUCT_COVER_AND_UPLOAD_CAPACITY_FR.md). Activation distante non effectuée. Nouvelle exigence: supprimer les plafonds arbitraires de taille des contenus; BLOCKED sur limite ClamAV et absence de preuve de scan intégral au-delà de 2 Gio. Qualifier la capacité du processeur autorisé, ressources/coût et adapter le protocole, les migrations et validations ensemble. Ne pas contourner la sécurité. La limite illustration 5 Mio et quota actuel 30 contenus sont distincts.
+
+
+## Avancement lot vendeur planned-v1 — 12 décembre 2026
+
+MKT-01: lot persistant soumis avant tout transfert, reprise par élément non commencé, reprise verified-v1 des éléments admis, état réconciliation durable et blocage de publication partielle. 515/515 tests locaux, 23 migrations/invariants/build PASS. [Preuves](SELLER_SUBMISSION_PLAN_FR.md). Flags et migrations distants non activés; QA Chromium du commit et Worker compilé à vérifier. Restent brouillons persistants avant soumission, modifications du lot contrôlées et notifications vendeur. [Qualification scanner grands fichiers](LARGE_FILE_SCANNER_QUALIFICATION_FR.md): aucun candidat gratuit autorisé démontré pour >2 Gio; plafond conservé, pas de service payant ou transfert réel.

@@ -1,3 +1,9 @@
+## Reprise prioritaire — lot vendeur planned-v1
+
+Consulter PROJECT_STATUS et [contrat](docs/SELLER_SUBMISSION_PLAN_FR.md). Suite 515/515 locale, 23 migrations/invariants/build PASS. Lot immuable enregistré avant transfert, identité des octets liée à la première admission, refus publication partielle et réallocation non réconciliée. Pas de migration/flag distant. Ne pas promouvoir via la procédure UI-only. [Qualification grands fichiers](docs/LARGE_FILE_SCANNER_QUALIFICATION_FR.md): capacité ClamAV toujours bloquante; aucun achat/activation de provider. Continuer brouillons avant soumission, notifications et QA Worker compilé; préserver gates et budget. Smoke stable curl 6/6; Python 403 non diagnostiqué, ne pas modifier WAF.
+
+---
+
 ## Reprise prioritaire — couverture et capacité des contenus
 
 Voir [preuves et limites](docs/PRODUCT_COVER_AND_UPLOAD_CAPACITY_FR.md). Couverture facultative distincte du contenu vendu, correction MIME EPUB/MOBI; suite locale 510/510, 22 migrations/invariants/build PASS. Migrations 0021/0022 et flags non activés à distance; aligner tous les écrivains, vérifier Worker compilé et QA avant activation. Demande de suppression plafond de taille enregistrée; BLOCKED sur capacité de scan complet au-delà de 2 Gio, ne pas supprimer les gates ou marquer clean des blocs séparés. Poursuivre qualification scanner et chantiers vendeurs indépendants; aucune répétition ClamAV lourd/SSH sans diagnostic, aucun paiement ou déploiement réel.

@@ -130,3 +130,26 @@ test("optional cover is uploaded with explicit verified cover role; mismatched r
     }
   }
 });
+
+test("planned UI only starts the matching unstarted item after consent and a fresh same-owner check",async()=>{
+  const fixture=new File(["synthetic"],"module.pdf",{type:"application/pdf"});
+  const planned={mediaId,filename:fixture.name,byteSize:fixture.size,cover:false,state:"not_started"};
+  const from=app.indexOf("function sellerPlanFilename("),to=app.indexOf("async function loadVerifiedSellerTransfers(",from);
+  assert.ok(from>=0&&to>from);
+  for(const scenario of ["ok","no-consent","wrong-name","changed-plan","account-changed"]){
+    const uploads=[],reads=[],input={files:[scenario==="wrong-name"?new File(["synthetic"],"wrong.pdf"):fixture],disabled:false};
+    const consent={checked:scenario!=="no-consent",disabled:false},button={},status={};
+    const context=vm.createContext({crypto:webcrypto,fixture,planned,input,consent,button,status,productId,
+      idToken:"fixture",currentUser:{id:"owner",canSubmitFormation:true},verifiedMultipartResumeEnabled:true,
+      sellerSubmissionBusy:false,sellerSelectionRevision:0,pendingUploadProductId:null,sellerProposalAttempt:null,
+      updateSellerFormLock(){},renderSellerDeposits(){},notify(){},formatBytes:String,
+      api:async(path)=>{reads.push(path);if(scenario==="account-changed")context.currentUser={id:"other",canSubmitFormation:true};
+        return {productId,status:"pending",items:[{...planned,state:scenario==="changed-plan"?"reconcile":"not_started"}]};},
+      uploadSellerMedia:async(...args)=>{uploads.push(args);assert.equal(args[4],mediaId);assert.equal(args[5],true);assert.equal(args[6].verified,true);args[6].assertSession();}
+    });
+    vm.runInContext(app.slice(from,to),context);
+    await vm.runInContext('startPlannedSellerFile(productId,planned,input,consent,button,status,"owner")',context);
+    assert.equal(uploads.length,scenario==="ok"?1:0);
+    assert.equal(reads.length,["no-consent","wrong-name"].includes(scenario)?0:1);
+  }
+});

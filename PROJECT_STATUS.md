@@ -1,3 +1,15 @@
+## Checkpoint — lot vendeur persistant et qualification grands fichiers, 12 décembre 2026
+
+- PR #170 draft, base 829da9c: les quatre CI précédentes sont completed/success (Linux 48956066585, Browser 48956066561, Operations 48956066567, Devcontainer 48956066623).
+- Lot planned-v1: produit pending, audit et liste ordonnée des fichiers enregistrés atomiquement avant allocation B2; UUID, nom, taille et rôle immuables. Manifeste cryptographique lié à la première admission multipart. Mes dépôts > Voir le lot de fichiers permet la reprise des éléments non commencés et affiche enregistrés/transferts/réconciliation. Aucun doublon automatique ni approbation partielle, propriétaire seul, consentement spécifique maintenu.
+- Migration 0023 additive; SELLER_SUBMISSION_PLAN_ENABLED désactivé par défaut, dépend de verified-v1 et du schéma. Migrations 0021/0022/0023 et flags non activés à distance; revue du Worker compilé et alignement des écrivains requis. Le nom/taille ne prouvent pas les octets d'un fichier jamais commencé; après admission, identité SHA-256 immuable. Pas de brouillon avant première soumission, remplacement de lot ou notification push.
+- Suite locale Node 515/515, 0 échec/skipped/cancelled; 23 migrations SQLite, invariants sécurité/financiers, build, syntaxe, diff PASS. Ciblés 11/11 SQLite, 7/7 VM, 7/7 config. Browser QA synthétique étendue; résultat Chromium du nouveau commit non encore vérifié.
+- Qualification scanner: ClamAV toujours limité à 2 GB/fichier; AWS GuardDuty S3 jusqu'à 100 GB, Azure Defender Storage jusqu'à 50 GB selon documentation, stockage distinct et coûts/conditions. Free tier AWS 1 GB/mois insuffisant pour un essai >2 Gio. Aucun processeur gratuit et autorisé démontré; plafond maintenu, aucun paiement, scan privé ou service activé.
+- Preview stable GET curl 6/6 (health/config/products 200, me/wallet/moderation 401); urllib Python 403 sur les six routes, cause précise non établie, aucune modification WAF. Config stable ne contient pas les nouveaux flags; elle n'est pas la preuve d'activation. Main/stable non promus, aucun déploiement manuel ni mutation distante.
+- [Lot et preuves](docs/SELLER_SUBMISSION_PLAN_FR.md) · [Qualification scanner](docs/LARGE_FILE_SCANNER_QUALIFICATION_FR.md). Suite: QA compilée candidate distincte de la procédure UI-only, brouillons persistants et notifications, puis activation autorisée; gates scanner et Papi réel inchangées.
+
+---
+
 ## Checkpoint — couverture facultative et formats, 12 décembre 2026
 
 - PR #170 draft; base 12b3d9f, quatre CI précédentes completed/success: Linux 48953566144, Browser 48953566185, Operations 48953566156, Devcontainer 48953566148.

@@ -450,3 +450,7 @@ html[data-theme="dark"] .launcher-icon-activity,html[data-theme="dark"] .launche
 .product-cover:has(.product-cover-photo:not([hidden])) .cover-category{z-index:3;background:#131313;color:#fff;padding:5px 8px;border-radius:5px}
 .detail-format-art{position:relative;overflow:hidden}
 .product-cover-photo[hidden],.detail-cover-photo[hidden],.seller-cover-preview[hidden]{display:none!important}
+
+.planned-file-notice {max-width:100%;font-size:.8rem;line-height:1.5;overflow-wrap:anywhere}
+.planned-file .checkbox-label {display:flex;align-items:flex-start;gap:8px;max-width:100%;white-space:normal}
+.planned-file .checkbox-label input {flex-shrink:0;width:auto}

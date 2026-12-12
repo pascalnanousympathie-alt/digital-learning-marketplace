@@ -7,7 +7,8 @@ import { onRequestGet, onRequestPost, onRequestPut } from "../functions/api/prod
 import { canonicalManifest, VERIFIED_PART_SIZE, sha256Bytes } from "../functions/_shared/verified-multipart.js";
 import { PRIVATE_MEDIA_SCAN_POLICY } from "../config/private-media-scan-policy.js";
 import { onRequestGet as getCover } from "../functions/api/products/[id]/cover.js";
-import { onRequestGet as getCatalogue } from "../functions/api/products.js";
+import { onRequestGet as getCatalogue, onRequestPost as createProduct } from "../functions/api/products.js";
+import { onRequestGet as getPlan } from "../functions/api/products/[id]/plan.js";
 import { onRequestGet as getDetail } from "../functions/api/products/[id].js";
 import { onRequestGet as getDeposits } from "../functions/api/me/seller-deposits.js";
 import { onRequestGet as getLibrary } from "../functions/api/me/purchases.js";
@@ -33,7 +34,7 @@ function token(sub) {
   });
   return input+"."+sign("RSA-SHA256",Buffer.from(input),privateKey).toString("base64url");
 }
-function fixture({ migrate = true } = {}) {
+function fixture({ migrate = true, initialProduct = true } = {}) {
   const sql = new DatabaseSync(":memory:");
   sql.exec("PRAGMA foreign_keys=ON");
   const dir = new URL("../migrations/",import.meta.url);
@@ -44,7 +45,7 @@ function fixture({ migrate = true } = {}) {
   const productId=randomUUID(),owner=randomUUID(),other=randomUUID();
   sql.prepare("INSERT INTO users(id,auth_subject,display_name,role) VALUES(?,?,?,'admin')").run(owner,"owner-fixture","Owner");
   sql.prepare("INSERT INTO users(id,auth_subject,display_name,role) VALUES(?,?,?,'admin')").run(other,"other-fixture","Other");
-  sql.prepare("INSERT INTO products(id,owner_user_id,title,description,category,price_mga,status) VALUES(?,?,?,?,?,?,'pending')").run(productId,owner,"Verified fixture","Synthetic file only","Numérique",5000);
+  if(initialProduct)sql.prepare("INSERT INTO products(id,owner_user_id,title,description,category,price_mga,status) VALUES(?,?,?,?,?,?,'pending')").run(productId,owner,"Verified fixture","Synthetic file only","Numérique",5000);
   const adapter={
     prepare(statement) {
       let args=[];
@@ -108,7 +109,11 @@ function fixture({ migrate = true } = {}) {
 }
 async function withFixture(fn,options){
   const f=fixture(options),original=globalThis.fetch;
-  globalThis.fetch=async url=>{
+  globalThis.fetch=async (url,options)=>{
+    if(url==="https://challenges.cloudflare.com/turnstile/v0/siteverify"){
+      assert.equal(new URLSearchParams(options.body).get("response"),"plan-fixture");
+      return Response.json({success:true,hostname:"marketplace.test",action:"seller_submission"});
+    }
     assert.equal(url,"https://www.googleapis.com/oauth2/v3/certs");
     return Response.json({keys:[jwk]},{headers:{"cache-control":"max-age=300"}});
   };
@@ -329,3 +334,104 @@ test("EPUB and MOBI magic bytes survive real SQLite multipart CHECK and become e
     }
   }
 }));
+
+const plannedMetadata={title:"Lot persistant",description:"Formation synthétique de plusieurs fichiers numériques.",category:"Numérique",priceMga:5000};
+const planItem=(filename,bytes,cover=false)=>({mediaId:randomUUID(),filename,byteSize:bytes.length,cover});
+async function submitPlan(f,items,expected,protocolName="?protocol=planned-v1"){
+  const request=new Request("https://marketplace.test/api/products"+protocolName,{
+    method:"POST",headers:{Authorization:"Bearer "+token("owner-fixture"),"Content-Type":"application/json","X-Turnstile-Token":"plan-fixture","Idempotency-Key":f.productId},
+    body:JSON.stringify({...plannedMetadata,plan:items})});
+  f.env.TURNSTILE_SECRET_KEY="fixture-secret";
+  f.env.TURNSTILE_ALLOWED_HOSTNAME="marketplace.test";
+  const response=await createProduct({request,env:f.env});
+  assert.equal(response.status,expected,await response.clone().text());
+  return response.json();
+}
+const bodyForPlan=(f,item,bytes)=>({...f.createBody(item.mediaId,[hash(bytes)]),filename:item.filename,totalSize:item.byteSize,
+  mimeType:item.cover?"image/png":"application/pdf",...(item.cover?{cover:true}:{})});
+
+test("planned submission persists every item atomically before storage, supports owner-only recovery and prevents partial publication",()=>withFixture(async f=>{
+  const a=planItem("module 1.pdf",pdf),b=planItem("<img src=x onerror=alert(1)>.pdf",pdf),c=planItem("cover.png",png,true);
+  const plan=[a,b,c],path="/api/products/"+f.productId+"/plan";
+  await submitPlan(f,plan,503);
+  f.env.SELLER_SUBMISSION_PLAN_ENABLED="true";
+  await submitPlan(f,plan,503); // cover gate still closed
+  f.env.PRODUCT_COVERS_ENABLED="true";
+  await submitPlan(f,[a,a],400);
+  await submitPlan(f,[c],400);
+  await submitPlan(f,plan,400,"");
+  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM products").get().n,0);
+  assert.equal(f.state.allocations,0);
+  const created=await submitPlan(f,plan,201);
+  assert.equal(created.planned,true);
+  assert.equal(created.product.id,f.productId);
+  assert.equal((await submitPlan(f,plan,200)).reused,true);
+  await submitPlan(f,[a,b],409);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM seller_submission_items").get().n,3);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM audit_log WHERE action='admin_bootstrap_product_created'").get().n,1);
+  const list=async()=>await (await run(f,getPlan,path,200,"owner-fixture")).json();
+  await run(f,getPlan,path,401);
+  await run(f,getPlan,path,404,"other-fixture");
+  const initial=await list();
+  assert.deepEqual(initial.items,plan.map(item=>({...item,state:"not_started"})));
+  assert.doesNotMatch(JSON.stringify(initial),/manifest_json|object_key|upload_id|owner_user_id/);
+  const deposits=await (await run(f,getDeposits,"/api/me/seller-deposits",200,"owner-fixture")).json();
+  assert.equal(deposits.items[0].plannedCount,3);assert.equal(deposits.items[0].plannedRemaining,3);
+  assert.equal(deposits.items[0].canCompleteEmpty,false);
+  assert.throws(()=>f.sql.prepare("DELETE FROM seller_submission_items WHERE media_id=?").run(b.mediaId),/partially deleted/);
+  assert.throws(()=>f.sql.prepare("UPDATE seller_submission_items SET filename='other.pdf' WHERE media_id=?").run(b.mediaId),/immutable/);
+  assert.throws(()=>f.sql.prepare("UPDATE products SET status='approved' WHERE id=?").run(f.productId),/incomplete/);
+
+  await f.call("POST",protocol,bodyForPlan(f,{...a,mediaId:randomUUID()},pdf),"owner-fixture",409);
+  await f.call("POST",protocol,bodyForPlan(f,{...a,filename:"wrong.pdf"},pdf),"owner-fixture",409);
+  await f.call("POST","",bodyForPlan(f,a,pdf),"owner-fixture",400);
+  const legacy=bodyForPlan(f,a,pdf);delete legacy.partHashes;
+  await f.call("POST","",legacy,"owner-fixture",409);
+  assert.equal(f.state.allocations,0);
+  const started=await f.call("POST",protocol,bodyForPlan(f,a,pdf));
+  assert.deepEqual((await list()).items.map(x=>x.state),["transferring","not_started","not_started"]);
+  assert.equal(f.sql.prepare("SELECT manifest_json FROM seller_submission_items WHERE media_id=?").get(a.mediaId).manifest_json,JSON.stringify([hash(pdf)]));
+  assert.equal((await f.call("POST",protocol,bodyForPlan(f,a,pdf))).uploadId,started.uploadId);
+  await f.call("PUT",partQuery(started.uploadId,1),pdf);
+  await f.call("POST","",{action:"complete",uploadId:started.uploadId},"owner-fixture",201);
+  attestLocal(f,a.mediaId,pdf);
+  assert.deepEqual((await list()).items.map(x=>x.state),["recorded","not_started","not_started"]);
+  await run(f,moderate,"/api/admin/moderation",409,"owner-fixture",{productId:f.productId,decision:"approved"});
+  // Existing planned lots remain recoverable and enforced when new creation is disabled.
+  f.env.SELLER_SUBMISSION_PLAN_ENABLED="false";
+  for(const [item,bytes] of [[b,pdf],[c,png]]){
+    const transfer=await f.call("POST",protocol,bodyForPlan(f,item,bytes));
+    await f.call("PUT",partQuery(transfer.uploadId,1),bytes);
+    await f.call("POST","",{action:"complete",uploadId:transfer.uploadId},"owner-fixture",201);
+    attestLocal(f,item.mediaId,bytes);
+  }
+  assert.equal(f.state.allocations,3);
+  assert.ok((await list()).items.every(x=>x.state==="recorded"));
+  await run(f,moderate,"/api/admin/moderation",200,"owner-fixture",{productId:f.productId,decision:"approved"});
+  const catalogue=await (await run(f,getCatalogue,"/api/products",200)).json();
+  assert.equal(catalogue.items[0].document_count,2);
+  assert.equal(catalogue.items[0].byte_size,pdf.length*2);
+  assert.equal(catalogue.items[0].has_cover,1);
+  assert.equal(f.sql.prepare("PRAGMA foreign_key_check").all().length,0);
+},{initialProduct:false}));
+
+test("a missing previously admitted transfer is not treated as an unstarted file",()=>withFixture(async f=>{
+  f.env.SELLER_SUBMISSION_PLAN_ENABLED="true";
+  const item=planItem("fixture.pdf",pdf);
+  await submitPlan(f,[item],201);
+  const started=await f.call("POST",protocol,bodyForPlan(f,item,pdf));
+  // Synthetic lost provider reference: plan's immutable manifest survives.
+  f.sql.prepare("DELETE FROM media_multipart_uploads WHERE media_id=?").run(item.mediaId);
+  const list=await (await run(f,getPlan,"/api/products/"+f.productId+"/plan",200,"owner-fixture")).json();
+  assert.equal(list.items[0].state,"reconcile");
+  await f.call("POST",protocol,bodyForPlan(f,item,pdf),"owner-fixture",409);
+  assert.equal(f.state.allocations,1);
+  assert.ok(started.uploadId);
+},{initialProduct:false}));
+
+test("old schema does not advertise or allocate a planned lot",()=>withFixture(async f=>{
+  f.env.SELLER_SUBMISSION_PLAN_ENABLED="true";
+  await submitPlan(f,[planItem("fixture.pdf",pdf)],503);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM products").get().n,0);
+  assert.equal(f.state.allocations,0);
+},{migrate:false,initialProduct:false}));

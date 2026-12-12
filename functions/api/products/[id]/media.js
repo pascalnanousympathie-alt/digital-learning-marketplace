@@ -2,6 +2,7 @@ import { authenticateRequest, authErrorResponse } from "../../../_shared/rbac.js
 import { getMediaBucket } from "../../../_shared/b2-storage.js";
 import { readBoundedBytes, readBoundedJson } from "../../../_shared/http.js";
 import { MAX_SCANNABLE_MEDIA_BYTES } from "../../../_shared/media-limits.js";
+import { safeSellerFilename, planAdmission } from "../../../_shared/seller-plan.js";
 import { MAX_COVER_BYTES, isCoverMime, coverUploadEnabled, coverUploadReady, coverResult, withCoverSchema } from "../../../_shared/product-cover.js";
 import { classifyMediaType, detectMediaMimeType } from "../../../_shared/media-types.js";
 import { PRIVATE_MEDIA_SCAN_POLICY } from "../../../../config/private-media-scan-policy.js";
@@ -33,10 +34,6 @@ async function sha256Text(value) {
 
 function json(data, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
-}
-function safeFilename(value) {
-  const cleaned = String(value || "file").replace(/[\\/\x00-\x1f\x7f]/g, "_").replace(/^\.+/, "").trim().slice(0, 180);
-  return cleaned || "file";
 }
 function validDeclaredMimeType(value) {
   return typeof value === "string" && value.length <= 120 && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(value);
@@ -139,7 +136,7 @@ export async function onRequestPost({ request, env, params }) {
     }
     const declaredMimeType = validDeclaredMimeType(body.mimeType) ? body.mimeType.toLowerCase() : FALLBACK_MIME_TYPE;
     const mimeType = FALLBACK_MIME_TYPE;
-    const filename = safeFilename(body.filename);
+    const filename = safeSellerFilename(body.filename);
     const totalSize = body.totalSize;
     if (body.cover !== undefined && typeof body.cover !== "boolean") return json({ error: "Rôle du fichier invalide." }, 400);
     const cover = body.cover === true;
@@ -183,6 +180,11 @@ export async function onRequestPost({ request, env, params }) {
         if(prior)return replay(prior);
         const completed=await env.DB.prepare("SELECT id FROM media_assets WHERE id = ? LIMIT 1").bind(mediaId).first();
         if(completed)return json({error:"Cette tentative de fichier est déjà enregistrée. Vérifiez Mes dépôts."},409);
+      }
+      const plan=await planAdmission(env.DB,productId,mediaId);
+      if(Number(plan?.count||0)>0){
+        if(!verified||plan.filename!==filename||plan.byteSize!==totalSize||plan.cover!==(cover?1:0)||plan.manifest!==null)
+          return json({error:"Fichier hors lot ou transfert à réconcilier. Retrouvez Mes dépôts."},409);
       }
       const used = await withCoverSchema(async hasSchema => {
         if (cover&&!hasSchema) throw new Error("Cover schema unavailable");

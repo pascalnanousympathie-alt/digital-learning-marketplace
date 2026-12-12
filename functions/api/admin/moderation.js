@@ -6,6 +6,7 @@ import {
 } from "../../_shared/rbac.js";
 import { readBoundedJson } from "../../_shared/http.js";
 import { withCoverSchema } from "../../_shared/product-cover.js";
+import { planAdmission, readSellerPlan } from "../../_shared/seller-plan.js";
 
 const REVIEW_ROLES = ["moderator", "admin"];
 
@@ -119,6 +120,13 @@ export async function onRequestPost({ request, env }) {
   if (decision === "approved") {
     let uninspectedMedia;
     try {
+      const plan=await planAdmission(env.DB,productId,"");
+      if(Number(plan?.count||0)>0){
+        const items=await readSellerPlan(env.DB,productId);
+        if(items.length!==Number(plan.count)||items.some(item=>item.state!=="recorded")){
+          return Response.json({error:"Approbation bloquée : tous les fichiers du lot doivent être enregistrés."},{status:409,headers:{"Cache-Control":"no-store"}});
+        }
+      }
       uninspectedMedia = await withCoverSchema(hasSchema=>env.DB.prepare(`
         SELECT
           (SELECT COUNT(*) FROM media_assets WHERE product_id = ?${hasSchema?" AND is_cover=0":""}) AS media_count,

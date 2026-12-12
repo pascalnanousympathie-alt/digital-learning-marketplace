@@ -197,6 +197,7 @@ export function sellerDepositLabel(item) {
   if(item.status!=="pending")return "Statut à vérifier";
   if(item.unfinishedTransfers>0)return "Transfert à vérifier";
   if(item.issueCount>0)return "Contrôle à revoir";
+  if(item.plannedRemaining>0)return "Lot à compléter";
   if(item.canCompleteEmpty===true)return "Dépôt à compléter";
   if(item.fileCount>0&&item.cleanCount===item.fileCount&&!item.coverPending)return "En attente de modération";
   return "En attente du contrôle de sécurité";

@@ -22,7 +22,7 @@ const server=createServer(async(req,res)=>{
   if(req.method!=="GET"&&req.method!=="HEAD"){json(res,{error:"Mutations interdites en QA."},405);return;}
   if(url.pathname.startsWith("/api/")){
     const path=url.pathname;
-    if(path==="/api/config")return json(res,{googleClientId:"fixture.apps.googleusercontent.com",turnstileSiteKey:"fixture-site-key",papiSandboxPaymentsEnabled:false,bscCheckoutEnabled:false,verifiedMultipartResumeEnabled:true,productCoversEnabled:true});
+    if(path==="/api/config")return json(res,{googleClientId:"fixture.apps.googleusercontent.com",turnstileSiteKey:"fixture-site-key",papiSandboxPaymentsEnabled:false,bscCheckoutEnabled:false,verifiedMultipartResumeEnabled:true,productCoversEnabled:true,sellerSubmissionPlanEnabled:true});
     if(path==="/api/health")return json(res,{ok:true,mediaScanDispatch:"github-actions-queue"});
     if(path==="/api/products"){
       if(unavailable)return json(res,{error:"Fixture indisponible"},503);
@@ -35,6 +35,14 @@ const server=createServer(async(req,res)=>{
     if(path==="/api/products/10000000-0000-4000-8000-000000000097/media"&&url.searchParams.get("transfers")==="1"){
       if(req.headers.authorization!=="Bearer fixture-identity")return json(res,{error:"Authentification de test requise"},401);
       return json(res,{items:[{mediaId:"10000000-0000-4000-8000-000000000096",filename:"<img src=x onerror=alert(1)> — fichier synthétique.txt",totalSize:8388612,partSize:8388608,partCount:2,uploadedCount:1}]});
+    }
+    if(path==="/api/products/10000000-0000-4000-8000-000000000094/plan"){
+      if(req.headers.authorization!=="Bearer fixture-identity")return json(res,{error:"Authentification de test requise"},401);
+      return json(res,{productId:"10000000-0000-4000-8000-000000000094",status:"pending",items:[
+        {mediaId:"10000000-0000-4000-8000-000000000093",filename:"module 1.pdf",byteSize:100,cover:false,state:"recorded"},
+        {mediaId:"10000000-0000-4000-8000-000000000092",filename:"<img src=x onerror=alert(1)>.pdf",byteSize:500,cover:false,state:"not_started"},
+        {mediaId:"10000000-0000-4000-8000-000000000091",filename:"couverture.png",byteSize:300,cover:true,state:"reconcile"}
+      ]});
     }
     if(path==="/api/products/"+syntheticCoverId+"/cover"){
       res.writeHead(200,{"Content-Type":"image/png","Cache-Control":"no-store"});res.end(syntheticCover);return;
@@ -52,7 +60,7 @@ const server=createServer(async(req,res)=>{
     if(path==="/api/me/wallet")return json(res,{availableMGA:0,pendingCommissionsMGA:0,reservedMGA:0,accounts:[{currency:"MGA",balanceMinor:0,availableMinor:0,reservedMinor:0}],history:[]});
     if(path==="/api/me/withdrawals")return json(res,{requestEnabled:false,items:[]});
     if(path==="/api/me/seller-deposits"){
-      const items=[{id:"10000000-0000-4000-8000-000000000099",title:"Dépôt à retrouver — fixture",description:"Description synthétique du dépôt déjà enregistré.",category:"Numérique",priceMga:15000,status:"pending",fileCount:0,byteSize:0,cleanCount:0,issueCount:0,unfinishedTransfers:0,canCompleteEmpty:true},{id:"10000000-0000-4000-8000-000000000098",title:"Dépôt refusé",status:"rejected",fileCount:1,byteSize:8,cleanCount:0,issueCount:1,unfinishedTransfers:0,canCompleteEmpty:false,rejectionReason:"<img src=x onerror=alert(1)>"},{id:"10000000-0000-4000-8000-000000000097",title:"Transfert interrompu — fixture",status:"pending",fileCount:0,byteSize:0,cleanCount:0,issueCount:0,unfinishedTransfers:1,canCompleteEmpty:false}];
+      const items=[{id:"10000000-0000-4000-8000-000000000099",title:"Dépôt à retrouver — fixture",description:"Description synthétique du dépôt déjà enregistré.",category:"Numérique",priceMga:15000,status:"pending",fileCount:0,byteSize:0,cleanCount:0,issueCount:0,unfinishedTransfers:0,canCompleteEmpty:true},{id:"10000000-0000-4000-8000-000000000098",title:"Dépôt refusé",status:"rejected",fileCount:1,byteSize:8,cleanCount:0,issueCount:1,unfinishedTransfers:0,canCompleteEmpty:false,rejectionReason:"<img src=x onerror=alert(1)>"},{id:"10000000-0000-4000-8000-000000000097",title:"Transfert interrompu — fixture",status:"pending",fileCount:0,byteSize:0,cleanCount:0,issueCount:0,unfinishedTransfers:1,canCompleteEmpty:false},{id:"10000000-0000-4000-8000-000000000094",title:"Lot persistant — fixture",status:"pending",fileCount:1,byteSize:100,cleanCount:1,issueCount:0,unfinishedTransfers:0,plannedCount:3,plannedRemaining:2,canCompleteEmpty:false}];
       return json(res,{items:items.filter(x=>!url.searchParams.has("id")||x.id===url.searchParams.get("id")),nextOffset:null});
     }
     return json(res,{items:[]});
@@ -432,6 +440,24 @@ try {
         await page.waitForFunction(()=>document.querySelector(".verified-transfer [role=status]").textContent.includes("taille exacte"));
         await noOverflow(page,"verified seller recovery "+width);
         await screenshot(page,"vendeur-reprise-verifiee-"+width);
+        await page.getByRole("button",{name:"Voir le lot de fichiers",exact:true}).click();
+        const plan=page.locator(".seller-plan-list");
+        await visible(page,".seller-plan-list .planned-file");
+        assert.equal(await plan.locator(".planned-file").count(),3);
+        assert.equal(await plan.locator("img").count(),0);
+        assert.match(await plan.innerText(),/Non commencé/);
+        assert.match(await plan.innerText(),/À réconcilier/);
+        assert.match(await plan.innerText(),/1\.pdf/);
+        const action=plan.getByRole("button",{name:"Transférer ce fichier",exact:true});
+        assert.equal(await action.isDisabled(),true);
+        await plan.locator("input[type=file]").setInputFiles({name:"wrong.pdf",mimeType:"application/pdf",buffer:Buffer.from("test")});
+        assert.equal(await action.isDisabled(),true);
+        await plan.locator("input[type=checkbox]").check();
+        assert.equal(await action.isDisabled(),false);
+        await action.click();
+        await page.waitForFunction(()=>document.querySelector(".seller-plan-list [role=status]").textContent.includes("même nom et taille"));
+        await noOverflow(page,"seller persistent lot "+width);
+        await screenshot(page,"vendeur-lot-persistant-"+width);
         await screenshot(page,"vendeur-"+width);
         await openView(page,"moderation",width);
         await visible(page,"#operations-agent-panel");
