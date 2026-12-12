@@ -427,3 +427,13 @@ html[data-theme="dark"] .launcher-icon-activity,html[data-theme="dark"] .launche
   .launcher-wallpaper-actions button {padding-inline:8px}
 }
 @media(prefers-reduced-motion:reduce) {.launcher-wallpaper,.launcher-wallpaper img {animation:none!important;transition:none!important}}
+
+/* Owner-only deposit tracking; preserve existing theme tokens. */
+.seller-deposits{margin-bottom:17px;min-width:0}
+#seller-deposits-list{display:grid;gap:10px;min-width:0}
+.seller-deposit-card{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.seller-deposit-card p{margin:0;font-size:12px;color:var(--ink)}
+.seller-deposit-card small{font-size:11px;color:var(--muted)}
+.seller-deposit-card button{justify-self:start;min-height:44px;max-width:100%;white-space:normal}
+#seller-deposits-more{margin-top:12px}
+.seller-deposits [hidden],#seller-form [hidden]{display:none!important}

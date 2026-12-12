@@ -1,4 +1,4 @@
-import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "./domain.js";
+import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData, validateSellerFileSelection, sellerDepositLabel } from "./domain.js";
 
 const member = { name:"", referralCode:"" };
 let idToken = null;
@@ -17,6 +17,10 @@ let pendingUploadFiles = [];
 let uploadedPendingFiles = new Set();
 let pendingMultipartIds = new Map();
 let sellerSubmissionBusy = false;
+let sellerRecovery = null;
+let sellerDepositRequestId = 0;
+let sellerDepositNextOffset = null;
+let sellerSelectionRevision = 0;
 let loginTurnstileWidgetId = null;
 let sellerTurnstileWidgetId = null;
 let loginTurnstileToken = "";
@@ -97,6 +101,7 @@ async function completePendingGoogleSignIn() {
     member.name = currentUser.displayName || "Membre";
     member.referralCode = currentUser.referralCode || "";
     updateAuthUI(); renderEligibility(); renderSpace();
+    if (document.querySelector("#view-vendeur")?.classList.contains("active")) renderSellerDeposits();
     notify("Connexion réussie.");
   } catch (error) {
     idToken = null; currentUser = null;
@@ -229,6 +234,7 @@ function setView(name) {
   if (name === "espace") renderSpace();
   if (name === "vendeur") {
     renderEligibility();
+    renderSellerDeposits();
     renderTurnstileWidgets();
   }
   window.scrollTo({top:0,behavior:scrollBehavior()});
@@ -1124,9 +1130,105 @@ function renderEligibility() {
     if (detail) detail.textContent = "Aucune formation payée avec vidéo approuvée n'est associée à ce compte. Un achat d'ebook ou de documents seul ne suffit pas.";
   }
 
-  button.disabled = !eligible;
+  button.disabled = !eligible || sellerSubmissionBusy;
   button.title = eligible ? "Envoyer la proposition pour modération" : "Soumission indisponible tant que les conditions ne sont pas remplies";
 }
+function updateSellerFormLock() {
+  const form=document.querySelector("#seller-form");
+  const locked=Boolean(sellerRecovery||pendingUploadProductId||sellerSubmissionBusy);
+  for(const name of ["title","description","price"])form.elements.namedItem(name).readOnly=locked;
+  form.elements.namedItem("category").disabled=locked;
+  document.querySelector("#media-files").disabled=Boolean(pendingUploadProductId||sellerSubmissionBusy);
+  document.querySelector("#media-scan-consent").disabled=sellerSubmissionBusy;
+  const clear=document.querySelector("#seller-recovery-clear");
+  clear.hidden=!sellerRecovery;
+  clear.disabled=Boolean(pendingUploadProductId||sellerSubmissionBusy);
+  document.querySelector("#seller-recovery-note").hidden=!sellerRecovery;
+  renderEligibility();
+}
+async function renderSellerDeposits({append=false}={}) {
+  const requestId=++sellerDepositRequestId;
+  const owner=currentUser?.id;
+  const list=document.querySelector("#seller-deposits-list");
+  const status=document.querySelector("#seller-deposits-status");
+  const more=document.querySelector("#seller-deposits-more");
+  more.hidden=true;
+  if(!append){list.replaceChildren();sellerDepositNextOffset=null;}
+  if(!idToken||!owner){status.textContent="Connectez-vous pour retrouver vos dépôts privés.";return;}
+  status.textContent="Chargement de vos dépôts…";
+  try{
+    const data=await api("/api/me/seller-deposits?limit=10&offset="+(append?(sellerDepositNextOffset??0):0));
+    if(requestId!==sellerDepositRequestId||currentUser?.id!==owner)return;
+    const items=Array.isArray(data.items)?data.items:[];
+    for(const item of items){
+      const card=document.createElement("article");
+      card.className="seller-deposit-card";
+      const title=document.createElement("strong");title.textContent=item.title;
+      const state=document.createElement("p");state.textContent=sellerDepositLabel(item);
+      const detail=document.createElement("small");detail.textContent=String(item.fileCount)+" fichier(s) enregistré(s) · "+formatBytes(item.byteSize)+" · "+String(item.cleanCount)+" contrôle(s) clean";
+      card.append(title,state,detail);
+      if(item.rejectionReason){
+        const reason=document.createElement("p");reason.textContent="Motif : "+item.rejectionReason;card.append(reason);
+      }
+      if(item.unfinishedTransfers>0){
+        const warning=document.createElement("p");warning.textContent="Un transfert incomplet est enregistré. Ne créez pas un doublon. Si la sélection d'origine a été perdue, demandez une vérification du transfert.";card.append(warning);
+      }
+      if(item.canCompleteEmpty===true&&currentUser?.canSubmitFormation){
+        const button=document.createElement("button");button.type="button";button.className="btn-small";
+        button.textContent="Compléter ce dépôt";button.dataset.sellerResume=item.id;
+        card.append(button);
+      }
+      list.append(card);
+    }
+    sellerDepositNextOffset=Number.isSafeInteger(data.nextOffset)?data.nextOffset:null;
+    more.hidden=sellerDepositNextOffset===null;
+    status.textContent=list.children.length?"Vos dépôts sont conservés par le serveur. Un dépôt privé n'est pas encore publié.":"Vous n'avez encore aucun dépôt.";
+  }catch(error){
+    if(requestId!==sellerDepositRequestId||currentUser?.id!==owner)return;
+    status.textContent=error.message+" Utilisez Actualiser pour réessayer.";
+  }
+}
+async function recoverEmptySellerDeposit(id,button) {
+  if(!currentUser?.canSubmitFormation||sellerSubmissionBusy||pendingUploadProductId)return;
+  const owner=currentUser.id;
+  button.disabled=true;
+  try{
+    const result=await api("/api/me/seller-deposits?id="+encodeURIComponent(id));
+    if(currentUser?.id!==owner||sellerSubmissionBusy||pendingUploadProductId)return;
+    const item=result.items?.[0];
+    if(item?.id!==id||item.canCompleteEmpty!==true||item.status!=="pending"||item.fileCount!==0||item.unfinishedTransfers!==0)throw new Error("Ce dépôt a changé. Actualisez le suivi avant de continuer.");
+    const form=document.querySelector("#seller-form");
+    // Never silently discard a typed proposal or a selected file.
+    if(form.elements.namedItem("title").value||form.elements.namedItem("description").value||document.querySelector("#media-files").files.length){
+      if(!sellerRecovery||sellerRecovery.id!==id)throw new Error("Terminez d'abord le formulaire actuel ou effacez volontairement sa sélection.");
+    }
+    sellerRecovery=item;
+    form.elements.namedItem("title").value=item.title;
+    form.elements.namedItem("description").value=item.description;
+    form.elements.namedItem("category").value=item.category;
+    form.elements.namedItem("price").value=item.priceMga;
+    updateSellerFormLock();
+    document.querySelector("#seller-message").textContent="Dépôt existant retrouvé. Ajoutez vos fichiers sans créer une nouvelle proposition.";
+    document.querySelector("#media-files").focus();
+  }catch(error){notify(error.message);}
+  finally{button.disabled=false;}
+}
+document.querySelector("#seller-deposits-refresh").addEventListener("click",()=>renderSellerDeposits());
+document.querySelector("#seller-deposits-more").addEventListener("click",()=>{if(sellerDepositNextOffset!==null)renderSellerDeposits({append:true});});
+document.querySelector("#seller-deposits-list").addEventListener("click",event=>{
+  const button=event.target.closest("[data-seller-resume]");
+  if(button)recoverEmptySellerDeposit(button.dataset.sellerResume,button);
+});
+document.querySelector("#seller-recovery-clear").addEventListener("click",()=>{
+  if(sellerSubmissionBusy||pendingUploadProductId||!sellerRecovery)return;
+  if(document.querySelector("#media-files").files.length){notify("Retirez d'abord les fichiers sélectionnés.");return;}
+  sellerRecovery=null;
+  document.querySelector("#seller-form").reset();
+  document.querySelector("#media-scan-consent").required=false;
+  document.querySelector("#media-summary").textContent="Aucun fichier sélectionné.";
+  document.querySelector("#seller-message").textContent="Le dépôt précédent est conservé sur votre compte.";
+  updateSellerFormLock();
+});
 function renderModeration() {
   renderWithdrawalReview();
   const list = document.querySelector("#moderation-list");
@@ -1459,14 +1561,21 @@ document.querySelector("#copy-referral").addEventListener("click", async () => {
   catch { notify("Copie non disponible dans ce navigateur."); }
 });
 document.querySelector("#media-files").addEventListener("change", async event => {
-  if (pendingUploadProductId && [...event.target.files].map(fileSignature).join("\u0001") !== pendingUploadFiles.map(fileSignature).join("\u0001")) {
-    event.target.value = "";
-    document.querySelector("#seller-message").textContent = "Un transfert est en attente de reprise. Conservez la sélection initiale et renvoyez le formulaire pour terminer ce même dépôt.";
+  if(pendingUploadProductId||sellerSubmissionBusy)return;
+  const revision=++sellerSelectionRevision;
+  let media;
+  try {
+    const files=[...event.target.files];
+    validateSellerFileSelection(files);
+    media=await collectMedia(files);
+  }catch(error){
+    if(revision!==sellerSelectionRevision)return;
+    event.target.value="";
+    document.querySelector("#media-scan-consent").required=false;
+    document.querySelector("#media-summary").textContent=error.message;
     return;
   }
-  let media;
-  try { media = await collectMedia([...event.target.files]); }
-  catch (error) { event.target.value = ""; document.querySelector("#media-summary").textContent = error.message; return; }
+  if(revision!==sellerSelectionRevision||pendingUploadProductId||sellerSubmissionBusy)return;
   const consent = document.querySelector("#media-scan-consent");
   if (consent) consent.required = media.length > 0;
   const stats = getContentStats(media);
@@ -1477,10 +1586,11 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
   event.preventDefault();
   if (!idToken || !currentUser) { notify("Connectez-vous avec Google avant de proposer un contenu."); return; }
   if (sellerSubmissionBusy) return;
+  if (!currentUser.canSubmitFormation) { notify("Une formation vidéo payée est nécessaire pour proposer un contenu."); return; }
   const form = event.currentTarget;
   const submitButton = form.querySelector("button[type=submit]");
   const fileInput = document.querySelector("#media-files");
-  const selectedFiles = [...fileInput.files];
+  const selectedFiles = pendingUploadProductId ? pendingUploadFiles : [...fileInput.files];
   const scanConsent = document.querySelector("#media-scan-consent");
   if (selectedFiles.length && !scanConsent?.checked) {
     notify("Acceptez l'information sur le contrôle de sécurité pour chaque fichier avant le transfert.");
@@ -1488,7 +1598,7 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     return;
   }
   const message = document.querySelector("#seller-message");
-  const product = (() => {
+  const product = sellerRecovery || (() => {
     const data = new FormData(form);
     return { title:String(data.get("title")).trim(), description:String(data.get("description")).trim(), category:String(data.get("category")), priceMga:Number(data.get("price")) };
   })();
@@ -1496,17 +1606,25 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     notify("Vérifiez les champs du formulaire."); return;
   }
   try {
+    validateSellerFileSelection(selectedFiles);
     selectedFiles.forEach(uploadMime);
-    if (pendingUploadProductId && selectedFiles.map(fileSignature).join("\u0001") !== pendingUploadFiles.map(fileSignature).join("\u0001")) {
-      throw new Error("Conservez les mêmes fichiers pour reprendre le transfert du dépôt déjà créé.");
-    }
+    if (sellerRecovery && !selectedFiles.length) throw new Error("Ajoutez au moins un fichier au dépôt existant.");
   } catch (error) { notify(error.message); return; }
 
   sellerSubmissionBusy = true;
-  submitButton.disabled = true;
+  sellerSelectionRevision++;
+  updateSellerFormLock();
   submitButton.textContent = "Enregistrement et transfert…";
   renderUploadProgress({ phase: "preparing", fileCount: selectedFiles.length });
   try {
+    if (!pendingUploadProductId && sellerRecovery) {
+      const fresh = await api("/api/me/seller-deposits?id="+encodeURIComponent(sellerRecovery.id));
+      const item = fresh.items?.[0];
+      if (item?.id !== sellerRecovery.id || item.canCompleteEmpty !== true || item.fileCount !== 0 || item.unfinishedTransfers !== 0) throw new Error("Ce dépôt a changé. Vérifiez son état avant de continuer.");
+      pendingUploadProductId = item.id;
+      pendingUploadFiles = selectedFiles;
+      uploadedPendingFiles = new Set();
+    }
     if (!pendingUploadProductId) {
       if (!sellerTurnstileToken) throw new Error("Validez la vérification anti-robot avant la soumission.");
       const turnstileToken = sellerTurnstileToken;
@@ -1537,14 +1655,16 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     const uploadedCount = uploadedPendingFiles.size;
     renderUploadProgress({ phase: "complete", fileCount: uploadedCount });
     form.reset();
+    document.querySelector("#media-scan-consent").required = false;
+    sellerRecovery = null;
     pendingUploadProductId = null;
     pendingUploadFiles = [];
     uploadedPendingFiles = new Set();
     pendingMultipartIds = new Map();
     document.querySelector("#media-summary").textContent = uploadedCount ? `${uploadedCount} fichier(s) transféré(s) dans le stockage privé et soumis à modération.` : "Proposition enregistrée sans fichier joint.";
-    message.textContent = "Proposition et fichiers enregistrés. Le contenu attend la vérification de l'équipe.";
-    renderModeration();
-    notify("Proposition et transferts terminés.");
+    message.textContent = uploadedCount ? "Fichiers enregistrés. Vous pouvez quitter cette page et retrouver le statut dans Mes dépôts." : "Dépôt privé enregistré. Ajoutez vos fichiers plus tard depuis Mes dépôts.";
+    if (["admin","moderator"].includes(currentUser?.role)) renderModeration();
+    notify(uploadedCount ? "Proposition et transferts terminés." : "Dépôt enregistré.");
   } catch (error) {
     renderUploadProgress({ phase: "error", fileCount: pendingUploadFiles.length || selectedFiles.length, completedFiles: uploadedPendingFiles.size });
     if (error.uploadId && pendingUploadFiles.length) {
@@ -1559,8 +1679,9 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     notify(error.message);
   } finally {
     sellerSubmissionBusy = false;
-    submitButton.disabled = !currentUser;
-    submitButton.innerHTML = 'Envoyer pour modération <span>→</span>';
+    updateSellerFormLock();
+    submitButton.textContent = pendingUploadProductId ? "Reprendre le transfert" : "Envoyer pour modération";
+    renderSellerDeposits();
   }
 });
 

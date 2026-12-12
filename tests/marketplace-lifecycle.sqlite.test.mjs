@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { generateKeyPairSync, sign, createHmac, createHash, randomUUID } from "node:crypto";
 import { onRequestGet as me } from "../functions/api/me.js";
+import { onRequestGet as sellerDeposits } from "../functions/api/me/seller-deposits.js";
 import { onRequestPost as submit, onRequestGet as catalogue } from "../functions/api/products.js";
 import { onRequestGet as moderation, onRequestPost as review } from "../functions/api/admin/moderation.js";
 import { onRequestPost as checkout } from "../functions/api/papi/checkout.js";
@@ -404,12 +405,30 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     await call(moderation, "/api/admin/moderation", { who: actor.seller, status: 403, claims: { role: "admin" } });
     const adminProduct = (await makeProduct(actor.admin, "Cours admin synthétique", 12001)).product;
     assert.equal(adminProduct.status, "pending");
+    const deposits=(who,query="")=>call(sellerDeposits,"/api/me/seller-deposits"+query,{who});
+    await call(sellerDeposits,"/api/me/seller-deposits",{status:401});
+    const empty=(await deposits(actor.admin)).items.find(x=>x.id===adminProduct.id);
+    assert.equal(empty.canCompleteEmpty,true);
+    assert.equal(empty.fileCount,0);
+    assert.deepEqual((await deposits(actor.affiliate)).items,[]);
+    await call(sellerDeposits,"/api/me/seller-deposits?id="+adminProduct.id,{who:actor.seller,status:404});
+    await call(sellerDeposits,"/api/me/seller-deposits?limit=31",{who:actor.admin,status:400});
+    const transferId=randomUUID(),transferMediaId=randomUUID();
+    sql.prepare("INSERT INTO media_multipart_uploads(id,product_id,owner_user_id,media_id,object_key,upload_id,original_filename,mime_type,total_size,part_size) VALUES(?,?,?,?,?,?,?,?,?,?)").run(transferId,adminProduct.id,"fixture-admin-id",transferMediaId,"synthetic-private-key","fixture-private-upload-id","secret-synthetic.pdf","application/pdf",10,8388608);
+    const partial=(await deposits(actor.admin,"?id="+adminProduct.id)).items[0];
+    assert.equal(partial.unfinishedTransfers,1);
+    assert.equal(partial.canCompleteEmpty,false);
+    assert.doesNotMatch(JSON.stringify(partial),/synthetic-private-key|fixture-private-upload-id|secret-synthetic.pdf/);
+    sql.prepare("DELETE FROM media_multipart_uploads WHERE id=?").run(transferId);
     assert.deepEqual((await call(catalogue, "/api/products")).items, []);
     await approve(actor.admin, adminProduct.id, 409);
     const video = attachFixture(adminProduct.id, "video");
     await approve(actor.admin, adminProduct.id, 409);
     await attestSyntheticFixture(video);
+    const checked=(await deposits(actor.admin,"?id="+adminProduct.id)).items[0];
+    assert.equal(checked.fileCount,1);assert.equal(checked.cleanCount,1);assert.equal(checked.canCompleteEmpty,false);
     await approve(actor.admin, adminProduct.id);
+    assert.equal((await deposits(actor.admin,"?id="+adminProduct.id)).items[0].status,"approved");
     const published = (await call(catalogue, "/api/products")).items;
     assert.equal(published.length, 1); assert.equal(published[0].video_count, 1); assert.equal(published[0].duration_seconds, 120);
     const adminSale = await purchase(actor.seller, adminProduct.id, "MVOLA", affiliate.referralCode, "admin-affiliate",
@@ -533,6 +552,8 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     assert.equal(await balance(actor.admin),0);
     assert.equal(await balance(actor.affiliate),0);
     assert.equal((await profile(actor.seller)).user.canSubmitFormation, false);
+    assert.ok((await deposits(actor.seller)).items.some(x=>x.id===thirdParty.id));
+    await call(sellerDeposits,"/api/me/seller-deposits?id="+thirdParty.id,{who:actor.admin,status:404});
     await makeProduct(actor.seller, "New course after reversal", 12003, 403);
     // Negative paths exercise actual scanner queue/trigger behavior without a real scan.
     for (const scenario of [
@@ -547,6 +568,16 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
       await approve(actor.admin,product.id,409);
       assert.ok(!(await call(catalogue,"/api/products")).items.some(x=>x.id===product.id));
     }
+    const refused=(await makeProduct(actor.admin,"Refus synthétique de dépôt",5000)).product;
+    await call(review,"/api/admin/moderation",{who:actor.admin,body:{productId:refused.id,decision:"rejected",reason:"Motif synthétique pour le vendeur"}});
+    const refusedItem=(await deposits(actor.admin,"?id="+refused.id)).items[0];
+    assert.equal(refusedItem.rejectionReason,"Motif synthétique pour le vendeur");
+    assert.equal(refusedItem.canCompleteEmpty,false);
+    const firstPage=await deposits(actor.admin,"?limit=1");
+    assert.equal(firstPage.items.length,1);assert.equal(firstPage.nextOffset,1);
+    const secondPage=await deposits(actor.admin,"?limit=1&offset=1");
+    assert.notEqual(firstPage.items[0].id,secondPage.items[0].id);
+    console.log("PASS seller deposits: owner isolation, empty recovery, unfinished transfer gate, moderation status/reason, pagination");
     assert.equal(network.creates, 3);
     assert.equal(network.unexpected, 0);
     checkLedger();

@@ -42,6 +42,10 @@ const server=createServer(async(req,res)=>{
     }
     if(path==="/api/me/wallet")return json(res,{availableMGA:0,pendingCommissionsMGA:0,reservedMGA:0,accounts:[{currency:"MGA",balanceMinor:0,availableMinor:0,reservedMinor:0}],history:[]});
     if(path==="/api/me/withdrawals")return json(res,{requestEnabled:false,items:[]});
+    if(path==="/api/me/seller-deposits"){
+      const items=[{id:"10000000-0000-4000-8000-000000000099",title:"Dépôt à retrouver — fixture",description:"Description synthétique du dépôt déjà enregistré.",category:"Numérique",priceMga:15000,status:"pending",fileCount:0,byteSize:0,cleanCount:0,issueCount:0,unfinishedTransfers:0,canCompleteEmpty:true},{id:"10000000-0000-4000-8000-000000000098",title:"Dépôt refusé",status:"rejected",fileCount:1,byteSize:8,cleanCount:0,issueCount:1,unfinishedTransfers:0,canCompleteEmpty:false,rejectionReason:"<img src=x onerror=alert(1)>"}];
+      return json(res,{items:items.filter(x=>!url.searchParams.has("id")||x.id===url.searchParams.get("id")),nextOffset:null});
+    }
     return json(res,{items:[]});
   }
   const path=resolve(root,"."+decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname));
@@ -375,6 +379,23 @@ try {
         await screenshot(page,"espace-"+width);
         await openView(page,"vendeur",width);
         assert.equal(await page.locator('#seller-form button[type="submit"]').isDisabled(),false);
+        await visible(page,"#seller-deposits-list [data-seller-resume]");
+        assert.equal(await page.locator("#seller-deposits-list img").count(),0);
+        assert.match(await page.locator("#seller-deposits-list").innerText(),/<img src=x onerror=alert\(1\)>/);
+        await page.locator("#seller-deposits-list [data-seller-resume]").click();
+        await visible(page,"#seller-recovery-note");
+        assert.equal(await page.locator('#seller-form input[name="title"]').inputValue(),"Dépôt à retrouver — fixture");
+        assert.equal(await page.locator('#seller-form input[name="title"]').evaluate(el=>el.readOnly),true);
+        assert.equal(await page.locator('#seller-form select[name="category"]').isDisabled(),true);
+        await page.locator("#media-files").setInputFiles({name:"empty.pdf",mimeType:"application/pdf",buffer:Buffer.alloc(0)});
+        await page.waitForFunction(()=>document.querySelector("#media-summary").textContent.includes("fichiers vides"));
+        assert.equal(await page.locator("#media-files").evaluate(el=>el.files.length),0);
+        await noOverflow(page,"seller recovered deposit "+width);
+        await screenshot(page,"vendeur-depot-retrouve-"+width);
+        await page.locator("#seller-recovery-clear").click();
+        assert.equal(await page.locator('#seller-form input[name="title"]').inputValue(),"");
+        assert.equal(await page.locator('#seller-form select[name="category"]').isDisabled(),false);
+        assert.equal(await page.locator("#seller-deposits-list [data-seller-resume]").count(),1);
         await screenshot(page,"vendeur-"+width);
         await openView(page,"moderation",width);
         await visible(page,"#operations-agent-panel");
