@@ -22,8 +22,8 @@ const env={CLOUDFLARE_API_TOKEN:"synthetic-cloudflare-token-only",B2_KEY_ID:"syn
   B2_APPLICATION_KEY:"synthetic-b2-secret-fixture"};
 const verifyScope=async()=>({scopeVerified:true,objectAccessPerformed:false});
 const profile=await readFile(new URL("../candidate-hosting/wrangler.toml",import.meta.url),"utf8");
-const v3=profile.replace('ACADEMIE_RUNTIME_MODE = "'+CANDIDATE_AUTH_MODE+'"','ACADEMIE_RUNTIME_MODE = "'+CANDIDATE_STORAGE_MODE+'"')+
-  '\nB2_BUCKET = "'+CANDIDATE_BUCKET+'"\nB2_S3_ENDPOINT = "'+CANDIDATE_ENDPOINT+'"\n';
+const v3=await readFile(new URL("../candidate-hosting/wrangler.storage-v3.toml",import.meta.url),"utf8");
+
 function fake(project=fixture()) {
   const calls=[];
   return {calls,project,fetchImpl:async(url,init)=>{
