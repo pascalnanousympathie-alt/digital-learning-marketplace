@@ -17,6 +17,10 @@ import { onRequestPost as requestWithdrawal, onRequestGet as withdrawalHistory }
 import { onRequestGet as withdrawalQueue } from "../functions/api/admin/withdrawals.js";
 import { onRequestPost as reviewWithdrawal } from "../functions/api/admin/withdrawals/[id]/review.js";
 import { onRequestGet as download } from "../functions/api/purchases/[id]/media/[mediaId].js";
+import { onRequestPost as claimScan } from "../functions/api/internal/media-scan-claim.js";
+import { onRequestPost as finishScan } from "../functions/api/internal/media-scan-callback.js";
+import { deriveMediaScanToken, sha256Hex } from "../functions/_shared/media-scan-auth.js";
+import { PRIVATE_MEDIA_SCAN_POLICY } from "../config/private-media-scan-policy.js";
 
 function sqliteD1() {
   const sql = new DatabaseSync(":memory:");
@@ -176,11 +180,120 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     objects.set(key, bytes);
     return { id, productId, key, bytes, type, inspection };
   }
-  function attestSyntheticFixture(media) {
-    // This is an explicitly synthetic attestation, not a ClamAV execution or a seller upload.
-    sql.prepare("UPDATE media_inspections SET status='clean',scanner_name='synthetic-fixture',scanner_version='test',signature_database_version='test',sha256=?,scanned_at=?,bytes_scanned=?,scan_complete=1,limits_exceeded=0 WHERE id=?")
-      .run(createHash("sha256").update(media.bytes).digest("hex"), new Date().toISOString(), media.bytes.length, media.inspection);
-    if (media.type === "video") sql.prepare("UPDATE media_assets SET duration_seconds=120 WHERE id=?").run(media.id);
+  async function attestSyntheticFixture(media, { result = "clean", consentMode = "current" } = {}) {
+    // Exercise the real claim and callback handlers with local synthetic fixtures.
+    // The approved policy and all flags exist ONLY in this test object's memory.
+    // No real governance approval, B2 read, ClamAV execution or provider transfer.
+    const policy = structuredClone(PRIVATE_MEDIA_SCAN_POLICY);
+    policy.status = "approved";
+    policy.target.bucket = "synthetic-fixture-bucket";
+    for (const record of Object.values(policy.records)) record.status = "approved";
+    policy.records.privacyNotice.version = "fixture-notice";
+    policy.records.privacyNotice.draftFr = "Notice test uniquement. Aucun traitement réel.";
+    policy.records.sellerConsent.version = "fixture-consent";
+    policy.records.sellerConsent.draftFr = "Consentement synthétique. Aucun fichier vendeur.";
+    const notice = policy.records.privacyNotice, consent = policy.records.sellerConsent;
+    const runnerSecret = "synthetic-test-only-runner-credential-32";
+    const callbackSecret = "synthetic-test-only-callback-credential-32";
+    const scanEnv = {
+      DB: adapter, MEDIA_SCAN_RUNNER_SECRET: runnerSecret, MEDIA_SCAN_CALLBACK_SECRET: callbackSecret,
+      PRIVATE_MEDIA_SCAN_B2_BUCKET_NAME: policy.target.bucket,
+      PRIVATE_MEDIA_SCAN_B2_PREFIX: policy.target.prefix,
+      PRIVATE_MEDIA_SCAN_B2_PERMISSIONS: "readFiles",
+      PRIVATE_MEDIA_SCAN_B2_READONLY_SCOPE_VERIFIED: "true",
+      PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION: notice.version,
+      PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION: consent.version,
+      PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF: "synthetic-fixture",
+      PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID: "synthetic-fixture",
+      PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID: "synthetic-fixture"
+    };
+    for (const flag of policy.approvals) scanEnv[flag] = "true";
+    const owner = sql.prepare("SELECT owner_user_id FROM products WHERE id=?").get(media.productId).owner_user_id;
+    const consentId = randomUUID(), jobId = randomUUID(), expiresAt = new Date(Date.now()+300000).toISOString();
+    const nonce = await deriveMediaScanToken(runnerSecret,"nonce",jobId);
+    const leaseToken = await deriveMediaScanToken(runnerSecret,"lease",jobId);
+    // Insert the synthetic upload/consent/lease fixture, then never directly
+    // write a successful inspection. Only the real callback may attest it.
+    sql.prepare("INSERT INTO media_scan_consents (id,media_id,seller_user_id,notice_version,consent_version,notice_text_sha256,consent_text_sha256,accepted_at) VALUES (?,?,?,?,?,?,?,?)")
+      .run(consentId,media.id,owner,notice.version,consentMode==="stale"?"obsolete-fixture":consent.version,
+        await sha256Hex(notice.draftFr),await sha256Hex(consent.draftFr),new Date(Date.now()-60000).toISOString());
+    sql.prepare("UPDATE media_inspections SET lease_token=?,lease_until=? WHERE id=?").run(leaseToken,expiresAt,media.inspection);
+    sql.prepare("INSERT INTO media_scan_jobs (id,inspection_id,media_id,object_key,object_size,attempt,nonce_sha256,lease_token_sha256,expires_at) VALUES (?,?,?,?,?,1,?,?,?)")
+      .run(jobId,media.inspection,media.id,media.key,media.bytes.length,await sha256Hex(nonce),await sha256Hex(leaseToken),expiresAt);
+    if(consentMode==="revoked")sql.prepare("UPDATE media_scan_consents SET revoked_at=? WHERE id=?").run(new Date().toISOString(),consentId);
+    const job = () => sql.prepare("SELECT status,callback_received_at,result_status FROM media_scan_jobs WHERE id=?").get(jobId);
+    const inspection = () => sql.prepare("SELECT status,lease_token,lease_until,sha256,bytes_scanned,scan_complete FROM media_inspections WHERE id=?").get(media.inspection);
+    const auditCount = action => sql.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action=? AND resource_id=?").get(action,media.id).n;
+    const claim = async (expected, { useFixturePolicy = true, auth = runnerSecret } = {}) => {
+      const response = await claimScan({env:scanEnv,...(useFixturePolicy?{policy}:{}),
+        request:new Request(origin+"/api/internal/media-scan-claim",{
+          method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+auth},body:JSON.stringify({jobId})
+        })});
+      assert.equal(response.status,expected,"synthetic scan claim");
+      const body=await response.json();
+      if(expected!==200){assert.equal(body.nonce,undefined);assert.equal(body.leaseToken,undefined)}
+      return body;
+    };
+    // The actual central draft is never changed or implicitly approved.
+    await claim(503,{useFixturePolicy:false});
+    await claim(401,{auth:"incorrect-synthetic-auth"});
+    assert.equal(job().status,"pending");
+    if(consentMode!=="current"){
+      await claim(409);
+      assert.equal(job().status,"pending");
+      assert.equal(inspection().status,"pending");
+      console.log("PASS synthetic scan claim rejects",consentMode,"consent");
+      return;
+    }
+    const data=await claim(200);
+    assert.equal(data.jobId,jobId);assert.equal(data.mediaId,media.id);
+    assert.equal(data.objectKey,media.key);assert.equal(data.objectSize,media.bytes.length);
+    assert.equal(data.nonce,nonce);assert.equal(data.leaseToken,leaseToken);
+    assert.equal(data.callbackUrl,origin+"/api/internal/media-scan-callback");
+    assert.equal(job().status,"running");await claim(409);
+    const base={jobId,nonce,leaseToken,mediaId:media.id,objectKey:media.key,expiresAt};
+    const payload=result==="failed"
+      ? {...base,status:"failed",errorCode:"runner_failed"}
+      : {...base,status:result,scannerName:"synthetic-fixture",scannerVersion:"test",signatureDatabaseVersion:"test",
+          sha256:createHash("sha256").update(media.bytes).digest("hex"),
+          bytesScanned:media.bytes.length,scanComplete:true,limitsExceeded:false,
+          detectedMediaType:media.type,durationSeconds:media.type==="video"&&result==="clean"?120:0};
+    const finish=async (body,expected,validSignature=true)=>{
+      const raw=JSON.stringify(body);
+      const signature="sha256="+(validSignature?createHmac("sha256",callbackSecret).update(raw).digest("hex"):"0".repeat(64));
+      const response=await finishScan({env:scanEnv,request:new Request(data.callbackUrl,{
+        method:"POST",headers:{"Content-Type":"application/json","x-media-scan-signature":signature},body:raw
+      })});
+      assert.equal(response.status,expected,"synthetic scan callback");
+      return response.json();
+    };
+    await finish(payload,401,false);
+    await finish({...payload,nonce:"incorrect-synthetic-nonce"},409);
+    if(result!=="failed"){
+      await finish({...payload,bytesScanned:media.bytes.length+1},422);
+      await finish({...payload,scanComplete:false},422);
+      await finish({...payload,limitsExceeded:true},422);
+    }
+    assert.equal(job().status,"running");assert.equal(job().callback_received_at,null);
+    assert.equal(inspection().status,"pending");
+    const finished=await finish(payload,200);
+    assert.equal(finished.status,result);
+    assert.equal(job().status,result==="failed"?"failed":"completed");
+    assert.equal(inspection().status,result==="failed"?"error":result);
+    assert.equal(inspection().lease_token,null);assert.equal(inspection().lease_until,null);
+    const action=result==="failed"?"media_scan_job_failed":"media_content_inspected_"+result;
+    assert.equal(auditCount(action),1);
+    if(result!=="failed"){
+      assert.equal(inspection().sha256,payload.sha256);
+      assert.equal(inspection().bytes_scanned,media.bytes.length);
+      assert.equal(inspection().scan_complete,1);
+      assert.equal(job().result_status,result);
+    }
+    assert.equal(sql.prepare("SELECT review_status FROM media_assets WHERE id=?").get(media.id).review_status,"pending");
+    assert.equal(sql.prepare("SELECT status FROM products WHERE id=?").get(media.productId).status,"pending");
+    await finish(payload,409);
+    assert.equal(auditCount(action),1,"Scan callback replay must not append another audit");
+    console.log("PASS synthetic scan claim/callback",result,media.type,"exact bytes, replay rejected, moderation separate");
   }
   function ledgerFor(purchaseId) {
     return sql.prepare("SELECT beneficiary_role AS role, amount_mga AS amount, status FROM commission_ledger WHERE purchase_id=? AND reversal_of IS NULL ORDER BY beneficiary_role").all(purchaseId)
@@ -295,7 +408,7 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     await approve(actor.admin, adminProduct.id, 409);
     const video = attachFixture(adminProduct.id, "video");
     await approve(actor.admin, adminProduct.id, 409);
-    attestSyntheticFixture(video);
+    await attestSyntheticFixture(video);
     await approve(actor.admin, adminProduct.id);
     const published = (await call(catalogue, "/api/products")).items;
     assert.equal(published.length, 1); assert.equal(published[0].video_count, 1); assert.equal(published[0].duration_seconds, 120);
@@ -309,7 +422,7 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     await approve(actor.seller, thirdParty.id, 403);
     await approve(actor.admin, thirdParty.id, 409);
     assert.ok(!(await call(catalogue, "/api/products")).items.some(x=>x.id===thirdParty.id));
-    attestSyntheticFixture(pdf);
+    await attestSyntheticFixture(pdf);
     await approve(actor.admin, thirdParty.id);
     const listing = (await call(catalogue, "/api/products")).items.find(x=>x.id===thirdParty.id);
     assert.equal(listing.document_count, 1); assert.equal(listing.byte_size, pdf.bytes.length);
@@ -421,6 +534,19 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     assert.equal(await balance(actor.affiliate),0);
     assert.equal((await profile(actor.seller)).user.canSubmitFormation, false);
     await makeProduct(actor.seller, "New course after reversal", 12003, 403);
+    // Negative paths exercise actual scanner queue/trigger behavior without a real scan.
+    for (const scenario of [
+      {label:"revoked",consentMode:"revoked"},
+      {label:"stale",consentMode:"stale"},
+      {label:"infected",result:"infected"},
+      {label:"failed",result:"failed"}
+    ]) {
+      const product=(await makeProduct(actor.admin,"Scanner fixture "+scenario.label,5000)).product;
+      const media=attachFixture(product.id,"pdf");
+      await attestSyntheticFixture(media,scenario);
+      await approve(actor.admin,product.id,409);
+      assert.ok(!(await call(catalogue,"/api/products")).items.some(x=>x.id===product.id));
+    }
     assert.equal(network.creates, 3);
     assert.equal(network.unexpected, 0);
     checkLedger();
