@@ -33,7 +33,12 @@ async function enumerate(root,dir=root){
   }
   return entries;
 }
-export async function verifyRelease(root){
+export function validateRebuiltWorker(baseline,candidate){
+  assert.ok(Buffer.isBuffer(baseline)&&Buffer.isBuffer(candidate),"Worker bytes required");
+  assert.equal(sha256(candidate),sha256(baseline),"Rebuilt stable/candidate Worker mismatch");
+  assert.ok(candidate.equals(baseline),"Worker bytes differ");
+}
+export async function verifyRelease(root,baselineWorkerPath){
   root=await realpath(root);
   const head=git("rev-parse","HEAD"),tree=git("rev-parse","HEAD^{tree}");
   if(process.env.GITHUB_SHA)assert.equal(head,process.env.GITHUB_SHA);
@@ -60,13 +65,15 @@ export async function verifyRelease(root){
   const worker=await readFile(workerFiles["index.js"]);
   assert.ok(worker.length>1000,"Worker bundle unexpectedly small");
   execFileSync(process.execPath,["--input-type=module","--check"],{input:worker,stdio:["pipe","ignore","pipe"]});
+  const baselineWorker=await readFile(baselineWorkerPath);
+  validateRebuiltWorker(baselineWorker,worker);
   const workerHash=sha256(worker);
-  const evidence={sourceCommit:head,sourceTree:tree,baseline:BASELINE,backendSourceUnchanged:true,staticAssets:assets,worker:{sha256:workerHash,bytes:worker.length,matchesPreviousStableBundle:workerHash===PREVIOUS_WORKER_SHA256},deploymentPerformed:false,releaseReviewRequired:true};
+  const evidence={sourceCommit:head,sourceTree:tree,baseline:BASELINE,backendSourceUnchanged:true,staticAssets:assets,worker:{sha256:workerHash,bytes:worker.length,matchesPreviousStableBundle:workerHash===PREVIOUS_WORKER_SHA256,rebuiltBaselineSha256:sha256(baselineWorker),matchesRebuiltBaseline:true},deploymentPerformed:false,releaseReviewRequired:true};
   await writeFile(join(root,"release-evidence.json"),JSON.stringify(evidence,null,2)+"\n",{flag:"wx",mode:0o600});
   console.log(JSON.stringify({sourceCommit:head,sourceTree:tree,staticFiles:Object.keys(assets).length,worker:evidence.worker,backendSourceUnchanged:true,deploymentPerformed:false}));
   return evidence;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  assert.equal(process.argv.length,3,"Usage: node scripts/verify-preview-release.mjs <artifact-directory>");
-  await verifyRelease(process.argv[2]);
+  assert.equal(process.argv.length,4,"Usage: node scripts/verify-preview-release.mjs <artifact-directory> <rebuilt-baseline-worker>");
+  await verifyRelease(process.argv[2],process.argv[3]);
 }
