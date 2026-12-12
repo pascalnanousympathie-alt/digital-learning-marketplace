@@ -7,6 +7,8 @@ on:
       - '.github/workflows/preview-release-prepare.yml'
       - 'scripts/verify-preview-release.mjs'
       - 'tests/preview-release.test.mjs'
+      - 'scripts/diagnose-preview-worker.py'
+      - 'tests/preview-worker-diagnostic.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,7 +38,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git merge-base --is-ancestor c93f00b289b223d4d4b8c38d77fca5261e6b0181 HEAD
           git diff --exit-code c93f00b289b223d4d4b8c38d77fca5261e6b0181 HEAD -- functions/ config/ migrations/ ops-agent/ wrangler.toml package.json scripts/build.mjs public/_routes.json public/_headers public/_redirects
-          node --test tests/preview-release.test.mjs tests/launcher-wallpapers.test.mjs
+          node --test tests/preview-release.test.mjs tests/preview-worker-diagnostic.test.mjs tests/launcher-wallpapers.test.mjs
           npm run build
       - name: Compile Pages Functions without deployment credentials
         run: |
@@ -60,6 +62,19 @@ jobs:
           mv "$compare_root/worker" "$compare_root/baseline-worker"
           build_snapshot "$GITHUB_SHA"
           sha256sum "$compare_root/baseline-worker/index.js" "$compare_root/worker/index.js"
+          # Preserve diagnostics separately, never publish a failed release.
+          if ! cmp -s "$compare_root/baseline-worker/index.js" "$compare_root/worker/index.js"; then
+            diagnostic="$RUNNER_TEMP/academie-preview-diagnostic"
+            mkdir "$diagnostic"
+            cp "$compare_root/baseline-worker/index.js" "$diagnostic/baseline.js"
+            cp "$compare_root/worker/index.js" "$diagnostic/candidate.js"
+            mv "$compare_root/source" "$compare_root/first-candidate-source"
+            mv "$compare_root/worker" "$compare_root/first-candidate-worker"
+            build_snapshot "$GITHUB_SHA"
+            cp "$compare_root/worker/index.js" "$diagnostic/repeat.js"
+            python3 scripts/diagnose-preview-worker.py "$diagnostic"
+            # The exact-byte release assertion below remains mandatory.
+          fi
           cp -R "$compare_root/worker" "$release/worker"
           cp -R "$compare_root/source/dist" "$release/static"
           node scripts/verify-preview-release.mjs "$release" "$compare_root/baseline-worker/index.js"
@@ -71,3 +86,11 @@ jobs:
           path: ${{ runner.temp }}/academie-preview-release/
           if-no-files-found: error
           retention-days: 2
+      - name: Archive build diagnostics only on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-diagnostic-${{ github.sha }}
+          path: ${{ runner.temp }}/academie-preview-diagnostic/
+          if-no-files-found: ignore
+          retention-days: 1
