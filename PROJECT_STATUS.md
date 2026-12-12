@@ -1,3 +1,13 @@
+## Checkpoint — réversions Papi et remise, 12 décembre 2026
+
+- Correctif FIN-02 depuis 09b0868: les routes statut/reprise donnent priorité au statut achat; refunded/chargeback retournent 409 et l'interface retire le lien de paiement historique. Régression reproduite avant correctif (200 paid au lieu de 409).
+- Tests ciblés locaux 22/22, y compris trois chemins de reprise/statut, replay de callback après réversion sans mouvement, isolation UI par identifiant. SQLite réelle en mémoire: brut 12 001, remise 2 002, net 9 999, frais 137, Admin 5 000 / affilié 4 999, réversion équilibrée et rejet d'un montant/remise arbitraire. Aucun vrai fournisseur, transfert ou paiement.
+- La remise est une fixture d'achat préautorisé, pas un moteur promotionnel. La politique de remise côté serveur et le checkout sandbox remisé réel restent ouverts.
+- Suite générale locale 494/494, exit 0; 20 migrations SQLite et invariants PASS; syntaxe/build/diff PASS. Preuve CI Linux/Browser et Preview du nouveau HEAD distincte, non revendiquée.
+- Voir [preuves et limites](docs/PAPI_REVERSAL_QA_FR.md). PR #170 reste draft; main et stable non promus. Pas de mutation D1/B2 distante, migration, activation scanner ou changement de permissions. Gates scanner SEC-01/03, Papi sandbox réel et Codespace SSH inchangées.
+
+---
+
 ## Checkpoint — parcours vendeur résilient, 12 décembre 2026
 
 - Source applicative candidate `25e3fe08555f04706b7f457798d5c619e52081bd`. [Linux CI 48949505199](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48949505199) : **490/490**, 0 échec/skipped, migrations/invariants financiers, syntaxe et build success. [Browser QA 48949505229](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48949505229) : **9/9** largeurs, 320–2560 px, trois thèmes, espaces membre/vendeur, six scènes et rotation réelle, captures synthétiques artifact 16606012813. [Preview candidate](https://47b539b0.academie-numerique-preview.pages.dev/) deployment 47b539b0-5477-4341-a927-47ff943dc785, commit exact, deploy success relu par API Cloudflare. Smoke GET via Desktop Commander autorisé : **8/8**, accueil Mes dépôts, app.js v4/clientMediaId, health/config/catalogue 200, me/seller-deposits/moderation protégés 401. Vérification HTTP publique uniquement, aucun login ni dépôt réel.

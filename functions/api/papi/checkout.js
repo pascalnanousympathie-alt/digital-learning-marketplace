@@ -47,8 +47,15 @@ async function markAttemptBlocked(DB, attempt, code) {
 }
 
 async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl) {
-  if (attempt.status === "paid" || attempt.purchaseStatus === "paid") {
+  // Provider success is historical; the current purchase controls entitlement.
+  if (["refunded", "chargeback"].includes(attempt.purchaseStatus)) {
+    return json({ status: attempt.purchaseStatus, purchaseId: attempt.purchase_id, error: "Cet achat a été annulé après remboursement ou contestation. Le contenu reste verrouillé." }, 409);
+  }
+  if (attempt.purchaseStatus === "paid") {
     return json({ status: "paid", purchaseId: attempt.purchase_id, reused: true });
+  }
+  if (attempt.purchaseStatus !== "pending" || attempt.status === "paid") {
+    return json({ status: "blocked", purchaseId: attempt.purchase_id, error: "État de commande incohérent. Rapprochement nécessaire." }, 409);
   }
   if (attempt.status === "blocked") {
     return json({ error: "Paiement suspendu: cette référence Papi n'a pas été vérifiée comme sandbox." }, 503);
@@ -148,10 +155,13 @@ async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl) {
   ).run();
   if (Number(saved?.meta?.changes || 0) !== 1) {
     const current = await findAttempt(env.DB, attempt.buyer_user_id, attempt.idempotency_key);
-    if (current?.status === "paid" || current?.purchaseStatus === "paid") {
+    if (current && ["refunded", "chargeback"].includes(current.purchaseStatus)) {
+      return json({ status: current.purchaseStatus, purchaseId: attempt.purchase_id, error: "Cet achat a été annulé après remboursement ou contestation. Le contenu reste verrouillé." }, 409);
+    }
+    if (current?.purchaseStatus === "paid") {
       return json({ status: "paid", purchaseId: attempt.purchase_id, reused: true });
     }
-    if (current?.status !== "pending" || current?.payment_link !== created.paymentLink) {
+    if (current?.purchaseStatus !== "pending" || current?.status !== "pending" || current?.payment_link !== created.paymentLink) {
       return json({ error: "Le lien sandbox n'a pas pu être enregistré de façon idempotente." }, 503);
     }
   }

@@ -11,6 +11,7 @@ import { onRequestPost as createMedia } from "../functions/api/products/[id]/med
 import { onRequestPost as submit, onRequestGet as catalogue } from "../functions/api/products.js";
 import { onRequestGet as moderation, onRequestPost as review } from "../functions/api/admin/moderation.js";
 import { onRequestPost as checkout } from "../functions/api/papi/checkout.js";
+import { onRequestGet as papiStatus } from "../functions/api/papi/status.js";
 import { onRequestPost as callback } from "../functions/api/webhooks/papi.js";
 import { onRequestPost as reverse } from "../functions/api/admin/purchases/[id]/reverse-papi.js";
 import { onRequestGet as library } from "../functions/api/me/purchases.js";
@@ -372,7 +373,7 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     assert.equal(network.objectReads, reads + 1);
     checkLedger();
     console.log("PASS sandbox lifecycle", label, provider, "commission roles", expectedAllocations.map(x=>x[0]).join("/"));
-    return { purchaseId, who, media, params, mediaPath, data };
+    return { purchaseId, who, media, params, mediaPath, data, checkoutBody, headers };
   }
   async function reversal(order, kind, label) {
     const path = "/api/admin/purchases/" + order.purchaseId + "/reverse-papi";
@@ -392,6 +393,23 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     const reads = network.objectReads;
     await call(download, order.mediaPath, { who: order.who, params: order.params, status: 404 });
     assert.equal(network.objectReads, reads);
+    // Provider success remains historical after reversal. The purchase state
+    // controls access and every status/resume response.
+    const terminal = kind === "refund" ? "refunded" : "chargeback";
+    const before = sql.prepare("SELECT COUNT(*) AS n FROM wallet_transactions").get().n;
+    const calls = network.creates + network.reads;
+    const status = await call(papiStatus, "/api/papi/status?purchaseId=" + order.purchaseId, { who: order.who, status: 409 });
+    assert.equal(status.status, terminal);
+    const byPurchase = await call(checkout, "/api/papi/checkout", { who: order.who, body: { purchaseId: order.purchaseId }, headers: order.headers, status: 409 });
+    assert.equal(byPurchase.status, terminal);
+    const byKey = await call(checkout, "/api/papi/checkout", { who: order.who, body: order.checkoutBody, headers: order.headers, status: 409 });
+    assert.equal(byKey.status, terminal);
+    const replayEvent = callbackBody(order.data);
+    const replay = await call(callback, "/api/webhooks/papi", { body: replayEvent, headers: callbackHeaders(replayEvent) });
+    assert.equal(replay.duplicate, true); // historical provider acknowledgement, not an entitlement
+    assert.equal(network.creates + network.reads, calls);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM wallet_transactions").get().n, before);
+    assert.equal(sql.prepare("SELECT status FROM purchases WHERE id=?").get(order.purchaseId).status, terminal);
     checkLedger();
   }
 
@@ -586,6 +604,50 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     await reversal(adminSale, "refund", "admin-affiliate");
     assert.equal(await balance(actor.admin),0);
     assert.equal(await balance(actor.affiliate),0);
+
+    // A discounted order fixture is seeded ONLY in this in-memory database.
+    // It proves settlement/reversal of a server-authorized net, not a coupon
+    // or discount-creation policy in the actual checkout route.
+    const discountedBuyer = await profile(actor.seller);
+    const discountedId = randomUUID(), discountedKey = "lifecycle-discount";
+    const discountedHeaders = { "idempotency-key": discountedKey };
+    const discountedBody = { productId: adminProduct.id, provider: "MVOLA", referralCode: affiliate.referralCode };
+    const createCalls = network.creates;
+    await call(checkout, "/api/papi/checkout", { who: actor.seller, body: { ...discountedBody, discountAmountMGA: 2002 }, headers: discountedHeaders, status: 400 });
+    assert.equal(network.creates, createCalls);
+    const buyerId = discountedBuyer.user.id;
+    const data = {
+      merchantPaymentReference: "AN-" + discountedId, amount: 9999, currency: "MGA",
+      isTestMode: true, linkStatus: "PAID", paymentStatus: "SUCCESS", paymentMethod: "MVOLA",
+      notificationToken: "fixture-notification-" + randomUUID(),
+      paymentLink: "https://payment-form.papi.mg/synthetic/" + discountedId,
+      papiPaymentReference: "fixture-" + discountedId, linkExpirationDateTime: Date.now() + 600000
+    };
+    sql.prepare("INSERT INTO purchases (id,buyer_user_id,product_id,gross_amount_mga,discount_amount_mga,net_paid_mga,status) VALUES (?,?,?,?,?,?,'pending')").run(discountedId,buyerId,adminProduct.id,12001,2002,9999);
+    sql.prepare("INSERT INTO referral_attributions (id,purchase_id,buyer_user_id,referrer_user_id,referral_code) VALUES (?,?,?,?,?)").run(randomUUID(),discountedId,buyerId,affiliate.id,affiliate.referralCode);
+    sql.prepare("INSERT INTO papi_payment_attempts (id,purchase_id,buyer_user_id,merchant_reference,idempotency_key,provider,amount_mga,payment_link,notification_token,status,is_test_mode) VALUES (?,?,?,?,?,'MVOLA',?,?,?,'pending',1)").run(randomUUID(),discountedId,buyerId,data.merchantPaymentReference,discountedKey,data.amount,data.paymentLink,data.notificationToken);
+    payments.set(data.merchantPaymentReference,data);
+    const grossEvent = { ...callbackBody(data), amount: 12001 };
+    const readCalls = network.reads;
+    await call(callback, "/api/webhooks/papi", { body: grossEvent, headers: callbackHeaders(grossEvent), status: 409 });
+    assert.equal(network.reads, readCalls);
+    assert.deepEqual(ledgerFor(discountedId), []);
+    const netEvent = callbackBody(data);
+    assert.equal((await call(callback, "/api/webhooks/papi", { body: netEvent, headers: callbackHeaders(netEvent) })).status, "paid");
+    const discounted = sql.prepare("SELECT gross_amount_mga,discount_amount_mga,net_paid_mga,provider_fee_mga,status FROM purchases WHERE id=?").get(discountedId);
+    assert.deepEqual({ ...discounted }, { gross_amount_mga:12001,discount_amount_mga:2002,net_paid_mga:9999,provider_fee_mga:137,status:"paid" });
+    assert.deepEqual(ledgerFor(discountedId), [
+      {role:"admin",amount:5000,status:"available"},
+      {role:"affiliate",amount:4999,status:"available"}
+    ]);
+    assert.equal(await balance(actor.admin),5000);
+    assert.equal(await balance(actor.affiliate),4999);
+    checkLedger();
+    await reversal({ purchaseId:discountedId, who:actor.seller, data, checkoutBody:discountedBody, headers:discountedHeaders,
+      params:{id:discountedId,mediaId:video.id},mediaPath:"/api/purchases/"+discountedId+"/media/"+video.id }, "refund", "discounted");
+    assert.equal(await balance(actor.admin),0);
+    assert.equal(await balance(actor.affiliate),0);
+    console.log("PASS discounted fixture: net 9999 MGA, fee 137 separate, gross callback and client discount rejected, reversal balanced");
     assert.equal((await profile(actor.seller)).user.canSubmitFormation, false);
     assert.ok((await deposits(actor.seller)).items.some(x=>x.id===thirdParty.id));
     await call(sellerDeposits,"/api/me/seller-deposits?id="+thirdParty.id,{who:actor.admin,status:404});
@@ -643,7 +705,7 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     assert.equal(network.creates, 3);
     assert.equal(network.unexpected, 0);
     checkLedger();
-    console.log("PASS lifecycle: all 3 allocations, 3 provider fixtures, 2 refund + 1 chargeback, entitlement revoked; no real provider or storage");
+    console.log("PASS lifecycle: all 3 allocations, 3 provider fixtures, 3 refunds + 1 chargeback (one seeded discount), entitlement revoked; no real provider or storage");
   } finally {
     globalThis.fetch = originalFetch;
     sql.close();

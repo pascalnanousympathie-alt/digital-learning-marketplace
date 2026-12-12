@@ -1,3 +1,9 @@
+## Reprise prioritaire — correctif FIN-02
+
+Consulter [preuves Papi](docs/PAPI_REVERSAL_QA_FR.md) et le checkpoint en tête de PROJECT_STATUS. Régression après refund/chargeback reproduite puis 22/22 tests ciblés locaux et 494/494 en suite générale; migrations/invariants/build PASS. Remise préautorisée en SQLite: comptabilisation et réversion validées, mais pas de politique promotionnelle ni de checkout fournisseur réel. Ne pas réexécuter le test lourd ClamAV ou SSH sans diagnostic nouveau. Poursuivre les chantiers indépendants, notamment reprise vendeur persistante avec identité des octets et réconciliation, puis revue Worker compilé avant promotion stable distincte. Aucune activation de paiement, scanner, retrait ou publication réelle.
+
+---
+
 ## Reprise prioritaire — parcours vendeur résilient
 
 Source applicative candidate `25e3fe08555f04706b7f457798d5c619e52081bd`. [Linux CI 48949505199](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48949505199) : **490/490**, 0 échec/skipped, migrations/invariants financiers, syntaxe et build success. [Browser QA 48949505229](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48949505229) : **9/9** largeurs, 320–2560 px, trois thèmes, espaces membre/vendeur, six scènes et rotation réelle, captures synthétiques artifact 16606012813. [Preview candidate](https://47b539b0.academie-numerique-preview.pages.dev/) deployment 47b539b0-5477-4341-a927-47ff943dc785, commit exact, deploy success relu par API Cloudflare. Smoke GET via Desktop Commander autorisé : **8/8**, accueil Mes dépôts, app.js v4/clientMediaId, health/config/catalogue 200, me/seller-deposits/moderation protégés 401. Vérification HTTP publique uniquement, aucun login ni dépôt réel.

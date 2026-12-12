@@ -56,6 +56,11 @@ async function api(path, options = {}) {
   if (!response.ok) {
     const error = new Error(payload.error || `Erreur serveur (${response.status}).`);
     error.status = response.status;
+    if (response.status === 409 && (path === "/api/papi/checkout" || path.startsWith("/api/papi/status?")) &&
+        ["refunded", "chargeback"].includes(payload.status) && typeof payload.purchaseId === "string") {
+      error.papiTerminalStatus = payload.status;
+      error.papiPurchaseId = payload.purchaseId;
+    }
     throw error;
   }
   return payload;
@@ -390,8 +395,14 @@ function renderProductCheckoutPanel() {
   if (!panel) return;
   if (papiCheckoutState) {
     const state = papiCheckoutState;
+    if (["refunded", "chargeback"].includes(state.status)) {
+      panel.innerHTML = '<div class="checkout-state"><strong>' +
+        (state.status === "refunded" ? "Achat remboursé" : "Paiement contesté") +
+        '</strong><small>Accès à ce contenu révoqué. Aucun lien de paiement actif pour cette commande.</small></div>';
+      return;
+    }
     if (state.status === "paid") {
-      panel.innerHTML = '<div class="checkout-state checkout-paid"><strong>Paiement sandbox confirmé · contenu débloqué</strong><button id="product-detail-library" class="btn-small" type="button">Voir ma bibliothèque</button></div>';
+      panel.innerHTML = '<div class="checkout-state checkout-paid"><strong>Paiement sandbox confirmé</strong><button id="product-detail-library" class="btn-small" type="button">Voir ma bibliothèque</button><button id="product-detail-papi-status" class="btn-small" type="button">Actualiser le statut</button></div>';
       return;
     }
     const expires = state.expiresAt ? new Date(state.expiresAt).toLocaleString("fr-FR") : "—";
@@ -451,6 +462,17 @@ const PAPI_PROVIDER_LABELS = Object.freeze({
   BRED: "Carte bancaire (BRED)"
 });
 
+// Accept terminal status only from the authenticated API and the exact order.
+function applyPapiTerminalError(error, state) {
+  if (error?.status !== 409 || !["refunded", "chargeback"].includes(error.papiTerminalStatus) ||
+      !state?.purchaseId || state.purchaseId !== error.papiPurchaseId) return false;
+  Object.assign(state, { status: error.papiTerminalStatus, paymentLink: null, expiresAt: null, message: error.message });
+  papiCheckoutStatesByProduct.set(state.productId, state);
+  pendingCheckoutStatesByPurchase.delete(state.purchaseId);
+  if (papiCheckoutState === state) renderProductCheckoutPanel();
+  return true;
+}
+
 async function resumeExistingPapiCheckout(state) {
   const product = activeProduct;
   if (!state?.purchaseId || !product || state.productId !== product.id) {
@@ -509,6 +531,7 @@ async function resumeExistingPapiCheckout(state) {
       ? "Paiement déjà signalé par Papi; rapprochement de la notification signé en attente."
       : "Lien sandbox renouvelé pour la même commande.");
   } catch (error) {
+    applyPapiTerminalError(error, state);
     notify(error.message || "Reprise du paiement Papi impossible.");
   } finally {
     if (button) button.disabled = false;
@@ -542,6 +565,16 @@ async function preparePapiCheckout() {
   if (existing?.status === "paid") {
     papiCheckoutState = existing;
     renderProductCheckoutPanel();
+    await refreshPapiPaymentStatus();
+    return;
+  }
+  if (["refunded", "chargeback"].includes(existing?.status)) {
+    // A new explicit purchase is possible; never reuse the reversed order.
+    papiCheckoutIdempotencyKeys.delete(stateKey);
+    papiCheckoutStatesByProduct.delete(product.id);
+    papiCheckoutState = null;
+    renderProductCheckoutPanel();
+    notify("Cette commande est annulée. Vous pouvez préparer un nouvel achat.");
     return;
   }
   if (existing?.status === "confirming") {
@@ -620,6 +653,11 @@ async function preparePapiCheckout() {
       notify("Lien de paiement sandbox prêt. Vous serez redirigé vers la page sécurisée de Papi.");
     }
   } catch (error) {
+    if (error.status === 409 && ["refunded", "chargeback"].includes(error.papiTerminalStatus) && error.papiPurchaseId) {
+      const terminal = { productId: product.id, purchaseId: error.papiPurchaseId, provider };
+      if (activeProduct?.id === product.id) papiCheckoutState = terminal;
+      applyPapiTerminalError(error, terminal);
+    }
     if (/n'est plus active|expiré|désactivé/i.test(error.message || "")) {
       papiCheckoutIdempotencyKeys.delete(stateKey);
     }
@@ -662,6 +700,7 @@ async function refreshPapiPaymentStatus() {
     papiCheckoutStatesByProduct.set(state.productId, state);
     renderProductCheckoutPanel();
   } catch (error) {
+    applyPapiTerminalError(error, state);
     notify(error.message || "Statut Papi indisponible.");
   } finally {
     state.checking = false;

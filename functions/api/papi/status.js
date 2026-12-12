@@ -35,8 +35,15 @@ export async function onRequestGet({ request, env }) {
       LIMIT 1
     `).bind(purchaseId, user.id).first();
     if (!attempt) return json({ error: "Commande Papi introuvable." }, 404);
-    if (attempt.status === "paid" || attempt.purchaseStatus === "paid") {
+    // Provider success is historical; the current purchase controls entitlement.
+    if (["refunded", "chargeback"].includes(attempt.purchaseStatus)) {
+      return json({ status: attempt.purchaseStatus, purchaseId: purchaseId, error: "Cet achat a été annulé après remboursement ou contestation. Le contenu reste verrouillé." }, 409);
+    }
+    if (attempt.purchaseStatus === "paid") {
       return json({ status: "paid", purchaseId, isTestMode: true });
+    }
+    if (attempt.purchaseStatus !== "pending" || attempt.status === "paid") {
+      return json({ status: "blocked", purchaseId: purchaseId, error: "État de commande incohérent. Rapprochement nécessaire." }, 409);
     }
     if (!["initiating", "pending", "expired", "disabled"].includes(attempt.status) ||
         !attempt.payment_link || !attempt.notification_token) {
