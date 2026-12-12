@@ -98,6 +98,11 @@ function updateAuthUI() {
   const operationsPanel = document.querySelector("#operations-agent-panel");
   if (operationsPanel) operationsPanel.hidden = currentUser?.role !== "admin";
 }
+// Persistent, non-sensitive progress, independent of transient toasts.
+function setLoginProgress(message) {
+  const node=document.querySelector("#login-progress");
+  if(node)node.textContent=message;
+}
 function resetLoginTurnstile() {
   loginTurnstileToken = "";
   if (loginTurnstileWidgetId !== null) window.turnstile?.reset(loginTurnstileWidgetId);
@@ -105,6 +110,7 @@ function resetLoginTurnstile() {
 async function completePendingGoogleSignIn() {
   if (currentUser || loginExchangeInFlight || !pendingGoogleCredential || !loginTurnstileToken) return;
   loginExchangeInFlight = true;
+  setLoginProgress("Vérification du compte par le serveur…");
   const credential = pendingGoogleCredential;
   const turnstileToken = loginTurnstileToken;
   loginTurnstileToken = "";
@@ -112,6 +118,8 @@ async function completePendingGoogleSignIn() {
     const result = await api("/api/me", { headers: {
       Authorization: `Bearer ${credential}`, "X-Turnstile-Token": turnstileToken
     } });
+    if(!result.user || typeof result.user.id!=="string" || !result.user.id)
+      throw new Error("Réponse de connexion invalide.");
     currentUser = result.user;
     idToken = credential;
     pendingGoogleCredential = null;
@@ -121,6 +129,7 @@ async function completePendingGoogleSignIn() {
     member.referralCode = currentUser.referralCode || "";
     updateAuthUI(); renderEligibility(); renderSpace();
     if (document.querySelector("#view-vendeur")?.classList.contains("active")) renderSellerDeposits();
+    setLoginProgress("Connexion confirmée par Académie Numérique.");
     notify("Connexion réussie.");
   } catch (error) {
     idToken = null; currentUser = null;
@@ -128,11 +137,20 @@ async function completePendingGoogleSignIn() {
     // Retain the Google credential in memory for one fresh challenge, never an unbounded retry.
     if (error.status === 403 && loginTurnstileRetries === 0) {
       loginTurnstileRetries = 1;
+      setLoginProgress("Compte Google reçu. Renouvelez la vérification anti-robot.");
       notify("La vérification anti-robot a expiré ou a été refusée. Validez la nouvelle vérification pour terminer la connexion.");
     } else {
       pendingGoogleCredential = null;
       loginTurnstileRetries = 0;
-      notify(error.message);
+      const message = error.status === 401
+        ? "Identité Google non validée. Recommencez la connexion Google."
+        : error.status === 403
+        ? "Vérification anti-robot refusée. Recommencez la connexion."
+        : error.status === 503
+        ? "Service de connexion temporairement indisponible. Réessayez plus tard."
+        : "Connexion non confirmée par le serveur. Réessayez.";
+      setLoginProgress(message);
+      notify(message);
     }
     updateAuthUI();
   } finally {
@@ -149,6 +167,7 @@ function renderTurnstileWidgets() {
       if (attempts++ < 60) setTimeout(tryRender, 150);
       else {
         turnstilePollActive = false;
+        setLoginProgress("Service anti-robot indisponible. Rechargez la page.");
         notify("Le service de vérification anti-robot ne répond pas. La connexion et les dépôts restent protégés.");
       }
       return;
@@ -160,10 +179,20 @@ function renderTurnstileWidgets() {
         callback: token => {
           if (currentUser) return;
           loginTurnstileToken = typeof token === "string" ? token : "";
+          if(loginTurnstileToken&&!pendingGoogleCredential&&!loginExchangeInFlight)
+            setLoginProgress("Vérification anti-robot reçue. Sélectionnez votre compte Google.");
           return completePendingGoogleSignIn();
         },
-        "expired-callback": () => { loginTurnstileToken = ""; },
-        "error-callback": () => { loginTurnstileToken = ""; }
+        "expired-callback": () => {
+          loginTurnstileToken = "";
+          if(!currentUser&&!loginExchangeInFlight)
+            setLoginProgress("Vérification anti-robot expirée. Terminez la nouvelle vérification.");
+        },
+        "error-callback": () => {
+          loginTurnstileToken = "";
+          if(!currentUser&&!loginExchangeInFlight)
+            setLoginProgress("Vérification anti-robot indisponible ou refusée. Réessayez.");
+        }
       });
     }
     const sellerView = document.querySelector("#view-vendeur");
@@ -210,21 +239,29 @@ async function initializeGoogleSignIn() {
     // Keep authentication unavailable rather than guessing or using a stale client ID.
   }
   if (!turnstileSiteKey) {
+    setLoginProgress("Configuration anti-robot indisponible.");
     target.textContent = "Vérification anti-robot à configurer";
     return;
   }
   renderTurnstileWidgets();
   if (!clientId) {
+    setLoginProgress("Configuration Google indisponible.");
     target.textContent = "OAuth à configurer";
     return;
   }
+  let googleWaitAttempts=0;
   const waitForGoogle = () => {
-    if (!window.google?.accounts?.id) return setTimeout(waitForGoogle, 150);
+    if (!window.google?.accounts?.id) {
+      if(googleWaitAttempts++<60)return setTimeout(waitForGoogle,150);
+      setLoginProgress("Service Google indisponible. Rechargez la page.");
+      return;
+    }
     google.accounts.id.initialize({ client_id: clientId, callback: async ({ credential }) => {
       if (currentUser || loginExchangeInFlight) return;
       if (typeof credential !== "string" || !credential) {
         pendingGoogleCredential = null;
         loginTurnstileRetries = 0;
+        setLoginProgress("Google n’a pas confirmé votre identité. Réessayez.");
         notify("La connexion Google n'a pas fourni de jeton valide. Réessayez.");
         return;
       }
@@ -234,6 +271,7 @@ async function initializeGoogleSignIn() {
       }
       if (!loginTurnstileToken) {
         resetLoginTurnstile();
+        setLoginProgress("Compte Google reçu. Terminez la vérification anti-robot.");
         notify("Connexion Google reçue. Terminez la vérification anti-robot pour continuer.");
         return;
       }

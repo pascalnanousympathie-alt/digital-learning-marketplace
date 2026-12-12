@@ -1,12 +1,17 @@
+import { CANDIDATE_B2_BINDINGS,candidateB2CredentialsPresent,candidateB2TargetMatches } from "./candidate-storage-scope.js";
 // The first isolated candidate phase exposes anonymous read-only metadata.
 // A distinct, explicitly reviewed contract is needed for media/payment activation.
 export const CANDIDATE_MODE = "candidate-workspace-v1";
 // Authenticated metadata-only phase; never enables paid content or providers.
 export const CANDIDATE_AUTH_MODE = "candidate-workspace-v2";
+// Storage configuration qualification only. Same metadata route allowlist;
+// no provider object operations, media routes, scanning or payment.
+export const CANDIDATE_STORAGE_MODE = "candidate-storage-v3";
 export const CANDIDATE_TURNSTILE_SITE_KEY = "0x4AAAAAAGsKBuJFlV-hr3Fb";
 export const CANDIDATE_GOOGLE_CLIENT_ID = "831223867098-u9m69cvhr3cuc3ecpie6o53n034ks5qm.apps.googleusercontent.com";
 export function candidateAuthMode(env) {
-  return env?.ACADEMIE_RUNTIME_MODE === CANDIDATE_AUTH_MODE;
+  return env?.ACADEMIE_RUNTIME_MODE === CANDIDATE_AUTH_MODE ||
+    env?.ACADEMIE_RUNTIME_MODE === CANDIDATE_STORAGE_MODE;
 }
 
 export const CANDIDATE_HOST = "academie-numerique-candidate.pages.dev";
@@ -41,12 +46,15 @@ export function candidateForbiddenBinding(name) {
 
 export function candidateConfigSafe(env) {
   const authenticated=candidateAuthMode(env);
+  const storage=env?.ACADEMIE_RUNTIME_MODE===CANDIDATE_STORAGE_MODE;
   if ((!authenticated && env?.ACADEMIE_RUNTIME_MODE !== CANDIDATE_MODE) ||
       typeof env.DB?.prepare !== "function" ||
       !Object.entries(CANDIDATE_FLAGS).every(([name,value])=>
         env[name]===(authenticated&&name==="SELLER_WORKSPACE_ENABLED"?"true":value)) ||
       env.TURNSTILE_ALLOWED_HOSTNAME !== new URL(CANDIDATE_ORIGIN).hostname ||
-      Object.keys(env).some(candidateForbiddenBinding)) return false;
+      Object.keys(env).some(name=>candidateForbiddenBinding(name)&&
+        !(storage&&CANDIDATE_B2_BINDINGS.includes(name)))) return false;
+  if(storage&&(!candidateB2TargetMatches(env)||!candidateB2CredentialsPresent(env))) return false;
   if (!authenticated) {
     return !["GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","TURNSTILE_SITE_KEY","TURNSTILE_SECRET_KEY"].some(name=>Object.hasOwn(env,name));
   }

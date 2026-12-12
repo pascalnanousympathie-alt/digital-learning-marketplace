@@ -1,3 +1,12 @@
+## Checkpoint — diagnostic login et qualification B2 v3 préparée, 12 décembre 2026
+
+- D1 candidate relue après déclaration utilisateur: toujours 1 user système, 0 referral/achat/produit/draft, FK 0, aucune écriture. Opera candidate tab 555880668 indique NON CONNECTÉ et bouton Google; pas de cause provider précise. Feedback login persistant ajouté, validation de réponse et attente SDK bornée, gates inchangées. Login réel encore non confirmé.
+- Vanessa répond; deux fichiers B2 non suivis précédents retrouvés; erreur device précédente comportait un ID mal saisi. B2 candidate allPrivate/SSE-B2 relue, zéro clé candidate; préflight B2_CREDENTIALS_UNAVAILABLE, aucune requête objet. Token Cloudflare local absent.
+- Vérificateur Native v4 exact bucket/ID/préfixe/endpoint et capabilities minimales, mode candidate-storage-v3 non activé (métadonnées seulement, aucun accès objet ni scan/paiement, refuse héritage). Profil déployable toujours v2. Tests finaux 67/67, build/syntaxe/diff PASS; CI nouveau à vérifier.
+- [Preuves et suite](docs/CANDIDATE_STORAGE_QUALIFICATION_FR.md). Relire CI, déployer Preview v2 feedback uniquement si validé. Login opérateur, canal sécurisé B2 puis scope réel et profil v3; autres gates scanner/Papi/production fermées. Pas d'upload lourd ni paiement.
+
+---
+
 ## Checkpoint — OAuth candidate v2 déployée, 12 décembre 2026
 
 - Source 972c8ea, CI 7/7 success, Linux 551/551 (48975280834), auth bundle 3/3, Worker 24/24 (48975276204), artifact 16617650390. Ancien blocage readiness traité et nouvelle exécution réussie.

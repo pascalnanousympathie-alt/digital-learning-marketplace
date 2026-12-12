@@ -27,7 +27,7 @@
   <div class="top-actions"><button class="launcher-toggle" id="launcher-toggle" type="button" aria-label="Ouvrir les accès rapides" aria-controls="quick-launcher" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Espaces</span></button><button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-label="Thème sombre" aria-checked="false"><span class="theme-switch-track" aria-hidden="true"><span class="theme-switch-thumb"></span><svg class="theme-switch-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg><svg class="theme-switch-moon" viewBox="0 0 24 24"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1 9 9 0 1 0 20.9 13.35Z"/></svg></span></button><button class="install-app" id="install-app" type="button" aria-label="Installer l’application sur cet appareil" hidden><span aria-hidden="true">↓</span> Installer</button><span id="auth-status" class="demo-pill">NON CONNECTÉ</span><button class="avatar" id="profile-button" type="button" title="Profil membre" aria-label="Profil membre" aria-haspopup="dialog" aria-controls="profile-dialog">?</button></div>
 </header>
 <section id="auth-entry" class="auth-entry" aria-labelledby="auth-entry-title">
-  <div class="auth-entry-copy"><span class="auth-entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span><div><h2 id="auth-entry-title">Votre espace vous attend.</h2><p>Connectez-vous pour retrouver vos contenus et proposer vos idées.</p></div></div>
+  <div class="auth-entry-copy"><span class="auth-entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span><div><h2 id="auth-entry-title">Votre espace vous attend.</h2><p>Connectez-vous pour retrouver vos contenus et proposer vos idées.</p><p id="login-progress" role="status" aria-live="polite">Sélectionnez votre compte Google et terminez la vérification anti-robot.</p></div></div>
   <div class="auth-entry-controls"><div id="turnstile-login" aria-label="Vérification anti-robot avant connexion"></div><div id="google-signin"></div></div>
 </section>
 
@@ -243,7 +243,7 @@
 </dialog>
 <script async src="https://accounts.google.com/gsi/client"></script>
 <script async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
-<script type="module" src="/assets/app.js?v=20261212-candidate-auth-v2"></script>
+<script type="module" src="/assets/app.js?v=20261212-login-feedback-v2"></script>
 <script type="module" src="/assets/ui-enhancements.js?v=20261211-gold-v3"></script>
 <script type="module" src="/assets/launcher-wallpapers.js?v=20261212-wallpaper-v2"></script>
 </body>

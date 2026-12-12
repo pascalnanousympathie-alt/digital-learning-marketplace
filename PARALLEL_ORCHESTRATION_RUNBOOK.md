@@ -1,3 +1,9 @@
+## Reprise prioritaire — feedback login et qualification stockage
+
+[Preuves](docs/CANDIDATE_STORAGE_QUALIFICATION_FR.md). D1 candidate toujours uniquement système après déclaration de login; Opera candidate NON CONNECTÉ. Diagnostic UI persistant ajouté; ne pas fabriquer compte/role. B2 candidate privée, 0 clé, token Cloudflare local absent, vérificateur scope et mode v3 préparés non actifs; profil reste v2. 67/67 ciblés, CI à relire. Déployer correction UI v2 uniquement après CI; installer future clé par canal sécurisé et vérifier scope avant v3. Aucun accès objet, upload lourd, scan, paiement ou production.
+
+---
+
 ## Reprise prioritaire — OAuth v2 livrée, login réel à vérifier
 
 [Preuves](docs/CANDIDATE_OAUTH_ACTIVATION_FR.md). Ne pas recréer OAuth/Turnstile/Pages/D1/B2. 972c8ea CI 7/7, 551/551, auth bundle 3/3, Worker 24/24, artifact 16617650390; déploiement Preview be6b3056 success, smoke 20/20. Config v2 et workspace activés; utilisateur doit effectuer login Google/challenge sur alias exact, vérifier compte sans attribution de rôle ou achat artificiel. B2 phase médias et canal sécurisé, scanner gouvernance, Papi sandbox restent indépendants. Autos fermés, ancien stable/production inchangés. Aucun upload lourd ni paiement réel.

@@ -136,3 +136,8 @@ MKT-01 / LAUNCH-01 : export OAuth Web dédié fourni par utilisateur, origine ex
 ## Avancement OAuth candidate v2 livrée — 12 décembre 2026
 
 MKT-01 / LAUNCH-01 : 972c8ea CI 7/7, Linux 551/551, auth bundle 3/3, Worker 24/24, artifact 16617650390; Preview be6b3056 success, smoke 20/20. OAuth public, Turnstile et workspace métadonnées configurés; refus anonymes et isolation vérifiés. [Preuves](CANDIDATE_OAUTH_ACTIVATION_FR.md). Login interactif réel à vérifier. B2 phase média, scanner/Papi et conformité fermés, aucune production.
+
+
+## Avancement qualification stockage candidate — 12 décembre 2026
+
+MKT-01 / SEC-01 / LAUNCH-01 : D1 relue, login réel non confirmé (aucun membre nouveau), diagnostic UI persistant. B2 privée vérifiée, 0 clé, préflight Native v4 et mode v3 strict préparés, profil reste v2. 67/67 tests ciblés; [preuves](CANDIDATE_STORAGE_QUALIFICATION_FR.md). CI et feedback v2 à relire; canal secret/scope réel nécessaires avant qualification v3. Média, scanner, paiement et production fermés.

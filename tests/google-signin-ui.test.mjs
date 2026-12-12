@@ -68,6 +68,8 @@ async function harness(meResponse = async () => response(200, { user })) {
     google: value => googleCallback({ credential: value }),
     challenge: token => loginWidget.callback(token),
     expire: () => loginWidget["expired-callback"](),
+    challengeError: () => loginWidget["error-callback"](),
+    progress: () => nodes.get("#login-progress")?.textContent,
     resets: () => resets,
     state: () => JSON.parse(vm.runInContext("JSON.stringify({signedIn:Boolean(currentUser),hasIdentity:Boolean(idToken),displayName:currentUser?.displayName})", context))
   };
@@ -175,5 +177,34 @@ test("navigation reflects only the role returned by the authenticated server", a
     await h.google(credential);
     assert.ok(h.teamNav.every(node => node.hidden === (role === "member")));
     assert.ok(h.adminNav.every(node => node.hidden === (role !== "admin")));
+  }
+});
+
+test("login reports each step without revealing credentials or accepting a partial login",async()=>{
+  const h=await harness();
+  await h.google(credential);
+  assert.match(h.progress(),/Compte Google reçu.*anti-robot/);
+  assert.equal(h.calls.length,0);
+  h.challengeError();
+  assert.match(h.progress(),/anti-robot indisponible ou refusée/);
+  await h.challenge("challenge-1");
+  assert.match(h.progress(),/Connexion confirmée/);
+  assert.equal(h.state().signedIn,true);
+  assert.doesNotMatch(h.progress(),/synthetic|challenge-1/);
+});
+
+test("login errors have persistent safe messages and invalid successful responses are rejected",async()=>{
+  for(const [status,body,expected] of [
+    [401,{error:"synthetic private details"},/Identité Google non validée/],
+    [503,{error:"synthetic private details"},/Service de connexion temporairement indisponible/],
+    [200,{user:null},/Connexion non confirmée/]
+  ]){
+    const h=await harness(async()=>response(status,body));
+    await h.challenge("challenge-1");
+    await h.google(credential);
+    assert.match(h.progress(),expected);
+    assert.doesNotMatch(h.progress(),/synthetic|challenge-1/);
+    assert.equal(h.state().signedIn,false);
+    assert.equal(h.state().hasIdentity,false);
   }
 });

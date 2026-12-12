@@ -11,9 +11,11 @@ import {onRequestGet as config} from "../functions/api/config.js";
 import {onRequestGet as getDraft,onRequestPost as saveDraft} from "../functions/api/me/seller-draft.js";
 import {onRequestGet as notes} from "../functions/api/me/seller-notifications.js";
 import {
-  CANDIDATE_AUTH_MODE,CANDIDATE_ORIGIN,CANDIDATE_FLAGS,CANDIDATE_TURNSTILE_SITE_KEY,CANDIDATE_GOOGLE_CLIENT_ID,
+  CANDIDATE_AUTH_MODE,CANDIDATE_STORAGE_MODE,CANDIDATE_ORIGIN,CANDIDATE_FLAGS,CANDIDATE_TURNSTILE_SITE_KEY,CANDIDATE_GOOGLE_CLIENT_ID,
   candidateConfigSafe
 } from "../functions/_shared/candidate-workspace-mode.js";
+import {CANDIDATE_BUCKET,CANDIDATE_ENDPOINT} from "../functions/_shared/candidate-storage-scope.js";
+import {onRequestGet as health} from "../functions/api/health.js";
 
 const clientId=CANDIDATE_GOOGLE_CLIENT_ID;
 const compiledPath=process.env.CANDIDATE_AUTH_COMPILED_WORKER;
@@ -51,7 +53,7 @@ test("authenticated mode needs a dedicated audience and exact dedicated widget, 
   ])assert.equal(candidateConfigSafe({...env,...wrong}),false,JSON.stringify(Object.keys(wrong)));
 });
 
-async function fixture(fn){
+async function fixture(fn,overrides={}){
   const sql=new DatabaseSync(":memory:");
   sql.exec("PRAGMA foreign_keys=ON; CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY,name TEXT UNIQUE)");
   const dir=new URL("../migrations/",import.meta.url);
@@ -63,7 +65,7 @@ async function fixture(fn){
     async first(){return sql.prepare(statement).get(...args)??null;},
     async all(){return{results:sql.prepare(statement).all(...args)};},
     async run(){return{meta:{changes:Number(sql.prepare(statement).run(...args).changes)}};}}}};
-  const env=settings(DB);
+  const env={...settings(DB),...overrides};
   const original=globalThis.fetch;let verifiedChallenges=0;
   globalThis.fetch=async(url,options)=>{
     if(url==="https://www.googleapis.com/oauth2/v3/certs")return Response.json({keys:[jwk]});
@@ -151,4 +153,28 @@ test("authenticated candidate permits only owner-scoped metadata and blocks ever
   assert.equal((await f.call(getDraft,"/api/me/seller-draft",200,{auth:token("another-fixture")})).draft,null);
   assert.equal(f.count("seller_drafts"),1);
   assert.equal(f.count("media_assets"),0);
+}));
+
+test("storage mode on real SQLite preserves login/metadata rights and makes no B2 object request",()=>fixture(async f=>{
+  const result=await f.call(health,"/api/health",200,{auth:null});
+  assert.equal(result.storage,"configured");
+  assert.equal(result.storageProvider,"b2");
+  const flags=await f.call(config,"/api/config",200,{auth:null});
+  assert.equal(flags.candidateMetadataOnly,true);
+  assert.equal(flags.sellerWorkspaceEnabled,true);
+  const before=f.count("users");
+  await f.call(me,"/api/me",403);
+  assert.equal(f.count("users"),before);
+  const logged=await f.call(me,"/api/me",200,{challenge:"good"});
+  assert.equal(logged.user.role,"member");
+  assert.equal(logged.user.canSubmitFormation,false);
+  assert.equal(f.count("users"),before+1);
+  assert.equal((await f.call(getDraft,"/api/me/seller-draft",200)).draft,null);
+  await f.call(()=>{throw Error("Provider route reached");},"/api/products",503,{body:{}});
+  await f.call(()=>{throw Error("Provider route reached");},"/api/products/10000000-0000-4000-8000-000000000001/media",503,{body:{}});
+  assert.equal(f.count("products"),0);
+  assert.equal(f.count("media_assets"),0);
+},{
+  ACADEMIE_RUNTIME_MODE:CANDIDATE_STORAGE_MODE,B2_BUCKET:CANDIDATE_BUCKET,B2_S3_ENDPOINT:CANDIDATE_ENDPOINT,
+  B2_KEY_ID:"synthetic-key-id",B2_APPLICATION_KEY:"synthetic-application-secret"
 }));
