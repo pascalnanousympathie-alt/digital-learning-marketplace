@@ -79,6 +79,7 @@ function harness() {
     renderModeration: () => trace.push("moderation"),
     renderSpace: () => trace.push("espace"),
     renderEligibility: () => trace.push("eligibility"),
+    renderSellerDeposits: () => trace.push("seller-deposits"),
     renderTurnstileWidgets: () => trace.push("seller-turnstile")
   });
   vm.runInContext(app.slice(coreStart, coreEnd), context);
@@ -100,6 +101,7 @@ test("brand returns from Admin to catalogue without anchor navigation and expose
   assert.equal(h.navigation[3].getAttribute("aria-current"), null);
   h.context.setView("vendeur");
   assert.ok(h.trace.includes("eligibility") && h.trace.includes("seller-turnstile"));
+  assert.ok(h.trace.includes("seller-deposits"), "Seller navigation must refresh the owner deposit list");
 });
 
 test("view navigation and browse control respect reduced motion", () => {
