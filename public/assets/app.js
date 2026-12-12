@@ -37,6 +37,7 @@ let activeProduct = null;
 let checkoutState = null;
 let papiCheckoutState = null;
 let papiSandboxPaymentsEnabled = false;
+let verifiedMultipartResumeEnabled = false;
 let bscCheckoutEnabled = false;
 const checkoutStatesByProduct = new Map();
 const papiCheckoutStatesByProduct = new Map();
@@ -179,6 +180,7 @@ async function initializeGoogleSignIn() {
     if (response.ok && typeof config.turnstileSiteKey === "string") turnstileSiteKey = config.turnstileSiteKey;
     if (response.ok && typeof config.papiSandboxPaymentsEnabled === "boolean") papiSandboxPaymentsEnabled = config.papiSandboxPaymentsEnabled;
     if (response.ok && typeof config.bscCheckoutEnabled === "boolean") bscCheckoutEnabled = config.bscCheckoutEnabled;
+    if (response.ok && config.verifiedMultipartResumeEnabled === true) verifiedMultipartResumeEnabled = true;
   } catch {
     // Keep authentication unavailable rather than guessing or using a stale client ID.
   }
@@ -1215,7 +1217,15 @@ async function renderSellerDeposits({append=false}={}) {
         const reason=document.createElement("p");reason.textContent="Motif : "+item.rejectionReason;card.append(reason);
       }
       if(item.unfinishedTransfers>0){
-        const warning=document.createElement("p");warning.textContent="Un transfert incomplet est enregistré. Ne créez pas un doublon. Si la sélection d'origine a été perdue, demandez une vérification du transfert.";card.append(warning);
+        const warning=document.createElement("p");warning.textContent="Un transfert incomplet est enregistré. Ne créez pas un doublon.";card.append(warning);
+        if(verifiedMultipartResumeEnabled&&item.status==="pending"&&currentUser?.canSubmitFormation){
+          const button=document.createElement("button");button.type="button";button.className="btn-small";button.textContent="Retrouver les transferts vérifiables";
+          const region=document.createElement("div");region.className="verified-transfer-list";region.hidden=true;
+          button.addEventListener("click",()=>loadVerifiedSellerTransfers(item.id,region,button));
+          card.append(button,region);
+        }else{
+          const help=document.createElement("small");help.textContent="Si la sélection d'origine a été perdue, demandez une vérification du transfert.";card.append(help);
+        }
       }
       if(item.canCompleteEmpty===true&&currentUser?.canSubmitFormation){
         const button=document.createElement("button");button.type="button";button.className="btn-small";
@@ -1232,6 +1242,72 @@ async function renderSellerDeposits({append=false}={}) {
     status.textContent=error.message+" Utilisez Actualiser pour réessayer.";
   }
 }
+async function loadVerifiedSellerTransfers(productId, region, button) {
+  if(!verifiedMultipartResumeEnabled||!currentUser?.canSubmitFormation||!idToken||sellerSubmissionBusy)return;
+  const owner=currentUser.id;
+  button.disabled=true;
+  region.hidden=false;
+  region.textContent="Recherche des transferts…";
+  try{
+    const payload=await multipartRequest(productId,"GET",null,"?transfers=1");
+    if(currentUser?.id!==owner||!region.isConnected)return;
+    region.replaceChildren();
+    const items=Array.isArray(payload.items)?payload.items:[];
+    if(!items.length){
+      region.textContent="Aucun transfert vérifiable actuellement. Les anciens transferts ou consentements à renouveler nécessitent une réconciliation; aucun doublon ne sera créé.";
+      return;
+    }
+    for(const item of items){
+      const row=document.createElement("div");row.className="verified-transfer";
+      const title=document.createElement("strong");title.textContent=item.filename;
+      const detail=document.createElement("small");detail.textContent=formatBytes(item.totalSize)+" · "+item.uploadedCount+"/"+item.partCount+" blocs reconnus";
+      const label=document.createElement("label");label.textContent="Resélectionnez le fichier d’origine";
+      const input=document.createElement("input");input.type="file";label.append(input);
+      const action=document.createElement("button");action.type="button";action.className="btn-small";action.textContent="Vérifier et reprendre";action.disabled=true;
+      const status=document.createElement("p");status.setAttribute("role","status");
+      input.addEventListener("change",()=>{action.disabled=input.files.length!==1;status.textContent="";});
+      action.addEventListener("click",()=>recoverVerifiedSellerTransfer(productId,item,input,action,status));
+      row.append(title,detail,label,action,status);region.append(row);
+    }
+  }catch(error){
+    if(currentUser?.id===owner&&region.isConnected)region.textContent=error.message+" Aucun transfert n’a été recréé.";
+  }finally{button.disabled=false;}
+}
+
+async function recoverVerifiedSellerTransfer(productId,item,input,button,status) {
+  if(!verifiedMultipartResumeEnabled||!currentUser?.canSubmitFormation||!idToken||sellerSubmissionBusy||pendingUploadProductId||sellerProposalAttempt)return;
+  const file=input.files[0];
+  if(!file||input.files.length!==1||file.size!==item.totalSize){
+    status.textContent="Sélectionnez le fichier d’origine de la taille exacte indiquée.";return;
+  }
+  const owner=currentUser.id;
+  const assertSession=()=>{if(!idToken||currentUser?.id!==owner)throw new Error("Reconnectez le compte à l’origine du dépôt.");};
+  sellerSubmissionBusy=true;
+  sellerSelectionRevision++;
+  input.disabled=true;button.disabled=true;
+  updateSellerFormLock();
+  let completed=false;
+  try{
+    await uploadSellerMedia(productId,file,(sent,total)=>{
+      status.textContent="Transfert : "+formatBytes(sent)+" / "+formatBytes(total)+" reconnus.";
+    },null,item.mediaId,false,{
+      verified:true,resumeOnly:true,assertSession,
+      onHashProgress:(read,total)=>{status.textContent="Vérification du fichier : "+formatBytes(read)+" / "+formatBytes(total)+".";}
+    });
+    assertSession();
+    status.textContent="Fichier enregistré. Il reste privé jusqu’au contrôle et à la modération.";
+    completed=true;
+    notify("Transfert repris et confirmé.");
+  }catch(error){
+    if(currentUser?.id===owner)status.textContent=error.message+" Le dépôt est conservé; aucun nouveau transfert automatique.";
+  }finally{
+    sellerSubmissionBusy=false;
+    input.disabled=false;button.disabled=completed||input.files.length!==1;
+    updateSellerFormLock();
+    if(completed&&currentUser?.id===owner)renderSellerDeposits();
+  }
+}
+
 async function recoverEmptySellerDeposit(id,button) {
   if(!currentUser?.canSubmitFormation||sellerSubmissionBusy||pendingUploadProductId)return;
   if(sellerProposalAttempt){notify("Vérifiez d’abord la tentative en cours.");return;}
@@ -1443,31 +1519,77 @@ async function readSellerMediaReceipt(productId,mediaId,file) {
   }
   return {media,recoveredReceipt:true};
 }
-async function uploadSellerMedia(productId, file, onProgress, existingUploadId = null, existingMediaId = null, checkReceipt = true) {
+// Read at most one 8 MiB slice into memory; no credentials, filenames or
+// media bytes are persisted by the browser. SHA-256 commits to every chunk.
+async function computeVerifiedFileManifest(file, onProgress, assertSession=()=>{}) {
+  const partSize=8*1024*1024;
+  if(!Number.isSafeInteger(file.size)||file.size<1||file.size>2*1024*1024*1024||!crypto.subtle)throw new Error("Vérification cryptographique indisponible pour ce fichier.");
+  const hashes=[];
+  onProgress?.(0,file.size);
+  for(let offset=0;offset<file.size;offset+=partSize){
+    assertSession();
+    const end=Math.min(file.size,offset+partSize);
+    const bytes=await file.slice(offset,end).arrayBuffer();
+    if(bytes.byteLength!==end-offset)throw new Error("Le fichier sélectionné a changé.");
+    const digest=await crypto.subtle.digest("SHA-256",bytes);
+    assertSession();
+    hashes.push([...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,"0")).join(""));
+    onProgress?.(end,file.size);
+  }
+  return hashes;
+}
+async function uploadSellerMedia(productId, file, onProgress, existingUploadId = null, existingMediaId = null, checkReceipt = true, options = {}) {
   const mimeType = uploadMime(file);
   let uploadId=existingUploadId, mediaId=existingMediaId;
+  const verified=options.verified===true, resumeOnly=options.resumeOnly===true;
+  const assertSession=options.assertSession||(()=>{});
+  let verifiedIdentity=false;
   try {
+    assertSession();
+    if(resumeOnly&&(!verified||!mediaId))throw new Error("Identité du transfert manquante.");
     // An acknowledged completion may have lost its HTTP response. Ask the
     // owner-scoped receipt endpoint before trying to use an expired upload ID.
-    if(mediaId&&checkReceipt){
+    if(mediaId&&checkReceipt&&!resumeOnly){
       const receipt=await readSellerMediaReceipt(productId,mediaId,file);
+      assertSession();
       if(receipt){onProgress?.(file.size,file.size);return receipt;}
+    }
+    let state=null, partHashes=null;
+    if(verified){
+      if(!mediaId)mediaId=crypto.randomUUID();
+      partHashes=await computeVerifiedFileManifest(file,options.onHashProgress,assertSession);
+      assertSession();
+      if(resumeOnly||uploadId){
+        const resumed=await multipartRequest(productId,"POST",{action:"resume",mediaId,partHashes},"?protocol=verified-v1");
+        assertSession();
+        if(resumed.mediaId!==mediaId||!resumed.uploadId||(uploadId&&resumed.uploadId!==uploadId)||resumed.verifiedResume!==true)throw new Error("Identité du transfert inattendue.");
+        uploadId=resumed.uploadId;state=resumed;verifiedIdentity=true;
+      }
     }
     if(!uploadId){
       const started=await multipartRequest(productId,"POST",{
         action:"create",filename:file.name,mimeType,totalSize:file.size,
         ...(mediaId?{clientMediaId:mediaId}:{}),
-        scanConsentAccepted:true,noticeVersion:"draft-2",consentVersion:"draft-2"
-      });
+        scanConsentAccepted:true,noticeVersion:"draft-2",consentVersion:"draft-2",
+        ...(verified?{partHashes}:{})
+      },verified?"?protocol=verified-v1":"");
+      assertSession();
+      if(verified&&started.verifiedResume!==true)throw new Error("Le serveur n’a pas confirmé le protocole vérifié.");
       if(mediaId&&started.mediaId!==mediaId)throw new Error("Identité de transfert inattendue; vérifiez Mes dépôts.");
       uploadId=started.uploadId;mediaId=started.mediaId||mediaId;
       if(!uploadId)throw new Error("Identifiant de transfert indisponible.");
     }
-    const state = await multipartRequest(productId, "GET", null, "?uploadId="+encodeURIComponent(uploadId));
+    assertSession();
+    if(!state)state=await multipartRequest(productId, "GET", null, "?uploadId="+encodeURIComponent(uploadId));
+    assertSession();
+    if(verified&&(state.verifiedResume!==true||state.mediaId!==mediaId||state.uploadId!==uploadId||state.totalSize!==file.size||state.partSize!==8*1024*1024))throw new Error("Le transfert vérifié ne correspond pas au fichier.");
+    if(!verified&&state.verifiedResume===true)throw new Error("Ce transfert exige une vérification cryptographique. Retrouvez-le dans Mes dépôts.");
+    if(verified)verifiedIdentity=true;
     if(state.mediaId&&mediaId&&state.mediaId!==mediaId)throw new Error("Identité du fichier à vérifier.");
     mediaId=state.mediaId||mediaId;
     if((state.totalSize!==undefined&&state.totalSize!==file.size)||!Number.isSafeInteger(state.partSize)||state.partSize<=0||!Number.isSafeInteger(state.partCount)||state.partCount!==Math.ceil(file.size/state.partSize)||!Array.isArray(state.uploadedParts)||state.uploadedParts.some(n=>!Number.isSafeInteger(n)||n<1||n>state.partCount))throw new Error("État du transfert incompatible avec le fichier sélectionné.");
     const uploaded = new Set(state.uploadedParts);
+    if(verified&&uploaded.size!==state.uploadedParts.length)throw new Error("Reçus de blocs incohérents.");
     const partBytes = number => Math.max(0, Math.min(state.partSize, file.size - (number - 1) * state.partSize));
     let confirmedBytes = [...uploaded].reduce((total, number) => total + partBytes(number), 0);
     onProgress?.(confirmedBytes, file.size);
@@ -1475,12 +1597,17 @@ async function uploadSellerMedia(productId, file, onProgress, existingUploadId =
       if (uploaded.has(partNumber)) continue;
       const start = (partNumber - 1) * state.partSize;
       const chunk = file.slice(start, Math.min(file.size, start + state.partSize));
-      await multipartRequest(productId, "PUT", chunk, "?action=part&uploadId="+encodeURIComponent(uploadId)+"&partNumber="+partNumber);
+      assertSession();
+      const received=await multipartRequest(productId, "PUT", chunk, "?action=part&uploadId="+encodeURIComponent(uploadId)+"&partNumber="+partNumber);
+      assertSession();
+      if(verified&&(received.partNumber!==partNumber||typeof received.etag!=="string"||!received.etag))throw new Error("Reçu du bloc non confirmé.");
       confirmedBytes += chunk.size;
       onProgress?.(confirmedBytes, file.size);
     }
     try{
+      assertSession();
       const completed=await multipartRequest(productId,"POST",{action:"complete",uploadId});
+      assertSession();
       if(!completed.media?.id||(mediaId&&(completed.media.id!==mediaId||completed.media.productId!==productId||completed.media.byteSize!==file.size))){
         throw new Error("La confirmation du fichier est indisponible. Conservez ce dépôt pour vérification.");
       }
@@ -1488,8 +1615,8 @@ async function uploadSellerMedia(productId, file, onProgress, existingUploadId =
     }catch(error){
       // Do not issue a second create or complete merely because the response
       // was lost. At most one read-only receipt check; keep both references.
-      if(mediaId){
-        try{const receipt=await readSellerMediaReceipt(productId,mediaId,file);if(receipt)return receipt;}
+      if(mediaId&&(!verified||verifiedIdentity)){
+        try{assertSession();const receipt=await readSellerMediaReceipt(productId,mediaId,file);assertSession();if(receipt)return receipt;}
         catch{/* Preserve the original transfer error and retry references. */}
       }
       throw error;
@@ -1716,6 +1843,8 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     if (sellerRecovery && !selectedFiles.length) throw new Error("Ajoutez au moins un fichier au dépôt existant.");
   } catch (error) { notify(error.message); return; }
 
+  const uploadOwner=currentUser.id;
+  const assertUploadSession=()=>{if(!idToken||currentUser?.id!==uploadOwner)throw new Error("Reconnectez le compte à l’origine du dépôt.");};
   sellerSubmissionBusy = true;
   sellerSelectionRevision++;
   updateSellerFormLock();
@@ -1776,7 +1905,12 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       const result = await uploadSellerMedia(pendingUploadProductId, file, (sent, total) => {
         message.textContent = `Transfert de ${file.name} : ${formatBytes(sent)} / ${formatBytes(total)}…`;
         renderUploadProgress({ phase: "uploading", filename: file.name, fileIndex: index + 1, fileCount: pendingUploadFiles.length, completedFiles: uploadedPendingFiles.size, sent, total });
-      }, pendingMultipartIds.get(signature) || null, pendingMultipartMediaIds.get(signature) || null,retryFile);
+      }, pendingMultipartIds.get(signature) || null, pendingMultipartMediaIds.get(signature) || null,retryFile,{
+        verified:verifiedMultipartResumeEnabled,assertSession:assertUploadSession,
+        onHashProgress:(read,total)=>{
+          message.textContent="Vérification de "+file.name+" : "+formatBytes(read)+" / "+formatBytes(total)+"…";
+        }
+      });
       pendingMultipartIds.delete(signature);
       pendingMultipartMediaIds.delete(signature);
       uploadedPendingFiles.add(signature);

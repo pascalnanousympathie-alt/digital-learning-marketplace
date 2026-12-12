@@ -1,3 +1,9 @@
+## Reprise prioritaire — multipart verified-v1
+
+Voir [preuves et contrat](docs/VERIFIED_MULTIPART_RESUME_FR.md) et PROJECT_STATUS. Tests locaux 504/504, 21 migrations/invariants/build PASS. Migration 0021 et flag non activés. Le probe de colonne ne certifie pas la migration; tous les écrivains D1/B2 doivent être alignés avant ouverture, pas de promotion UI-only. Suite indépendante: persistance du lot de fichiers non commencés et ajout contrôlé au dépôt partiellement rempli, notifications vendeur. Ne pas répéter ClamAV lourd/SSH sans diagnostic. Pas de scan réel/paiement/production.
+
+---
+
 ## Reprise prioritaire — correctif FIN-02
 
 Consulter [preuves Papi](docs/PAPI_REVERSAL_QA_FR.md) et le checkpoint en tête de PROJECT_STATUS. Régression après refund/chargeback reproduite puis 22/22 tests ciblés locaux et 494/494 en suite générale; migrations/invariants/build PASS. Remise préautorisée en SQLite: comptabilisation et réversion validées, mais pas de politique promotionnelle ni de checkout fournisseur réel. Ne pas réexécuter le test lourd ClamAV ou SSH sans diagnostic nouveau. Poursuivre les chantiers indépendants, notamment reprise vendeur persistante avec identité des octets et réconciliation, puis revue Worker compilé avant promotion stable distincte. Aucune activation de paiement, scanner, retrait ou publication réelle.

@@ -66,3 +66,8 @@ La reprise inter-appareil ou après fermeture avec des blocs déjà transférés
 ## Avancement FIN-02 — 12 décembre 2026
 
 Correctif statut/reprise Papi après refund et chargeback; 22/22 tests ciblés et 494/494 en suite générale locale, migrations/invariants/build PASS. Le net remisé 9 999 MGA et frais séparés 137 MGA ont été validés jusqu'à réversion dans une SQLite isolée. La fixture ne crée pas de politique de remise, ni de checkout réel. [Preuves et limites](PAPI_REVERSAL_QA_FR.md). FIN-01 sandbox réel et FIN-02 politique/calcul serveur de remise et réconciliation fournisseur restent ouverts; aucun paiement live autorisé.
+
+
+## Avancement reprise multipart vérifiée — 12 décembre 2026
+
+MKT-01: protocole verified-v1, manifeste ordonné SHA-256, contrôle serveur des octets, CAS des reçus, liste propriétaire et reprise inter-session d'un fichier déjà admis. 504/504 tests locaux, 21 migrations et invariants/build PASS. [Preuves et limites](VERIFIED_MULTIPART_RESUME_FR.md). Migration 0021 et flag désactivés/non appliqués à distance; validation Worker compilé, alignement de tous les écrivains et QA navigateur du commit nécessaires avant activation. Reste la reprise du lot non commencé, brouillons persistants, notifications, test B2 réel autorisé et les gates de gouvernance.

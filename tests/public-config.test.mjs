@@ -23,7 +23,8 @@ test("public config exposes only public identifiers and disabled payment feature
     googleClientId: "1234567890-example.apps.googleusercontent.com",
     turnstileSiteKey: "0x-test-site-key",
     papiSandboxPaymentsEnabled: true,
-    bscCheckoutEnabled: false
+    bscCheckoutEnabled: false,
+    verifiedMultipartResumeEnabled: false
   });
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
@@ -65,6 +66,18 @@ test("public config remains safe when OAuth and payment gateways are not configu
     googleClientId: "",
     turnstileSiteKey: "",
     papiSandboxPaymentsEnabled: false,
-    bscCheckoutEnabled: false
+    bscCheckoutEnabled: false,
+    verifiedMultipartResumeEnabled: false
   });
+});
+
+test("verified multipart config requires explicit flag and available migration", async () => {
+  let probes=0;
+  const DB={prepare(sql){assert.match(sql,/SELECT resume_manifest_json/);return{async all(){probes++;return {results:[]};}};}};
+  assert.equal((await (await onRequestGet({env:{DB}})).json()).verifiedMultipartResumeEnabled,false);
+  assert.equal(probes,0);
+  assert.equal((await (await onRequestGet({env:{DB,VERIFIED_MULTIPART_RESUME_ENABLED:"true"}})).json()).verifiedMultipartResumeEnabled,true);
+  assert.equal(probes,1);
+  const unavailable={prepare(){throw new Error("missing migration");}};
+  assert.equal((await (await onRequestGet({env:{DB:unavailable,VERIFIED_MULTIPART_RESUME_ENABLED:"true"}})).json()).verifiedMultipartResumeEnabled,false);
 });

@@ -1,3 +1,13 @@
+## Checkpoint — reprise multipart vérifiée, 12 décembre 2026
+
+- PR #170 draft, base 9257389. Relecture des quatre workflows du correctif Papi précédent: Linux 48952029291, Browser 48952029253, Operations 48952029256 et Devcontainer 48952029269 completed/success.
+- Nouveau protocole verified-v1: SHA-256 ordonnés par blocs de 8 Mio, manifeste immuable à la création, validation serveur des octets avant stockage, reçus SHA-256/ETag et CAS concurrent, recherche propriétaire et reprise sans création. UI Mes dépôts pour resélection et reprise avec progression; aucun jeton/fichier conservé dans le navigateur. Les anciens transferts sans manifeste ne sont pas convertis.
+- Validation locale 504/504 tests, 0 fail/skipped/cancelled; 21 migrations SQLite, invariants financiers et scan, syntaxe JS, build et diff PASS. 10 tests ajoutés; fixture UI et backend, aucun fournisseur réel. Browser QA lecture seule étendue à 390/1366; syntaxe vérifiée, résultat Chromium du nouveau commit distinct.
+- Migration additive 0021 non appliquée à D1 distant; VERIFIED_MULTIPART_RESUME_ENABLED non activé. Avant ouverture réelle, aligner tous les Workers/aliases partageant D1/B2 et vérifier la migration et le runtime compilé. Aucun merge/promotion/deploy manuel, paiement, modification du stockage distant ou scan réel.
+- Limites: reprise d'un fichier déjà admis avec manifeste, non du lot entier des fichiers non commencés; legacy, consentement périmé, perte d'identifiant fournisseur, expiration, brouillons et ajout à un dépôt partiellement rempli à traiter séparément. Gouvernance scanner/Papi sandbox/SSH restent inchangés. Voir [dossier reprise](docs/VERIFIED_MULTIPART_RESUME_FR.md).
+
+---
+
 ## Checkpoint — réversions Papi et remise, 12 décembre 2026
 
 - Correctif FIN-02 depuis 09b0868: les routes statut/reprise donnent priorité au statut achat; refunded/chargeback retournent 409 et l'interface retire le lien de paiement historique. Régression reproduite avant correctif (200 paid au lieu de 409).

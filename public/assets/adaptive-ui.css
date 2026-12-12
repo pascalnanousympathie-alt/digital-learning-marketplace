@@ -437,3 +437,8 @@ html[data-theme="dark"] .launcher-icon-activity,html[data-theme="dark"] .launche
 .seller-deposit-card button{justify-self:start;min-height:44px;max-width:100%;white-space:normal}
 #seller-deposits-more{margin-top:12px}
 .seller-deposits [hidden],#seller-form [hidden]{display:none!important}
+
+.verified-transfer-list,.verified-transfer{display:grid;gap:8px;min-width:0}
+.verified-transfer{border-top:1px solid var(--line);padding-top:12px}
+.verified-transfer label{display:grid;gap:6px;min-width:0;font-size:12px}
+.verified-transfer input[type=file]{width:100%;max-width:100%;min-width:0;font-size:12px}

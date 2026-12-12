@@ -49,7 +49,7 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
             const key=sql.includes("WHERE media_id = ?")?"media_id":"upload_id";
             if (!state.upload || state.upload[key] !== args[0] || state.upload.owner_user_id !== args[1] || state.upload.product_id !== args[2]) return null;
             const projection = sql.slice(sql.indexOf("SELECT") + 6, sql.indexOf("FROM media_multipart_uploads"));
-            const snapshot = Object.fromEntries(projection.split(",").map(column => {
+            const snapshot = projection.trim() === "*" ? { ...state.upload } : Object.fromEntries(projection.split(",").map(column => {
               const name = column.trim().split(/\s+AS\s+/i).at(-1).trim().split(/\s+/).at(-1);
               return [name, state.upload[name]];
             }));
