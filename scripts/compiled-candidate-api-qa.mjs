@@ -15,21 +15,24 @@ assert.equal(sha,process.env.GITHUB_SHA);
 const worker=await readFile(resolve(process.argv[2]));
 const workerSha256=createHash("sha256").update(worker).digest("hex");
 const root=await mkdtemp(join(tmpdir(),"academie-compiled-api-qa-"));
-const home=join(root,"home");
-await mkdir(home);
+// Keep the watched Worker source separate from mutable npm caches, SQLite
+// state, SQL fixtures and temporary files. Wrangler's no-bundle discovery
+// must not attach those files as additional modules.
+const home=join(root,"home"), runtime=join(root,"runtime"), temp=join(root,"tmp");
+await Promise.all([home,runtime,temp].map(path=>mkdir(path)));
 await cp(resolve("migrations"),join(root,"migrations"),{recursive:true,errorOnExist:true,force:false});
-await writeFile(join(root,"worker.mjs"),worker,{flag:"wx"});
+await writeFile(join(runtime,"worker.mjs"),worker,{flag:"wx"});
 await copyFile(resolve("tests/fixtures/compiled-preview-api.sql"),join(root,"fixture.sql"));
-await writeFile(join(root,"wrangler.toml"),'name = "academie-synthetic-compiled-api-qa"\nmain = "worker.mjs"\ncompatibility_date = "2026-12-02"\nno_bundle = true\nworkers_dev = false\n\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "academie-fixture-only"\ndatabase_id = "00000000-0000-4000-8000-000000000099"\nmigrations_dir = "migrations"\nremote = false\n\n[vars]\nGOOGLE_CLIENT_ID = "qa-fixture.apps.googleusercontent.com"\nVERIFIED_MULTIPART_RESUME_ENABLED = "true"\nPRODUCT_COVERS_ENABLED = "true"\nSELLER_SUBMISSION_PLAN_ENABLED = "true"\nSELLER_WORKSPACE_ENABLED = "true"\n',{flag:"wx"});
+await writeFile(join(runtime,"wrangler.toml"),'name = "academie-synthetic-compiled-api-qa"\nmain = "worker.mjs"\ncompatibility_date = "2026-12-02"\nno_bundle = true\nworkers_dev = false\n\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "academie-fixture-only"\ndatabase_id = "00000000-0000-4000-8000-000000000099"\nmigrations_dir = "../migrations"\nremote = false\n\n[vars]\nGOOGLE_CLIENT_ID = "qa-fixture.apps.googleusercontent.com"\nVERIFIED_MULTIPART_RESUME_ENABLED = "true"\nPRODUCT_COVERS_ENABLED = "true"\nSELLER_SUBMISSION_PLAN_ENABLED = "true"\nSELLER_WORKSPACE_ENABLED = "true"\n',{flag:"wx"});
 // No inherited provider credentials, tokens or application environment.
-const env={PATH:process.env.PATH,HOME:home,TMPDIR:root,CI:"true",WRANGLER_SEND_METRICS:"false",NO_PROXY:"127.0.0.1,localhost"};
+const env={PATH:process.env.PATH,HOME:home,TMPDIR:temp,CI:"true",WRANGLER_SEND_METRICS:"false",NO_PROXY:"127.0.0.1,localhost"};
 const args=["exec","--yes","--package=wrangler@4.172.1","--","wrangler"];
-const run=(...command)=>execFileSync("npm",[...args,...command],{cwd:root,env,stdio:"inherit",timeout:180000});
+const run=(...command)=>execFileSync("npm",[...args,...command],{cwd:runtime,env,stdio:"inherit",timeout:180000});
 run("d1","migrations","apply","DB","--local","--persist-to",join(root,"state"));
-run("d1","execute","DB","--local","--persist-to",join(root,"state"),"--file","fixture.sql");
+run("d1","execute","DB","--local","--persist-to",join(root,"state"),"--file",join(root,"fixture.sql"));
 
 const origin="http://127.0.0.1:8799";
-const child=spawn("npm",[...args,"dev","--local","--ip","127.0.0.1","--port","8799","--persist-to",join(root,"state")],{cwd:root,env,detached:true,stdio:["ignore","pipe","pipe"]});
+const child=spawn("npm",[...args,"dev","--local","--ip","127.0.0.1","--port","8799","--persist-to",join(root,"state")],{cwd:runtime,env,detached:true,stdio:["ignore","pipe","pipe"]});
 let log="";
 for(const stream of [child.stdout,child.stderr])stream.on("data",d=>{log=(log+d.toString()).slice(-12000)});
 let childError;
@@ -48,17 +51,28 @@ const expect=async(path,status,options={})=>{
 const ids={approved:"10000000-0000-4000-8000-000000000001",pending:"10000000-0000-4000-8000-000000000002",rejected:"10000000-0000-4000-8000-000000000003",media:"20000000-0000-4000-8000-000000000001"};
 const forbiddenFields=/private_object_key|privateObjectKey|B2_APPLICATION_KEY|MEDIA_SCAN_RUNNER_SECRET|TURNSTILE_SECRET_KEY|notification_token/;
 try{
-  let ready=false;
+  let ready=false,lastProbe="not attempted";
+  const probeCounts={};
   for(let i=0;i<60;i++){
     if(childError)throw childError;
     assert.equal(child.exitCode,null,"Local runtime exited before readiness");
     try{
       const r=await fetch(origin+"/api/health",{signal:AbortSignal.timeout(1000),redirect:"error"});
-      if(r.ok){ready=true;break;}
-    }catch{}
+      lastProbe="HTTP "+r.status;
+      if(r.ok){
+        const body=await r.json();
+        if(body.ok===true&&body.database==="configured"&&body.storage==="not-configured"){
+          ready=true;break;
+        }
+        lastProbe+=" unexpected health payload";
+      }else{
+        await r.body?.cancel();
+      }
+    }catch(error){lastProbe=String(error?.name||"Error")+": "+String(error?.cause?.code||"probe failed");}
+    probeCounts[lastProbe]=(probeCounts[lastProbe]||0)+1;
     await delay(1000);
   }
-  assert.ok(ready,"Local compiled Worker did not become ready");
+  assert.ok(ready,"Local compiled Worker did not become ready; probes="+JSON.stringify(probeCounts)+"; last="+lastProbe);
   const health=await expect("/api/health",200);
   assert.equal(health.ok,true);assert.equal(health.database,"configured");
   assert.equal(health.storage,"not-configured");assert.equal(health.payments,"disabled");

@@ -1,3 +1,12 @@
+## Checkpoint — client OAuth reçu et profil v2 préparé, 12 décembre 2026
+
+- Départ fa5bbac: CI 5 success, QA compilée 48974414437 failure job 150632386336 à readiness après build success; logs modules SQL/cache home et reload. Harness isolé runtime/home/tmp/state et diagnostic HTTP; checks 24 conservés et auth test bundle exact ajouté. Cause précise des probes précédents inconnue, nouveau CI à vérifier.
+- JSON OAuth téléchargé par utilisateur identifié localement dans Downloads, client Web dédié academie-numerique-2026 et origine candidate exacte; seuls champs publics extraits, aucun secret copié. Profil candidat v2 et audience exacte, Turnstile dédiée déjà installée; autres flags false. Mode authentifié pas encore déployé.
+- UI métadonnées évite routes/actions financières et fichiers indisponibles, garde owner/token sur réponses. Tests 79/79 backend + 28/28 UI locaux, 0 fail/skipped; aucun transfert réel.
+- [Preuves et séquence activation](docs/CANDIDATE_OAUTH_ACTIVATION_FR.md). Relire CI du nouveau SHA avant alignement config publique et un Preview contrôlé. B2/scanner/paiements/Production fermés. Login réel utilisateur à vérifier.
+
+---
+
 ## Checkpoint — transport B2 durci et projet OAuth identifié, 12 décembre 2026
 
 - Base 65f0161 CI 7/7 success; Linux 544/544, Worker local 24/24, artifact 16614233221. Candidate déployée bf68867 health curl 200 (DB configurée, storage/Turnstile non configurés dans le déploiement, paiement fermé). Config projet v1 avec secret Turnstile préparé, aucun client Google, autos désactivés.

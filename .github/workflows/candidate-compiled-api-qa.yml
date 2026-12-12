@@ -20,6 +20,7 @@ on:
       - 'scripts/build-candidate-hosting.mjs'
       - 'tests/candidate-hosting.test.mjs'
       - 'tests/candidate-workspace-mode.test.mjs'
+      - 'tests/candidate-workspace-auth.test.mjs'
       - 'package.json'
       - 'tests/fixtures/compiled-preview-api.sql'
   workflow_dispatch:
@@ -64,6 +65,7 @@ jobs:
       - name: Exercise compiled candidate on synthetic local D1 only
         run: |
           set -euo pipefail
+          CANDIDATE_AUTH_COMPILED_WORKER="$CANDIDATE_WORKER" node --test tests/candidate-workspace-auth.test.mjs
           node scripts/compiled-candidate-api-qa.mjs "$CANDIDATE_WORKER" | tee "$RUNNER_TEMP/academie-candidate-api.log"
           git diff --exit-code
       - name: Rehearse recovery and prepare exact backend review package

@@ -126,3 +126,8 @@ MKT-01 / LAUNCH-01 : widget Turnstile dédié créé et secret installé dans pr
 ## Avancement transport B2 — 12 décembre 2026
 
 MKT-01 / SEC-01 / LAUNCH-01 : auth v2 65f0161 CI 7/7, 544/544, Worker 24/24. Google projet confirmé mais actions Clients bloquées; action opérateur requise. Transport B2 signé refuse redirection/fallback ambigu et erreurs brutes; health exact. 101/101 régression, 27/27 final ciblé; [preuves](CANDIDATE_B2_TRANSPORT_FR.md). Bucket candidat privé existant, aucune clé créée; préparation phase média avant installation sécurisée. Aucun déploiement ou transfert réel.
+
+
+## Avancement OAuth candidate — 12 décembre 2026
+
+MKT-01 / LAUNCH-01 : export OAuth Web dédié fourni par utilisateur, origine exacte confirmée, ID public épinglé, profil v2 et UI métadonnées préparés. Tests 79/79 backend + 28/28 UI locaux. QA compilée précédente readiness failure, isolation dossier et diagnostic ajoutés; nouveau CI à vérifier. [Preuves et séquence](CANDIDATE_OAUTH_ACTIVATION_FR.md). Aucun secret transféré, aucun upload réel, activation seulement après CI et relecture de bindings; login interactif reste à prouver.

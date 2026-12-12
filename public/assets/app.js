@@ -167,7 +167,7 @@ function renderTurnstileWidgets() {
       });
     }
     const sellerView = document.querySelector("#view-vendeur");
-    if (sellerTurnstileWidgetId === null && sellerView?.classList.contains("active")) {
+    if (!candidateMetadataOnly && sellerTurnstileWidgetId === null && sellerView?.classList.contains("active")) {
       sellerTurnstileWidgetId = window.turnstile.render("#turnstile-seller", {
         sitekey: turnstileSiteKey, action:"seller_submission",
         size: window.matchMedia?.("(max-width: 980px)")?.matches ? "compact" : "normal",
@@ -196,7 +196,10 @@ async function initializeGoogleSignIn() {
     sellerSubmissionPlanEnabled = response.ok && config.sellerSubmissionPlanEnabled === true && verifiedMultipartResumeEnabled;
     sellerWorkspaceEnabled = response.ok && config.sellerWorkspaceEnabled === true;
     candidateMetadataOnly = response.ok && config.candidateMetadataOnly === true;
-    if(candidateMetadataOnly)updateSellerFormLock();
+    if(candidateMetadataOnly){
+      updateSellerFormLock();
+      renderCandidateSpace();
+    }
     const workspace = document.querySelector("#seller-workspace");
     if(workspace)workspace.hidden=!sellerWorkspaceEnabled;
     const draftSave = document.querySelector("#seller-draft-save");
@@ -1079,7 +1082,52 @@ function renderPendingCheckouts(items = []) {
   }).join("");
 }
 
+async function renderCandidateSpace() {
+  const message="Fonction non activée dans cet environnement de validation.";
+  const unavailable='<div class="empty-state">'+message+'</div>';
+  for(const selector of ["#wallet-available","#wallet-pending","#wallet-reserved"]){
+    document.querySelector(selector).textContent="Non activé";
+  }
+  for(const selector of ["#wallet-accounts-list","#wallet-history-list","#pending-checkouts-list","#withdrawal-request-list"]){
+    document.querySelector(selector).innerHTML=unavailable;
+  }
+  for(const selector of ["#wallet-connect","#refresh-pending-checkouts","#withdrawal-amount","#withdrawal-request-submit"]){
+    document.querySelector(selector).disabled=true;
+  }
+  document.querySelector("#wallet-status").textContent=message;
+  document.querySelector("#withdrawal-request-status").textContent=message;
+  checkoutStatesByProduct.clear();
+  papiCheckoutStatesByProduct.clear();
+  pendingCheckoutStatesByPurchase.clear();
+  checkoutState=null;
+  papiCheckoutState=null;
+  const count=document.querySelector("#purchase-count");
+  const list=document.querySelector("#purchased-list");
+  const activity=document.querySelector("#activity-list");
+  document.querySelector("#referral-link").textContent=member.referralCode
+    ? buildReferralUrl(location.origin,member.referralCode)
+    : "Disponible après configuration du compte";
+  count.textContent="—";
+  list.innerHTML='<div class="empty-state">Connectez-vous pour consulter votre bibliothèque.</div>';
+  activity.innerHTML='<div class="activity-item"><strong>Authentification Google</strong><span>En attente</span></div>';
+  if(!currentUser||!idToken)return;
+  const owner=currentUser.id,token=idToken;
+  activity.innerHTML='<div class="activity-item"><strong>Authentification Google</strong><span>Connecté · mode validation</span></div>';
+  try{
+    const {items}=await api("/api/me/purchases");
+    if(currentUser?.id!==owner||idToken!==token)return;
+    if(!Array.isArray(items))throw Error("Bibliothèque indisponible.");
+    count.textContent=String(items.length);
+    list.innerHTML=items.length?items.map(item=>'<article class="purchased-item"><h3>'+escapeHtml(item.title||"Contenu")+'</h3><p>Accès aux fichiers non activé dans cet environnement.</p></article>').join("")
+      :'<div class="empty-state">Aucun achat payé dans cet environnement de validation. Les paiements sont désactivés.</div>';
+  }catch{
+    if(currentUser?.id!==owner||idToken!==token)return;
+    list.innerHTML='<div class="empty-state">Bibliothèque momentanément indisponible.</div>';
+  }
+}
+
 async function renderSpace() {
+  if(candidateMetadataOnly)return renderCandidateSpace();
   document.querySelector("#referral-link").textContent = member.referralCode
     ? buildReferralUrl(location.origin, member.referralCode)
     : "Disponible après configuration du compte";

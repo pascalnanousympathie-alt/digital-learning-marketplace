@@ -10,8 +10,8 @@ database_name = "digital-learning-marketplace-candidate"
 database_id = "d2f844d4-d5dd-46d0-a985-d0d31efeeb13"
 
 [env.preview.vars]
-ACADEMIE_RUNTIME_MODE = "candidate-workspace-v1"
-SELLER_WORKSPACE_ENABLED = "false"
+ACADEMIE_RUNTIME_MODE = "candidate-workspace-v2"
+SELLER_WORKSPACE_ENABLED = "true"
 VERIFIED_MULTIPART_RESUME_ENABLED = "false"
 PRODUCT_COVERS_ENABLED = "false"
 SELLER_SUBMISSION_PLAN_ENABLED = "false"
@@ -21,7 +21,9 @@ BSC_CHECKOUT_ENABLED = "false"
 BSC_LIVE_PAYMENTS_APPROVED = "false"
 TURNSTILE_ALLOWED_HOSTNAME = "fix-ops-agent-current-previe.academie-numerique-candidate.pages.dev"
 NODE_VERSION = "24"
-# Google OAuth and a dedicated Turnstile widget are not configured yet.
-# Do not copy historical credentials or permit authentication before review.
+GOOGLE_CLIENT_ID = "831223867098-u9m69cvhr3cuc3ecpie6o53n034ks5qm.apps.googleusercontent.com"
+TURNSTILE_SITE_KEY = "0x4AAAAAAGsKBuJFlV-hr3Fb"
+# TURNSTILE_SECRET_KEY is installed directly in Pages secret store.
+# Public OAuth client ID only. Never copy the downloaded JSON or its secret.
 # No B2 credentials, legacy scan secrets, Operations Agent, AI or production
 # bindings are allowed in this first metadata-only candidate phase.

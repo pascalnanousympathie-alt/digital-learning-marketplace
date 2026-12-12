@@ -1,3 +1,9 @@
+## Reprise prioritaire — OAuth fourni, release v2 à vérifier
+
+[Preuves](docs/CANDIDATE_OAUTH_ACTIVATION_FR.md). JSON utilisateur client Web dédié et origine exacte vérifiés sans secret. Profil v2 préparé, 79/79 + 28/28 locaux. QA fa5bbac 48974414437 failure readiness (reload et modules npm/SQL), harness corrigé à vérifier, auth bundle test ajouté. Relire CI; si vert, alignement config candidate seule, secret Turnstile préservé, déploiement Preview exact et smoke puis login utilisateur. Pas de recréation D1/B2, upload lourd, scan/paiement/production.
+
+---
+
 ## Reprise prioritaire — OAuth opérateur et transport B2 durci
 
 [Preuves](docs/CANDIDATE_B2_TRANSPORT_FR.md). 65f0161 CI 7/7, 544/544, Worker 24/24, artifact 16614233221. Google projet academie-numerique-2026 identifié; actions Clients explicitement bloquées, ne pas contourner. Client Web dédié/origine exacte et ID public à obtenir par opérateur. B2 candidate privée existante 0 clé, transport durci et health exact, 101/101 puis 27/27 ciblés. Relire nouveau CI. Ne pas recréer ressources, installer B2 en v1/v2, exposer secrets, scanner/payer/upload lourd ou déployer production.

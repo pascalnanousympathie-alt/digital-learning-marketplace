@@ -3,17 +3,26 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync,readdirSync} from "node:fs";
 import {generateKeyPairSync,sign,randomUUID} from "node:crypto";
+import {pathToFileURL} from "node:url";
+import {resolve} from "node:path";
 import {onRequest as middleware} from "../functions/api/_middleware.js";
 import {onRequestGet as me} from "../functions/api/me.js";
 import {onRequestGet as config} from "../functions/api/config.js";
 import {onRequestGet as getDraft,onRequestPost as saveDraft} from "../functions/api/me/seller-draft.js";
 import {onRequestGet as notes} from "../functions/api/me/seller-notifications.js";
 import {
-  CANDIDATE_AUTH_MODE,CANDIDATE_ORIGIN,CANDIDATE_FLAGS,CANDIDATE_TURNSTILE_SITE_KEY,
+  CANDIDATE_AUTH_MODE,CANDIDATE_ORIGIN,CANDIDATE_FLAGS,CANDIDATE_TURNSTILE_SITE_KEY,CANDIDATE_GOOGLE_CLIENT_ID,
   candidateConfigSafe
 } from "../functions/_shared/candidate-workspace-mode.js";
 
-const clientId="123456789012-candidatefixture.apps.googleusercontent.com";
+const clientId=CANDIDATE_GOOGLE_CLIENT_ID;
+const compiledPath=process.env.CANDIDATE_AUTH_COMPILED_WORKER;
+let compiled;
+if(compiledPath){
+  assert.equal(process.env.CI,"true","Compiled integration is CI-only");
+  compiled=(await import(pathToFileURL(resolve(compiledPath)).href)).default;
+  assert.equal(typeof compiled?.fetch,"function");
+}
 const legacyId="831223867098-a8u2143uop23711vvjlegh364570imvj.apps.googleusercontent.com";
 const hostname=new URL(CANDIDATE_ORIGIN).hostname;
 const {publicKey,privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
@@ -34,7 +43,7 @@ test("authenticated mode needs a dedicated audience and exact dedicated widget, 
   const env=settings({prepare(){}});
   assert.equal(candidateConfigSafe(env),true);
   for(const wrong of [
-    {GOOGLE_CLIENT_ID:legacyId},{GOOGLE_CLIENT_ID:""},{GOOGLE_CLIENT_ID:"not-an-oauth-id"},
+    {GOOGLE_CLIENT_ID:legacyId},{GOOGLE_CLIENT_ID:"123456789012-unrelatedfixture.apps.googleusercontent.com"},{GOOGLE_CLIENT_ID:""},{GOOGLE_CLIENT_ID:"not-an-oauth-id"},
     {TURNSTILE_SITE_KEY:"legacy-key"},{TURNSTILE_SECRET_KEY:""},{GOOGLE_CLIENT_SECRET:"not-needed"},
     {SELLER_WORKSPACE_ENABLED:"false"},{VERIFIED_MULTIPART_RESUME_ENABLED:"true"},
     {B2_BUCKET:"legacy-bucket"},{MEDIA_SCAN_RUNNER_SECRET:"legacy"},
@@ -72,7 +81,10 @@ async function fixture(fn){
       ...(body!==undefined?{"Content-Type":"application/json"}:{})};
     const request=new Request(origin+path,{method:body===undefined?"GET":"POST",headers,
       ...(body===undefined?{}:{body:JSON.stringify(body)})});
-    const response=await middleware({request,env,next:()=>handler({request,env})});
+    const response=compiled
+      ? await compiled.fetch(request,{...env,ASSETS:{fetch(){throw Error("Unexpected static asset fallback");}}},
+          {waitUntil(){},passThroughOnException(){}})
+      : await middleware({request,env,next:()=>handler({request,env})});
     const data=await response.json();
     assert.equal(response.status,status,path+" "+JSON.stringify(data));
     assert.doesNotMatch(JSON.stringify(data),/synthetic-secret-not-real|auth_subject|private_object_key/);

@@ -4,7 +4,7 @@ export const CANDIDATE_MODE = "candidate-workspace-v1";
 // Authenticated metadata-only phase; never enables paid content or providers.
 export const CANDIDATE_AUTH_MODE = "candidate-workspace-v2";
 export const CANDIDATE_TURNSTILE_SITE_KEY = "0x4AAAAAAGsKBuJFlV-hr3Fb";
-const LEGACY_GOOGLE_CLIENT_ID = "831223867098-a8u2143uop23711vvjlegh364570imvj.apps.googleusercontent.com";
+export const CANDIDATE_GOOGLE_CLIENT_ID = "831223867098-u9m69cvhr3cuc3ecpie6o53n034ks5qm.apps.googleusercontent.com";
 export function candidateAuthMode(env) {
   return env?.ACADEMIE_RUNTIME_MODE === CANDIDATE_AUTH_MODE;
 }
@@ -52,9 +52,7 @@ export function candidateConfigSafe(env) {
   }
   // The actual OAuth registration must be verified by the operator before
   // activation. The candidate never accepts the historical Google audience.
-  return typeof env.GOOGLE_CLIENT_ID==="string" &&
-    /^[0-9]{6,}-[a-z0-9_-]{10,}\.apps\.googleusercontent\.com$/.test(env.GOOGLE_CLIENT_ID) &&
-    env.GOOGLE_CLIENT_ID!==LEGACY_GOOGLE_CLIENT_ID &&
+  return env.GOOGLE_CLIENT_ID===CANDIDATE_GOOGLE_CLIENT_ID &&
     !Object.hasOwn(env,"GOOGLE_CLIENT_SECRET") &&
     env.TURNSTILE_SITE_KEY===CANDIDATE_TURNSTILE_SITE_KEY &&
     typeof env.TURNSTILE_SECRET_KEY==="string" && !!env.TURNSTILE_SECRET_KEY.trim();
