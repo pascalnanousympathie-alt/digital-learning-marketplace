@@ -37,6 +37,11 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ error: "Données produit invalides." }, { status: 400 });
   }
 
+  const requestedId = request.headers.get("Idempotency-Key");
+  if (requestedId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestedId)) {
+    return Response.json({error:"Identifiant de tentative invalide."},{status:400});
+  }
+
   try {
     // Only the D1-backed admin role may bootstrap the first formation without a paid purchase.
     // The role is loaded by authenticateRequest from D1; token claims never grant this bypass.
@@ -56,7 +61,26 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
-    const id = crypto.randomUUID();
+    // Optional caller-generated random UUID is also the product ID.
+    // D1 enforces uniqueness; replay is owner-scoped and must match
+    // every original validated field. Legacy callers are unchanged.
+    const id = requestedId || crypto.randomUUID();
+    const replay = async () => {
+      if (!requestedId) return null;
+      const saved = await env.DB.prepare(
+        "SELECT p.id,p.title,p.description,p.category,p.price_mga AS priceMga,p.status, "+
+        "EXISTS(SELECT 1 FROM media_assets m WHERE m.product_id=p.id) AS hasFiles, "+
+        "EXISTS(SELECT 1 FROM media_multipart_uploads u WHERE u.product_id=p.id) AS hasTransfers "+
+        "FROM products p WHERE p.id=? AND p.owner_user_id=? LIMIT 1"
+      ).bind(id,user.id).first();
+      if (!saved) return null;
+      if (saved.title!==title||saved.description!==description||saved.category!==category||saved.priceMga!==price||saved.status!=="pending"||saved.hasFiles||saved.hasTransfers) {
+        return Response.json({error:"Cette tentative correspond à un dépôt existant. Consultez Mes dépôts."},{status:409,headers:{"Cache-Control":"no-store"}});
+      }
+      return Response.json({product:{id,title,category,priceMga:price,status:"pending"},reused:true},{status:200,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+    };
+    const prior = await replay();
+    if (prior) return prior;
     const auditAction = isAdminBootstrap ? "admin_bootstrap_product_created" : "seller_submission_created";
     const statements = [
       env.DB.prepare(
@@ -69,7 +93,14 @@ export async function onRequestPost({ request, env }) {
         submissionType: isAdminBootstrap ? "admin_bootstrap" : "seller"
       }))
     ];
-    await env.DB.batch(statements);
+    try { await env.DB.batch(statements); }
+    catch(error) {
+      // Unique-key races or a lost D1 acknowledgment cannot create a
+      // second product/audit. Only the exact existing owner row can recover.
+      const committed = await replay();
+      if (committed) return committed;
+      throw error;
+    }
     return Response.json({ product: { id, title, category, priceMga: price, status: "pending" } }, {
       status: 201,
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }

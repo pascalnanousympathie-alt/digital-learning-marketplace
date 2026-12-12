@@ -225,3 +225,23 @@ test("a receipt with the wrong identity or size never confirms or restarts an up
     assert.equal(requests,1);
   }
 });
+
+
+test("uncertain proposal recovery accepts only the exact empty owner deposit",async()=>{
+  const {context}=progressHarness();
+  const attempt={id:"fixture-proposal",product:{title:"Titre",description:"Description synthétique de test.",category:"Numérique",priceMga:10000}};
+  const item={id:attempt.id,...attempt.product,status:"pending",canCompleteEmpty:true,fileCount:0,unfinishedTransfers:0};
+  let reply={items:[item]},calls=0;
+  Object.assign(context,{attempt,api:async path=>{calls++;assert.equal(path,"/api/me/seller-deposits?id=fixture-proposal");if(reply instanceof Error)throw reply;return reply;}});
+  vm.runInContext(sourceBetween("async function readSellerProposalReceipt(","document.querySelector(\"#seller-form\").addEventListener(\"submit\""),context);
+  assert.equal((await vm.runInContext("readSellerProposalReceipt(attempt)",context)).id,attempt.id);
+  reply={items:[{...item,fileCount:1}]};
+  await assert.rejects(vm.runInContext("readSellerProposalReceipt(attempt)",context),/a changé/);
+  reply={items:[{...item,priceMga:12000}]};
+  await assert.rejects(vm.runInContext("readSellerProposalReceipt(attempt)",context),/a changé/);
+  reply=Object.assign(new Error("not found"),{status:404});
+  assert.equal(await vm.runInContext("readSellerProposalReceipt(attempt)",context),null);
+  reply=Object.assign(new Error("unavailable"),{status:503});
+  await assert.rejects(vm.runInContext("readSellerProposalReceipt(attempt)",context),/unavailable/);
+  assert.equal(calls,5);
+});

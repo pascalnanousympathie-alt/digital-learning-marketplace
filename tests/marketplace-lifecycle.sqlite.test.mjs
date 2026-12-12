@@ -575,6 +575,33 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
       await approve(actor.admin,product.id,409);
       assert.ok(!(await call(catalogue,"/api/products")).items.some(x=>x.id===product.id));
     }
+    // Simulate a lost response after an actual SQLite transaction commits.
+    const proposalId=randomUUID(),proposal={title:"Tentative idempotente",description:"Proposition de test pour réponse HTTP perdue.",category:"Numérique",priceMga:10000};
+    const originalBatch=adapter.batch.bind(adapter);
+    let loseResponse=true;
+    adapter.batch=async statements=>{
+      const result=await originalBatch(statements);
+      if(loseResponse){loseResponse=false;throw new Error("Synthetic lost D1 acknowledgment");}
+      return result;
+    };
+    try{
+      const recovered=await call(submit,"/api/products",{who:actor.admin,action:"seller_submission",body:proposal,headers:{"Idempotency-Key":proposalId},status:200});
+      assert.equal(recovered.product.id,proposalId);assert.equal(recovered.reused,true);
+    }finally{adapter.batch=originalBatch;}
+    const replayed=await call(submit,"/api/products",{who:actor.admin,action:"seller_submission",body:proposal,headers:{"Idempotency-Key":proposalId},status:200});
+    assert.equal(replayed.product.id,proposalId);
+    await call(submit,"/api/products",{who:actor.admin,action:"seller_submission",body:{...proposal,priceMga:12000},headers:{"Idempotency-Key":proposalId},status:409});
+    await call(submit,"/api/products",{who:actor.admin,action:"seller_submission",body:proposal,headers:{"Idempotency-Key":"invalid"},status:400});
+    await call(submit,"/api/products",{who:actor.seller,action:"seller_submission",body:proposal,headers:{"Idempotency-Key":proposalId},status:403});
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM products WHERE id=?").get(proposalId).n,1);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE resource_id=? AND action='admin_bootstrap_product_created'").get(proposalId).n,1);
+    const ownedReceipt=(await deposits(actor.admin,"?id="+proposalId)).items[0];
+    assert.equal(ownedReceipt.canCompleteEmpty,true);
+    assert.equal(ownedReceipt.title,proposal.title);
+    await call(sellerDeposits,"/api/me/seller-deposits?id="+proposalId,{who:actor.affiliate,status:404});
+    attachFixture(proposalId,"pdf");
+    await call(submit,"/api/products",{who:actor.admin,action:"seller_submission",body:proposal,headers:{"Idempotency-Key":proposalId},status:409});
+    console.log("PASS seller creation idempotency: lost D1 response, exact replay, single audit, conflict and eligibility denial");
     const refused=(await makeProduct(actor.admin,"Refus synthétique de dépôt",5000)).product;
     await call(review,"/api/admin/moderation",{who:actor.admin,body:{productId:refused.id,decision:"rejected",reason:"Motif synthétique pour le vendeur"}});
     const refusedItem=(await deposits(actor.admin,"?id="+refused.id)).items[0];
