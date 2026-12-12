@@ -177,3 +177,51 @@ test("failed or incomplete finalization never marks an upload complete and prese
     assert.equal(nodes.get("#upload-progress-bar").value, undefined);
   }
 });
+
+
+test("lost finalization response is recovered by the exact owner receipt, without repeating upload",async()=>{
+  const {context}=progressHarness();
+  const selectedFile=new File(["abcdefghij"],"fixture.txt",{type:"text/plain"});
+  const trace=[];
+  let committed=false,receiptUnavailable=true;
+  Object.assign(context,{Blob,selectedFile,authHeaders:()=>({}),fetch:async(path,options)=>{
+    const method=options.method||"GET";
+    trace.push({path,method});
+    if(path.startsWith("/api/me/seller-deposits?")){
+      assert.match(path,/id=fixture-product&mediaId=fixture-media$/);
+      if(!committed)return {ok:false,status:404,json:async()=>({})};
+      if(receiptUnavailable)return {ok:false,status:503,json:async()=>({error:"Confirmation indisponible"})};
+      return {ok:true,status:200,json:async()=>({recorded:true,media:{id:"fixture-media",productId:"fixture-product",byteSize:10,reviewStatus:"pending"}})};
+    }
+    const body=typeof options.body==="string"?JSON.parse(options.body):options.body;
+    if(body?.action==="create")return {ok:true,json:async()=>({uploadId:"fixture-upload",mediaId:"fixture-media"})};
+    if(method==="GET")return {ok:true,json:async()=>({mediaId:"fixture-media",totalSize:10,uploadedParts:[],partCount:1,partSize:10})};
+    if(method==="PUT")return {ok:true,json:async()=>({})};
+    assert.equal(body.action,"complete");committed=true;
+    throw new Error("Connection lost after commit");
+  }});
+  vm.runInContext(sourceBetween("function uploadMime(","function renderUploadProgress("),context);
+  await assert.rejects(vm.runInContext('uploadSellerMedia("fixture-product",selectedFile)',context),e=>e.uploadId==="fixture-upload"&&e.mediaId==="fixture-media");
+  const writes=trace.filter(x=>x.method!=="GET").length;
+  assert.equal(writes,3);
+  receiptUnavailable=false;
+  const result=await vm.runInContext('uploadSellerMedia("fixture-product",selectedFile,null,"fixture-upload","fixture-media")',context);
+  assert.equal(result.recoveredReceipt,true);assert.equal(result.media.id,"fixture-media");
+  assert.equal(trace.filter(x=>x.method!=="GET").length,writes);
+});
+
+test("a receipt with the wrong identity or size never confirms or restarts an upload",async()=>{
+  for(const media of [
+    {id:"other-media",productId:"fixture-product",byteSize:10,reviewStatus:"pending"},
+    {id:"fixture-media",productId:"fixture-product",byteSize:11,reviewStatus:"pending"}
+  ]){
+    const {context}=progressHarness();let requests=0;
+    Object.assign(context,{Blob,selectedFile:new File(["abcdefghij"],"fixture.txt"),authHeaders:()=>({}),fetch:async(path,options)=>{
+      requests++;assert.ok(path.startsWith("/api/me/seller-deposits?"));assert.equal(options.method,undefined);
+      return {ok:true,status:200,json:async()=>({recorded:true,media})};
+    }});
+    vm.runInContext(sourceBetween("function uploadMime(","function renderUploadProgress("),context);
+    await assert.rejects(vm.runInContext('uploadSellerMedia("fixture-product",selectedFile,null,"fixture-upload","fixture-media")',context),/ne correspond pas/);
+    assert.equal(requests,1);
+  }
+});

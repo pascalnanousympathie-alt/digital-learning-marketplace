@@ -9,12 +9,27 @@ export async function onRequestGet({request,env}) {
   try { user=await authenticateRequest(request,env); }
   catch(error) { return authErrorResponse(error); }
   const params=new URL(request.url).searchParams;
-  const id=params.get("id"), limit=Number(params.get("limit")??10), offset=Number(params.get("offset")??0);
-  if((id!==null&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))||
+  const id=params.get("id"), mediaId=params.get("mediaId"), limit=Number(params.get("limit")??10), offset=Number(params.get("offset")??0);
+  const uuid=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+  if((id!==null&&!uuid(id))||(mediaId!==null&&(!uuid(mediaId)||!uuid(id)))||
     !Number.isSafeInteger(limit)||limit<1||limit>30||!Number.isSafeInteger(offset)||offset<0||offset>10000) {
     return json({error:"Paramètres de suivi invalides."},400);
   }
   try {
+    if(mediaId!==null){
+      // A receipt means the server committed the media, inspection and consent.
+      // It does not attest to a new object read, clean scan, or publication.
+      const row=await env.DB.prepare(
+        "SELECT m.id,m.product_id AS productId,m.byte_size AS byteSize,m.review_status AS reviewStatus, "+
+        "EXISTS (SELECT 1 FROM media_inspections i WHERE i.media_id=m.id) AS hasInspection, "+
+        "EXISTS (SELECT 1 FROM media_scan_consents c WHERE c.media_id=m.id AND c.seller_user_id=p.owner_user_id) AS hasConsent, "+
+        "EXISTS (SELECT 1 FROM media_multipart_uploads u WHERE u.media_id=m.id AND u.owner_user_id=p.owner_user_id AND u.product_id=p.id) AS unfinished "+
+        "FROM media_assets m JOIN products p ON p.id=m.product_id WHERE p.owner_user_id=? AND p.id=? AND m.id=? LIMIT 1"
+      ).bind(user.id,id,mediaId).first();
+      if(!row)return json({error:"Confirmation de fichier introuvable."},404);
+      if(!row.hasInspection||!row.hasConsent||row.unfinished||!Number.isSafeInteger(row.byteSize)||row.byteSize<=0)return json({error:"Enregistrement du fichier à réconcilier."},409);
+      return json({recorded:true,media:{id:row.id,productId:row.productId,byteSize:row.byteSize,reviewStatus:row.reviewStatus}});
+    }
     // Always owner-scoped, even for administrators. Never select storage keys,
     // multipart upload IDs, secrets, scanner logs or another seller's metadata.
     const result=await env.DB.prepare(

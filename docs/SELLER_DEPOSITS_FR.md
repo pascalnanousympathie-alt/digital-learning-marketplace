@@ -9,3 +9,7 @@ Objectif : conserver les propositions côté D1, sans exposer les clés privées
 - Validation attendue : tests domaine, cycle SQLite et Chromium à 390/1366px, régressions Linux/Browser QA. Aucun paiement, déploiement stable, migration ou changement de configuration dans ce patch.
 
 Le dépôt visible dans cette liste n'est jamais une preuve de vente, de scan clean réel ou de publication. Les preuves CI devront être ajoutées après exécution.
+
+## Confirmation d'une finalisation interrompue
+
+Le reçu GET propriétaire (id produit + mediaId exacts) vérifie en D1 le média, son inspection, la preuve de consentement et l'absence de ligne multipart résiduelle. Il ne renvoie que l'identité, la taille et le statut; aucun secret ni clé de stockage. En cas de réponse HTTP de finalisation perdue, le client conserve en mémoire uploadId et mediaId, vérifie ce reçu avant toute reprise et n'accepte qu'une identité et une taille conformes. Aucun nouvel envoi lorsque le reçu existe; absence de reçu ne vaut pas suppression ni permission de recommencer. Le reçu ne prouve pas un nouveau HEAD/GET B2 ni un verdict antivirus. Les créations dont la réponse est perdue et la reprise multipart inter-appareil restent distinctes, à traiter sans réémettre à l'aveugle ni supposer l'identité des octets.

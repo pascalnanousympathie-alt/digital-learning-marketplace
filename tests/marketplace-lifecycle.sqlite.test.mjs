@@ -426,6 +426,13 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     await approve(actor.admin, adminProduct.id, 409);
     await attestSyntheticFixture(video);
     const checked=(await deposits(actor.admin,"?id="+adminProduct.id)).items[0];
+    const receiptQuery="?id="+adminProduct.id+"&mediaId="+video.id;
+    const receipt=await deposits(actor.admin,receiptQuery);
+    assert.deepEqual(receipt,{recorded:true,media:{id:video.id,productId:adminProduct.id,byteSize:video.bytes.length,reviewStatus:"pending"}});
+    await call(sellerDeposits,"/api/me/seller-deposits"+receiptQuery,{who:actor.affiliate,status:404});
+    await call(sellerDeposits,"/api/me/seller-deposits?mediaId="+video.id,{who:actor.admin,status:400});
+    await call(sellerDeposits,"/api/me/seller-deposits?id="+adminProduct.id+"&mediaId="+randomUUID(),{who:actor.admin,status:404});
+    assert.doesNotMatch(JSON.stringify(receipt),/private_object_key|upload_id|filename|lease|nonce/);
     assert.equal(checked.fileCount,1);assert.equal(checked.cleanCount,1);assert.equal(checked.canCompleteEmpty,false);
     await approve(actor.admin, adminProduct.id);
     assert.equal((await deposits(actor.admin,"?id="+adminProduct.id)).items[0].status,"approved");

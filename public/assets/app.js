@@ -16,6 +16,7 @@ let pendingUploadProductId = null;
 let pendingUploadFiles = [];
 let uploadedPendingFiles = new Set();
 let pendingMultipartIds = new Map();
+let pendingMultipartMediaIds = new Map();
 let sellerSubmissionBusy = false;
 let sellerRecovery = null;
 let sellerDepositRequestId = 0;
@@ -1375,18 +1376,46 @@ async function multipartRequest(productId, method, body, query = "") {
   if (method !== "GET") options.body = body instanceof Blob ? body : JSON.stringify(body);
   const response = await fetch(`/api/products/${encodeURIComponent(productId)}/media${query}`, options);
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || `Erreur transfert (${response.status}).`);
+  if (!response.ok) {
+    const error = new Error(payload.error || `Erreur transfert (${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
   return payload;
 }
-async function uploadSellerMedia(productId, file, onProgress, existingUploadId = null) {
+async function readSellerMediaReceipt(productId,mediaId,file) {
+  const response=await fetch("/api/me/seller-deposits?id="+encodeURIComponent(productId)+"&mediaId="+encodeURIComponent(mediaId),{headers:authHeaders(),cache:"no-store"});
+  if(response.status===404)return null;
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"La confirmation du fichier reste indisponible.");
+  const media=data.media;
+  if(data.recorded!==true||media?.id!==mediaId||media.productId!==productId||media.byteSize!==file.size||!["pending","approved","rejected"].includes(media.reviewStatus)){
+    throw new Error("La confirmation reçue ne correspond pas au fichier. Ne recommencez pas le dépôt.");
+  }
+  return {media,recoveredReceipt:true};
+}
+async function uploadSellerMedia(productId, file, onProgress, existingUploadId = null, existingMediaId = null) {
   const mimeType = uploadMime(file);
-  const started = existingUploadId ? { uploadId: existingUploadId } : await multipartRequest(productId, "POST", {
-    action:"create", filename:file.name, mimeType, totalSize:file.size,
-    scanConsentAccepted:true, noticeVersion:"draft-2", consentVersion:"draft-2"
-  });
-  const uploadId = started.uploadId;
+  let uploadId=existingUploadId, mediaId=existingMediaId;
   try {
-    const state = await multipartRequest(productId, "GET", null, `?uploadId=${encodeURIComponent(uploadId)}`);
+    // An acknowledged completion may have lost its HTTP response. Ask the
+    // owner-scoped receipt endpoint before trying to use an expired upload ID.
+    if(uploadId&&mediaId){
+      const receipt=await readSellerMediaReceipt(productId,mediaId,file);
+      if(receipt){onProgress?.(file.size,file.size);return receipt;}
+    }
+    if(!uploadId){
+      const started=await multipartRequest(productId,"POST",{
+        action:"create",filename:file.name,mimeType,totalSize:file.size,
+        scanConsentAccepted:true,noticeVersion:"draft-2",consentVersion:"draft-2"
+      });
+      uploadId=started.uploadId;mediaId=started.mediaId||mediaId;
+      if(!uploadId)throw new Error("Identifiant de transfert indisponible.");
+    }
+    const state = await multipartRequest(productId, "GET", null, "?uploadId="+encodeURIComponent(uploadId));
+    if(state.mediaId&&mediaId&&state.mediaId!==mediaId)throw new Error("Identité du fichier à vérifier.");
+    mediaId=state.mediaId||mediaId;
+    if((state.totalSize!==undefined&&state.totalSize!==file.size)||!Number.isSafeInteger(state.partSize)||state.partSize<=0||!Number.isSafeInteger(state.partCount)||state.partCount!==Math.ceil(file.size/state.partSize)||!Array.isArray(state.uploadedParts)||state.uploadedParts.some(n=>!Number.isSafeInteger(n)||n<1||n>state.partCount))throw new Error("État du transfert incompatible avec le fichier sélectionné.");
     const uploaded = new Set(state.uploadedParts);
     const partBytes = number => Math.max(0, Math.min(state.partSize, file.size - (number - 1) * state.partSize));
     let confirmedBytes = [...uploaded].reduce((total, number) => total + partBytes(number), 0);
@@ -1395,15 +1424,28 @@ async function uploadSellerMedia(productId, file, onProgress, existingUploadId =
       if (uploaded.has(partNumber)) continue;
       const start = (partNumber - 1) * state.partSize;
       const chunk = file.slice(start, Math.min(file.size, start + state.partSize));
-      await multipartRequest(productId, "PUT", chunk, `?action=part&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`);
+      await multipartRequest(productId, "PUT", chunk, "?action=part&uploadId="+encodeURIComponent(uploadId)+"&partNumber="+partNumber);
       confirmedBytes += chunk.size;
       onProgress?.(confirmedBytes, file.size);
     }
-    const completed = await multipartRequest(productId, "POST", { action:"complete", uploadId });
-    if (!completed.media?.id) throw new Error("La confirmation du fichier est indisponible. Conservez ce dépôt pour vérification.");
-    return completed;
+    try{
+      const completed=await multipartRequest(productId,"POST",{action:"complete",uploadId});
+      if(!completed.media?.id||(mediaId&&(completed.media.id!==mediaId||completed.media.productId!==productId||completed.media.byteSize!==file.size))){
+        throw new Error("La confirmation du fichier est indisponible. Conservez ce dépôt pour vérification.");
+      }
+      return completed;
+    }catch(error){
+      // Do not issue a second create or complete merely because the response
+      // was lost. At most one read-only receipt check; keep both references.
+      if(mediaId){
+        try{const receipt=await readSellerMediaReceipt(productId,mediaId,file);if(receipt)return receipt;}
+        catch{/* Preserve the original transfer error and retry references. */}
+      }
+      throw error;
+    }
   } catch (error) {
-    error.uploadId = uploadId;
+    if(uploadId)error.uploadId=uploadId;
+    if(mediaId)error.mediaId=mediaId;
     throw error;
   }
 }
@@ -1648,8 +1690,9 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
       const result = await uploadSellerMedia(pendingUploadProductId, file, (sent, total) => {
         message.textContent = `Transfert de ${file.name} : ${formatBytes(sent)} / ${formatBytes(total)}…`;
         renderUploadProgress({ phase: "uploading", filename: file.name, fileIndex: index + 1, fileCount: pendingUploadFiles.length, completedFiles: uploadedPendingFiles.size, sent, total });
-      }, pendingMultipartIds.get(signature) || null);
+      }, pendingMultipartIds.get(signature) || null, pendingMultipartMediaIds.get(signature) || null);
       pendingMultipartIds.delete(signature);
+      pendingMultipartMediaIds.delete(signature);
       uploadedPendingFiles.add(signature);
     }
     const uploadedCount = uploadedPendingFiles.size;
@@ -1661,6 +1704,7 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     pendingUploadFiles = [];
     uploadedPendingFiles = new Set();
     pendingMultipartIds = new Map();
+    pendingMultipartMediaIds = new Map();
     document.querySelector("#media-summary").textContent = uploadedCount ? `${uploadedCount} fichier(s) transféré(s) dans le stockage privé et soumis à modération.` : "Proposition enregistrée sans fichier joint.";
     message.textContent = uploadedCount ? "Fichiers enregistrés. Vous pouvez quitter cette page et retrouver le statut dans Mes dépôts." : "Dépôt privé enregistré. Ajoutez vos fichiers plus tard depuis Mes dépôts.";
     if (["admin","moderator"].includes(currentUser?.role)) renderModeration();
@@ -1669,7 +1713,11 @@ document.querySelector("#seller-form").addEventListener("submit", async event =>
     renderUploadProgress({ phase: "error", fileCount: pendingUploadFiles.length || selectedFiles.length, completedFiles: uploadedPendingFiles.size });
     if (error.uploadId && pendingUploadFiles.length) {
       const failedFile = pendingUploadFiles.find(file => !uploadedPendingFiles.has(fileSignature(file)));
-      if (failedFile) pendingMultipartIds.set(fileSignature(failedFile), error.uploadId);
+      if (failedFile) {
+        const signature=fileSignature(failedFile);
+        pendingMultipartIds.set(signature,error.uploadId);
+        if(error.mediaId)pendingMultipartMediaIds.set(signature,error.mediaId);
+      }
     }
     if (pendingUploadProductId) {
       message.textContent = `Dépôt ${pendingUploadProductId} créé. ${uploadedPendingFiles.size}/${pendingUploadFiles.length} fichier(s) transféré(s). Erreur : ${error.message} Renvoyez le formulaire sans modifier les fichiers pour reprendre sans créer un doublon.`;
