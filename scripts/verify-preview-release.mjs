@@ -38,7 +38,31 @@ export function validateRebuiltWorker(baseline,candidate){
   assert.equal(sha256(candidate),sha256(baseline),"Rebuilt stable/candidate Worker mismatch");
   assert.ok(candidate.equals(baseline),"Worker bytes differ");
 }
-export async function verifyRelease(root,baselineWorkerPath){
+// Wrangler 4.172.1 emits one randomized path comment immediately before its route table.
+// The three diagnostic bundles in run 48933628334 differed ONLY at this line.
+// No generic comment stripping, whitespace normalization or JavaScript transformation.
+export function canonicalizeGeneratedRouteComment(worker){
+  assert.ok(Buffer.isBuffer(worker),"Worker bytes required");
+  const source=worker.toString("utf8");
+  assert.ok(Buffer.from(source,"utf8").equals(worker),"Invalid UTF-8 Worker");
+  const pattern=/^\/\/ \.\.\/\.wrangler\/tmp\/pages-[A-Za-z0-9]{6}\/functionsRoutes-0\.[0-9]+\.mjs(?=\r?\nvar routes = \[\r?\n)/gm;
+  const matches=[...source.matchAll(pattern)];
+  assert.equal(matches.length,1,"Expected exactly one known generated route-path comment");
+  return Buffer.from(source.replace(pattern,"// ../.wrangler/tmp/pages-STATIC/functionsRoutes-0.0.mjs"),"utf8");
+}
+export function compareGeneratedWorkers(baseline,candidate,repeat){
+  const canonical=canonicalizeGeneratedRouteComment(baseline);
+  validateRebuiltWorker(canonical,canonicalizeGeneratedRouteComment(candidate));
+  validateRebuiltWorker(canonical,canonicalizeGeneratedRouteComment(repeat));
+  return {
+    baselineRawSha256:sha256(baseline),candidateRawSha256:sha256(candidate),
+    repeatRawSha256:sha256(repeat),canonicalSha256:sha256(canonical),
+    rawBytesIdentical:baseline.equals(candidate)&&candidate.equals(repeat),
+    exactBytesAfterOneGeneratedCommentNormalization:true,
+    normalizedCommentCountPerBundle:1
+  };
+}
+export async function verifyRelease(root,baselineWorkerPath,firstCandidatePath){
   root=await realpath(root);
   const head=git("rev-parse","HEAD"),tree=git("rev-parse","HEAD^{tree}");
   if(process.env.GITHUB_SHA)assert.equal(head,process.env.GITHUB_SHA);
@@ -66,14 +90,15 @@ export async function verifyRelease(root,baselineWorkerPath){
   assert.ok(worker.length>1000,"Worker bundle unexpectedly small");
   execFileSync(process.execPath,["--input-type=module","--check"],{input:worker,stdio:["pipe","ignore","pipe"]});
   const baselineWorker=await readFile(baselineWorkerPath);
-  validateRebuiltWorker(baselineWorker,worker);
+  const firstCandidate=await readFile(firstCandidatePath);
+  const comparison=compareGeneratedWorkers(baselineWorker,firstCandidate,worker);
   const workerHash=sha256(worker);
-  const evidence={sourceCommit:head,sourceTree:tree,baseline:BASELINE,backendSourceUnchanged:true,staticAssets:assets,worker:{sha256:workerHash,bytes:worker.length,matchesPreviousStableBundle:workerHash===PREVIOUS_WORKER_SHA256,rebuiltBaselineSha256:sha256(baselineWorker),matchesRebuiltBaseline:true},deploymentPerformed:false,releaseReviewRequired:true};
+  const evidence={sourceCommit:head,sourceTree:tree,baseline:BASELINE,backendSourceUnchanged:true,staticAssets:assets,worker:{sha256:workerHash,bytes:worker.length,matchesPreviousStableBundle:workerHash===PREVIOUS_WORKER_SHA256,rebuiltBaselineSha256:sha256(baselineWorker),matchesRebuiltBaseline:baselineWorker.equals(worker),comparison},deploymentPerformed:false,releaseReviewRequired:true};
   await writeFile(join(root,"release-evidence.json"),JSON.stringify(evidence,null,2)+"\n",{flag:"wx",mode:0o600});
   console.log(JSON.stringify({sourceCommit:head,sourceTree:tree,staticFiles:Object.keys(assets).length,worker:evidence.worker,backendSourceUnchanged:true,deploymentPerformed:false}));
   return evidence;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  assert.equal(process.argv.length,4,"Usage: node scripts/verify-preview-release.mjs <artifact-directory> <rebuilt-baseline-worker>");
-  await verifyRelease(process.argv[2],process.argv[3]);
+  assert.equal(process.argv.length,5,"Usage: node scripts/verify-preview-release.mjs <artifact-directory> <rebuilt-baseline-worker> <first-candidate-worker>");
+  await verifyRelease(process.argv[2],process.argv[3],process.argv[4]);
 }

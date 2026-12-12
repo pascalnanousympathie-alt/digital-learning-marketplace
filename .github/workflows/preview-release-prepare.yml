@@ -62,8 +62,8 @@ jobs:
           mv "$compare_root/worker" "$compare_root/baseline-worker"
           build_snapshot "$GITHUB_SHA"
           sha256sum "$compare_root/baseline-worker/index.js" "$compare_root/worker/index.js"
-          # Preserve diagnostics separately, never publish a failed release.
-          if ! cmp -s "$compare_root/baseline-worker/index.js" "$compare_root/worker/index.js"; then
+          # Always independently rebuild the same candidate again to test reproducibility.
+          {
             diagnostic="$RUNNER_TEMP/academie-preview-diagnostic"
             mkdir "$diagnostic"
             cp "$compare_root/baseline-worker/index.js" "$diagnostic/baseline.js"
@@ -73,11 +73,12 @@ jobs:
             build_snapshot "$GITHUB_SHA"
             cp "$compare_root/worker/index.js" "$diagnostic/repeat.js"
             python3 scripts/diagnose-preview-worker.py "$diagnostic"
-            # The exact-byte release assertion below remains mandatory.
-          fi
+            # Keep raw bundles unchanged; the verifier compares every byte except
+            # the single, precisely identified generated route-source comment.
+          }
           cp -R "$compare_root/worker" "$release/worker"
           cp -R "$compare_root/source/dist" "$release/static"
-          node scripts/verify-preview-release.mjs "$release" "$compare_root/baseline-worker/index.js"
+          node scripts/verify-preview-release.mjs "$release" "$compare_root/baseline-worker/index.js" "$diagnostic/candidate.js"
           git diff --exit-code
       - name: Archive exact public runtime only
         uses: actions/upload-artifact@v4
