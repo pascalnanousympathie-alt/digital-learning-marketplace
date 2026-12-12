@@ -1,0 +1,55 @@
+name: Preview release artifact QA
+on:
+  push:
+    branches:
+      - fix/ops-agent-current-preview-origin-20261210
+    paths:
+      - '.github/workflows/preview-release-prepare.yml'
+      - 'scripts/verify-preview-release.mjs'
+      - 'tests/preview-release.test.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: preview-release-prepare-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify source scope and build static assets
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor c93f00b289b223d4d4b8c38d77fca5261e6b0181 HEAD
+          git diff --exit-code c93f00b289b223d4d4b8c38d77fca5261e6b0181 HEAD -- functions/ config/ migrations/ ops-agent/ wrangler.toml package.json scripts/build.mjs public/_routes.json public/_headers public/_redirects
+          node --test tests/preview-release.test.mjs tests/launcher-wallpapers.test.mjs
+          npm run build
+      - name: Compile Pages Functions without deployment credentials
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/academie-preview-release/worker"
+          npm exec --yes --package=wrangler@4.172.1 -- wrangler pages functions build functions --outdir "$RUNNER_TEMP/academie-preview-release/worker" --project-directory "$GITHUB_WORKSPACE" --build-output-directory "$GITHUB_WORKSPACE/dist"
+          cp -R dist "$RUNNER_TEMP/academie-preview-release/static"
+          node scripts/verify-preview-release.mjs "$RUNNER_TEMP/academie-preview-release"
+          git diff --exit-code
+      - name: Archive exact public runtime only
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-release-${{ github.sha }}
+          path: ${{ runner.temp }}/academie-preview-release/
+          if-no-files-found: error
+          retention-days: 2
