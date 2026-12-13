@@ -1,3 +1,13 @@
+## 13 décembre 2026 — Reçu manuel ANQA et restauration avant v4
+
+Le contrôle du reçu historique rejetait le format observé /ANQA/payments/c/<uuid-v4>. La correction est limitée au GET de preuve, sans modifier les règles des liens de checkout. Le contrat du fournisseur couvre les liens manuels (https://docs.papi.mg/docs/api/get-payment-link-status/). Le contrôle sans secrets sur Vanessa sort avec le code 1. Aucun POST fournisseur. Les 141 tests ciblés sous Node 24 passent sur données synthétiques.
+
+Lecture D1 Candidate v3, quick check ok et aucune violation FK. Inventaire de 30 tables, 39 index nommés et 59 triggers. Les seules tables non vides sont d1_migrations (24), users (2 dont le compte de compensation), referral_codes (1), wallet_accounts (1) et seller_storage_policy_settings (1). Aucun média référencé, aucune table nommée coupon. Ces effectifs ne prouvent ni une identité Google de test ni la restauration d'un export distant.
+
+B2 direct depuis Vanessa, hors routes v4. Autorisation limitée vérifiée, deux PUT, reprise et finalisation HTTP 200, lecture anonyme refusée (401), lecture signée HTTP 200 mais flux interrompu avant preuve SHA-256. Deux suppressions de versions synthétiques vérifiées. Le premier essai s'est terminé sur un 403 sans preuve complète du nettoyage. Préserver la restriction des droits. Une tentative de lecture par plages reste sans preuve de finalisation. Contrôler les uploads incomplets côté opérateur. Le test PNG privé de 68 octets a abouti, accès anonyme 401, GET signé 200, SHA-256 identique 431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460 et suppression de cette version confirmée.
+
+Preview historique, Trading Malagasy reste pending, consentement draft-2 actif et aucun job. Readiness authentifiée HTTP 200, 13 contrôles manquants sur 25. Aucune transmission du PDF vendeur.
+
 ## 13 décembre 2026 — Qualification v4: lecture privée et preuve ANQA avant POST
 
 Source de départ b3048e97, PR #170 draft; Vanessa, modifications limitées au chantier QA. Ajout de la lecture de fixture PDF/PNG en mode candidate-media-qa-v4 uniquement: UUID exact, propriétaire authentifié, produit synthétique pending, consentement courant non révoqué, clé B2 exacte, MIME/taille contrôlés, réponse attachment/no-store. Test de relecture SHA-256, accès anonyme/tiers refusés, longueur incohérente et corps tronqué refusés; aucune attestation ni publication.

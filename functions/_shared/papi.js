@@ -135,6 +135,13 @@ function normalizePapiPublicBaseUrl(value, env, provider) {
 }
 // Known historical ANQA Sandbox receipt, used only to establish the key's
 // actual shop before any new provider POST. Never settle or import this receipt.
+// Dashboard links use /c/<uuid>. Only the historical GET may accept this shape.
+function anqaReceiptLink(link) {
+  return anqaLink(link) || (typeof link === "string" &&
+    /^https:\/\/payment-form\.papi\.mg\/ANQA\/payments\/c\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(link) &&
+    new URL(link).href === link);
+}
+
 export async function verifyAnqaShop(env, fetchImpl=fetch) {
   if (env?.ACADEMIE_RUNTIME_MODE!==ANQA_MODE || !papiSandboxEnabled(env)) {
     throw new Error("papi_anqa_credentials_unavailable");
@@ -143,7 +150,7 @@ export async function verifyAnqaShop(env, fetchImpl=fetch) {
   const payload=await papiRequest(env,"GET","/payment-links/"+reference,undefined,fetchImpl);
   const data=payload?.data;
   if (!data || data.merchantPaymentReference!==reference || data.isTestMode!==true ||
-      !anqaLink(data.paymentLink) || Number(data.amount)!==10000 || data.currency!=="MGA" ||
+      !anqaReceiptLink(data.paymentLink) || data.amount!==10000 || data.currency!=="MGA" ||
       data.linkStatus!=="PAID" || data.paymentStatus!=="SUCCESS" || data.paymentMethod!=="MVOLA") {
     throw new Error("papi_anqa_shop_unverified");
   }

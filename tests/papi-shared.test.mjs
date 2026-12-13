@@ -301,7 +301,19 @@ test("ANQA read-only receipt proof blocks provider POST with an unrelated, live 
   const receipt={merchantPaymentReference:"ANQA-20261213-01",isTestMode:true,
     paymentLink:"https://payment-form.papi.mg/ANQA/payments/canary",amount:10000,currency:"MGA",
     linkStatus:"PAID",paymentStatus:"SUCCESS",paymentMethod:"MVOLA"};
-  for(const bad of [{isTestMode:false},{paymentLink:"https://payment-form.papi.mg/OTHER/payments/canary"},
+  const manual="https://payment-form.papi.mg/ANQA/payments/c/12345678-abcd-4321-8abc-0123456789ab";
+  const proof=await verifyAnqaShop(scoped,async(url,options)=>{
+    assert.equal(url,"https://app.papi.mg/engine/api/payment-links/ANQA-20261213-01");
+    assert.equal(options.method,"GET");
+    assert.equal(options.redirect,"error");
+    assert.equal(options.body,undefined);
+    return Response.json({data:{...receipt,paymentLink:manual}});
+  });
+  assert.equal(proof.shopVerified,true);
+  assert.equal(proof.checkoutPerformed,false);
+  const malformed=[manual+"?redirect=other",manual+"#fragment",manual+"/extra",manual.replace("/ANQA/","/OTHER/"),
+    manual.replace("/c/","/x/"),manual.replace("/c/","/c/../"),manual.slice(0,-1)];
+  for(const bad of [...malformed.map(paymentLink=>({paymentLink})),{amount:[10000]},{isTestMode:false},{paymentLink:"https://payment-form.papi.mg/OTHER/payments/canary"},
     {merchantPaymentReference:"other"},{amount:9999},{paymentStatus:"PENDING"},{paymentMethod:"BRED"}]){
     let calls=0;
     await assert.rejects(createPapiPaymentLink(scoped,input,async(url,options)=>{

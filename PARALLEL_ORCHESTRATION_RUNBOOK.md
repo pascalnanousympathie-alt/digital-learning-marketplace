@@ -1,3 +1,11 @@
+## 13 décembre 2026 — Contrôles avant création des fixtures
+
+Sur le terminal autorisé, vérifier le compte Wrangler et la cible D1 Candidate. Exporter hors dépôt dans un nouveau répertoire privé avec umask 077 selon https://developers.cloudflare.com/d1/best-practices/import-export-data/. Conserver le fichier SQL en 0600 et son SHA-256 séparément, sans exposer de lien signé.
+
+À la racine du dépôt, uniquement pour un export de confiance, exécuter python3 scripts/verify-candidate-restore.py "$EXPORT_SQL" "$SHA256_ATTENDU". Le vérificateur contrôle la somme, restaure dans une copie temporaire privée puis rouvre la copie en lecture seule. Il vérifie intégrité, FK, inventaire des objets, migrations et effectifs avant v4. Si les données évoluent, revoir la référence sans modifier la source. Le rapprochement B2 reste séparé.
+
+Pour ANQA, vérifier le GET sur le reçu manuel avant toute création API. La signature du callback exige une commande API distincte.
+
 ## 13 décembre 2026 — Reprise v4 après qualification du code
 
 Sur Vanessa, vérifier le HEAD du PR et les changements locaux avant toute écriture. Tests ciblés: node --test tests/candidate-workspace-auth.test.mjs tests/candidate-storage-mode.test.mjs tests/papi-shared.test.mjs (28/28 sur le patch). Lecture privée uniquement pour le produit intitulé Candidate media QA fixture (synthetic only), le compte UUID autorisé, qa.pdf (16 Mio maximum) ou qa.png (couverture, 5 Mio maximum), consentement valide, statut pending. Après upload vérifié, GET /api/products/{id}/media?downloadMediaId={mediaId}; comparer le SHA-256 avec le fichier synthétique local. Aucun accès de ce type sur v3, Papi ou Preview historique.
