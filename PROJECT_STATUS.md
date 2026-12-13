@@ -1,3 +1,7 @@
+## 13 décembre 2026 — Lecture API ANQA réelle
+
+Le GET authentifié sur le reçu manuel ANQA-20261213-01 a renvoyé HTTP 200 sur Vanessa. Le lien standard porte le chemin /anqa/payments/ en minuscules. Deux tests échouaient avant correction. Le validateur accepte les deux graphies exactes ANQA et anqa pour les liens standard et conserve les contrôles du domaine et du chemin. Les 141 tests ciblés passent sous Node 24. La relecture réelle avec le validateur corrigé confirme le mode test, la référence, le statut payé, MVOLA et 10 000 MGA. Aucune création de paiement. La signature, le stockage permanent et le parcours API v4 restent à vérifier.
+
 ## 13 décembre 2026 — Reçu manuel ANQA et restauration avant v4
 
 Le contrôle du reçu historique rejetait le format observé /ANQA/payments/c/<uuid-v4>. La correction est limitée au GET de preuve, sans modifier les règles des liens de checkout. Le contrat du fournisseur couvre les liens manuels (https://docs.papi.mg/docs/api/get-payment-link-status/). Le contrôle sans secrets sur Vanessa sort avec le code 1. Aucun POST fournisseur. Les 141 tests ciblés sous Node 24 passent sur données synthétiques.

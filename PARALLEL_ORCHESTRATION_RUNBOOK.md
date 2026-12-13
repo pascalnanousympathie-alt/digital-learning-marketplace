@@ -1,3 +1,7 @@
+## 13 décembre 2026 — Reprise ANQA après lecture authentifiée
+
+Le reçu manuel est lisible avec la clé de remplacement. Conserver le contrôle strict du lien standard, y compris le chemin minuscule observé. Ne pas rejouer le paiement manuel. Confirmer séparément la conservation sécurisée, le secret de signature et la réception du webhook sur une commande API synthétique dédiée avant de conclure. Ne rien ajouter au profil v3.
+
 ## 13 décembre 2026 — Contrôles avant création des fixtures
 
 Sur le terminal autorisé, vérifier le compte Wrangler et la cible D1 Candidate. Exporter hors dépôt dans un nouveau répertoire privé avec umask 077 selon https://developers.cloudflare.com/d1/best-practices/import-export-data/. Conserver le fichier SQL en 0600 et son SHA-256 séparément, sans exposer de lien signé.

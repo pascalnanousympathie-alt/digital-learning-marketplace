@@ -67,7 +67,7 @@ async function readJsonResponse(response) {
 
 function anqaLink(link) {
   return typeof link === "string" &&
-    /^https:\/\/payment-form\.papi\.mg\/ANQA\/payments\/[A-Za-z0-9._~-]+$/.test(link) &&
+    /^https:\/\/payment-form\.papi\.mg\/(?:ANQA|anqa)\/payments\/[A-Za-z0-9._~-]+$/.test(link) &&
     new URL(link).href === link;
 }
 
@@ -142,18 +142,24 @@ function anqaReceiptLink(link) {
     new URL(link).href === link);
 }
 
-export async function verifyAnqaShop(env, fetchImpl=fetch) {
-  if (env?.ACADEMIE_RUNTIME_MODE!==ANQA_MODE || !papiSandboxEnabled(env)) {
-    throw new Error("papi_anqa_credentials_unavailable");
-  }
-  const reference="ANQA-20261213-01";
-  const payload=await papiRequest(env,"GET","/payment-links/"+reference,undefined,fetchImpl);
+const ANQA_RECEIPT_REFERENCE="ANQA-20261213-01";
+export function assertAnqaReceipt(payload) {
+  const reference=ANQA_RECEIPT_REFERENCE;
   const data=payload?.data;
   if (!data || data.merchantPaymentReference!==reference || data.isTestMode!==true ||
       !anqaReceiptLink(data.paymentLink) || data.amount!==10000 || data.currency!=="MGA" ||
       data.linkStatus!=="PAID" || data.paymentStatus!=="SUCCESS" || data.paymentMethod!=="MVOLA") {
     throw new Error("papi_anqa_shop_unverified");
   }
+}
+
+export async function verifyAnqaShop(env, fetchImpl=fetch) {
+  if (env?.ACADEMIE_RUNTIME_MODE!==ANQA_MODE || !papiSandboxEnabled(env)) {
+    throw new Error("papi_anqa_credentials_unavailable");
+  }
+  const reference=ANQA_RECEIPT_REFERENCE;
+  const payload=await papiRequest(env,"GET","/payment-links/"+reference,undefined,fetchImpl);
+  assertAnqaReceipt(payload);
   return {shopVerified:true,sandboxVerified:true,referenceVerified:true,
     signingSecretFormatVerified:true,signingSecretVerified:false,checkoutPerformed:false};
 }

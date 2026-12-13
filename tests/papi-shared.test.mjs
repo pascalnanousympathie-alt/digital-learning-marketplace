@@ -277,7 +277,10 @@ test("ANQA sandbox checkout pins Candidate origin, shop, payment form and provid
   }
   assert.equal(calls, 0);
   assert.equal((await createPapiPaymentLink(scoped, input, send(valid))).paymentLink, valid);
-  for (const link of [paymentLink, valid.replace("ANQA", "ANQA2"),
+  const lower = valid.replace("/ANQA/", "/anqa/");
+  assert.equal((await createPapiPaymentLink(scoped, input, send(lower))).paymentLink, lower);
+  for (const link of [paymentLink, valid.replace("ANQA", "ANQA2"), lower.replace("anqa","anqa2"),
+    lower.replace("anqa","AnQa"), lower.replace("payments","Payments"),
     valid.replace(".mg/", ".mg:8443/"), valid + "?ref=wrong"]) {
     await assert.rejects(createPapiPaymentLink(scoped, input, send(link)), /papi_payment_url_invalid/);
   }
@@ -301,6 +304,8 @@ test("ANQA read-only receipt proof blocks provider POST with an unrelated, live 
   const receipt={merchantPaymentReference:"ANQA-20261213-01",isTestMode:true,
     paymentLink:"https://payment-form.papi.mg/ANQA/payments/canary",amount:10000,currency:"MGA",
     linkStatus:"PAID",paymentStatus:"SUCCESS",paymentMethod:"MVOLA"};
+  const apiReceipt={...receipt,paymentLink:"https://payment-form.papi.mg/anqa/payments/"+"x".repeat(184)};
+  assert.equal((await verifyAnqaShop(scoped,async()=>Response.json({data:apiReceipt}))).sandboxVerified,true);
   const manual="https://payment-form.papi.mg/ANQA/payments/c/12345678-abcd-4321-8abc-0123456789ab";
   const proof=await verifyAnqaShop(scoped,async(url,options)=>{
     assert.equal(url,"https://app.papi.mg/engine/api/payment-links/ANQA-20261213-01");
