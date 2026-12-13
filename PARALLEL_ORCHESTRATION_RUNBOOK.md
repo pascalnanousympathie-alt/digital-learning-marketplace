@@ -1,3 +1,9 @@
+## 13 décembre 2026 — Contrôle du consentement jusqu’à l’attestation
+
+Exécuter les tests media-scan-claim, media-scan-claim.sqlite, media-scan-callback et marketplace-lifecycle.sqlite sur données synthétiques. Si le consentement est retiré, vérifier que le job ne reçoit aucun verdict, que l’inspection reste en attente et que la modération reste bloquée. Ne pas réactiver un consentement révoqué.
+
+Les conditions GitHub Actions limitent les traitements sans lien avec le développement du logiciel (https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features). Réserver les runners hébergés aux fixtures de test en l’absence de justification contractuelle. Avant tout traitement opérationnel, documenter le processeur, le transfert, les durées et les garanties de suppression. Si les textes changent, recueillir une preuve individuelle correspondant aux nouvelles versions et empreintes.
+
 ## 13 décembre 2026 — Reprise des tests Papi
 
 La boutique de test existe déjà. Ne pas réutiliser de clé d’un autre projet. Le contrat fournisseur candidate-papi-sandbox-v4 exige le code ANQA, MVOLA, l’origine exacte et une relecture Sandbox. Le middleware refuse toujours ce mode en l’absence de profil approuvé. Ne pas ajouter les secrets Papi au profil v3. Prévoir une qualification isolée avec données synthétiques, contrôle des routes et retour arrière avant activation.

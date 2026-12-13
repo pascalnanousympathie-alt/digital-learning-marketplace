@@ -1,3 +1,9 @@
+## 13 décembre 2026 — Consentement pendant un scan privé
+
+Une révocation après réservation laissait le callback synthétique enregistrer un résultat (200). La réservation contrôle maintenant aussi le propriétaire actuel. Le callback vérifie le consentement actif, le propriétaire, les versions et les deux empreintes à la lecture puis dans les deux écritures du lot D1. La suite SQLite couvre également la révocation entre lecture et écriture. Les tests hors ligne sous Node 24 ont réussi (134/134).
+
+La vérification en lecture seule sur Preview confirme une preuve individuelle conforme aux textes provisoires draft-2. Aucun envoi du contenu vendeur. La configuration Preview conserve le scan désactivé. Cette preuve de consentement ne valide pas le prestataire ou les transferts.
+
 ## 13 décembre 2026 — Rapprochement Papi et qualification hors production
 
 Checkout hébergé vérifié en Sandbox avec un refus, un succès et un lien à usage unique épuisé. Le détail marchand rapproche brut, commission prestataire et net. Cette preuve ne couvre pas la livraison du webhook à Candidate.

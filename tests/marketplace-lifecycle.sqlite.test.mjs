@@ -244,7 +244,10 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     await claim(503,{useFixturePolicy:false});
     await claim(401,{auth:"incorrect-synthetic-auth"});
     assert.equal(job().status,"pending");
-    if(consentMode!=="current"){
+    if (consentMode === "changed-owner") {
+      sql.prepare("UPDATE products SET owner_user_id=(SELECT id FROM users WHERE auth_subject=?) WHERE id=?").run(actor.seller, media.productId);
+    }
+    if(["revoked","stale","changed-owner"].includes(consentMode)){
       await claim(409);
       assert.equal(job().status,"pending");
       assert.equal(inspection().status,"pending");
@@ -267,7 +270,7 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     const finish=async (body,expected,validSignature=true)=>{
       const raw=JSON.stringify(body);
       const signature="sha256="+(validSignature?createHmac("sha256",callbackSecret).update(raw).digest("hex"):"0".repeat(64));
-      const response=await finishScan({env:scanEnv,request:new Request(data.callbackUrl,{
+      const response=await finishScan({env:scanEnv,policy,request:new Request(data.callbackUrl,{
         method:"POST",headers:{"Content-Type":"application/json","x-media-scan-signature":signature},body:raw
       })});
       assert.equal(response.status,expected,"synthetic scan callback");
@@ -282,6 +285,20 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     }
     assert.equal(job().status,"running");assert.equal(job().callback_received_at,null);
     assert.equal(inspection().status,"pending");
+    if (consentMode === "revoked-after-claim" || consentMode === "revoked-before-write") {
+      const revoke = () => sql.prepare("UPDATE media_scan_consents SET revoked_at=? WHERE id=?").run(new Date().toISOString(), consentId);
+      const batch = adapter.batch;
+      if (consentMode === "revoked-after-claim") revoke();
+      else adapter.batch = statements => { revoke(); return batch.call(adapter, statements); };
+      try { await finish(payload, consentMode === "revoked-after-claim" ? 409 : 503); }
+      finally { adapter.batch = batch; }
+      assert.equal(job().status, "running");
+      assert.equal(job().callback_received_at, null);
+      assert.equal(inspection().status, "pending");
+      assert.equal(inspection().sha256, null);
+      assert.equal(auditCount("media_content_inspected_clean"), 0);
+      return;
+    }
     const finished=await finish(payload,200);
     assert.equal(finished.status,result);
     assert.equal(job().status,result==="failed"?"failed":"completed");
@@ -670,6 +687,9 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     await makeProduct(actor.seller, "New course after reversal", 12003, 403);
     // Negative paths exercise actual scanner queue/trigger behavior without a real scan.
     for (const scenario of [
+      {label:"after-claim",consentMode:"revoked-after-claim"},
+      {label:"before-write",consentMode:"revoked-before-write"},
+      {label:"changed-owner",consentMode:"changed-owner"},
       {label:"revoked",consentMode:"revoked"},
       {label:"stale",consentMode:"stale"},
       {label:"infected",result:"infected"},

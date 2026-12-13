@@ -163,6 +163,7 @@ export async function onRequestPost({ request, env, policy = PRIVATE_MEDIA_SCAN_
       JOIN media_assets m ON m.id = j.media_id
       JOIN media_inspections i ON i.id = j.inspection_id AND i.media_id = m.id
       JOIN media_scan_consents c ON c.media_id = m.id AND c.revoked_at IS NULL
+      JOIN products p ON p.id = m.product_id AND p.owner_user_id = c.seller_user_id
       WHERE j.status = 'pending' AND j.callback_received_at IS NULL
         AND c.notice_version = ? AND c.consent_version = ?
         AND c.notice_text_sha256 = ? AND c.consent_text_sha256 = ?
@@ -246,6 +247,8 @@ export async function onRequestPost({ request, env, policy = PRIVATE_MEDIA_SCAN_
         )
         AND EXISTS (
           SELECT 1 FROM media_scan_consents c
+          JOIN media_assets m ON m.id = c.media_id
+          JOIN products p ON p.id = m.product_id AND p.owner_user_id = c.seller_user_id
           WHERE c.media_id = ? AND c.revoked_at IS NULL
             AND c.notice_version = ? AND c.consent_version = ?
             AND c.notice_text_sha256 = ? AND c.consent_text_sha256 = ?
