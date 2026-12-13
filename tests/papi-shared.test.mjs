@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  validPapiFee,
   createPapiPaymentLink,
   papiSandboxEnabled,
   PAPI_PROVIDERS,
@@ -235,4 +236,54 @@ test("Papi callback body reader enforces the streamed 8 KiB bound", async () => 
     body: "x".repeat(9000)
   });
   await assert.rejects(readPapiCallbackBody(large), /papi_response_too_large/);
+});
+
+test("Papi requires explicit integer fees within the amount paid", () => {
+  for (const fee of [0, 380, 10000]) assert.equal(validPapiFee(fee, 10000), true);
+  for (const fee of [undefined, null, "", "0", false, [], -1, 1.1, 10001, NaN]) {
+    assert.equal(validPapiFee(fee, 10000), false);
+  }
+});
+
+test("ANQA sandbox checkout pins Candidate origin, shop, payment form and provider", async () => {
+  const origin = "https://fix-ops-agent-current-previe.academie-numerique-candidate.pages.dev";
+  const scoped = { ...env, ACADEMIE_RUNTIME_MODE: "candidate-papi-sandbox-v4", PAPI_SANDBOX_SHOP_CODE: "ANQA" };
+  const input = { amount: 10000, reference, clientName: "Test", description: "QA",
+    provider: "MVOLA", publicBaseUrl: origin };
+  let calls = 0;
+  const send = link => async (_, options) => {
+    calls++;
+    const body = JSON.parse(options.body);
+    assert.equal(body.notificationUrl, origin + "/api/webhooks/papi");
+    assert.equal(body.successUrl, origin + "/?payment=papi-success");
+    assert.equal(body.failureUrl, origin + "/?payment=papi-failure");
+    return Response.json({ data: { amount: 10000, currency: "MGA",
+      paymentReference: reference, notificationToken: "synthetic-test-token", paymentLink: link } });
+  };
+  const valid = "https://payment-form.papi.mg/ANQA/payments/test";
+  for (const [config, fields] of [
+    [env, {}], [scoped, { publicBaseUrl }], [scoped, { provider: "BRED" }],
+    [scoped, { publicBaseUrl: origin + ".invalid" }],
+    [{ ...scoped, PAPI_SANDBOX_SHOP_CODE: "OTHER" }, {}],
+    [{ ...scoped, ACADEMIE_RUNTIME_MODE: "candidate-storage-v3" }, {}]
+  ]) {
+    await assert.rejects(createPapiPaymentLink(config, { ...input, ...fields }, send(valid)));
+  }
+  assert.equal(calls, 0);
+  assert.equal((await createPapiPaymentLink(scoped, input, send(valid))).paymentLink, valid);
+  for (const link of [paymentLink, valid.replace("ANQA", "ANQA2"),
+    valid.replace(".mg/", ".mg:8443/"), valid + "?ref=wrong"]) {
+    await assert.rejects(createPapiPaymentLink(scoped, input, send(link)), /papi_payment_url_invalid/);
+  }
+});
+
+test("ANQA status requires a sandbox read-back for the same shop", async () => {
+  const config = { ...env, ACADEMIE_RUNTIME_MODE: "candidate-papi-sandbox-v4", PAPI_SANDBOX_SHOP_CODE: "ANQA" };
+  const link = "https://payment-form.papi.mg/ANQA/payments/test";
+  const read = changes => readPapiPaymentLink(config, reference, async () =>
+    Response.json({ data: statusData({ paymentLink: link, ...changes }) }));
+  assert.equal((await read({})).paymentLink, link);
+  for (const changes of [{ paymentLink }, { isTestMode: false }, { paymentMethod: "BRED" }]) {
+    await assert.rejects(read(changes), /papi_status_response_invalid/);
+  }
 });

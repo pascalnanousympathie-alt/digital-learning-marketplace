@@ -1,3 +1,4 @@
+import { CANDIDATE_ORIGIN } from "./candidate-workspace-mode.js";
 const API_ORIGIN = "https://app.papi.mg";
 const MAX_RESPONSE_BYTES = 16 * 1024;
 const MAX_CALLBACK_BYTES = 8 * 1024;
@@ -63,7 +64,18 @@ async function readJsonResponse(response) {
   return value;
 }
 
+// Provider contract only. This does not register a runtime or expose any route.
+const ANQA_MODE = "candidate-papi-sandbox-v4";
+function anqaLink(link) {
+  return typeof link === "string" &&
+    /^https:\/\/payment-form\.papi\.mg\/ANQA\/payments\/[A-Za-z0-9._~-]+$/.test(link) &&
+    new URL(link).href === link;
+}
+
 export function papiSandboxEnabled(env) {
+  if (env?.ACADEMIE_RUNTIME_MODE === ANQA_MODE) {
+    if (env.PAPI_SANDBOX_SHOP_CODE !== "ANQA") return false;
+  } else if (env?.PAPI_SANDBOX_SHOP_CODE !== undefined) return false;
   return env?.PAPI_SANDBOX_ONLY === "true" &&
     typeof env.PAPI_SANDBOX_API_KEY === "string" &&
     env.PAPI_SANDBOX_API_KEY.trim().length >= 16 &&
@@ -90,7 +102,13 @@ async function papiRequest(env, method, path, body, fetchImpl = fetch) {
   return readJsonResponse(response);
 }
 
-function normalizePapiPublicBaseUrl(value) {
+function normalizePapiPublicBaseUrl(value, env, provider) {
+  if (env?.ACADEMIE_RUNTIME_MODE === ANQA_MODE) {
+    if (value !== CANDIDATE_ORIGIN || provider !== "MVOLA") {
+      throw new Error("papi_public_base_url_invalid");
+    }
+    return CANDIDATE_ORIGIN;
+  }
   let url;
   try { url = new URL(value); }
   catch { throw new Error("papi_public_base_url_invalid"); }
@@ -121,7 +139,7 @@ export async function createPapiPaymentLink(env, {
       !PROVIDERS.has(provider)) {
     throw new Error("papi_checkout_fields_invalid");
   }
-  const baseUrl = normalizePapiPublicBaseUrl(publicBaseUrl);
+  const baseUrl = normalizePapiPublicBaseUrl(publicBaseUrl, env, provider);
   // Do not set isTestMode=true here: Papi documents that flag as a test label
   // which can still move real money. A dedicated sandbox shop/API key is required.
   const payload = await papiRequest(env, "POST", "/payment-links", {
@@ -146,7 +164,8 @@ export async function createPapiPaymentLink(env, {
   }
   let url;
   try { url = new URL(data.paymentLink); } catch { throw new Error("papi_payment_url_invalid"); }
-  if (url.protocol !== "https:" || url.username || url.password ||
+  if ((env.ACADEMIE_RUNTIME_MODE === ANQA_MODE && !anqaLink(data.paymentLink)) ||
+      url.protocol !== "https:" || url.username || url.password || url.port ||
       !["payment-form.papi.mg", "pay.papi.mg", "link.papi.mg"].includes(url.hostname) ||
       url.search || url.hash) {
     throw new Error("papi_payment_url_invalid");
@@ -166,6 +185,11 @@ export async function readPapiPaymentLink(env, merchantReference, fetchImpl = fe
     fetchImpl
   );
   const data = payload?.data;
+  if (env.ACADEMIE_RUNTIME_MODE === ANQA_MODE &&
+      (!anqaLink(data?.paymentLink) || data.isTestMode !== true ||
+       (data.paymentMethod != null && data.paymentMethod !== "MVOLA"))) {
+    throw new Error("papi_status_response_invalid");
+  }
   if (!data || data.merchantPaymentReference !== merchantReference ||
       !Number.isSafeInteger(Number(data.amount)) ||
       data.currency !== "MGA" ||
@@ -201,6 +225,12 @@ export function verifyPapiSignature(rawBody, signatureHeader, secret, nowSeconds
     for (let index = 0; index < expected.length; index++) mismatch |= expected[index] ^ supplied[index];
     return mismatch === 0;
   }).catch(() => false);
+}
+
+// An omitted or malformed fee is not proof of a zero-fee payment.
+export function validPapiFee(fee, amount) {
+  return Number.isSafeInteger(fee) && fee >= 0 &&
+    Number.isSafeInteger(amount) && amount > 0 && fee <= amount;
 }
 
 export function validatePapiSandboxStatus(data, attempt) {

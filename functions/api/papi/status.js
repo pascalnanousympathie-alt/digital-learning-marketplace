@@ -1,5 +1,6 @@
 import { authenticateRequest, authErrorResponse } from "../../_shared/rbac.js";
 import {
+  validPapiFee,
   papiSandboxEnabled,
   readPapiPaymentLink,
   validatePapiSandboxStatus
@@ -62,14 +63,14 @@ export async function onRequestGet({ request, env }) {
     }
 
     if (data.linkStatus === "PAID" && data.paymentStatus === "SUCCESS") {
-      if (Number.isSafeInteger(Number(data.fee)) && Number(data.fee) >= 0 &&
+      if (validPapiFee(data.fee, Number(attempt.amount_mga)) &&
           typeof data.papiPaymentReference === "string" && PROVIDERS.has(data.paymentMethod)) {
         const result = await recordPapiPaymentStatus(env, attempt, data, {
           rawBody: new TextEncoder().encode(JSON.stringify(data)),
           paymentReference: data.papiPaymentReference,
           paymentStatus: "SUCCESS",
           paymentMethod: data.paymentMethod,
-          providerFeeMGA: Number(data.fee)
+          providerFeeMGA: data.fee
         });
         return json({ status: result.status, purchaseId, isTestMode: true, idempotent: Boolean(result.idempotent) });
       }

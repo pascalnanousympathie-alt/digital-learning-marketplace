@@ -350,6 +350,19 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     assert.deepEqual(ledgerFor(purchaseId), []);
     Object.assign(data, { paymentStatus: "SUCCESS", linkStatus: "PAID" });
     event = callbackBody(data);
+    // An unconfirmed fee must never create an entitlement or wallet entry.
+    data.fee = null;
+    const waiting = await call(papiStatus, "/api/papi/status?purchaseId=" + purchaseId, { who, status: 202 });
+    assert.equal(waiting.status, "confirming");
+    const retry = await call(checkout, "/api/papi/checkout", { who, body: { purchaseId }, headers, status: 202 });
+    assert.equal(retry.status, "confirming");
+    data.fee = event.fee + 1;
+    await call(callback, "/api/webhooks/papi", { body: event, headers: callbackHeaders(event), status: 409 });
+    assert.deepEqual(ledgerFor(purchaseId), []);
+    await call(download, mediaPath, { who, params, status: 404 });
+    assert.equal(network.objectReads, reads);
+    assert.equal(network.creates, createCount + 1);
+    delete data.fee;
     const invalidHeaders = callbackHeaders({ ...event, fee: 138 });
     await call(callback, "/api/webhooks/papi", { body: event, headers: invalidHeaders, status: 401 });
     data.isTestMode = false;

@@ -76,6 +76,7 @@ export async function onRequestPost({ request, env }) {
         statusData.paymentStatus !== paymentStatus ||
         statusData.paymentMethod !== paymentMethod ||
         Number(statusData.amount) !== amount ||
+        (statusData.fee != null && statusData.fee !== fee) ||
         statusData.currency !== currency) {
       return json({ error: "La relecture Papi ne correspond pas à la notification signée." }, 409);
     }

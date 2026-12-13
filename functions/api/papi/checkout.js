@@ -2,6 +2,7 @@ import { authenticateRequest, authErrorResponse } from "../../_shared/rbac.js";
 import { readBoundedJson } from "../../_shared/http.js";
 import {
   createPapiPaymentLink,
+  validPapiFee,
   papiSandboxEnabled,
   PAPI_PROVIDERS,
   readPapiPaymentLink,
@@ -72,13 +73,13 @@ async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl) {
       return json({ error: "Le statut Papi ne confirme pas une cotation sandbox cohérente. Aucun accès n'a été débloqué." }, 503);
     }
     if (data.linkStatus === "PAID" && data.paymentStatus === "SUCCESS") {
-      if (Number.isSafeInteger(Number(data.fee)) && Number(data.fee) >= 0) {
+      if (validPapiFee(data.fee, Number(attempt.amount_mga))) {
         const settled = await recordPapiPaymentStatus(env, attempt, data, {
           rawBody: new TextEncoder().encode(JSON.stringify(data)),
           paymentReference: data.papiPaymentReference,
           paymentStatus: "SUCCESS",
           paymentMethod: data.paymentMethod,
-          providerFeeMGA: Number(data.fee)
+          providerFeeMGA: data.fee
         });
         if (settled.status === "paid") return json({ status: "paid", purchaseId: attempt.purchase_id, reused: true });
       }

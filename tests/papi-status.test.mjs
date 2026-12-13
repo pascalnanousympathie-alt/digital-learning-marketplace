@@ -156,19 +156,21 @@ test("Papi status maps an expired link to expired and stores its final provider 
   assert.equal(DB.state.updates[0].args[0], "expired");
 });
 
-test("Papi PAID/SUCCESS read-back without the callback fee never marks the purchase paid", async () => {
-  const DB = makeDb();
-  const { response, calls } = await invoke({
-    DB,
-    statusData: { linkStatus: "PAID", paymentStatus: "SUCCESS", paymentMethod: "MVOLA", papiPaymentReference: "papi-attempt-003" }
+for (const fee of [undefined, null, false, "", " ", [], 0.5, -1, 999999]) {
+  test(`Papi PAID/SUCCESS read-back without the callback fee never marks the purchase paid (fee=${JSON.stringify(fee)})`, async () => {
+    const DB = makeDb();
+    const { response, calls } = await invoke({
+      DB,
+      statusData: { fee, linkStatus: "PAID", paymentStatus: "SUCCESS", paymentMethod: "MVOLA", papiPaymentReference: "papi-attempt-003" }
+    });
+    const body = await response.json();
+    assert.equal(response.status, 202);
+    assert.equal(body.status, "confirming");
+    assert.match(body.message, /callback signé/);
+    assert.equal(calls.length, 1);
+    assert.equal(DB.state.updates.length, 0);
   });
-  const body = await response.json();
-  assert.equal(response.status, 202);
-  assert.equal(body.status, "confirming");
-  assert.match(body.message, /callback signé/);
-  assert.equal(calls.length, 1);
-  assert.equal(DB.state.updates.length, 0);
-});
+}
 
 test("Papi status blocks a production link and records a fail-closed status", async () => {
   const DB = makeDb();
