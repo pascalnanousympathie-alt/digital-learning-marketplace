@@ -1,3 +1,4 @@
+import { MEDIA_QA_MODE } from "../../../_shared/candidate-workspace-mode.js";
 import { authenticateRequest, authErrorResponse } from "../../../_shared/rbac.js";
 import { getMediaBucket } from "../../../_shared/b2-storage.js";
 import { readBoundedBytes, readBoundedJson } from "../../../_shared/http.js";
@@ -42,6 +43,10 @@ async function contextFor({ request, env, productId }) {
   let user;
   try { user = await authenticateRequest(request, env); }
   catch (error) { return { response: authErrorResponse(error) }; }
+  if (env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE &&
+      (user.id !== env.CANDIDATE_QA_USER_ID || productId !== env.CANDIDATE_QA_PRODUCT_ID)) {
+    return { response: json({ error: "Produit introuvable." }, 404) };
+  }
   const mediaBucket = getMediaBucket(env);
   if (!mediaBucket || !env.DB) return { response: json({ error: "Private media storage is not configured." }, 503) };
   if (!/^[0-9a-f-]{36}$/i.test(productId || "")) return { response: json({ error: "Identifiant produit invalide." }, 400) };
@@ -54,7 +59,9 @@ async function contextFor({ request, env, productId }) {
   return { user, product, mediaBucket };
 }
 async function uploadRecord(env, uploadId, userId, productId) {
-  return env.DB.prepare("SELECT * FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1").bind(uploadId, userId, productId).first();
+  const record = await env.DB.prepare("SELECT * FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1").bind(uploadId, userId, productId).first();
+  if (env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE && !record?.resume_manifest_json) return null;
+  return record;
 }
 
 async function currentScanConsent(record) {
@@ -115,6 +122,9 @@ export async function onRequestPost({ request, env, params }) {
 
   if (verified && body.action !== "create") return json({ error: "Action de reprise inconnue." }, 400);
   if (!verified && Object.hasOwn(body, "partHashes")) return json({ error: "Protocole de reprise requis." }, 400);
+  if (env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE && !verified && body.action !== "complete") {
+    return json({ error: "Protocole de reprise vérifiée requis." }, 409);
+  }
   if (body.action === "create") {
     const notice = PRIVATE_MEDIA_SCAN_POLICY.records.privacyNotice;
     const consent = PRIVATE_MEDIA_SCAN_POLICY.records.sellerConsent;

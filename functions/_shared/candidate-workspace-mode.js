@@ -7,10 +7,21 @@ export const CANDIDATE_AUTH_MODE = "candidate-workspace-v2";
 // Storage configuration qualification only. Same metadata route allowlist;
 // no provider object operations, media routes, scanning or payment.
 export const CANDIDATE_STORAGE_MODE = "candidate-storage-v3";
+// Inactive unless a dedicated QA profile, account and product are provided.
+export const ANQA_MODE = "candidate-papi-sandbox-v4";
+export const MEDIA_QA_MODE = "candidate-media-qa-v4";
+const fixtureId = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const sandboxBindings = new Set(["PAPI_SANDBOX_SHOP_CODE","PAPI_SANDBOX_API_KEY","PAPI_SANDBOX_SIGNING_SECRET"]);
+export function anqaCredentialsValid(env) {
+  return env.PAPI_SANDBOX_SHOP_CODE === "ANQA" &&
+    typeof env.PAPI_SANDBOX_API_KEY === "string" && /^[!-~]{16,1024}$/.test(env.PAPI_SANDBOX_API_KEY) &&
+    typeof env.PAPI_SANDBOX_SIGNING_SECRET === "string" && /^pwhsec_[a-f0-9]{64}$/.test(env.PAPI_SANDBOX_SIGNING_SECRET);
+}
 export const CANDIDATE_TURNSTILE_SITE_KEY = "0x4AAAAAAGsKBuJFlV-hr3Fb";
 export const CANDIDATE_GOOGLE_CLIENT_ID = "831223867098-u9m69cvhr3cuc3ecpie6o53n034ks5qm.apps.googleusercontent.com";
 export function candidateAuthMode(env) {
-  return env?.ACADEMIE_RUNTIME_MODE === CANDIDATE_AUTH_MODE ||
+  return env?.ACADEMIE_RUNTIME_MODE === ANQA_MODE || env?.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE ||
+    env?.ACADEMIE_RUNTIME_MODE === CANDIDATE_AUTH_MODE ||
     env?.ACADEMIE_RUNTIME_MODE === CANDIDATE_STORAGE_MODE;
 }
 
@@ -46,13 +57,25 @@ export function candidateForbiddenBinding(name) {
 
 export function candidateConfigSafe(env) {
   const authenticated=candidateAuthMode(env);
-  const storage=env?.ACADEMIE_RUNTIME_MODE===CANDIDATE_STORAGE_MODE;
+  const sandbox=env?.ACADEMIE_RUNTIME_MODE===ANQA_MODE;
+  const media=env?.ACADEMIE_RUNTIME_MODE===MEDIA_QA_MODE;
+  const storage=sandbox || media || env?.ACADEMIE_RUNTIME_MODE===CANDIDATE_STORAGE_MODE;
+  if ((sandbox || media) && ![env.CANDIDATE_QA_USER_ID,env.CANDIDATE_QA_PRODUCT_ID]
+      .every(id=>typeof id==="string" && fixtureId.test(id))) return false;
+  if (sandbox && !anqaCredentialsValid(env)) return false;
+  const enabled = new Set(authenticated ? ["SELLER_WORKSPACE_ENABLED"] : []);
+  if (sandbox) enabled.add("PAPI_SANDBOX_ONLY");
+  if (media) {
+    enabled.add("VERIFIED_MULTIPART_RESUME_ENABLED");
+    enabled.add("PRODUCT_COVERS_ENABLED");
+  }
   if ((!authenticated && env?.ACADEMIE_RUNTIME_MODE !== CANDIDATE_MODE) ||
       typeof env.DB?.prepare !== "function" ||
       !Object.entries(CANDIDATE_FLAGS).every(([name,value])=>
-        env[name]===(authenticated&&name==="SELLER_WORKSPACE_ENABLED"?"true":value)) ||
+        env[name]===(enabled.has(name)?"true":value)) ||
       env.TURNSTILE_ALLOWED_HOSTNAME !== new URL(CANDIDATE_ORIGIN).hostname ||
       Object.keys(env).some(name=>candidateForbiddenBinding(name)&&
+        !(sandbox&&sandboxBindings.has(name))&&
         !(storage&&CANDIDATE_B2_BINDINGS.includes(name)))) return false;
   if(storage&&(!candidateB2TargetMatches(env)||!candidateB2CredentialsPresent(env))) return false;
   if (!authenticated) {
@@ -76,6 +99,14 @@ export function candidateRouteAllowed(request,env) {
   const url = new URL(request.url);
   if (url.origin !== CANDIDATE_ORIGIN) return false;
   const authenticated=candidateAuthMode(env);
+  if (env?.ACADEMIE_RUNTIME_MODE === ANQA_MODE) {
+    if (request.method === "GET" && url.pathname === "/api/papi/status") return true;
+    if (request.method === "POST" && ["/api/papi/checkout","/api/webhooks/papi"].includes(url.pathname)) return true;
+  }
+  if (env?.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE &&
+      url.pathname === "/api/products/"+env.CANDIDATE_QA_PRODUCT_ID+"/media") {
+    return ["GET","POST","PUT","DELETE"].includes(request.method);
+  }
   if (request.method === "POST") return authenticated && authenticatedPostRoutes.has(url.pathname);
   if (request.method !== "GET") return false;
   return getRoutes.has(url.pathname) || (authenticated&&authenticatedGetRoutes.has(url.pathname)) ||

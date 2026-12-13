@@ -1,6 +1,7 @@
 import { authenticateRequest, authErrorResponse } from "../../_shared/rbac.js";
 import {
   validPapiFee,
+  allowedSandboxAttempt,
   papiSandboxEnabled,
   readPapiPaymentLink,
   validatePapiSandboxStatus
@@ -29,13 +30,13 @@ export async function onRequestGet({ request, env }) {
   if (!UUID.test(purchaseId)) return json({ error: "Identifiant de commande invalide." }, 400);
   try {
     const attempt = await env.DB.prepare(`
-      SELECT a.*, p.status AS purchaseStatus
+      SELECT a.*, p.product_id AS productId, p.status AS purchaseStatus
       FROM papi_payment_attempts a
       JOIN purchases p ON p.id = a.purchase_id
       WHERE a.purchase_id = ? AND a.buyer_user_id = ?
       LIMIT 1
     `).bind(purchaseId, user.id).first();
-    if (!attempt) return json({ error: "Commande Papi introuvable." }, 404);
+    if (!attempt || !allowedSandboxAttempt(env, attempt)) return json({ error: "Commande Papi introuvable." }, 404);
     // Provider success is historical; the current purchase controls entitlement.
     if (["refunded", "chargeback"].includes(attempt.purchaseStatus)) {
       return json({ status: attempt.purchaseStatus, purchaseId: purchaseId, error: "Cet achat a été annulé après remboursement ou contestation. Le contenu reste verrouillé." }, 409);

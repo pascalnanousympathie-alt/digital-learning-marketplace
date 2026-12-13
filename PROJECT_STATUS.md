@@ -1,3 +1,9 @@
+## 13 décembre 2026 — Qualification isolée des API Candidate v4
+
+Deux profils optionnels, jamais combinés, sont testés sur SQLite avec données synthétiques. Le profil média vérifie le propriétaire, la reprise après un premier bloc, le rejet d’un bloc modifié avant écriture, le rejeu sans seconde écriture et la finalisation privée en attente. Le profil ANQA limite le checkout à un acheteur, un produit et MVola. Il vérifie le callback signé, le doublon et le statut. Les appels réseau B2, Google et Papi sont simulés. Les tests ciblés passent sous Node 24 (138) et sur Vanessa (36).
+
+Le contrôle authentifié du scanner historique répond HTTP 200, avec 13 conditions non satisfaites sur 25 concernant les validations, leurs justificatifs et l’activation. Le profil actif reste candidate-storage-v3. La D1 Candidate a 24 migrations et aucun produit au contrôle. Les secrets Papi dédiés sont absents de Pages Preview. Aucun déploiement, média vendeur ou paiement réel dans cette étape.
+
 ## 13 décembre 2026 — Consentement pendant un scan privé
 
 Une révocation après réservation laissait le callback synthétique enregistrer un résultat (200). La réservation contrôle maintenant aussi le propriétaire actuel. Le callback vérifie le consentement actif, le propriétaire, les versions et les deux empreintes à la lecture puis dans les deux écritures du lot D1. La suite SQLite couvre également la révocation entre lecture et écriture. Les tests hors ligne sous Node 24 ont réussi (134/134).

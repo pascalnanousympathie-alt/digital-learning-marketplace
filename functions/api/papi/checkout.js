@@ -1,8 +1,10 @@
+import { ANQA_MODE } from "../../_shared/candidate-workspace-mode.js";
 import { authenticateRequest, authErrorResponse } from "../../_shared/rbac.js";
 import { readBoundedJson } from "../../_shared/http.js";
 import {
   createPapiPaymentLink,
   validPapiFee,
+  allowedSandboxAttempt,
   papiSandboxEnabled,
   PAPI_PROVIDERS,
   readPapiPaymentLink,
@@ -48,6 +50,7 @@ async function markAttemptBlocked(DB, attempt, code) {
 }
 
 async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl) {
+  if (!allowedSandboxAttempt(env, attempt)) return json({ error: "Commande indisponible." }, 404);
   // Provider success is historical; the current purchase controls entitlement.
   if (["refunded", "chargeback"].includes(attempt.purchaseStatus)) {
     return json({ status: attempt.purchaseStatus, purchaseId: attempt.purchase_id, error: "Cet achat a été annulé après remboursement ou contestation. Le contenu reste verrouillé." }, 409);
@@ -68,7 +71,8 @@ async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl) {
   if (attempt.payment_link && attempt.notification_token &&
       ["pending", "expired", "disabled"].includes(attempt.status)) {
     const data = await readPapiPaymentLink(env, attempt.merchant_reference);
-    if (!validatePapiSandboxStatus(data, attempt)) {
+    if (!validatePapiSandboxStatus(data, attempt) ||
+        (env.ACADEMIE_RUNTIME_MODE === ANQA_MODE && data.paymentLink !== attempt.payment_link)) {
       await markAttemptBlocked(env.DB, attempt, data?.isTestMode === false ? "papi_live_shop_rejected" : "papi_status_mismatch");
       return json({ error: "Le statut Papi ne confirme pas une cotation sandbox cohérente. Aucun accès n'a été débloqué." }, 503);
     }
@@ -188,6 +192,8 @@ export async function onRequestPost({ request, env }) {
   }
   if (!env?.DB || typeof env.DB.batch !== "function") return json({ error: "Base de données indisponible." }, 503);
 
+  const anqa = env.ACADEMIE_RUNTIME_MODE === ANQA_MODE;
+  if (anqa && user.id !== env.CANDIDATE_QA_USER_ID) return json({ error: "Accès réservé aux tests." }, 403);
   const key = request.headers.get("idempotency-key") || "";
   if (!IDEMPOTENCY_KEY.test(key)) return json({ error: "En-tête Idempotency-Key invalide ou absent." }, 400);
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
@@ -226,6 +232,9 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Identifiants de commande invalides." }, 400);
   }
   const provider = providerValue(body.provider);
+  if (anqa && (provider !== "MVOLA" || body.productId !== env.CANDIDATE_QA_PRODUCT_ID || body.referralCode)) {
+    return json({ error: "Commande hors du périmètre de test." }, 403);
+  }
   if (!PAPI_PROVIDERS.includes(provider)) {
     return json({ error: "Moyen de paiement Papi non autorisé." }, 400);
   }

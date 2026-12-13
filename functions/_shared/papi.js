@@ -1,4 +1,4 @@
-import { CANDIDATE_ORIGIN } from "./candidate-workspace-mode.js";
+import { ANQA_MODE, anqaCredentialsValid, CANDIDATE_ORIGIN } from "./candidate-workspace-mode.js";
 const API_ORIGIN = "https://app.papi.mg";
 const MAX_RESPONSE_BYTES = 16 * 1024;
 const MAX_CALLBACK_BYTES = 8 * 1024;
@@ -64,17 +64,26 @@ async function readJsonResponse(response) {
   return value;
 }
 
-// Provider contract only. This does not register a runtime or expose any route.
-const ANQA_MODE = "candidate-papi-sandbox-v4";
+
 function anqaLink(link) {
   return typeof link === "string" &&
     /^https:\/\/payment-form\.papi\.mg\/ANQA\/payments\/[A-Za-z0-9._~-]+$/.test(link) &&
     new URL(link).href === link;
 }
 
+export function allowedSandboxAttempt(env, attempt) {
+  if (env?.ACADEMIE_RUNTIME_MODE !== ANQA_MODE) return true;
+  return attempt?.productId === env.CANDIDATE_QA_PRODUCT_ID &&
+    attempt.buyer_user_id === env.CANDIDATE_QA_USER_ID &&
+    attempt.provider === "MVOLA" &&
+    ((attempt.status === "initiating" && attempt.is_test_mode === 0 &&
+      attempt.payment_link === null && attempt.notification_token === null) ||
+     (attempt.is_test_mode === 1 && anqaLink(attempt.payment_link)));
+}
+
 export function papiSandboxEnabled(env) {
   if (env?.ACADEMIE_RUNTIME_MODE === ANQA_MODE) {
-    if (env.PAPI_SANDBOX_SHOP_CODE !== "ANQA") return false;
+    return env.PAPI_SANDBOX_ONLY === "true" && anqaCredentialsValid(env);
   } else if (env?.PAPI_SANDBOX_SHOP_CODE !== undefined) return false;
   return env?.PAPI_SANDBOX_ONLY === "true" &&
     typeof env.PAPI_SANDBOX_API_KEY === "string" &&
@@ -147,8 +156,8 @@ export async function createPapiPaymentLink(env, {
     currency: "MGA",
     displayCurrency: "MGA",
     reference,
-    clientName: clientName.trim().slice(0, 100),
-    description,
+    clientName: env.ACADEMIE_RUNTIME_MODE === ANQA_MODE ? "Test ANQA" : clientName.trim().slice(0, 100),
+    description: env.ACADEMIE_RUNTIME_MODE === ANQA_MODE ? "Simulation ANQA" : description,
     notificationUrl: `${baseUrl}/api/webhooks/papi`,
     successUrl: `${baseUrl}/?payment=papi-success`,
     failureUrl: `${baseUrl}/?payment=papi-failure`,

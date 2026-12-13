@@ -1,4 +1,5 @@
 import {
+  allowedSandboxAttempt,
   papiSandboxEnabled,
   readPapiCallbackBody,
   readPapiPaymentLink,
@@ -58,12 +59,13 @@ export async function onRequestPost({ request, env }) {
 
   try {
     const attempt = await env.DB.prepare(`
-      SELECT * FROM papi_payment_attempts
+      SELECT a.*, p.product_id AS productId FROM papi_payment_attempts a
+      JOIN purchases p ON p.id = a.purchase_id AND p.buyer_user_id = a.buyer_user_id
       WHERE merchant_reference = ? AND notification_token = ?
         AND is_test_mode = 1
       LIMIT 1
     `).bind(merchantPaymentReference, notificationToken).first();
-    if (!attempt) return json({ error: "Référence ou token de notification inconnu." }, 404);
+    if (!attempt || !allowedSandboxAttempt(env, attempt)) return json({ error: "Référence ou token de notification inconnu." }, 404);
     if (Number(attempt.amount_mga) !== amount ||
         (attempt.provider && attempt.provider !== paymentMethod)) {
       return json({ error: "Montant ou fournisseur différent de la commande." }, 409);

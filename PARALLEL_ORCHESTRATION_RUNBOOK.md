@@ -1,3 +1,12 @@
+## 13 décembre 2026 — Qualification des API v4 hors production
+
+Conserver la configuration v3 comme référence de retour. Ces profils API exigent les contrôles v3 et deux UUID v4 dédiés aux tests, CANDIDATE_QA_USER_ID et CANDIDATE_QA_PRODUCT_ID. Ne pas copier un vendeur ou un produit de la Preview historique. Les écrans de dépôt restent fermés.
+
+- candidate-media-qa-v4 concerne un produit de test privé en attente détenu par le compte de test. Activer uniquement la reprise vérifiée et les couvertures en plus du socle v3. Créer avec protocol=verified-v1. Vérifier le manifeste, le consentement et le statut pending. Aucun accès scan, publication ou paiement.
+- candidate-papi-sandbox-v4 concerne un acheteur de test et un produit synthétique distinct approuvé. Vérifier la boutique ANQA en Sandbox avant tout appel, isoler les secrets de cette boutique et conserver les routes média fermées. Contrôler le reçu, le callback et les écritures. Le statut local du checkout ne vaut pas reçu du prestataire.
+
+Avant tout déploiement, vérifier la cible D1, les identifiants des fixtures, les bindings, le profil et le retour arrière. Ne pas ajouter les secrets Papi au profil v3. Relancer les tests candidate-storage-mode et candidate-workspace-auth puis la QA du Worker compilé.
+
 ## 13 décembre 2026 — Contrôle du consentement jusqu’à l’attestation
 
 Exécuter les tests media-scan-claim, media-scan-claim.sqlite, media-scan-callback et marketplace-lifecycle.sqlite sur données synthétiques. Si le consentement est retiré, vérifier que le job ne reçoit aucun verdict, que l’inspection reste en attente et que la modération reste bloquée. Ne pas réactiver un consentement révoqué.

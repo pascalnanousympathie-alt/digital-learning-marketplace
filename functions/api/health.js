@@ -1,3 +1,4 @@
+import { ANQA_MODE } from "../_shared/candidate-workspace-mode.js";
 import { getMediaBucket } from "../_shared/b2-storage.js";
 
 export async function onRequestGet({ env }) {
@@ -29,7 +30,7 @@ export async function onRequestGet({ env }) {
     turnstileServerVerification,
     mediaScanner,
     mediaScanDispatch,
-    payments: "disabled",
+    payments: env?.ACADEMIE_RUNTIME_MODE === ANQA_MODE ? "sandbox" : "disabled",
     storage: mediaBucket ? "configured" : "not-configured",
     storageProvider: storage,
     timestamp: new Date().toISOString()

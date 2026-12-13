@@ -1,3 +1,9 @@
+import {PRIVATE_MEDIA_SCAN_POLICY} from "../config/private-media-scan-policy.js";
+import {createHash,createHmac} from "node:crypto";
+import {onRequestPost as checkout} from "../functions/api/papi/checkout.js";
+import {onRequestGet as status} from "../functions/api/papi/status.js";
+import {onRequestPost as webhook} from "../functions/api/webhooks/papi.js";
+import {onRequestPost as upload,onRequestPut as putPart} from "../functions/api/products/[id]/media.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -65,6 +71,15 @@ async function fixture(fn,overrides={}){
     async first(){return sql.prepare(statement).get(...args)??null;},
     async all(){return{results:sql.prepare(statement).all(...args)};},
     async run(){return{meta:{changes:Number(sql.prepare(statement).run(...args).changes)}};}}}};
+  DB.batch=async statements=>{
+    sql.exec("BEGIN IMMEDIATE");
+    try {
+      const results=[];
+      for(const statement of statements) results.push(await statement.run());
+      sql.exec("COMMIT");
+      return results;
+    } catch(error) { sql.exec("ROLLBACK"); throw error; }
+  };
   const env={...settings(DB),...overrides};
   const original=globalThis.fetch;let verifiedChallenges=0;
   globalThis.fetch=async(url,options)=>{
@@ -78,15 +93,15 @@ async function fixture(fn,overrides={}){
       hostname:challenge==="subdomain"?"nested."+hostname:hostname,action:"login"});
   };
   const count=table=>sql.prepare("SELECT COUNT(*) AS n FROM "+table).get().n;
-  const call=async(handler,path,status,{auth=token(),challenge,body,origin=CANDIDATE_ORIGIN}={})=>{
-    const headers={...(auth?{Authorization:"Bearer "+auth}:{}),...(challenge?{"X-Turnstile-Token":challenge}:{}),
+  const call=async(handler,path,status,{auth=token(),challenge,body,bytes,extra={},params={},origin=CANDIDATE_ORIGIN}={})=>{
+    const headers={...extra,...(auth?{Authorization:"Bearer "+auth}:{}),...(challenge?{"X-Turnstile-Token":challenge}:{}),
       ...(body!==undefined?{"Content-Type":"application/json"}:{})};
-    const request=new Request(origin+path,{method:body===undefined?"GET":"POST",headers,
-      ...(body===undefined?{}:{body:JSON.stringify(body)})});
+    const request=new Request(origin+path,{method:bytes?"PUT":body===undefined?"GET":"POST",headers,
+      ...(bytes?{body:bytes}:body===undefined?{}:{body:JSON.stringify(body)})});
     const response=compiled
       ? await compiled.fetch(request,{...env,ASSETS:{fetch(){throw Error("Unexpected static asset fallback");}}},
           {waitUntil(){},passThroughOnException(){}})
-      : await middleware({request,env,next:()=>handler({request,env})});
+      : await middleware({request,env,next:()=>handler({request,env,params})});
     const data=await response.json();
     assert.equal(response.status,status,path+" "+JSON.stringify(data));
     assert.doesNotMatch(JSON.stringify(data),/synthetic-secret-not-real|auth_subject|private_object_key/);
@@ -178,3 +193,119 @@ test("storage mode on real SQLite preserves login/metadata rights and makes no B
   ACADEMIE_RUNTIME_MODE:CANDIDATE_STORAGE_MODE,B2_BUCKET:CANDIDATE_BUCKET,B2_S3_ENDPOINT:CANDIDATE_ENDPOINT,
   B2_KEY_ID:"synthetic-key-id",B2_APPLICATION_KEY:"synthetic-application-secret"
 }));
+
+const qaScope={CANDIDATE_QA_USER_ID:randomUUID(),CANDIDATE_QA_PRODUCT_ID:randomUUID(),
+  B2_BUCKET:CANDIDATE_BUCKET,B2_S3_ENDPOINT:CANDIDATE_ENDPOINT,
+  B2_KEY_ID:"synthetic-key-id",B2_APPLICATION_KEY:"synthetic-application-secret"};
+function seedQA(f,media=false){
+  const insert=f.sql.prepare("INSERT INTO users(id,auth_subject,display_name,role) VALUES(?,?,?,?)");
+  const admin=randomUUID();
+  insert.run(admin,"fixture-admin","Test admin","admin");
+  insert.run(qaScope.CANDIDATE_QA_USER_ID,"fixture-member","Private buyer","member");
+  insert.run(randomUUID(),"fixture-other","Other","member");
+  f.sql.prepare("INSERT INTO products (id,owner_user_id,title,category,price_mga,status) VALUES (?,?,?,?,?,?)")
+    .run(qaScope.CANDIDATE_QA_PRODUCT_ID,media?qaScope.CANDIDATE_QA_USER_ID:admin,
+      "Private title","Test",10000,media?"pending":"approved");
+}
+test("media QA checks ownership and verified protocol before storage",()=>fixture(async f=>{
+  seedQA(f,true);
+  const params={id:qaScope.CANDIDATE_QA_PRODUCT_ID},path="/api/products/"+params.id+"/media";
+  const body={action:"create"};
+  await f.call(upload,path,401,{auth:null,body,params});
+  await f.call(upload,path,404,{auth:token("fixture-other"),body,params});
+  await f.call(upload,path,409,{body,params});
+  await f.call(upload,path+"?protocol=verified-v1",400,{body,params});
+  assert.equal(f.count("media_multipart_uploads"),0);
+  const authFetch=globalThis.fetch;
+  const id=randomUUID(),uploadId="fixture-upload";
+  let writes=0;
+  globalThis.fetch=async(url,options)=>{
+    if(!String(url).startsWith(CANDIDATE_ENDPOINT+"/"))return authFetch(url,options);
+    const target=new URL(url);
+    assert.equal(target.pathname,"/"+CANDIDATE_BUCKET+"/products/"+params.id+"/"+id);
+    assert.equal(options.redirect,"manual");
+    assert.match(options.headers.get("authorization"),/^AWS4-HMAC-SHA256 /);
+    if(target.searchParams.has("uploads"))return new Response("<UploadId>"+uploadId+"</UploadId>");
+    assert.equal(target.searchParams.get("uploadId"),uploadId);
+    if(options.method==="PUT"){
+      writes++;
+      return new Response(null,{headers:{etag:"part-"+writes}});
+    }
+    assert.equal(options.method,"POST");
+    return new Response("<ETag>fixture-complete</ETag>");
+  };
+  const first=new Uint8Array(8*1024*1024);
+  first.set(new TextEncoder().encode("%PDF-1.7"));
+  const last=new TextEncoder().encode("%%EOF");
+  const partHashes=[first,last].map(bytes=>createHash("sha256").update(bytes).digest("hex"));
+  const protocol=path+"?protocol=verified-v1";
+  const records=PRIVATE_MEDIA_SCAN_POLICY.records;
+  const opened=await f.call(upload,protocol,200,{params,body:{action:"create",clientMediaId:id,
+    scanConsentAccepted:true,noticeVersion:records.privacyNotice.version,consentVersion:records.sellerConsent.version,
+    partHashes,totalSize:first.length+last.length,filename:"qa.pdf",mimeType:"application/pdf"}});
+  assert.equal(opened.partCount,2);
+  const part=path+"?action=part&uploadId="+uploadId+"&partNumber=";
+  await f.call(putPart,part+1,200,{bytes:first,params});
+  const resumed=await f.call(upload,protocol,200,{params,body:{action:"resume",mediaId:id,partHashes}});
+  assert.deepEqual(resumed.uploadedParts,[1]);
+  await f.call(putPart,part+2,409,{bytes:new Uint8Array(last.length),params});
+  assert.equal(writes,1);
+  await f.call(putPart,part+2,200,{bytes:last,params});
+  assert.equal((await f.call(putPart,part+2,200,{bytes:last,params})).reused,true);
+  assert.equal(writes,2);
+  const done=await f.call(upload,path,201,{params,body:{action:"complete",uploadId}});
+  assert.equal(done.media.reviewStatus,"pending");
+  assert.equal(f.count("media_scan_consents"),1);
+  assert.equal(f.count("media_scan_jobs"),0);
+  assert.equal(f.count("media_multipart_uploads"),0);
+},{...qaScope,ACADEMIE_RUNTIME_MODE:"candidate-media-qa-v4",VERIFIED_MULTIPART_RESUME_ENABLED:"true",PRODUCT_COVERS_ENABLED:"true"}));
+
+test("Candidate ANQA verifies scope, checkout, signed callback, duplicate and status on SQLite",()=>fixture(async f=>{
+  seedQA(f);
+  const extra={"Idempotency-Key":"candidate-sandbox-test-001"};
+  const path="/api/papi/checkout";
+  const body={productId:qaScope.CANDIDATE_QA_PRODUCT_ID,provider:"MVOLA"};
+  await f.call(checkout,path,401,{auth:null,body,extra});
+  await f.call(checkout,path,403,{auth:token("fixture-other"),body,extra});
+  await f.call(checkout,path,403,{body:{...body,provider:"BRED"},extra});
+  await f.call(checkout,path,403,{body:{...body,productId:randomUUID()},extra});
+  assert.equal(f.count("purchases"),0);
+  const authFetch=globalThis.fetch;
+  const paymentLink="https://payment-form.papi.mg/ANQA/payments/test";
+  const data={amount:10000,currency:"MGA",notificationToken:"synthetic-notification-token",paymentLink,
+    isTestMode:true,linkStatus:"ACTIVE",paymentStatus:null,paymentMethod:"MVOLA",linkExpirationDateTime:Date.now()+3600000};
+  let created=0;
+  globalThis.fetch=async(url,options)=>{
+    if(!String(url).startsWith("https://app.papi.mg/engine/api/payment-links"))return authFetch(url,options);
+    if(options.method==="POST"){
+      const payload=JSON.parse(options.body);
+      assert.equal(payload.notificationUrl,CANDIDATE_ORIGIN+"/api/webhooks/papi");
+      assert.equal(payload.clientName,"Test ANQA");
+      assert.equal(payload.description,"Simulation ANQA");
+      created++;
+      data.merchantPaymentReference=payload.reference;
+      return Response.json({data:{...data,paymentReference:payload.reference}});
+    }
+    return Response.json({data});
+  };
+  const order=await f.call(checkout,path,201,{body,extra});
+  assert.equal(order.paymentLink,paymentLink);
+  assert.equal((await f.call(checkout,path,200,{body,extra})).reused,true);
+  assert.equal(created,1);
+  Object.assign(data,{paymentStatus:"SUCCESS",linkStatus:"PAID",papiPaymentReference:"anqa-fixture-001"});
+  const event={paymentStatus:"SUCCESS",paymentMethod:"MVOLA",amount:10000,fee:380,currency:"MGA",
+    merchantPaymentReference:data.merchantPaymentReference,paymentReference:data.papiPaymentReference,
+    notificationToken:data.notificationToken};
+  const timestamp=Math.floor(Date.now()/1000);
+  const sig=createHmac("sha256",f.env.PAPI_SANDBOX_SIGNING_SECRET).update(timestamp+"."+JSON.stringify(event)).digest("hex");
+  const args={auth:null,body:event,extra:{"x-papi-signature":"t="+timestamp+",v1="+sig}};
+  await f.call(webhook,"/api/webhooks/papi",401,{auth:null,body:event});
+  assert.equal((await f.call(webhook,"/api/webhooks/papi",200,args)).status,"paid");
+  assert.equal((await f.call(webhook,"/api/webhooks/papi",200,args)).duplicate,true);
+  const query="/api/papi/status?purchaseId="+order.purchaseId;
+  assert.equal((await f.call(status,query,200)).status,"paid");
+  await f.call(status,query,404,{auth:token("fixture-other")});
+  assert.equal(f.count("purchases"),1);
+  assert.equal(f.sql.prepare("SELECT provider_fee_mga FROM purchases").get().provider_fee_mga,380);
+},{...qaScope,ACADEMIE_RUNTIME_MODE:"candidate-papi-sandbox-v4",PAPI_SANDBOX_ONLY:"true",
+  PAPI_SANDBOX_SHOP_CODE:"ANQA",PAPI_SANDBOX_API_KEY:"synthetic-sandbox-key",PAPI_SANDBOX_SIGNING_SECRET:"pwhsec_"+"a".repeat(64)}));
