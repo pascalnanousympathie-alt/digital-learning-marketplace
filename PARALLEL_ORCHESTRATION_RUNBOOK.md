@@ -1,3 +1,11 @@
+## 13 décembre 2026 — reprise après activation v3
+
+Le déploiement de référence est 0a1f5fa4-ecff-4f63-85f5-196c11dcb3f4, source 1678ec0. Les commits de documentation ne nécessitent pas de nouveau déploiement. Ne pas relancer l'installateur B2 sur v3. Vérifier le déploiement portant l'alias et ses bindings, pas uniquement la dernière entrée en file. Les credentials restent dans Pages Preview et sur le terminal autorisé. Ne pas réutiliser le token temporaire ni le recopier dans les journaux.
+
+Conserver la séparation avec la Preview historique et le PDF privé. Avant tout accès applicatif aux objets, prévoir une phase distincte avec autorisation par propriétaire, contrôle des routes, tests de reprise, refus anonyme, limitation de taille, empreintes et nettoyage par version. Un GET 403 ne confirme jamais à lui seul une suppression. La connexion Google réelle après déploiement et la connexion marchand Papi restent à effectuer par le titulaire. Confirmer l'environnement Sandbox avant tout appel de test. Ne pas activer le scanner réel avant validation du processeur, de la conservation, des transferts et du consentement individuel.
+
+---
+
 ## 13 décembre 2026 — préflight v2 confirmé, profil v3 préparé
 
 Vérifier le SHA exact, CI et QA compilée. Après validation, contrôler à nouveau --check puis exécuter une seule fois --apply depuis le terminal autorisé. Relire Pages Preview, types secret_text B2 et Turnstile, D1 et production inchangées avant le déploiement manuel de la branche Candidate. Si résultat incertain, relire sans répéter le PATCH. Après déploiement contrôler alias, SHA, health, config, identité et refus des routes fermées. Le témoin v2 de restauration est conservé séparément. Ne pas appliquer le profil v2 seul sur des bindings v3.

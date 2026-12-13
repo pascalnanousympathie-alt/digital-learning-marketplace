@@ -1,3 +1,13 @@
+## 13 décembre 2026 — Preview Candidate v3 déployée
+
+Le SHA 1678ec058c271582e4cc089a854b43a0c8d5ce5e a passé les six workflows GitHub (push et PR), dont 574 tests Linux sans échec ni exclusion, 24 contrôles du Worker compilé sur D1 locale, 4 tests auth du bundle, QA navigateur et restauration synthétique. Vanessa a confirmé RECHECK_OK puis APPLY_READBACK_OK. Configuration Preview relue sans valeur secrète, D1 Candidate dédiée, modes automatiques désactivés, aucun déploiement Production.
+
+Déploiement manuel 0a1f5fa4-ecff-4f63-85f5-196c11dcb3f4 du même SHA, cinq étapes réussies, alias https://fix-ops-agent-current-previe.academie-numerique-candidate.pages.dev. Huit requêtes de contrôle réussies. Health indique storageProvider=b2, Turnstile configuré et paiements désactivés. Identifiants publics Google et Turnstile identiques et bouton Google visible. Les accès anonymes me et achats retournent 401. Modération et statut Papi retournent 503 comme prévu. Pas de nouvelle session Google authentifiée démontrée. D1 Candidate contient 24 migrations, aucun produit ni média ni tentative Papi.
+
+Test opérateur sur B2 Candidate, hors routes Pages et sans PDF vendeur. Objet synthétique de 5 242 887 octets envoyé en deux parties avec reprise par un nouveau client et manifeste sérialisé. HEAD anonyme 401. GET authentifié et SHA-256 identique 7b7c1a32f8d553545fc4d5e68f37e7d26b96f710e693a5514bb8c1d87b948338. Suppression ciblée de la seule version de test via une copie locale de l'adaptateur avec versionId, HTTP 204 et identifiant de version confirmé. Le GET après suppression a donné 403 AccessDenied, comme sur une clé inexistante testée séparément. Aucun droit de liste ajouté. La reprise testée ne simule pas une panne réseau physique. Les routes média de v3 restent fermées.
+
+---
+
 ## 13 décembre 2026 — préflight réel Candidate B2 réussi
 
 Sur af78f7b, le contrôle local autorisé --check a confirmé le scope B2 et la configuration Cloudflare Preview v2 (PREFLIGHT_OK). Aucun objet consulté. Profil candidat v3 préparé pour revue CI, profil v2 conservé dans candidate-hosting/wrangler.workspace-v2.toml. Tests Candidate et installateur 38/38, simulation de staging 79 fichiers, aucun envoi. La promotion du fichier ne prouve pas une installation distante. Paiements, scanner et routes média restent fermés.
