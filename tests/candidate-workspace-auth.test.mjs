@@ -207,15 +207,7 @@ function seedQA(f,media=false){
     .run(qaScope.CANDIDATE_QA_PRODUCT_ID,media?qaScope.CANDIDATE_QA_USER_ID:admin,
       "Private title","Test",10000,media?"pending":"approved");
 }
-test("media QA checks ownership and verified protocol before storage",()=>fixture(async f=>{
-  seedQA(f,true);
-  const params={id:qaScope.CANDIDATE_QA_PRODUCT_ID},path="/api/products/"+params.id+"/media";
-  const body={action:"create"};
-  await f.call(upload,path,401,{auth:null,body,params});
-  await f.call(upload,path,404,{auth:token("fixture-other"),body,params});
-  await f.call(upload,path,409,{body,params});
-  await f.call(upload,path+"?protocol=verified-v1",400,{body,params});
-  assert.equal(f.count("media_multipart_uploads"),0);
+function mockMultipart(params){
   const authFetch=globalThis.fetch;
   const id=randomUUID(),uploadId="fixture-upload";
   let writes=0;
@@ -234,6 +226,19 @@ test("media QA checks ownership and verified protocol before storage",()=>fixtur
     assert.equal(options.method,"POST");
     return new Response("<ETag>fixture-complete</ETag>");
   };
+  return {id,uploadId,get writes(){return writes}};
+}
+test("media QA checks ownership and verified protocol before storage",()=>fixture(async f=>{
+  seedQA(f,true);
+  const params={id:qaScope.CANDIDATE_QA_PRODUCT_ID},path="/api/products/"+params.id+"/media";
+  const body={action:"create"};
+  await f.call(upload,path,401,{auth:null,body,params});
+  await f.call(upload,path,404,{auth:token("fixture-other"),body,params});
+  await f.call(upload,path,409,{body,params});
+  await f.call(upload,path+"?protocol=verified-v1",400,{body,params});
+  assert.equal(f.count("media_multipart_uploads"),0);
+  const storage=mockMultipart(params);
+  const {id,uploadId}=storage;
   const first=new Uint8Array(8*1024*1024);
   first.set(new TextEncoder().encode("%PDF-1.7"));
   const last=new TextEncoder().encode("%%EOF");
@@ -249,15 +254,45 @@ test("media QA checks ownership and verified protocol before storage",()=>fixtur
   const resumed=await f.call(upload,protocol,200,{params,body:{action:"resume",mediaId:id,partHashes}});
   assert.deepEqual(resumed.uploadedParts,[1]);
   await f.call(putPart,part+2,409,{bytes:new Uint8Array(last.length),params});
-  assert.equal(writes,1);
+  assert.equal(storage.writes,1);
   await f.call(putPart,part+2,200,{bytes:last,params});
   assert.equal((await f.call(putPart,part+2,200,{bytes:last,params})).reused,true);
-  assert.equal(writes,2);
+  assert.equal(storage.writes,2);
   const done=await f.call(upload,path,201,{params,body:{action:"complete",uploadId}});
   assert.equal(done.media.reviewStatus,"pending");
   assert.equal(f.count("media_scan_consents"),1);
   assert.equal(f.count("media_scan_jobs"),0);
   assert.equal(f.count("media_multipart_uploads"),0);
+},{...qaScope,ACADEMIE_RUNTIME_MODE:"candidate-media-qa-v4",VERIFIED_MULTIPART_RESUME_ENABLED:"true",PRODUCT_COVERS_ENABLED:"true"}));
+
+test("Candidate cover requires consent, valid type, verified resume and a single private slot",()=>fixture(async f=>{
+  seedQA(f,true);
+  const params={id:qaScope.CANDIDATE_QA_PRODUCT_ID},path="/api/products/"+params.id+"/media";
+  const storage=mockMultipart(params);
+  const {id,uploadId}=storage;
+  const bytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64");
+  const protocol=path+"?protocol=verified-v1";
+  const records=PRIVATE_MEDIA_SCAN_POLICY.records;
+  const body={action:"create",clientMediaId:id,cover:true,filename:"qa.png",mimeType:"image/png",
+    scanConsentAccepted:true,noticeVersion:records.privacyNotice.version,consentVersion:records.sellerConsent.version,
+    totalSize:bytes.length,partHashes:[createHash("sha256").update(bytes).digest("hex")]};
+  for(const invalid of [{scanConsentAccepted:false},{mimeType:"application/pdf"},{totalSize:5*1024*1024+1}]){
+    await f.call(upload,protocol,400,{params,body:{...body,...invalid}});
+  }
+  assert.equal(f.count("media_multipart_uploads"),0);
+  assert.equal((await f.call(upload,protocol,200,{params,body})).cover,true);
+  await f.call(putPart,path+"?action=part&uploadId="+uploadId+"&partNumber=1",200,{params,bytes});
+  const resume=await f.call(upload,protocol,200,{params,body:{action:"resume",mediaId:id,partHashes:body.partHashes}});
+  assert.equal(resume.cover,true);
+  assert.deepEqual(resume.uploadedParts,[1]);
+  const done=await f.call(upload,path,201,{params,body:{action:"complete",uploadId}});
+  assert.equal(done.media.cover,true);
+  assert.equal(done.media.reviewStatus,"pending");
+  await f.call(upload,protocol,409,{params,body:{...body,clientMediaId:randomUUID()}});
+  assert.equal(storage.writes,1);
+  assert.equal(f.count("media_assets"),1);
+  assert.equal(f.count("media_scan_consents"),1);
+  assert.equal(f.count("media_scan_jobs"),0);
 },{...qaScope,ACADEMIE_RUNTIME_MODE:"candidate-media-qa-v4",VERIFIED_MULTIPART_RESUME_ENABLED:"true",PRODUCT_COVERS_ENABLED:"true"}));
 
 test("Candidate ANQA verifies scope, checkout, signed callback, duplicate and status on SQLite",()=>fixture(async f=>{
@@ -306,6 +341,11 @@ test("Candidate ANQA verifies scope, checkout, signed callback, duplicate and st
   assert.equal((await f.call(status,query,200)).status,"paid");
   await f.call(status,query,404,{auth:token("fixture-other")});
   assert.equal(f.count("purchases"),1);
-  assert.equal(f.sql.prepare("SELECT provider_fee_mga FROM purchases").get().provider_fee_mga,380);
+  const receipt=f.sql.prepare("SELECT net_paid_mga, provider_fee_mga FROM purchases WHERE id=?").get(order.purchaseId);
+  assert.equal(receipt.provider_fee_mga,380);
+  assert.equal(receipt.net_paid_mga-receipt.provider_fee_mga,9620);
+  assert.equal(f.count("commission_ledger"),1);
+  const entries=f.sql.prepare("SELECT direction, amount_minor FROM wallet_ledger_entries ORDER BY direction").all();
+  assert.deepEqual(entries.map(row=>[row.direction,row.amount_minor]),[["credit",10000],["debit",10000]]);
 },{...qaScope,ACADEMIE_RUNTIME_MODE:"candidate-papi-sandbox-v4",PAPI_SANDBOX_ONLY:"true",
   PAPI_SANDBOX_SHOP_CODE:"ANQA",PAPI_SANDBOX_API_KEY:"synthetic-sandbox-key",PAPI_SANDBOX_SIGNING_SECRET:"pwhsec_"+"a".repeat(64)}));
