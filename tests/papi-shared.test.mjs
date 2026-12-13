@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  validPapiFee,
+  validPapiFee,verifyAnqaShop,
   createPapiPaymentLink,
   papiSandboxEnabled,
   PAPI_PROVIDERS,
@@ -251,8 +251,14 @@ test("ANQA sandbox checkout pins Candidate origin, shop, payment form and provid
   const input = { amount: 10000, reference, clientName: "Test", description: "QA",
     provider: "MVOLA", publicBaseUrl: origin };
   let calls = 0;
-  const send = link => async (_, options) => {
+  const send = link => async (url, options) => {
     calls++;
+    if (options.method==="GET") {
+      assert.equal(url,"https://app.papi.mg/engine/api/payment-links/ANQA-20261213-01");
+      return Response.json({data:{merchantPaymentReference:"ANQA-20261213-01",isTestMode:true,
+        paymentLink:"https://payment-form.papi.mg/ANQA/payments/canary",amount:10000,currency:"MGA",
+        linkStatus:"PAID",paymentStatus:"SUCCESS",paymentMethod:"MVOLA"}});
+    }
     const body = JSON.parse(options.body);
     assert.equal(body.notificationUrl, origin + "/api/webhooks/papi");
     assert.equal(body.successUrl, origin + "/?payment=papi-success");
@@ -286,4 +292,31 @@ test("ANQA status requires a sandbox read-back for the same shop", async () => {
   for (const changes of [{ paymentLink }, { isTestMode: false }, { paymentMethod: "BRED" }]) {
     await assert.rejects(read(changes), /papi_status_response_invalid/);
   }
+});
+
+test("ANQA read-only receipt proof blocks provider POST with an unrelated, live or unverifiable key",async()=>{
+  const scoped={...env,ACADEMIE_RUNTIME_MODE:"candidate-papi-sandbox-v4",PAPI_SANDBOX_SHOP_CODE:"ANQA"};
+  const input={amount:10000,reference,clientName:"Test",description:"QA",provider:"MVOLA",
+    publicBaseUrl:"https://fix-ops-agent-current-previe.academie-numerique-candidate.pages.dev"};
+  const receipt={merchantPaymentReference:"ANQA-20261213-01",isTestMode:true,
+    paymentLink:"https://payment-form.papi.mg/ANQA/payments/canary",amount:10000,currency:"MGA",
+    linkStatus:"PAID",paymentStatus:"SUCCESS",paymentMethod:"MVOLA"};
+  for(const bad of [{isTestMode:false},{paymentLink:"https://payment-form.papi.mg/OTHER/payments/canary"},
+    {merchantPaymentReference:"other"},{amount:9999},{paymentStatus:"PENDING"},{paymentMethod:"BRED"}]){
+    let calls=0;
+    await assert.rejects(createPapiPaymentLink(scoped,input,async(url,options)=>{
+      calls++;assert.equal(options.method,"GET");return Response.json({data:{...receipt,...bad}});
+    }),/papi_anqa_shop_unverified/);
+    assert.equal(calls,1);
+  }
+  let calls=0;
+  await assert.rejects(createPapiPaymentLink(scoped,input,async(_,options)=>{
+    calls++;assert.equal(options.method,"GET");return Response.json({error:{}},{status:404});
+  }),/papi_upstream_http_404/);
+  assert.equal(calls,1);
+  const result=await verifyAnqaShop(scoped,async(_,options)=>{
+    assert.equal(options.method,"GET");return Response.json({data:receipt});
+  });
+  assert.deepEqual(result,{shopVerified:true,sandboxVerified:true,referenceVerified:true,
+    signingSecretFormatVerified:true,signingSecretVerified:false,checkoutPerformed:false});
 });

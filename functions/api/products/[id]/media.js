@@ -1,4 +1,4 @@
-import { MEDIA_QA_MODE } from "../../../_shared/candidate-workspace-mode.js";
+import { MEDIA_QA_MODE, MEDIA_QA_FIXTURE_TITLE } from "../../../_shared/candidate-workspace-mode.js";
 import { authenticateRequest, authErrorResponse } from "../../../_shared/rbac.js";
 import { getMediaBucket } from "../../../_shared/b2-storage.js";
 import { readBoundedBytes, readBoundedJson } from "../../../_shared/http.js";
@@ -500,11 +500,58 @@ export async function onRequestPut({ request, env, params }) {
   } catch { return json({ error: "Échec du transfert du bloc; vous pouvez le renvoyer." }, 503); }
 }
 
+// Restricted readback of a synthetic, pending PDF/PNG fixture. Never a
+// buyer entitlement, scan attestation, public cover or legacy media route.
+async function downloadQAFixture(env, ctx, productId, mediaId) {
+  if (env.ACADEMIE_RUNTIME_MODE !== MEDIA_QA_MODE ||
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(mediaId)) {
+    return json({error:"Fichier introuvable."},404);
+  }
+  const {privacyNotice:notice,sellerConsent:consent}=PRIVATE_MEDIA_SCAN_POLICY.records;
+  try {
+    const row=await env.DB.prepare(`SELECT m.private_object_key AS objectKey,m.byte_size AS byteSize,
+      m.mime_type AS mimeType,m.original_filename AS filename,m.is_cover AS cover
+      FROM media_assets m JOIN products p ON p.id=m.product_id
+      JOIN media_scan_consents c ON c.media_id=m.id
+      WHERE m.id=? AND p.id=? AND p.owner_user_id=? AND p.title=? AND p.status='pending'
+        AND m.review_status='pending' AND c.seller_user_id=p.owner_user_id AND c.revoked_at IS NULL
+        AND c.notice_version=? AND c.consent_version=? AND c.notice_text_sha256=? AND c.consent_text_sha256=?
+      LIMIT 1`).bind(mediaId,productId,ctx.user.id,MEDIA_QA_FIXTURE_TITLE,notice.version,consent.version,
+        await sha256Text(notice.draftFr),await sha256Text(consent.draftFr)).first();
+    if (!row) return json({error:"Fichier introuvable."},404);
+    if (row.objectKey!=="products/"+productId+"/"+mediaId ||
+        !Number.isSafeInteger(row.byteSize) || row.byteSize<1 || row.byteSize>16*1024*1024 ||
+        !((row.mimeType==="application/pdf" && row.filename==="qa.pdf" && row.cover===0) ||
+          (row.mimeType==="image/png" && row.filename==="qa.png" && row.cover===1 && row.byteSize<=MAX_COVER_BYTES))) {
+      return json({error:"Fixture invalide."},409);
+    }
+    const object=await ctx.mediaBucket.get(row.objectKey);
+    if (!object) return json({error:"Fichier introuvable."},404);
+    if (object.size!==row.byteSize || !object.body) {
+      try {await object.body?.cancel();} catch {}
+      return json({error:"Taille incohérente."},409);
+    }
+    const read=await readBoundedBytes(new Response(object.body),row.byteSize);
+    if (!read.ok || read.value.byteLength!==row.byteSize ||
+        detectMediaMimeType(read.value.subarray(0,80))!==row.mimeType) return json({error:"Contenu incohérent."},409);
+    return new Response(read.value,{headers:{
+      "Content-Type":"application/octet-stream","Content-Length":String(row.byteSize),
+      "Content-Disposition":'attachment; filename="'+row.filename+'"',
+      "Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff",
+      "Content-Security-Policy":"default-src 'none'; sandbox","Referrer-Policy":"no-referrer"
+    }});
+  } catch {return json({error:"Lecture de fixture indisponible."},503);}
+}
+
 export async function onRequestGet({ request, env, params }) {
   const productId = params?.id || "";
   const ctx = await contextFor({ request, env, productId });
   if (ctx.response) return ctx.response;
   const query = new URL(request.url).searchParams;
+  if (query.has("downloadMediaId")) {
+    if ([...query].length!==1) return json({error:"Paramètres invalides."},400);
+    return downloadQAFixture(env,ctx,productId,query.get("downloadMediaId"));
+  }
   if (query.get("transfers") === "1") {
     if (!verifiedResumeEnabled(env)) return json({ error: "Reprise vérifiée non activée." }, 503);
     try {

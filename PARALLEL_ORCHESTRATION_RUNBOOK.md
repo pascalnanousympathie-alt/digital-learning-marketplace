@@ -1,3 +1,11 @@
+## 13 décembre 2026 — Reprise v4 après qualification du code
+
+Sur Vanessa, vérifier le HEAD du PR et les changements locaux avant toute écriture. Tests ciblés: node --test tests/candidate-workspace-auth.test.mjs tests/candidate-storage-mode.test.mjs tests/papi-shared.test.mjs (28/28 sur le patch). Lecture privée uniquement pour le produit intitulé Candidate media QA fixture (synthetic only), le compte UUID autorisé, qa.pdf (16 Mio maximum) ou qa.png (couverture, 5 Mio maximum), consentement valide, statut pending. Après upload vérifié, GET /api/products/{id}/media?downloadMediaId={mediaId}; comparer le SHA-256 avec le fichier synthétique local. Aucun accès de ce type sur v3, Papi ou Preview historique.
+
+Avant Papi, exécuter scripts/verify-anqa-credentials.mjs via Agent Lea dans le terminal local déverrouillé avec mappings des deux entrées ANQA existantes (ne pas deviner leurs noms, ne pas réutiliser celles de Nanou Browser). La preuve GET historique ne crée aucune commande et ne prouve pas la signature du webhook. Si elle échoue, aucun POST fournisseur. Conserver le contrôle de callback signé et frais sur une commande API distincte. Ne pas activer les deux profils simultanément.
+
+Préflight D1 distant: intégrité OK, 24 migrations, bookmark disponible. Ne pas confondre avec export/restauration. Préparer restauration sur copie isolée; ne jamais restaurer la base active en place. Aucune modification des ressources historiques ni activation scanner tant que les gates de gouvernance restent incomplets.
+
 ## 13 décembre 2026 — Rapprochement Papi et contrôle des couvertures
 
 Exécuter node --test tests/candidate*.mjs tests/papi*.mjs. Vérifier le rejet sans consentement, du mauvais type, des fichiers de plus de 5 Mio et du doublon. Pour une commande API ANQA distincte, rapprocher la référence marchand de la commande, les frais boutique et le montant reçu. Contrôler que le rejeu ne duplique aucune écriture. Ne jamais associer le lien manuel ANQA-20261213-01 à une commande Candidate.

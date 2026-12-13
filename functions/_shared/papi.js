@@ -133,6 +133,24 @@ function normalizePapiPublicBaseUrl(value, env, provider) {
   }
   return url.origin;
 }
+// Known historical ANQA Sandbox receipt, used only to establish the key's
+// actual shop before any new provider POST. Never settle or import this receipt.
+export async function verifyAnqaShop(env, fetchImpl=fetch) {
+  if (env?.ACADEMIE_RUNTIME_MODE!==ANQA_MODE || !papiSandboxEnabled(env)) {
+    throw new Error("papi_anqa_credentials_unavailable");
+  }
+  const reference="ANQA-20261213-01";
+  const payload=await papiRequest(env,"GET","/payment-links/"+reference,undefined,fetchImpl);
+  const data=payload?.data;
+  if (!data || data.merchantPaymentReference!==reference || data.isTestMode!==true ||
+      !anqaLink(data.paymentLink) || Number(data.amount)!==10000 || data.currency!=="MGA" ||
+      data.linkStatus!=="PAID" || data.paymentStatus!=="SUCCESS" || data.paymentMethod!=="MVOLA") {
+    throw new Error("papi_anqa_shop_unverified");
+  }
+  return {shopVerified:true,sandboxVerified:true,referenceVerified:true,
+    signingSecretFormatVerified:true,signingSecretVerified:false,checkoutPerformed:false};
+}
+
 export async function createPapiPaymentLink(env, {
   amount,
   reference,
@@ -149,6 +167,7 @@ export async function createPapiPaymentLink(env, {
     throw new Error("papi_checkout_fields_invalid");
   }
   const baseUrl = normalizePapiPublicBaseUrl(publicBaseUrl, env, provider);
+  if (env.ACADEMIE_RUNTIME_MODE===ANQA_MODE) await verifyAnqaShop(env,fetchImpl);
   // Do not set isTestMode=true here: Papi documents that flag as a test label
   // which can still move real money. A dedicated sandbox shop/API key is required.
   const payload = await papiRequest(env, "POST", "/payment-links", {

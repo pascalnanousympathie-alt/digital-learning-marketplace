@@ -10,6 +10,7 @@ export const CANDIDATE_STORAGE_MODE = "candidate-storage-v3";
 // Inactive unless a dedicated QA profile, account and product are provided.
 export const ANQA_MODE = "candidate-papi-sandbox-v4";
 export const MEDIA_QA_MODE = "candidate-media-qa-v4";
+export const MEDIA_QA_FIXTURE_TITLE = "Candidate media QA fixture (synthetic only)";
 const fixtureId = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const sandboxBindings = new Set(["PAPI_SANDBOX_SHOP_CODE","PAPI_SANDBOX_API_KEY","PAPI_SANDBOX_SIGNING_SECRET"]);
 export function anqaCredentialsValid(env) {

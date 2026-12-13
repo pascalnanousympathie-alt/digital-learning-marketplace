@@ -1,3 +1,11 @@
+## 13 décembre 2026 — Qualification v4: lecture privée et preuve ANQA avant POST
+
+Source de départ b3048e97, PR #170 draft; Vanessa, modifications limitées au chantier QA. Ajout de la lecture de fixture PDF/PNG en mode candidate-media-qa-v4 uniquement: UUID exact, propriétaire authentifié, produit synthétique pending, consentement courant non révoqué, clé B2 exacte, MIME/taille contrôlés, réponse attachment/no-store. Test de relecture SHA-256, accès anonyme/tiers refusés, longueur incohérente et corps tronqué refusés; aucune attestation ni publication.
+
+ANQA: lecture GET de la référence Sandbox historique ANQA-20261213-01 avant tout POST de création. Vérifie boutique, mode test, montant, devise et statut; n'importe ni ne règle cet ancien reçu. Script scripts/verify-anqa-credentials.mjs: contrôle local sans secret affiché; format de signature distinct de preuve réelle du webhook. Résultat Vanessa: 28/28 PASS (candidate-workspace-auth, candidate-storage-mode, papi-shared), 0 fail/skip/cancel. Fournisseurs simulés dans les tests. Préflight réel sans credentials: exit 1, aucun checkout.
+
+D1 Candidate relu à distance: 24 migrations, quick_check=ok, foreign_key_check=0, bookmark Time Travel disponible. Ce n'est pas une restauration complète. Coffre Agent Lea présent mais déverrouillage TTY requis; aucune clé d'une autre boutique acceptée. Les UUID de fixtures distantes, le test B2 réel, la qualification scanner, le checkout/callback réel et la restauration isolée restent à qualifier avant lancement. Profil v3 et Preview historique inchangés; aucune activation, aucun paiement live ni PDF vendeur transféré.
+
 ## 13 décembre 2026 — Reçu ANQA et couverture privée
 
 Le tableau de bord Papi, rubrique Paiements test, confirme pour le lien personnalisé ANQA-20261213-01 un paiement simulé MVola de 10 000 MGA, sans frais client, avec 380 MGA de frais boutique et 9 620 MGA reçus. Ce lien manuel ne prouve pas le checkout API. Sur SQLite, le rejeu du webhook conserve une seule commission et deux écritures équilibrées sur la base avant frais. La couverture PNG synthétique reprend après un bloc, reste pending et bloque une seconde couverture. Les 92 tests ciblés Candidate et Papi passent sous Node 24. La suite Candidate et Papi sur Vanessa passe les 103 tests sous Node 26. Aucun déploiement.

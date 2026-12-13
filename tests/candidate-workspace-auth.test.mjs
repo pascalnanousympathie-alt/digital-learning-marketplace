@@ -3,7 +3,7 @@ import {createHash,createHmac} from "node:crypto";
 import {onRequestPost as checkout} from "../functions/api/papi/checkout.js";
 import {onRequestGet as status} from "../functions/api/papi/status.js";
 import {onRequestPost as webhook} from "../functions/api/webhooks/papi.js";
-import {onRequestPost as upload,onRequestPut as putPart} from "../functions/api/products/[id]/media.js";
+import {onRequestPost as upload,onRequestPut as putPart,onRequestGet as download} from "../functions/api/products/[id]/media.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -18,7 +18,7 @@ import {onRequestGet as getDraft,onRequestPost as saveDraft} from "../functions/
 import {onRequestGet as notes} from "../functions/api/me/seller-notifications.js";
 import {
   CANDIDATE_AUTH_MODE,CANDIDATE_STORAGE_MODE,CANDIDATE_ORIGIN,CANDIDATE_FLAGS,CANDIDATE_TURNSTILE_SITE_KEY,CANDIDATE_GOOGLE_CLIENT_ID,
-  candidateConfigSafe
+  candidateConfigSafe,MEDIA_QA_FIXTURE_TITLE
 } from "../functions/_shared/candidate-workspace-mode.js";
 import {CANDIDATE_BUCKET,CANDIDATE_ENDPOINT} from "../functions/_shared/candidate-storage-scope.js";
 import {onRequestGet as health} from "../functions/api/health.js";
@@ -93,7 +93,7 @@ async function fixture(fn,overrides={}){
       hostname:challenge==="subdomain"?"nested."+hostname:hostname,action:"login"});
   };
   const count=table=>sql.prepare("SELECT COUNT(*) AS n FROM "+table).get().n;
-  const call=async(handler,path,status,{auth=token(),challenge,body,bytes,extra={},params={},origin=CANDIDATE_ORIGIN}={})=>{
+  const call=async(handler,path,status,{auth=token(),challenge,body,bytes,extra={},params={},origin=CANDIDATE_ORIGIN,binary=false}={})=>{
     const headers={...extra,...(auth?{Authorization:"Bearer "+auth}:{}),...(challenge?{"X-Turnstile-Token":challenge}:{}),
       ...(body!==undefined?{"Content-Type":"application/json"}:{})};
     const request=new Request(origin+path,{method:bytes?"PUT":body===undefined?"GET":"POST",headers,
@@ -102,6 +102,7 @@ async function fixture(fn,overrides={}){
       ? await compiled.fetch(request,{...env,ASSETS:{fetch(){throw Error("Unexpected static asset fallback");}}},
           {waitUntil(){},passThroughOnException(){}})
       : await middleware({request,env,next:()=>handler({request,env,params})});
+    if(binary){assert.equal(response.status,status,path);return response;}
     const data=await response.json();
     assert.equal(response.status,status,path+" "+JSON.stringify(data));
     assert.doesNotMatch(JSON.stringify(data),/synthetic-secret-not-real|auth_subject|private_object_key/);
@@ -205,7 +206,7 @@ function seedQA(f,media=false){
   insert.run(randomUUID(),"fixture-other","Other","member");
   f.sql.prepare("INSERT INTO products (id,owner_user_id,title,category,price_mga,status) VALUES (?,?,?,?,?,?)")
     .run(qaScope.CANDIDATE_QA_PRODUCT_ID,media?qaScope.CANDIDATE_QA_USER_ID:admin,
-      "Private title","Test",10000,media?"pending":"approved");
+      media?MEDIA_QA_FIXTURE_TITLE:"Private title","Test",10000,media?"pending":"approved");
 }
 function mockMultipart(params){
   const authFetch=globalThis.fetch;
@@ -263,6 +264,42 @@ test("media QA checks ownership and verified protocol before storage",()=>fixtur
   assert.equal(f.count("media_scan_consents"),1);
   assert.equal(f.count("media_scan_jobs"),0);
   assert.equal(f.count("media_multipart_uploads"),0);
+  const fixtureBytes=Buffer.concat([first,last]);
+  const authFetch=globalThis.fetch;
+  let gets=0, wrongLength=false, shortBody=false;
+  globalThis.fetch=async(url,options)=>{
+    if (!String(url).startsWith(CANDIDATE_ENDPOINT+"/"))return authFetch(url,options);
+    gets++;
+    assert.equal(options.method,"GET");
+    assert.equal(new URL(url).pathname,"/"+CANDIDATE_BUCKET+"/products/"+params.id+"/"+id);
+    return new Response(shortBody?fixtureBytes.subarray(0,8):fixtureBytes,
+      {headers:{"content-length":String(fixtureBytes.length+(wrongLength?1:0))}});
+  };
+  const readPath=path+"?downloadMediaId="+id;
+  await f.call(download,readPath,401,{params,auth:null});
+  await f.call(download,readPath,404,{params,auth:token("fixture-other")});
+  await f.call(download,readPath+"&transfers=1",400,{params});
+  assert.equal(gets,0);
+  const response=await f.call(download,readPath,200,{params,binary:true});
+  assert.equal(response.headers.get("cache-control"),"private, no-store");
+  assert.equal(response.headers.get("content-type"),"application/octet-stream");
+  assert.match(response.headers.get("content-disposition"),/^attachment;/);
+  assert.equal(createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex"),
+    createHash("sha256").update(fixtureBytes).digest("hex"));
+  wrongLength=true;
+  await f.call(download,readPath,409,{params});
+  wrongLength=false;shortBody=true;
+  await f.call(download,readPath,409,{params});
+  shortBody=false;
+  assert.equal(gets,3);
+  f.sql.prepare("UPDATE products SET title=? WHERE id=?").run("Not a QA fixture",params.id);
+  await f.call(download,readPath,404,{params});
+  f.sql.prepare("UPDATE products SET title=? WHERE id=?").run(MEDIA_QA_FIXTURE_TITLE,params.id);
+  f.sql.prepare("UPDATE media_scan_consents SET revoked_at=accepted_at WHERE media_id=?").run(id);
+  await f.call(download,readPath,404,{params});
+  assert.equal(gets,3);
+  assert.equal(f.count("media_scan_jobs"),0);
+  assert.equal(f.sql.prepare("SELECT review_status FROM media_assets WHERE id=?").get(id).review_status,"pending");
 },{...qaScope,ACADEMIE_RUNTIME_MODE:"candidate-media-qa-v4",VERIFIED_MULTIPART_RESUME_ENABLED:"true",PRODUCT_COVERS_ENABLED:"true"}));
 
 test("Candidate cover requires consent, valid type, verified resume and a single private slot",()=>fixture(async f=>{
@@ -312,6 +349,12 @@ test("Candidate ANQA verifies scope, checkout, signed callback, duplicate and st
   let created=0;
   globalThis.fetch=async(url,options)=>{
     if(!String(url).startsWith("https://app.papi.mg/engine/api/payment-links"))return authFetch(url,options);
+    if(String(url).endsWith("/ANQA-20261213-01")){
+      assert.equal(options.method,"GET");
+      return Response.json({data:{merchantPaymentReference:"ANQA-20261213-01",isTestMode:true,
+        paymentLink:"https://payment-form.papi.mg/ANQA/payments/canary",amount:10000,currency:"MGA",
+        linkStatus:"PAID",paymentStatus:"SUCCESS",paymentMethod:"MVOLA"}});
+    }
     if(options.method==="POST"){
       const payload=JSON.parse(options.body);
       assert.equal(payload.notificationUrl,CANDIDATE_ORIGIN+"/api/webhooks/papi");
