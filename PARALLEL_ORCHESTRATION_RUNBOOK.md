@@ -1,3 +1,9 @@
+## 13 décembre 2026 — Reprise des tests Papi
+
+La boutique de test existe déjà. Ne pas réutiliser de clé d’un autre projet. Le contrat fournisseur candidate-papi-sandbox-v4 exige le code ANQA, MVOLA, l’origine exacte et une relecture Sandbox. Le middleware refuse toujours ce mode en l’absence de profil approuvé. Ne pas ajouter les secrets Papi au profil v3. Prévoir une qualification isolée avec données synthétiques, contrôle des routes et retour arrière avant activation.
+
+Vérifier séparément la notification signée, les frais, le rejeu, les droits et les réversions. Une capture du checkout hébergé seul ne valide pas le parcours intégré. Pour le scanner, conserver la séparation entre préflight hors ligne, contrôle de portée B2 et traitement de fichiers autorisé.
+
 ## 13 décembre 2026 — reprise après activation v3
 
 Le déploiement de référence est 0a1f5fa4-ecff-4f63-85f5-196c11dcb3f4, source 1678ec0. Les commits de documentation ne nécessitent pas de nouveau déploiement. Ne pas relancer l'installateur B2 sur v3. Vérifier le déploiement portant l'alias et ses bindings, pas uniquement la dernière entrée en file. Les credentials restent dans Pages Preview et sur le terminal autorisé. Ne pas réutiliser le token temporaire ni le recopier dans les journaux.

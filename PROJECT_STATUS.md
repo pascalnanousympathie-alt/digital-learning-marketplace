@@ -1,3 +1,11 @@
+## 13 décembre 2026 — Rapprochement Papi et qualification hors production
+
+Checkout hébergé vérifié en Sandbox avec un refus, un succès et un lien à usage unique épuisé. Le détail marchand rapproche brut, commission prestataire et net. Cette preuve ne couvre pas la livraison du webhook à Candidate.
+
+Le correctif 9838733 refuse de convertir un frais absent ou invalide en zéro. Le statut et la reprise restent en attente et une divergence de frais entre notification signée et relecture bloque la comptabilisation. Les tests SQLite confirment le maintien du verrou sur le contenu et le registre. Tests isolés Node 24 réussis (107/107, dont le cycle SQLite), sous-ensemble Vanessa Node 26 réussi (106/106), build statique réussi.
+
+Le contrat ANQA est testé hors ligne. Aucun changement du profil actif v3 ou des routes. Préflight local du scanner insuffisant pour la mémoire, le disque et la fraîcheur des signatures. Contrôle B2 en lecture seule réussi séparément sans accès au contenu vendeur. Validation du processeur et consentement du fichier toujours requis.
+
 ## 13 décembre 2026 — Preview Candidate v3 déployée
 
 Le SHA 1678ec058c271582e4cc089a854b43a0c8d5ce5e a passé les six workflows GitHub (push et PR), dont 574 tests Linux sans échec ni exclusion, 24 contrôles du Worker compilé sur D1 locale, 4 tests auth du bundle, QA navigateur et restauration synthétique. Vanessa a confirmé RECHECK_OK puis APPLY_READBACK_OK. Configuration Preview relue sans valeur secrète, D1 Candidate dédiée, modes automatiques désactivés, aucun déploiement Production.
