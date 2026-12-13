@@ -1,3 +1,11 @@
+## 13 décembre 2026 — contrôle de pré-lancement Candidate
+
+- Base PR #170 2b419aa1, quatre workflows réussis. Alias Pages servi par 7ff72a55, v2, déploiements automatiques désactivés. D1 Candidate seule, 24 migrations jusqu'à 0024_seller_workspace.sql, zéro produit, média ou tentative Papi. HTTP GET /, health, config et products 200, me anonyme 401, modération 503 (hors liste Candidate).
+- Installation B2 bloquée avant requête faute de token local Cloudflare sur Vanessa. Référence v3 validée hors ligne. Ajout du contrôle de la racine, commande, sortie de build et compatibilité du runtime avant PATCH et à la relecture. Test négatif reproduit avant correction. Installateur et cycle marketplace 10/10 sur Node 24 et Termux Node 26. Récupération SQLite vérifiée sur données synthétiques avec intégrité, clés étrangères, équilibre et comparaison des tables financières. Aucun exercice de restauration D1 distante.
+- Environ 787 Mio de RAM disponible au relevé. Aucun traitement vendeur. Conserver le refus par défaut en attendant qualification processeur, notice, transfert, rétention et consentement individuel. Aucun déploiement manuel, paiement ou changement de rôle.
+
+---
+
 ## Checkpoint — B2 Candidate qualifiee et installateur securise prepare, 12 decembre 2026
 
 - La cle Candidate existe, mode local 0600, et sa portee exacte a ete reverifiee **par le script officiel du projet** (checkout propre c4f716c8): bucket/ID, products/, readFiles/writeFiles/deleteFiles, endpoint us-east-005; scopeVerified=true, aucun objet accede. Tests de scope, mode v2/v3 et auth sur ce SHA: **24/24 PASS**.

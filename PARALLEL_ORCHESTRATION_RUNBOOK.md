@@ -1,3 +1,12 @@
+## 13 décembre 2026 — reprise Candidate après contrôle runtime
+
+1. Vérifier le nouveau SHA et la CI. Ne pas confondre les entrées Pages queued/idle avec la version portant l'alias (7ff72a55 lors du contrôle). Conserver le profil actif v2.
+2. Vanessa, terminal protégé uniquement. Fournir localement le token Pages Edit du seul compte, durée 24 h, et les variables B2 existantes. Agent Lea exige une entrée et un déverrouillage local. Relancer --check (dernier résultat CLOUDFLARE_CREDENTIALS_UNAVAILABLE). Un GET réussi ne prouve pas le droit d'écriture. Vérifier séparément les droits et la durée.
+3. Après revue et CI, promouvoir le profil v3, adapter le test qui prend actuellement le profil actif comme témoin négatif v2, puis appliquer et relire avant déploiement Preview contrôlé. Ne jamais relancer aveuglément un PATCH incertain. V3 qualifie les bindings uniquement. Prévoir une phase séparée pour les routes média, le multipart et les couvertures, avec RBAC et tests synthétiques.
+4. Les tests de récupération SQLite sont locaux. Exiger une restauration isolée avant lancement. Papi marchand sandbox et gouvernance du scanner restent indépendants. Ne transférer aucun PDF privé.
+
+---
+
 ## Reprise prioritaire — installation B2 Candidate v3
 
 La cle dediee existe et le verificateur officiel a confirme sa portee reelle, sans objet accede. Checkout exact c4f716c8: 24/24 tests; nouvel installateur securise 8/8. Preflight reel: CLOUDFLARE_CREDENTIALS_UNAVAILABLE sur Vanessa. Ne pas recreer la cle. Utiliser une authentification Cloudflare autorisee localement, --check puis profil v3 approuve et --apply; conserver le mode deploye v2 jusqu'a la release controlee. Aucun secret en chat/Git/CI. Papi marchand et gouvernance scanner restent independants. Google inscription D1 deja validee. [Details](docs/CANDIDATE_STORAGE_QUALIFICATION_FR.md).

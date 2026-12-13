@@ -10,11 +10,14 @@ const fixture=()=>{
   const values={ACADEMIE_RUNTIME_MODE:CANDIDATE_AUTH_MODE,...CANDIDATE_FLAGS,
     SELLER_WORKSPACE_ENABLED:"true",TURNSTILE_ALLOWED_HOSTNAME:new URL(CANDIDATE_ORIGIN).hostname,
     GOOGLE_CLIENT_ID:CANDIDATE_GOOGLE_CLIENT_ID,TURNSTILE_SITE_KEY:CANDIDATE_TURNSTILE_SITE_KEY,NODE_VERSION:"24"};
-  return {name:"academie-numerique-candidate",production_branch:"main",source:{type:"github",config:{
+  return {name:"academie-numerique-candidate",
+    build_config:{root_dir:"candidate-hosting",destination_dir:"dist",build_command:"node ../scripts/build-candidate-hosting.mjs"},
+    production_branch:"main",source:{type:"github",config:{
     owner:"pascalnanousympathie-alt",repo_name:"digital-learning-marketplace",production_branch:"main",
     production_deployments_enabled:false,preview_deployment_setting:"none"}},deployment_configs:{
     production:{env_vars:{KEEP:{type:"secret_text"}}},
-    preview:{fail_open:false,d1_databases:{DB:{id:CANDIDATE_DB_ID}},env_vars:{
+    preview:{compatibility_date:"2026-12-02",compatibility_flags:[],always_use_latest_compatibility_date:false,
+      fail_open:false,d1_databases:{DB:{id:CANDIDATE_DB_ID}},env_vars:{
       ...Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{type:"plain_text",value}])),
       TURNSTILE_SECRET_KEY:{type:"secret_text"}}}}};
 };
@@ -45,6 +48,20 @@ test("no Cloudflare credential fails closed before requests",async()=>{
 test("real scope precondition cannot be skipped",async()=>{
   const f=fake(); await assert.rejects(installCandidateB2({env,...f,verifyScope:async()=>({scopeVerified:false})}),{code:"B2_SCOPE_UNVERIFIED"});
   assert.equal(f.calls.length,0);
+});
+test("refuse build or runtime drift before sending any secrets",async()=>{
+  for(const change of [
+    p=>p.build_config.root_dir=".",
+    p=>p.build_config.destination_dir="public",
+    p=>p.build_config.build_command="npm run build",
+    p=>p.deployment_configs.preview.compatibility_date="2026-12-03",
+    p=>p.deployment_configs.preview.always_use_latest_compatibility_date=true,
+    p=>p.deployment_configs.preview.compatibility_flags=["nodejs_compat"]
+  ]) {
+    const f=fake();change(f.project);
+    await assert.rejects(installCandidateB2({env,...f,verifyScope,apply:true,profile:v3}),{code:"CANDIDATE_PROJECT_MISMATCH"});
+    assert.deepEqual(f.calls.map(x=>x.method),["GET"]);
+  }
 });
 test("check mode is GET only",async()=>{
   const f=fake(); const result=await installCandidateB2({env,...f,verifyScope});

@@ -2,6 +2,9 @@
 // Provider responses and media bytes are synthetic. Never call a live provider.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { generateKeyPairSync, sign, createHmac, createHash, randomUUID } from "node:crypto";
@@ -302,10 +305,10 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     return sql.prepare("SELECT beneficiary_role AS role, amount_mga AS amount, status FROM commission_ledger WHERE purchase_id=? AND reversal_of IS NULL ORDER BY beneficiary_role").all(purchaseId)
       .map(row => ({ ...row }));
   }
-  function checkLedger() {
-    const imbalance = sql.prepare("SELECT wt.id FROM wallet_transactions wt LEFT JOIN wallet_ledger_entries e ON e.transaction_id=wt.id WHERE wt.status='posted' GROUP BY wt.id HAVING SUM(CASE WHEN e.direction='credit' THEN e.amount_minor ELSE -e.amount_minor END)<>0 OR COUNT(e.id)<2").all();
+  function checkLedger(db = sql) {
+    const imbalance = db.prepare("SELECT wt.id FROM wallet_transactions wt LEFT JOIN wallet_ledger_entries e ON e.transaction_id=wt.id WHERE wt.status='posted' GROUP BY wt.id HAVING SUM(CASE WHEN e.direction='credit' THEN e.amount_minor ELSE -e.amount_minor END)<>0 OR COUNT(e.id)<2").all();
     assert.equal(imbalance.length, 0, "Every posted transaction must be balanced");
-    assert.equal(sql.prepare("PRAGMA foreign_key_check").all().length, 0);
+    assert.equal(db.prepare("PRAGMA foreign_key_check").all().length, 0);
   }
   function callbackBody(data) {
     return {
@@ -705,6 +708,22 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     assert.equal(network.creates, 3);
     assert.equal(network.unexpected, 0);
     checkLedger();
+    // Exercise recovery using synthetic purchases only. Never connect to D1.
+    const directory = mkdtempSync(join(tmpdir(), "academie-recovery-"));
+    try {
+      const file = join(directory, "snapshot.sqlite");
+      sql.prepare("VACUUM INTO ?").run(file);
+      const recovered = new DatabaseSync(file, { readOnly:true });
+      try {
+        assert.equal(recovered.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+        checkLedger(recovered);
+        for (const table of ["purchases","purchase_reversals","commission_ledger",
+          "wallet_accounts","wallet_transactions","wallet_ledger_entries","payment_events"]) {
+          const query = "SELECT * FROM " + table + " ORDER BY 1, 2";
+          assert.deepEqual(recovered.prepare(query).all(), sql.prepare(query).all(), table);
+        }
+      } finally { recovered.close(); }
+    } finally { rmSync(directory, {recursive:true,force:true}); }
     console.log("PASS lifecycle: all 3 allocations, 3 provider fixtures, 3 refunds + 1 chargeback (one seeded discount), entitlement revoked; no real provider or storage");
   } finally {
     globalThis.fetch = originalFetch;

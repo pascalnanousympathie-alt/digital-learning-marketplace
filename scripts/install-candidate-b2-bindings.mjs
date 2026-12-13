@@ -40,6 +40,12 @@ export function assertCandidateProject(project, storage=false) {
       source?.owner!=="pascalnanousympathie-alt" || source?.repo_name!=="digital-learning-marketplace" ||
       project.production_branch!=="main" || source.production_branch!=="main" ||
       source.production_deployments_enabled!==false || source.preview_deployment_setting!=="none" ||
+      project.build_config?.root_dir!=="candidate-hosting" ||
+      project.build_config?.destination_dir!=="dist" ||
+      project.build_config?.build_command!=="node ../scripts/build-candidate-hosting.mjs" ||
+      preview?.compatibility_date!=="2026-12-02" ||
+      preview?.always_use_latest_compatibility_date!==false ||
+      !isDeepStrictEqual(preview?.compatibility_flags,[]) ||
       preview?.fail_open!==false || Object.keys(db||{}).length!==1 ||
       db?.DB?.id!==CANDIDATE_DB_ID ||
       OTHER_BINDINGS.some(k=>Object.keys(preview?.[k]||{}).length))
