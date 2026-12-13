@@ -24,7 +24,8 @@ const fixture=()=>{
 const env={CLOUDFLARE_API_TOKEN:"synthetic-cloudflare-token-only",B2_KEY_ID:"synthetic-b2-id",
   B2_APPLICATION_KEY:"synthetic-b2-secret-fixture"};
 const verifyScope=async()=>({scopeVerified:true,objectAccessPerformed:false});
-const profile=await readFile(new URL("../candidate-hosting/wrangler.toml",import.meta.url),"utf8");
+const active=await readFile(new URL("../candidate-hosting/wrangler.toml",import.meta.url),"utf8");
+const profile=await readFile(new URL("../candidate-hosting/wrangler.workspace-v2.toml",import.meta.url),"utf8");
 const v3=await readFile(new URL("../candidate-hosting/wrangler.storage-v3.toml",import.meta.url),"utf8");
 
 function fake(project=fixture()) {
@@ -77,7 +78,10 @@ test("rejects wrong database, other services, inherited bindings, enabled autos,
       const p=fixture();change(p);assert.throws(()=>assertCandidateProject(p));
     }
 });
-test("active v2 or a profile with secrets cannot be applied",async()=>{
+test("deployed profile must satisfy the reviewed v3 contract",()=>{
+  assert.equal(reviewStorageProfile(active),true);
+});
+test("rollback v2 or a profile with secrets cannot be applied",async()=>{
   const f=fake();await assert.rejects(installCandidateB2({env,...f,verifyScope,apply:true,profile}),{code:"CANDIDATE_V3_PROFILE_NOT_REVIEWED"});
   assert.equal(f.calls.length,0);assert.throws(()=>reviewStorageProfile(v3+'\nB2_APPLICATION_KEY = "fixture"'));
 });

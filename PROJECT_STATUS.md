@@ -1,3 +1,7 @@
+## 13 décembre 2026 — préflight réel Candidate B2 réussi
+
+Sur af78f7b, le contrôle local autorisé --check a confirmé le scope B2 et la configuration Cloudflare Preview v2 (PREFLIGHT_OK). Aucun objet consulté. Profil candidat v3 préparé pour revue CI, profil v2 conservé dans candidate-hosting/wrangler.workspace-v2.toml. Tests Candidate et installateur 38/38, simulation de staging 79 fichiers, aucun envoi. La promotion du fichier ne prouve pas une installation distante. Paiements, scanner et routes média restent fermés.
+
 ## 13 décembre 2026 — contrôle de pré-lancement Candidate
 
 - Base PR #170 2b419aa1, quatre workflows réussis. Alias Pages servi par 7ff72a55, v2, déploiements automatiques désactivés. D1 Candidate seule, 24 migrations jusqu'à 0024_seller_workspace.sql, zéro produit, média ou tentative Papi. HTTP GET /, health, config et products 200, me anonyme 401, modération 503 (hors liste Candidate).

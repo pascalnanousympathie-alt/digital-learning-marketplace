@@ -1,3 +1,7 @@
+## 13 décembre 2026 — préflight v2 confirmé, profil v3 préparé
+
+Vérifier le SHA exact, CI et QA compilée. Après validation, contrôler à nouveau --check puis exécuter une seule fois --apply depuis le terminal autorisé. Relire Pages Preview, types secret_text B2 et Turnstile, D1 et production inchangées avant le déploiement manuel de la branche Candidate. Si résultat incertain, relire sans répéter le PATCH. Après déploiement contrôler alias, SHA, health, config, identité et refus des routes fermées. Le témoin v2 de restauration est conservé séparément. Ne pas appliquer le profil v2 seul sur des bindings v3.
+
 ## 13 décembre 2026 — reprise Candidate après contrôle runtime
 
 1. Vérifier le nouveau SHA et la CI. Ne pas confondre les entrées Pages queued/idle avec la version portant l'alias (7ff72a55 lors du contrôle). Conserver le profil actif v2.

@@ -10,7 +10,7 @@ database_name = "digital-learning-marketplace-candidate"
 database_id = "d2f844d4-d5dd-46d0-a985-d0d31efeeb13"
 
 [env.preview.vars]
-ACADEMIE_RUNTIME_MODE = "candidate-workspace-v2"
+ACADEMIE_RUNTIME_MODE = "candidate-storage-v3"
 SELLER_WORKSPACE_ENABLED = "true"
 VERIFIED_MULTIPART_RESUME_ENABLED = "false"
 PRODUCT_COVERS_ENABLED = "false"
@@ -25,5 +25,9 @@ GOOGLE_CLIENT_ID = "831223867098-u9m69cvhr3cuc3ecpie6o53n034ks5qm.apps.googleuse
 TURNSTILE_SITE_KEY = "0x4AAAAAAGsKBuJFlV-hr3Fb"
 # TURNSTILE_SECRET_KEY is installed directly in Pages secret store.
 # Public OAuth client ID only. Never copy the downloaded JSON or its secret.
-# No B2 credentials, legacy scan secrets, Operations Agent, AI or production
-# bindings are allowed in this first metadata-only candidate phase.
+# Candidate v3 qualifies storage bindings only. Keep all object routes closed.
+# B2_KEY_ID and B2_APPLICATION_KEY belong only in Pages Preview secret store.
+# No media, scanner, payment or production activation.
+
+B2_BUCKET = "academie-numerique-candidate-20261212"
+B2_S3_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
