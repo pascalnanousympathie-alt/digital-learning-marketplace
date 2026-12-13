@@ -2,6 +2,10 @@
 
 Le tableau de bord Papi, rubrique Paiements test, confirme pour le lien personnalisé ANQA-20261213-01 un paiement simulé MVola de 10 000 MGA, sans frais client, avec 380 MGA de frais boutique et 9 620 MGA reçus. Ce lien manuel ne prouve pas le checkout API. Sur SQLite, le rejeu du webhook conserve une seule commission et deux écritures équilibrées sur la base avant frais. La couverture PNG synthétique reprend après un bloc, reste pending et bloque une seconde couverture. Les 92 tests ciblés Candidate et Papi passent sous Node 24. Aucun déploiement.
 
+## 13 décembre 2026 — Reçu ANQA et couverture privée
+
+Le tableau de bord Papi, rubrique Paiements test, confirme pour le lien personnalisé ANQA-20261213-01 un paiement simulé MVola de 10 000 MGA, sans frais client, avec 380 MGA de frais boutique et 9 620 MGA reçus. Ce lien manuel ne prouve pas le checkout API. Sur SQLite, le rejeu du webhook conserve une seule commission et deux écritures équilibrées sur la base avant frais. La couverture PNG synthétique reprend après un bloc, reste pending et bloque une seconde couverture. Les 92 tests ciblés Candidate et Papi passent sous Node 24. Aucun déploiement.
+
 ## 13 décembre 2026 — Qualification isolée des API Candidate v4
 
 Deux profils optionnels, jamais combinés, sont testés sur SQLite avec données synthétiques. Le profil média vérifie le propriétaire, la reprise après un premier bloc, le rejet d’un bloc modifié avant écriture, le rejeu sans seconde écriture et la finalisation privée en attente. Le profil ANQA limite le checkout à un acheteur, un produit et MVola. Il vérifie le callback signé, le doublon et le statut. Les appels réseau B2, Google et Papi sont simulés. Les tests ciblés passent sous Node 24 (138) et sur Vanessa (36).

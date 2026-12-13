@@ -2,6 +2,10 @@
 
 Exécuter node --test tests/candidate*.mjs tests/papi*.mjs. Vérifier le rejet sans consentement, du mauvais type, des fichiers de plus de 5 Mio et du doublon. Pour une commande API ANQA distincte, rapprocher la référence marchand de la commande, les frais boutique et le montant reçu. Contrôler que le rejeu ne duplique aucune écriture. Ne jamais associer le lien manuel ANQA-20261213-01 à une commande Candidate.
 
+## 13 décembre 2026 — Rapprochement Papi et contrôle des couvertures
+
+Exécuter node --test tests/candidate*.mjs tests/papi*.mjs. Vérifier le rejet sans consentement, du mauvais type, des fichiers de plus de 5 Mio et du doublon. Pour une commande API ANQA distincte, rapprocher la référence marchand de la commande, les frais boutique et le montant reçu. Contrôler que le rejeu ne duplique aucune écriture. Ne jamais associer le lien manuel ANQA-20261213-01 à une commande Candidate.
+
 ## 13 décembre 2026 — Qualification des API v4 hors production
 
 Conserver la configuration v3 comme référence de retour. Ces profils API exigent les contrôles v3 et deux UUID v4 dédiés aux tests, CANDIDATE_QA_USER_ID et CANDIDATE_QA_PRODUCT_ID. Ne pas copier un vendeur ou un produit de la Preview historique. Les écrans de dépôt restent fermés.
