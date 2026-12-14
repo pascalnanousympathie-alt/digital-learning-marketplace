@@ -1,3 +1,16 @@
+## 14 décembre 2026 — Reprise à partir de la synthèse actuelle
+
+Lire d'abord la synthèse en tête de PROJECT_STATUS.md et le checkpoint 7699577752. Code QA 4409089e46bf8c06a2fd5089971f9ec8b0451c27, 620/620 PASS; ne pas rerun les suites inchangées, ClamAV synthétique déjà qualifié et backup D1 déjà restauré avec empreinte. Vérifier les SHA et l'état du checkout local avant toute écriture; ne pas déplacer le HEAD actif de PR #170 (98f0eba1), ni les branches QA d'origine.
+
+1. **Identité**: le titulaire indique avoir terminé Google dans son Chrome. La session MCP est distincte. Un seul membre non système présent dans D1; l'email n'est pas stocké et aucune preuve de dernière connexion n'existe dans audit_log à la lecture. Ne pas confondre absence de colonne email et absence de compte. Ne jamais lire/exporter le bearer token, cookie, mot de passe ou OTP pour transférer la session. Vérifier l'espace connecté sans secret; si une preuve d'identité UUID autorisée n'est pas accessible, conserver le gate. Pas de deuxième login inutile.
+2. **Fixtures**: tester l'insertion et le rollback sur copie isolée du backup D1 existant (sans modifier rôle/achat, propriétaire unique et produit synthétique pending). Cette répétition locale ne prouve ni la session réelle ni une création distante. N'insérer aucune fixture distante et n'activer aucun profil avant rapprochement de l'identité et revue du périmètre.
+3. **B2**: résoudre l'unique multipart synthétique exact dont le PUT est resté sans réponse confirmée; interface opérateur autorisée et preuve d'annulation. Ne pas contourner le refus d'exécution ni rejouer l'upload; préserver les permissions. Les tests transport antérieurs et les tests compilés ne prouvent pas le parcours distant complet.
+4. **V4**: vérifier writer isolation et rollback, relire la configuration à partir de GET réel, puis revue/activation contrôlée autorisée d'un seul profil. Les plans déjà vérifiés sont hors ligne et emploient des UUID synthétiques. N'utiliser que des UUID liés à des fixtures réellement autorisées; ne pas substituer un membre ou un produit historique.
+5. **ANQA**: déverrouillage local Lea par le titulaire, preuve GET sur boutique/test existant puis preuve webhook séparée. Ne pas recréer ou révoquer les clés sans diagnostic. Ne pas passer les secrets au chat/Git/CI. Profil média et Papi exclusifs.
+6. **Scanner/publication**: preuve moteur réelle clean/EICAR déjà acquise. Processeur, transferts, conservation, consentement et modération avant tout vrai fichier vendeur. Production NO GO; aucun paiement live ni publication.
+
+Ce passage est documentaire, sans changement runtime, profil, données ou permissions.
+
 ## 14 décembre 2026 — Coffre ANQA et suivi multipart
 
 Sur Vanessa, ~/.local/bin/anqa-setup appelle anqa-check dans un terminal interactif et propose agent-lea set uniquement si le coffre signale explicitement une entrée dédiée manquante. Les valeurs doivent être disponibles localement avant la saisie. Ne jamais transmettre ces valeurs dans une conversation. Le GET final ne prouve pas la signature webhook.
