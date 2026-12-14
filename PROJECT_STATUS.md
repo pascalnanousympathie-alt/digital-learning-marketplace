@@ -1,3 +1,9 @@
+## 14 décembre 2026 — Secrets ANQA provisionnés (branche QA privée)
+
+**Nouvelle preuve, remplace l'ancien gate « coffre local / saisie manquante »**: GET Secrets Store compte academie-secure-store, total 2, ANQA_API_KEY et ANQA_SIGNING_SECRET tous deux active et scope workers. Aucune valeur lue. Ne plus demander une saisie Termux ni renouveler sur cette seule base. Le Worker QA n'existe pas encore. La variante Workflow, commit 18fbbfecf59e445d7c3a5feae330f8d50615cfa9, prépare une invocation par l'API Cloudflare authentifiée, sans ingress HTTP, sans cron et sans mutation. Voir docs/ANQA_MANAGED_SECRET_REVIEW_FR.md. L'approbation, la compilation et le GET réel via bindings restent distincts; signature webhook non prouvée.
+
+D1 Candidate relue: quick_check ok, FK 0, migrations 24, users 2, produits 0, médias 0. Candidate v3, PAPI_SANDBOX_ONLY=false, BSC_CHECKOUT_ENABLED=false, autos production false. Les gates B2, identité, isolation des écrivains et scanner/gouvernance restent tels que décrits ci-dessous. Aucune activation, paiement ni publication.
+
 ## 14 décembre 2026 — Synthèse actuelle avant activation v4
 
 **Cette synthèse prévaut sur les états historiques ci-dessous.** PR #170 reste draft, non fusionnée, HEAD 98f0eba19f2425710aa9ed00f7df39323464a138. Version QA consolidée de référence (code et tests) 4409089e46bf8c06a2fd5089971f9ec8b0451c27. [CI 620/620 PASS](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/49289213308), build/invariants/syntaxe PASS. Worker compilé et tests Chromium des commits parents qualifiés sur les mêmes sources runtime, pas sur un déploiement distant v4.

@@ -1,3 +1,7 @@
+## 14 décembre 2026 — Reprise ANQA après provisioning Cloudflare
+
+Les deux secrets ANQA du magasin academie-secure-store sont active (scope workers), GET de métadonnées vérifié. L'ancien parcours Termux/Agent Lea n'est plus le parcours principal. Ne pas réimporter, relire ou renouveler leurs valeurs. Le code de revue QA propose une seule invocation Workflow quotidienne canonique par l'API de gestion Cloudflare, sans endpoint public ni cron. Avant création/invocation distante: compiler sans déploiement, vérifier le périmètre du Worker et autorisation QA explicite; lire docs/ANQA_MANAGED_SECRET_REVIEW_FR.md. Ne pas connecter Papi au profil v3. Aucun POST Papi dans ce Workflow. Ne pas considérer un résultat booléen de lecture comme preuve webhook. Les autres gates historiques restent en vigueur.
+
 ## 14 décembre 2026 — Reprise à partir de la synthèse actuelle
 
 Lire d'abord la synthèse en tête de PROJECT_STATUS.md et le checkpoint 7699577752. Code QA 4409089e46bf8c06a2fd5089971f9ec8b0451c27, 620/620 PASS; ne pas rerun les suites inchangées, ClamAV synthétique déjà qualifié et backup D1 déjà restauré avec empreinte. Vérifier les SHA et l'état du checkout local avant toute écriture; ne pas déplacer le HEAD actif de PR #170 (98f0eba1), ni les branches QA d'origine.

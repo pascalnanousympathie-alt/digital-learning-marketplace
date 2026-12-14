@@ -1,0 +1,49 @@
+name: ANQA private workflow dry-run (no deployment)
+on:
+  push:
+    branches:
+      - qa/anqa-managed-secret-verifier-20261214
+    paths:
+      - '.github/workflows/anqa-managed-workflow-dry-run.yml'
+      - 'workers/anqa-verifier/**'
+      - 'tests/anqa-managed-*.test.mjs'
+      - 'functions/_shared/papi.js'
+      - 'functions/_shared/candidate-workspace-mode.js'
+permissions:
+  contents: read
+concurrency:
+  group: anqa-managed-workflow-dry-run-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && github.ref == 'refs/heads/qa/anqa-managed-secret-verifier-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Test exact source and syntax on synthetic bindings
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check workers/anqa-verifier/workflow.js
+          node --test tests/anqa-managed-secret-verifier.test.mjs tests/anqa-managed-workflow.test.mjs
+      - name: Bundle private workflow in dry-run only
+        run: |
+          set -euo pipefail
+          unset CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL
+          root="$(mktemp -d "$RUNNER_TEMP/anqa-verifier.XXXXXX")"
+          mkdir "$root/home" "$root/out"
+          export HOME="$root/home"
+          npm exec --yes --package=wrangler@4.172.1 -- wrangler deploy --dry-run --config workers/anqa-verifier/wrangler.workflow.review.toml --outdir "$root/out"
+          test -s "$root/out/workflow.js"
+          sha256sum "$root/out/workflow.js"
+          git diff --exit-code
