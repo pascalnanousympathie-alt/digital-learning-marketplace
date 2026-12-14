@@ -1,3 +1,9 @@
+## 14 décembre 2026 — Coffre ANQA et suivi multipart
+
+Le coffre a été ouvert sur Vanessa. Agent Lea signale l’absence de l’entrée ANQA_API_KEY. Le contrôle s’arrête avant ANQA_SIGNING_SECRET. La boutique Sandbox affiche la clé ANQA-02 et le secret de signature actifs, sans preuve de disponibilité des valeurs dans le coffre. Assistant local anqa-setup installé en mode 0700, empreinte vérifiée, cinq scénarios simulés réussis. Aucun nouveau paiement ni renouvellement.
+
+B2 Candidate, autorisation vérifiée et initialisation multipart HTTP 200. Aucune réponse confirmée pour la première partie ni pour l’annulation. Le code 200 enregistré appartient à l’initialisation. Aucun assemblage lancé. Aucune nouvelle preuve de téléchargement par plages.
+
 ## 14 décembre 2026 — Vérification du schéma restauré
 
 Le contrôle hors ligne acceptait une colonne supplémentaire. Il compare maintenant le SQL des objets applicatifs avec les 24 migrations. Les tests rejettent aussi le remplacement du trigger d’immutabilité du journal par un trigger inactif portant le même nom. 141 tests ciblés réussis sous Node 24 sur données synthétiques. Aucun export distant restauré. La session éphémère ANQA-02 est terminée. La lecture précédente reste acquise, sans preuve de conservation dans le coffre ni de signature.

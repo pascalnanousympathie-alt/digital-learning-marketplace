@@ -1,3 +1,9 @@
+## 14 décembre 2026 — Coffre ANQA et suivi multipart
+
+Sur Vanessa, ~/.local/bin/anqa-setup appelle anqa-check dans un terminal interactif et propose agent-lea set uniquement si le coffre signale explicitement une entrée dédiée manquante. Les valeurs doivent être disponibles localement avant la saisie. Ne jamais transmettre ces valeurs dans une conversation. Le GET final ne prouve pas la signature webhook.
+
+Avant un nouvel essai B2, vérifier les sessions multipart inachevées du bucket Candidate via une interface opérateur autorisée. Ne pas élargir les droits de la clé. La tentative du 14 décembre vers 06 h 50 à Madagascar ne conserve pas les identifiants de reprise. Ne pas annuler de session sur la seule base de son horaire. Prévoir la conservation privée des identifiants de reprise avant un prochain PUT.
+
 ## 14 décembre 2026 — Vérification du schéma restauré
 
 Avant les fixtures v4, exécuter le contrôle de restauration isolée sur un export autorisé et son empreinte. Comparaison stricte du SQL applicatif, y compris les triggers et index. Examiner les différences de format de l’export en cas de refus. La table système d1_migrations reste contrôlée par la liste ordonnée des migrations. Pour ANQA, utiliser les entrées dédiées du coffre local déverrouillé et le GET de contrôle. Ne pas renouveler la clé sur la seule base de l’expiration de la session de transfert.
