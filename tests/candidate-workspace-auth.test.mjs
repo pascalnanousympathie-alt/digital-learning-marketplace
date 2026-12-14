@@ -211,9 +211,10 @@ function seedQA(f,media=false){
 function mockMultipart(params){
   const authFetch=globalThis.fetch;
   const id=randomUUID(),uploadId="fixture-upload";
-  let writes=0;
+  let writes=0,providerCalls=0;
   globalThis.fetch=async(url,options)=>{
     if(!String(url).startsWith(CANDIDATE_ENDPOINT+"/"))return authFetch(url,options);
+    providerCalls++;
     const target=new URL(url);
     assert.equal(target.pathname,"/"+CANDIDATE_BUCKET+"/products/"+params.id+"/"+id);
     assert.equal(options.redirect,"manual");
@@ -227,7 +228,7 @@ function mockMultipart(params){
     assert.equal(options.method,"POST");
     return new Response("<ETag>fixture-complete</ETag>");
   };
-  return {id,uploadId,get writes(){return writes}};
+  return {id,uploadId,get writes(){return writes},get providerCalls(){return providerCalls}};
 }
 test("media QA refuses wrong fixture product and file metadata before any provider operation",()=>fixture(async f=>{
   seedQA(f,true);
@@ -289,16 +290,38 @@ test("media QA checks ownership and verified protocol before storage",()=>fixtur
   await f.call(putPart,part+2,415,{bytes:last,params});
   await f.call(putPart,part+1,415,{bytes:new Uint8Array(first.length),params});
   assert.equal(storage.writes,0);
-  const record=f.sql.prepare("SELECT object_key FROM media_multipart_uploads WHERE upload_id=?").get(uploadId);
-  f.sql.prepare("UPDATE media_multipart_uploads SET object_key=? WHERE upload_id=?").run("products/"+params.id+"/"+randomUUID(),uploadId);
-  await f.call(upload,protocol,404,{params,body:{action:"resume",mediaId:id,partHashes}});
-  await f.call(putPart,part+1,404,{bytes:first,params});
-  await f.call(download,path+"?uploadId="+uploadId,404,{params});
-  assert.deepEqual((await f.call(download,path+"?transfers=1",200,{params})).items,[]);
-  await f.call(upload,path,404,{params,body:{action:"complete",uploadId}});
-  await f.call(abortUpload,path+"?uploadId="+uploadId,404,{params,method:"DELETE"});
-  assert.equal(storage.writes,0);
-  f.sql.prepare("UPDATE media_multipart_uploads SET object_key=? WHERE upload_id=?").run(record.object_key,uploadId);
+  // The real migration must continue to reject changes to a verified identity.
+  assert.throws(()=>f.sql.prepare("UPDATE media_multipart_uploads SET object_key=? WHERE upload_id=?")
+    .run("products/"+params.id+"/"+randomUUID(),uploadId), /Verified multipart identity is immutable/);
+  // Seed separate historical transfers through INSERT, without weakening a
+  // trigger or changing the valid transfer. These rows have valid manifests
+  // and consent, but do not meet the narrower Candidate QA fixture contract.
+  const beforeProviderCalls=storage.providerCalls;
+  for (const mismatch of ["filename","objectKey"]) {
+    const badId=randomUUID(),badUpload="legacy-"+randomUUID();
+    const key="products/"+params.id+"/"+(mismatch==="objectKey"?randomUUID():badId);
+    f.sql.prepare(`INSERT INTO media_multipart_uploads
+      (id, product_id, owner_user_id, media_id, object_key, upload_id, original_filename,
+       mime_type, total_size, part_size, uploaded_parts_json, status, cleanup_state,
+       scan_consent_accepted, scan_consent_notice_version, scan_consent_version,
+       scan_consent_notice_sha256, scan_consent_text_sha256, scan_consent_accepted_at,
+       resume_manifest_json, is_cover)
+      SELECT ?,product_id,owner_user_id,?,?,?, ?,mime_type,total_size,part_size,'[]','uploading','active',
+       scan_consent_accepted,scan_consent_notice_version,scan_consent_version,scan_consent_notice_sha256,
+       scan_consent_text_sha256,scan_consent_accepted_at,resume_manifest_json,is_cover
+      FROM media_multipart_uploads WHERE upload_id=?`)
+      .run(randomUUID(),badId,key,badUpload,mismatch==="filename"?"legacy.pdf":"qa.pdf",uploadId);
+    await f.call(upload,protocol,404,{params,body:{action:"resume",mediaId:badId,partHashes}});
+    await f.call(putPart,path+"?action=part&uploadId="+badUpload+"&partNumber=1",404,{bytes:first,params});
+    await f.call(download,path+"?uploadId="+badUpload,404,{params});
+    assert.deepEqual((await f.call(download,path+"?transfers=1",200,{params})).items.map(x=>x.mediaId),[id]);
+    await f.call(upload,path,404,{params,body:{action:"complete",uploadId:badUpload}});
+    await f.call(abortUpload,path+"?uploadId="+badUpload,404,{params,method:"DELETE"});
+    assert.equal(storage.providerCalls,beforeProviderCalls);
+    assert.equal(f.sql.prepare("SELECT count(*) AS n FROM media_multipart_uploads WHERE upload_id=?").get(badUpload).n,1);
+    // Test-only cleanup in this in-memory SQLite database.
+    f.sql.prepare("DELETE FROM media_multipart_uploads WHERE upload_id=?").run(badUpload);
+  }
   await f.call(putPart,part+1,200,{bytes:first,params});
   const resumed=await f.call(upload,protocol,200,{params,body:{action:"resume",mediaId:id,partHashes}});
   assert.deepEqual(resumed.uploadedParts,[1]);
