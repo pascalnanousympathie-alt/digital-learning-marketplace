@@ -1,0 +1,50 @@
+import {createVerifier} from "./index.js";
+
+export const purpose = "verify-anqa-sandbox";
+const denied = () => ({ok:false, signingSecretVerified:false, checkoutPerformed:false});
+const verified = () => ({ok:true, shopVerified:true, sandboxVerified:true,
+  referenceVerified:true, signingSecretFormatVerified:true,
+  signingSecretVerified:false, checkoutPerformed:false});
+
+// The authenticated Cloudflare management API is the proposed caller.
+// Enforce a fixed operation and one canonical UTC-daily instance ID.
+// Operators must not restart an existing instance or send secret parameters.
+export function approvedEvent(event) {
+  const p = event?.payload, stamp = event?.timestamp;
+  if (event?.schedule != null || !p || typeof p !== "object" || Array.isArray(p) ||
+      Object.keys(p).length !== 1 || p.purpose !== purpose ||
+      !(stamp instanceof Date) || !Number.isFinite(stamp.getTime())) return false;
+  const day = stamp.toISOString().slice(0,10).replaceAll("-", "");
+  return event.instanceId === "anqa-verify-" + day;
+}
+
+export function denyHttp() {
+  return new Response(null,{status:404,headers:{"Cache-Control":"no-store"}});
+}
+
+export async function runManagedVerification(event, step, env, fetchImpl=fetch) {
+  try {
+    if (!approvedEvent(event) || typeof step?.do !== "function") return denied();
+    const out = await step.do("read-only-anqa-sandbox-receipt", {
+      retries:{limit:0,delay:"1 second",backoff:"constant"}, timeout:"20 seconds"
+    }, async () => {
+      const r = await createVerifier(fetchImpl).fetch(
+        new Request("https://anqa-verifier.internal/verify"), env);
+      const data = await r.json();
+      if (r.status !== 200 || data.ok !== true || data.shopVerified !== true ||
+          data.sandboxVerified !== true || data.referenceVerified !== true ||
+          data.signingSecretFormatVerified !== true ||
+          data.signingSecretVerified !== false || data.checkoutPerformed !== false)
+        return denied();
+      return verified();
+    });
+    // Reconstruct allowlisted booleans again at the instance output boundary.
+    if (out?.ok === true && out.shopVerified === true && out.sandboxVerified === true &&
+        out.referenceVerified === true && out.signingSecretFormatVerified === true &&
+        out.signingSecretVerified === false && out.checkoutPerformed === false)
+      return verified();
+    return denied();
+  } catch {
+    return denied();
+  }
+}

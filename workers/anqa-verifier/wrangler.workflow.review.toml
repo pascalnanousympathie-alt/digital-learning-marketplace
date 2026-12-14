@@ -1,0 +1,22 @@
+# REVIEW ONLY: no deployment or invocation before private QA approval.
+name = "academie-anqa-qa-verifier"
+main = "workflow.js"
+compatibility_date = "2026-12-02"
+workers_dev = false
+preview_urls = false
+
+[[secrets_store_secrets]]
+binding = "ANQA_API_KEY"
+store_id = "d8472325bca84d84b2af6f41e0f25edc"
+secret_name = "ANQA_API_KEY"
+
+[[secrets_store_secrets]]
+binding = "ANQA_SIGNING_SECRET"
+store_id = "d8472325bca84d84b2af6f41e0f25edc"
+secret_name = "ANQA_SIGNING_SECRET"
+
+[[workflows]]
+name = "academie-anqa-qa-verifier"
+binding = "ANQA_VERIFY_WORKFLOW"
+class_name = "ANQAVerificationWorkflow"
+# No schedules, HTTP routes, existing-service bindings, database or payment writers.
