@@ -48,7 +48,7 @@ test("runs only fixed GET checks against the canonical Preview origin", async ()
     assert.equal(call.init.redirect, "error");
     assert.equal(call.init.cache, "no-store");
     assert.equal(call.init.credentials, "omit");
-    assert.match(call.url, /^https:\/\/feat-github-actions-private\.academie-numerique-preview\.pages\.dev\//);
+    assert.match(call.url, /^https:\/\/scan-mainline-preview\.academie-numerique-preview\.pages\.dev\//);
   }
   assert.equal(report.status, "degraded");
   assert.equal(report.checks.health.databaseBinding, "configured");
@@ -76,12 +76,27 @@ test("refuses an origin outside the one allowlisted Preview host without network
   assert.deepEqual(report.blockers, ["preview_origin_not_allowlisted"]);
 });
 
+test("rejects the retired scanner Preview alias without network access", async () => {
+  let called = false;
+  const report = await runReadinessAudit({
+    origin: "https://feat-github-actions-private.academie-numerique-preview.pages.dev",
+    fetchImpl: async () => {
+      called = true;
+      throw new Error("network call must not occur");
+    }
+  });
+
+  assert.equal(called, false);
+  assert.equal(report.status, "blocked");
+  assert.deepEqual(report.blockers, ["preview_origin_not_allowlisted"]);
+});
+
 test("rejects URL credentials, paths, query strings, and non-HTTPS origins", async () => {
   for (const origin of [
     "http://preview.academie-numerique-preview.pages.dev",
     "https://user:pass@preview.academie-numerique-preview.pages.dev",
-    "https://feat-github-actions-private.academie-numerique-preview.pages.dev/other",
-    "https://feat-github-actions-private.academie-numerique-preview.pages.dev?redirect=https://attacker.example"
+    "https://scan-mainline-preview.academie-numerique-preview.pages.dev/other",
+    "https://scan-mainline-preview.academie-numerique-preview.pages.dev?redirect=https://attacker.example"
   ]) {
     const report = await runReadinessAudit({
       origin,

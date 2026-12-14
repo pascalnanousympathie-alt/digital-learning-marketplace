@@ -1,0 +1,55 @@
+name: Adaptive UI browser QA
+
+on:
+  push:
+    paths:
+      - 'public/**'
+      - 'scripts/ui-responsive-smoke.mjs'
+      - '.github/workflows/ui-responsive.yml'
+  pull_request:
+    paths:
+      - 'public/**'
+      - 'scripts/ui-responsive-smoke.mjs'
+      - '.github/workflows/ui-responsive.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adaptive-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.65.2
+          npx --no-install playwright install --only-shell chromium
+          # Hosted runners normally include Chromium's system libraries. Only run
+          # apt when the browser cannot launch; the QA step still must pass.
+          if ! node --input-type=module -e 'import { chromium } from "playwright"; const browser = await chromium.launch({headless:true}); await browser.close();'; then
+            npx --no-install playwright install-deps chromium
+          fi
+      - name: Test responsive layouts with synthetic data
+        run: node scripts/ui-responsive-smoke.mjs
+      - name: Archive synthetic screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: responsive-ui-synthetic-screenshots
+          path: ui-qa-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7

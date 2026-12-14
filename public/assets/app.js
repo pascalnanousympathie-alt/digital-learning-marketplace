@@ -1,4 +1,4 @@
-import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData } from "./domain.js";
+import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData, validateSellerFileSelection, sellerDepositLabel } from "./domain.js?v=20261212-seller-plan-v1";
 
 const member = { name:"", referralCode:"" };
 let idToken = null;
@@ -14,13 +14,24 @@ let activeCategory = "Tous";
 let query = "";
 let pendingUploadProductId = null;
 let pendingUploadFiles = [];
+let pendingCoverFile = null;
+let selectedCoverPreviewUrl = null;
 let uploadedPendingFiles = new Set();
 let pendingMultipartIds = new Map();
+let pendingMultipartMediaIds = new Map();
 let sellerSubmissionBusy = false;
+let sellerRecovery = null;
+let sellerProposalAttempt = null;
+let sellerDepositRequestId = 0;
+let sellerDepositNextOffset = null;
+let sellerSelectionRevision = 0;
 let loginTurnstileWidgetId = null;
 let sellerTurnstileWidgetId = null;
 let loginTurnstileToken = "";
 let sellerTurnstileToken = "";
+let pendingGoogleCredential = null;
+let loginExchangeInFlight = false;
+let loginTurnstileRetries = 0;
 let turnstileSiteKey = "";
 let turnstilePollActive = false;
 let connectedWalletAddress = null;
@@ -28,6 +39,16 @@ let activeProduct = null;
 let checkoutState = null;
 let papiCheckoutState = null;
 let papiSandboxPaymentsEnabled = false;
+let verifiedMultipartResumeEnabled = false;
+let productCoversEnabled = false;
+let sellerSubmissionPlanEnabled = false;
+let sellerWorkspaceEnabled = false;
+let candidateMetadataOnly = false;
+let sellerWorkspaceOwner = null;
+let sellerWorkspaceRequestId = 0;
+let sellerServerDraft = null;
+let sellerDraftLoaded = false;
+let sellerEditingDraft = null;
 let bscCheckoutEnabled = false;
 const checkoutStatesByProduct = new Map();
 const papiCheckoutStatesByProduct = new Map();
@@ -44,7 +65,16 @@ function authHeaders() { return idToken ? { Authorization: `Bearer ${idToken}` }
 async function api(path, options = {}) {
   const response = await fetch(path, { ...options, headers: { ...authHeaders(), ...(options.headers || {}) } });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || `Erreur serveur (${response.status}).`);
+  if (!response.ok) {
+    const error = new Error(payload.error || `Erreur serveur (${response.status}).`);
+    error.status = response.status;
+    if (response.status === 409 && (path === "/api/papi/checkout" || path.startsWith("/api/papi/status?")) &&
+        ["refunded", "chargeback"].includes(payload.status) && typeof payload.purchaseId === "string") {
+      error.papiTerminalStatus = payload.status;
+      error.papiPurchaseId = payload.purchaseId;
+    }
+    throw error;
+  }
   return payload;
 }
 function updateAuthUI() {
@@ -54,13 +84,79 @@ function updateAuthUI() {
   status.textContent = currentUser ? "CONNECTÉ" : "NON CONNECTÉ";
   profile.textContent = currentUser ? (currentUser.displayName || "M").trim().slice(0,1).toUpperCase() : "?";
   profile.title = currentUser ? currentUser.displayName : "Profil non connecté";
+  profile.setAttribute?.("aria-label", currentUser ? "Profil : " + (currentUser.displayName || "Membre") : "Profil non connecté");
+  const canModerate = ["moderator", "admin"].includes(currentUser?.role);
+  document.querySelectorAll?.("[data-team-nav]").forEach(node => { node.hidden = !canModerate; });
+  document.querySelectorAll?.("[data-admin-nav]").forEach(node => { node.hidden = currentUser?.role !== "admin"; });
   if (googleSignIn) googleSignIn.hidden = Boolean(currentUser);
   const loginChallenge = document.querySelector("#turnstile-login");
   if (loginChallenge) loginChallenge.hidden = Boolean(currentUser);
+  const authEntry = document.querySelector("#auth-entry");
+  if (authEntry) authEntry.hidden = Boolean(currentUser);
   const aiPanel = document.querySelector("#ai-router-panel");
   if (aiPanel) aiPanel.hidden = currentUser?.role !== "admin";
   const operationsPanel = document.querySelector("#operations-agent-panel");
   if (operationsPanel) operationsPanel.hidden = currentUser?.role !== "admin";
+}
+// Persistent, non-sensitive progress, independent of transient toasts.
+function setLoginProgress(message) {
+  const node=document.querySelector("#login-progress");
+  if(node)node.textContent=message;
+}
+function resetLoginTurnstile() {
+  loginTurnstileToken = "";
+  if (loginTurnstileWidgetId !== null) window.turnstile?.reset(loginTurnstileWidgetId);
+}
+async function completePendingGoogleSignIn() {
+  if (currentUser || loginExchangeInFlight || !pendingGoogleCredential || !loginTurnstileToken) return;
+  loginExchangeInFlight = true;
+  setLoginProgress("Vérification du compte par le serveur…");
+  const credential = pendingGoogleCredential;
+  const turnstileToken = loginTurnstileToken;
+  loginTurnstileToken = "";
+  try {
+    const result = await api("/api/me", { headers: {
+      Authorization: `Bearer ${credential}`, "X-Turnstile-Token": turnstileToken
+    } });
+    if(!result.user || typeof result.user.id!=="string" || !result.user.id)
+      throw new Error("Réponse de connexion invalide.");
+    currentUser = result.user;
+    idToken = credential;
+    pendingGoogleCredential = null;
+    loginTurnstileRetries = 0;
+    loginTurnstileToken = "";
+    member.name = currentUser.displayName || "Membre";
+    member.referralCode = currentUser.referralCode || "";
+    updateAuthUI(); renderEligibility(); renderSpace();
+    if (document.querySelector("#view-vendeur")?.classList.contains("active")) renderSellerDeposits();
+    setLoginProgress("Connexion confirmée par Académie Numérique.");
+    notify("Connexion réussie.");
+  } catch (error) {
+    idToken = null; currentUser = null;
+    // /api/me returns 403 only for an invalid/expired one-time Turnstile token.
+    // Retain the Google credential in memory for one fresh challenge, never an unbounded retry.
+    if (error.status === 403 && loginTurnstileRetries === 0) {
+      loginTurnstileRetries = 1;
+      setLoginProgress("Compte Google reçu. Renouvelez la vérification anti-robot.");
+      notify("La vérification anti-robot a expiré ou a été refusée. Validez la nouvelle vérification pour terminer la connexion.");
+    } else {
+      pendingGoogleCredential = null;
+      loginTurnstileRetries = 0;
+      const message = error.status === 401
+        ? "Identité Google non validée. Recommencez la connexion Google."
+        : error.status === 403
+        ? "Vérification anti-robot refusée. Recommencez la connexion."
+        : error.status === 503
+        ? "Service de connexion temporairement indisponible. Réessayez plus tard."
+        : "Connexion non confirmée par le serveur. Réessayez.";
+      setLoginProgress(message);
+      notify(message);
+    }
+    updateAuthUI();
+  } finally {
+    loginExchangeInFlight = false;
+    if (!currentUser) resetLoginTurnstile();
+  }
 }
 function renderTurnstileWidgets() {
   if (!turnstileSiteKey || turnstilePollActive) return;
@@ -71,6 +167,7 @@ function renderTurnstileWidgets() {
       if (attempts++ < 60) setTimeout(tryRender, 150);
       else {
         turnstilePollActive = false;
+        setLoginProgress("Service anti-robot indisponible. Rechargez la page.");
         notify("Le service de vérification anti-robot ne répond pas. La connexion et les dépôts restent protégés.");
       }
       return;
@@ -78,15 +175,31 @@ function renderTurnstileWidgets() {
     if (loginTurnstileWidgetId === null && document.querySelector("#turnstile-login")) {
       loginTurnstileWidgetId = window.turnstile.render("#turnstile-login", {
         sitekey: turnstileSiteKey, action:"login",
-        callback: token => { loginTurnstileToken = token; },
-        "expired-callback": () => { loginTurnstileToken = ""; },
-        "error-callback": () => { loginTurnstileToken = ""; }
+        size: window.matchMedia?.("(max-width: 380px)")?.matches ? "compact" : "normal",
+        callback: token => {
+          if (currentUser) return;
+          loginTurnstileToken = typeof token === "string" ? token : "";
+          if(loginTurnstileToken&&!pendingGoogleCredential&&!loginExchangeInFlight)
+            setLoginProgress("Vérification anti-robot reçue. Sélectionnez votre compte Google.");
+          return completePendingGoogleSignIn();
+        },
+        "expired-callback": () => {
+          loginTurnstileToken = "";
+          if(!currentUser&&!loginExchangeInFlight)
+            setLoginProgress("Vérification anti-robot expirée. Terminez la nouvelle vérification.");
+        },
+        "error-callback": () => {
+          loginTurnstileToken = "";
+          if(!currentUser&&!loginExchangeInFlight)
+            setLoginProgress("Vérification anti-robot indisponible ou refusée. Réessayez.");
+        }
       });
     }
     const sellerView = document.querySelector("#view-vendeur");
-    if (sellerTurnstileWidgetId === null && sellerView?.classList.contains("active")) {
+    if (!candidateMetadataOnly && sellerTurnstileWidgetId === null && sellerView?.classList.contains("active")) {
       sellerTurnstileWidgetId = window.turnstile.render("#turnstile-seller", {
         sitekey: turnstileSiteKey, action:"seller_submission",
+        size: window.matchMedia?.("(max-width: 980px)")?.matches ? "compact" : "normal",
         callback: token => { sellerTurnstileToken = token; },
         "expired-callback": () => { sellerTurnstileToken = ""; },
         "error-callback": () => { sellerTurnstileToken = ""; }
@@ -107,39 +220,62 @@ async function initializeGoogleSignIn() {
     if (response.ok && typeof config.turnstileSiteKey === "string") turnstileSiteKey = config.turnstileSiteKey;
     if (response.ok && typeof config.papiSandboxPaymentsEnabled === "boolean") papiSandboxPaymentsEnabled = config.papiSandboxPaymentsEnabled;
     if (response.ok && typeof config.bscCheckoutEnabled === "boolean") bscCheckoutEnabled = config.bscCheckoutEnabled;
+    if (response.ok && config.verifiedMultipartResumeEnabled === true) verifiedMultipartResumeEnabled = true;
+    productCoversEnabled = response.ok && config.productCoversEnabled === true && verifiedMultipartResumeEnabled;
+    sellerSubmissionPlanEnabled = response.ok && config.sellerSubmissionPlanEnabled === true && verifiedMultipartResumeEnabled;
+    sellerWorkspaceEnabled = response.ok && config.sellerWorkspaceEnabled === true;
+    candidateMetadataOnly = response.ok && config.candidateMetadataOnly === true;
+    if(candidateMetadataOnly){
+      updateSellerFormLock();
+      renderCandidateSpace();
+    }
+    const workspace = document.querySelector("#seller-workspace");
+    if(workspace)workspace.hidden=!sellerWorkspaceEnabled;
+    const draftSave = document.querySelector("#seller-draft-save");
+    if(draftSave)draftSave.hidden=!sellerWorkspaceEnabled;
+    const coverField = document.querySelector("#seller-cover-field");
+    if (coverField) coverField.hidden = !productCoversEnabled;
   } catch {
     // Keep authentication unavailable rather than guessing or using a stale client ID.
   }
   if (!turnstileSiteKey) {
+    setLoginProgress("Configuration anti-robot indisponible.");
     target.textContent = "Vérification anti-robot à configurer";
     return;
   }
   renderTurnstileWidgets();
   if (!clientId) {
+    setLoginProgress("Configuration Google indisponible.");
     target.textContent = "OAuth à configurer";
     return;
   }
+  let googleWaitAttempts=0;
   const waitForGoogle = () => {
-    if (!window.google?.accounts?.id) return setTimeout(waitForGoogle, 150);
+    if (!window.google?.accounts?.id) {
+      if(googleWaitAttempts++<60)return setTimeout(waitForGoogle,150);
+      setLoginProgress("Service Google indisponible. Rechargez la page.");
+      return;
+    }
     google.accounts.id.initialize({ client_id: clientId, callback: async ({ credential }) => {
-      if (!loginTurnstileToken) {
-        notify("Validez la vérification anti-robot avant de vous connecter.");
+      if (currentUser || loginExchangeInFlight) return;
+      if (typeof credential !== "string" || !credential) {
+        pendingGoogleCredential = null;
+        loginTurnstileRetries = 0;
+        setLoginProgress("Google n’a pas confirmé votre identité. Réessayez.");
+        notify("La connexion Google n'a pas fourni de jeton valide. Réessayez.");
         return;
       }
-      const turnstileToken = loginTurnstileToken;
-      loginTurnstileToken = "";
-      if (loginTurnstileWidgetId !== null) window.turnstile?.reset(loginTurnstileWidgetId);
-      idToken = credential;
-      try {
-        const result = await api("/api/me", { headers: { "X-Turnstile-Token": turnstileToken } });
-        currentUser = result.user;
-        member.name = currentUser.displayName || "Membre";
-        member.referralCode = currentUser.referralCode || "";
-        updateAuthUI(); renderEligibility(); renderSpace();
-        notify("Connexion réussie.");
-      } catch (error) {
-        idToken = null; currentUser = null; updateAuthUI(); notify(error.message);
+      if (pendingGoogleCredential !== credential) {
+        pendingGoogleCredential = credential;
+        loginTurnstileRetries = 0;
       }
+      if (!loginTurnstileToken) {
+        resetLoginTurnstile();
+        setLoginProgress("Compte Google reçu. Terminez la vérification anti-robot.");
+        notify("Connexion Google reçue. Terminez la vérification anti-robot pour continuer.");
+        return;
+      }
+      await completePendingGoogleSignIn();
     } });
     google.accounts.id.renderButton(target, { theme:"outline", size:"medium", text:"signin_with", shape:"pill" });
   };
@@ -155,36 +291,91 @@ function notify(message) {
   toast.textContent = message; toast.classList.add("show");
   clearTimeout(notify.timer); notify.timer = setTimeout(() => toast.classList.remove("show"), 2600);
 }
+function scrollBehavior() {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth";
+}
 function setView(name) {
   document.querySelectorAll(".view").forEach(view => view.classList.toggle("active", view.id === "view-" + name));
-  document.querySelectorAll(".nav-link").forEach(button => button.classList.toggle("active", button.dataset.view === name));
+  document.querySelectorAll(".nav-link").forEach(button => {
+    const active = button.dataset.view === name;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
   if (name === "moderation") renderModeration();
   if (name === "espace") renderSpace();
   if (name === "vendeur") {
     renderEligibility();
+    renderSellerDeposits();
     renderTurnstileWidgets();
   }
-  window.scrollTo({top:0,behavior:"smooth"});
+  window.scrollTo({top:0,behavior:scrollBehavior()});
+}
+function navigateShortcut(button) {
+  const viewName = button.dataset.go;
+  if (!["catalogue", "espace", "vendeur", "moderation"].includes(viewName)) return;
+  setView(viewName);
+  const sectionId = (button.dataset.section || "").replace(/^#/, "");
+  if (!/^[a-z][a-z0-9-]*$/.test(sectionId)) return;
+  const view = document.querySelector("#view-" + viewName);
+  const section = document.querySelector("#" + sectionId);
+  if (!section || !view?.contains(section) || section.hidden || section.closest("[hidden]")) return;
+  section.setAttribute("tabindex", "-1");
+  section.focus({ preventScroll: true });
+  section.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+}
+function cataloguePreferences() {
+  const format = document.querySelector("#format-filter")?.value || "all";
+  const budgetRaw = document.querySelector("#budget-filter")?.value || "";
+  const sort = document.querySelector("#catalogue-sort")?.value || "default";
+  const budget = budgetRaw !== "" && Number.isSafeInteger(Number(budgetRaw)) && Number(budgetRaw) >= 0 ? Number(budgetRaw) : null;
+  return { format, budget, sort };
+}
+function refineLoadedProducts(products, { format = "all", budget = null, sort = "default" } = {}) {
+  const filtered = products.filter(product => {
+    const stats = product.stats || getContentStats(product.media);
+    if (format === "video" && !(stats.videos > 0)) return false;
+    if (format === "documents" && !(stats.documents > 0)) return false;
+    if (format === "mixed" && !(stats.videos > 0 && stats.documents > 0)) return false;
+    return budget === null || product.price <= budget;
+  });
+  if (sort === "price-asc") filtered.sort((a,b) => a.price - b.price);
+  if (sort === "price-desc") filtered.sort((a,b) => b.price - a.price);
+  if (sort === "title") filtered.sort((a,b) => a.title.localeCompare(b.title,"fr"));
+  return filtered;
+}
+function productCoverMarkup(product, className) {
+  if ((product?.hasCover !== true && product?.hasCover !== 1) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(product.id||"")) return "";
+  return '<img class="'+className+'" src="/api/products/'+encodeURIComponent(product.id)+'/cover" alt="" loading="lazy" decoding="async">';
 }
 function renderProducts() {
-  const products = allProducts().filter(isPublicProduct).filter(product => {
+  const prefs = cataloguePreferences();
+  const filtered = prefs.format !== "all" || prefs.budget !== null;
+  const refined = filtered || prefs.sort !== "default";
+  const searchActive = Boolean(query || activeCategory !== "Tous" || filtered);
+  const products = refineLoadedProducts(allProducts().filter(isPublicProduct).filter(product => {
     const categoryMatch = activeCategory === "Tous" || product.category === activeCategory;
     const haystack = (product.title + " " + product.description + " " + product.seller).toLowerCase();
     return categoryMatch && haystack.includes(query.toLowerCase());
-  });
-  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Catalogue indisponible");
+  }), prefs);
+  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Catalogue indisponible") + (refined ? " · Résultats chargés" : "");
+  const reset = document.querySelector("#catalogue-reset");
+  if (reset) reset.hidden = !(searchActive || refined);
+  const retry = document.querySelector("#catalogue-retry");
+  if (retry) retry.hidden = catalogueSource !== "unavailable";
   document.querySelector("#catalogue-load-more").hidden = catalogueSource !== "api" || !catalogueHasMore;
   document.querySelector("#catalogue-load-more").disabled = catalogueLoading;
   document.querySelector("#product-grid").innerHTML = products.length ? products.map(product => {
     const stats = product.stats || getContentStats(product.media);
     return `<article class="product-card">
-      <div class="product-cover ${escapeHtml(product.cover || "cover-2")}"><span class="cover-category">${escapeHtml(product.category)}</span><span class="cover-icon">${escapeHtml(product.icon || "✦")}</span></div>
+      <div class="product-cover ${escapeHtml(product.cover || "cover-2")}"><span class="cover-icon">${escapeHtml(product.icon || "✦")}</span>${productCoverMarkup(product,"product-cover-photo")}<span class="cover-category">${escapeHtml(product.category)}</span></div>
       <div class="card-body"><div class="card-meta"><span>PAR ${escapeHtml(product.seller)}</span><span>${product.rating ? "★ " + escapeHtml(product.rating) : "Sans avis"}</span></div>
         <h3>${escapeHtml(product.title)}</h3><p class="product-desc">${escapeHtml(product.description)}</p>
         <div class="content-stats"><span>▶ ${stats.videos} vidéos</span><span>▤ ${stats.documents} documents</span><span>◷ ${formatDuration(stats.durationSeconds)}</span><span>↓ ${formatBytes(stats.bytes)}</span></div>
         <div class="card-bottom"><div class="price">${money(product.price)} <small>/ accès</small></div><button class="card-link" data-product="${escapeHtml(product.id)}">Découvrir →</button></div>
       </div></article>`;
-  }).join("") : `<div class="empty-state">${catalogueSource === "unavailable" ? "Catalogue temporairement indisponible. Aucun contenu fictif n’est affiché." : "Aucun contenu ne correspond à votre recherche."}</div>`;
+  }).join("") : `<div class="empty-state catalogue-empty"><span class="empty-mark" aria-hidden="true">${catalogueSource === "unavailable" ? "↻" : "✦"}</span><div><h3>${catalogueSource === "unavailable" ? "Catalogue temporairement indisponible" : searchActive ? "Aucun résultat pour cette recherche" : "Le catalogue prend forme"}</h3><p>${catalogueSource === "unavailable" ? "Réessayez dans quelques instants pour découvrir les contenus disponibles." : searchActive ? "Modifiez les filtres, le mot-clé ou chargez d’autres contenus si disponibles." : "Les premières formations et ressources apparaîtront ici après leur validation. Revenez découvrir la sélection."}</p></div></div>`;
 }
 async function openProductDetail(product) {
   const requestId = ++productDetailRequestId;
@@ -212,11 +403,15 @@ async function openProductDetail(product) {
     if (requestId !== productDetailRequestId) return;
     const media = Array.isArray(detail.media) ? detail.media : [];
     const stats = detail.stats || getContentStats(media.map(file => ({ type:file.type, durationSeconds:file.durationSeconds, bytes:file.byteSize ?? file.bytes ?? 0 })));
-    const mediaList = media.length ? media.map(file =>
-      '<li><span>' + escapeHtml(file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : "Document") +
-      '</span><strong>' + escapeHtml(file.filename || "Fichier") + '</strong><small>' + formatBytes(file.byteSize ?? file.bytes ?? 0) +
-      (file.durationSeconds ? " · " + formatDuration(file.durationSeconds) : "") + '</small></li>'
-    ).join("") : '<li class="detail-empty">Les fichiers seront affichés après validation de leur modération.</li>';
+    const formatLabel = stats.videos > 0 && stats.documents > 0 ? "Formation & ressources"
+      : stats.videos > 0 ? "Formation vidéo" : stats.documents > 0 ? "Documents & e-books" : "Ressource numérique";
+    const formatIcon = stats.videos > 0 ? "▶" : "▤";
+    const mediaList = media.length ? media.map((file, index) =>
+      '<li><span class="detail-file-index" aria-hidden="true">' + String(index + 1).padStart(2, "0") +
+      '</span><div class="detail-file-copy"><strong>' + escapeHtml(file.filename || "Fichier") + '</strong><small>' + formatBytes(file.byteSize ?? file.bytes ?? 0) +
+      (file.durationSeconds ? " · " + formatDuration(file.durationSeconds) : "") + '</small></div><span class="detail-file-type">' +
+      escapeHtml(file.type === "video" ? "Vidéo" : file.type === "pdf" ? "PDF" : file.type === "ebook" ? "E-book" : "Document") + '</span></li>'
+    ).join("") : '<li class="detail-empty">Aucun fichier publié n’est actuellement listé pour ce contenu.</li>';
     const paymentActions = [];
     if (papiSandboxPaymentsEnabled && ["api","resume"].includes(product.source)) {
       paymentActions.push(`
@@ -239,16 +434,19 @@ async function openProductDetail(product) {
       paymentActions.push('<small class="payment-unavailable">Aucun moyen de paiement n’est activé sur cet environnement de prévisualisation.</small>');
     }
     content.innerHTML = `
-      <div class="product-detail-meta"><span>${escapeHtml(detail.category || product.category)}</span><span>Par ${escapeHtml(detail.seller || product.seller)}</span></div>
-      <p class="product-detail-description">${escapeHtml(detail.description || "Aucune description supplémentaire.")}</p>
-      <div class="product-detail-stats"><span>${stats.videos} vidéos</span><span>${stats.documents} documents</span><span>${formatDuration(stats.durationSeconds)} au total</span><span>${formatBytes(stats.bytes)}</span></div>
-      <h3>Contenu inclus</h3><ul class="product-detail-files">${mediaList}</ul>
+      <div class="product-detail-overview"><div class="detail-format-art" aria-hidden="true"><span>${formatIcon}</span><i></i><i></i>${productCoverMarkup(detail,"detail-cover-photo")}</div><div>
+        <span class="detail-format-tag">${formatLabel}</span>
+        <div class="product-detail-meta"><span>${escapeHtml(detail.category || product.category)}</span><span>Par ${escapeHtml(detail.seller || product.seller)}</span></div>
+        <p class="product-detail-description">${escapeHtml(detail.description || "Aucune description supplémentaire.")}</p>
+      </div></div>
+      <dl class="product-detail-stats"><div><dt>Vidéos</dt><dd>${stats.videos}</dd></div><div><dt>Documents</dt><dd>${stats.documents}</dd></div><div><dt>Durée totale</dt><dd>${formatDuration(stats.durationSeconds)}</dd></div><div><dt>Taille totale</dt><dd>${formatBytes(stats.bytes)}</dd></div></dl>
+      <div class="detail-section-heading"><h3>Ce contenu comprend</h3><small>Métadonnées des fichiers publiés</small></div><ul class="product-detail-files">${mediaList}</ul>
       <div class="product-detail-purchase">
         <div><small>Prix d’accès</small><strong>${money(detail.priceMga ?? detail.price)}</strong></div>
         <div class="product-payment-methods">${paymentActions.join("")}</div>
       </div>
       <div id="product-detail-checkout-panel"></div>
-      <p class="product-detail-notice">Un retour depuis la page du prestataire ne débloque jamais le contenu à lui seul. Le serveur vérifie le statut signé et l’état du paiement auprès du prestataire.</p>
+      <p class="product-detail-notice">Après confirmation du paiement, les fichiers autorisés sont accessibles depuis votre bibliothèque. Un retour depuis la page du prestataire ne suffit pas à débloquer le contenu.</p>
     `;
     const papiProviderSelect = content.querySelector("#papi-provider");
     if (papiProviderSelect && papiCheckoutState?.productId === product.id &&
@@ -267,8 +465,14 @@ function renderProductCheckoutPanel() {
   if (!panel) return;
   if (papiCheckoutState) {
     const state = papiCheckoutState;
+    if (["refunded", "chargeback"].includes(state.status)) {
+      panel.innerHTML = '<div class="checkout-state"><strong>' +
+        (state.status === "refunded" ? "Achat remboursé" : "Paiement contesté") +
+        '</strong><small>Accès à ce contenu révoqué. Aucun lien de paiement actif pour cette commande.</small></div>';
+      return;
+    }
     if (state.status === "paid") {
-      panel.innerHTML = '<div class="checkout-state checkout-paid"><strong>Paiement sandbox confirmé · contenu débloqué</strong><button id="product-detail-library" class="btn-small" type="button">Voir ma bibliothèque</button></div>';
+      panel.innerHTML = '<div class="checkout-state checkout-paid"><strong>Paiement sandbox confirmé</strong><button id="product-detail-library" class="btn-small" type="button">Voir ma bibliothèque</button><button id="product-detail-papi-status" class="btn-small" type="button">Actualiser le statut</button></div>';
       return;
     }
     const expires = state.expiresAt ? new Date(state.expiresAt).toLocaleString("fr-FR") : "—";
@@ -328,6 +532,17 @@ const PAPI_PROVIDER_LABELS = Object.freeze({
   BRED: "Carte bancaire (BRED)"
 });
 
+// Accept terminal status only from the authenticated API and the exact order.
+function applyPapiTerminalError(error, state) {
+  if (error?.status !== 409 || !["refunded", "chargeback"].includes(error.papiTerminalStatus) ||
+      !state?.purchaseId || state.purchaseId !== error.papiPurchaseId) return false;
+  Object.assign(state, { status: error.papiTerminalStatus, paymentLink: null, expiresAt: null, message: error.message });
+  papiCheckoutStatesByProduct.set(state.productId, state);
+  pendingCheckoutStatesByPurchase.delete(state.purchaseId);
+  if (papiCheckoutState === state) renderProductCheckoutPanel();
+  return true;
+}
+
 async function resumeExistingPapiCheckout(state) {
   const product = activeProduct;
   if (!state?.purchaseId || !product || state.productId !== product.id) {
@@ -386,6 +601,7 @@ async function resumeExistingPapiCheckout(state) {
       ? "Paiement déjà signalé par Papi; rapprochement de la notification signé en attente."
       : "Lien sandbox renouvelé pour la même commande.");
   } catch (error) {
+    applyPapiTerminalError(error, state);
     notify(error.message || "Reprise du paiement Papi impossible.");
   } finally {
     if (button) button.disabled = false;
@@ -419,6 +635,16 @@ async function preparePapiCheckout() {
   if (existing?.status === "paid") {
     papiCheckoutState = existing;
     renderProductCheckoutPanel();
+    await refreshPapiPaymentStatus();
+    return;
+  }
+  if (["refunded", "chargeback"].includes(existing?.status)) {
+    // A new explicit purchase is possible; never reuse the reversed order.
+    papiCheckoutIdempotencyKeys.delete(stateKey);
+    papiCheckoutStatesByProduct.delete(product.id);
+    papiCheckoutState = null;
+    renderProductCheckoutPanel();
+    notify("Cette commande est annulée. Vous pouvez préparer un nouvel achat.");
     return;
   }
   if (existing?.status === "confirming") {
@@ -497,6 +723,11 @@ async function preparePapiCheckout() {
       notify("Lien de paiement sandbox prêt. Vous serez redirigé vers la page sécurisée de Papi.");
     }
   } catch (error) {
+    if (error.status === 409 && ["refunded", "chargeback"].includes(error.papiTerminalStatus) && error.papiPurchaseId) {
+      const terminal = { productId: product.id, purchaseId: error.papiPurchaseId, provider };
+      if (activeProduct?.id === product.id) papiCheckoutState = terminal;
+      applyPapiTerminalError(error, terminal);
+    }
     if (/n'est plus active|expiré|désactivé/i.test(error.message || "")) {
       papiCheckoutIdempotencyKeys.delete(stateKey);
     }
@@ -539,6 +770,7 @@ async function refreshPapiPaymentStatus() {
     papiCheckoutStatesByProduct.set(state.productId, state);
     renderProductCheckoutPanel();
   } catch (error) {
+    applyPapiTerminalError(error, state);
     notify(error.message || "Statut Papi indisponible.");
   } finally {
     state.checking = false;
@@ -719,7 +951,9 @@ async function loadCatalogue(reset = true) {
     catalogueOffset = 0;
     catalogueHasMore = false;
     document.querySelector("#result-count").textContent = "Chargement du catalogue…";
-    document.querySelector("#product-grid").innerHTML = '<div class="empty-state">Chargement des contenus approuvés…</div>';
+    document.querySelector("#product-grid").innerHTML = '<div class="empty-state catalogue-loading"><span class="loading-indicator" aria-hidden="true"></span>Chargement des contenus approuvés…</div>';
+    const retry = document.querySelector("#catalogue-retry");
+    if (retry) retry.hidden = true;
   }
   catalogueLoading = true;
   document.querySelector("#catalogue-load-more").disabled = true;
@@ -886,7 +1120,52 @@ function renderPendingCheckouts(items = []) {
   }).join("");
 }
 
+async function renderCandidateSpace() {
+  const message="Fonction non activée dans cet environnement de validation.";
+  const unavailable='<div class="empty-state">'+message+'</div>';
+  for(const selector of ["#wallet-available","#wallet-pending","#wallet-reserved"]){
+    document.querySelector(selector).textContent="Non activé";
+  }
+  for(const selector of ["#wallet-accounts-list","#wallet-history-list","#pending-checkouts-list","#withdrawal-request-list"]){
+    document.querySelector(selector).innerHTML=unavailable;
+  }
+  for(const selector of ["#wallet-connect","#refresh-pending-checkouts","#withdrawal-amount","#withdrawal-request-submit"]){
+    document.querySelector(selector).disabled=true;
+  }
+  document.querySelector("#wallet-status").textContent=message;
+  document.querySelector("#withdrawal-request-status").textContent=message;
+  checkoutStatesByProduct.clear();
+  papiCheckoutStatesByProduct.clear();
+  pendingCheckoutStatesByPurchase.clear();
+  checkoutState=null;
+  papiCheckoutState=null;
+  const count=document.querySelector("#purchase-count");
+  const list=document.querySelector("#purchased-list");
+  const activity=document.querySelector("#activity-list");
+  document.querySelector("#referral-link").textContent=member.referralCode
+    ? buildReferralUrl(location.origin,member.referralCode)
+    : "Disponible après configuration du compte";
+  count.textContent="—";
+  list.innerHTML='<div class="empty-state">Connectez-vous pour consulter votre bibliothèque.</div>';
+  activity.innerHTML='<div class="activity-item"><strong>Authentification Google</strong><span>En attente</span></div>';
+  if(!currentUser||!idToken)return;
+  const owner=currentUser.id,token=idToken;
+  activity.innerHTML='<div class="activity-item"><strong>Authentification Google</strong><span>Connecté · mode validation</span></div>';
+  try{
+    const {items}=await api("/api/me/purchases");
+    if(currentUser?.id!==owner||idToken!==token)return;
+    if(!Array.isArray(items))throw Error("Bibliothèque indisponible.");
+    count.textContent=String(items.length);
+    list.innerHTML=items.length?items.map(item=>'<article class="purchased-item"><h3>'+escapeHtml(item.title||"Contenu")+'</h3><p>Accès aux fichiers non activé dans cet environnement.</p></article>').join("")
+      :'<div class="empty-state">Aucun achat payé dans cet environnement de validation. Les paiements sont désactivés.</div>';
+  }catch{
+    if(currentUser?.id!==owner||idToken!==token)return;
+    list.innerHTML='<div class="empty-state">Bibliothèque momentanément indisponible.</div>';
+  }
+}
+
 async function renderSpace() {
+  if(candidateMetadataOnly)return renderCandidateSpace();
   document.querySelector("#referral-link").textContent = member.referralCode
     ? buildReferralUrl(location.origin, member.referralCode)
     : "Disponible après configuration du compte";
@@ -1007,9 +1286,444 @@ function renderEligibility() {
     if (detail) detail.textContent = "Aucune formation payée avec vidéo approuvée n'est associée à ce compte. Un achat d'ebook ou de documents seul ne suffit pas.";
   }
 
-  button.disabled = !eligible;
+  if(candidateMetadataOnly){
+    button.disabled=true;
+    button.title="Les dépôts de fichiers ne sont pas ouverts dans cet environnement de validation.";
+    if(detail)detail.textContent += " Espace de validation : brouillons et notifications uniquement.";
+    return;
+  }
+  button.disabled = !eligible || sellerSubmissionBusy;
   button.title = eligible ? "Envoyer la proposition pour modération" : "Soumission indisponible tant que les conditions ne sont pas remplies";
 }
+function updateSellerFormLock() {
+  const form=document.querySelector("#seller-form");
+  const locked=Boolean(sellerRecovery||sellerProposalAttempt||pendingUploadProductId||sellerSubmissionBusy);
+  for(const name of ["title","description","price"])form.elements.namedItem(name).readOnly=locked;
+  form.elements.namedItem("category").disabled=locked;
+  document.querySelector("#media-files").disabled=candidateMetadataOnly||Boolean(pendingUploadProductId||sellerProposalAttempt||sellerSubmissionBusy);
+  const coverField=document.querySelector("#seller-cover-field"),coverInput=document.querySelector("#seller-cover-file");
+  if(coverField)coverField.hidden=!productCoversEnabled||Boolean(sellerRecovery?.hasCover);
+  if(coverInput)coverInput.disabled=!productCoversEnabled||Boolean(sellerRecovery?.hasCover||pendingUploadProductId||sellerProposalAttempt||sellerSubmissionBusy);
+  document.querySelector("#media-scan-consent").disabled=sellerSubmissionBusy;
+  const clear=document.querySelector("#seller-recovery-clear");
+  clear.hidden=!sellerRecovery&&!sellerProposalAttempt;
+  clear.textContent=sellerProposalAttempt?"Quitter cette tentative (sans suppression)":"Nouveau dépôt";
+  clear.disabled=Boolean(pendingUploadProductId||sellerSubmissionBusy);
+  const note=document.querySelector("#seller-recovery-note");
+  note.hidden=!sellerRecovery&&!sellerProposalAttempt;
+  note.textContent=sellerProposalAttempt?"La tentative est conservée dans cette page. Vérifiez son enregistrement avant de créer un autre dépôt.":"Vous complétez un dépôt existant. Ses informations restent inchangées.";
+  renderEligibility();
+  updateSellerDraftControls();
+}
+async function renderSellerDeposits({append=false}={}) {
+  if(!append)refreshSellerWorkspace();
+  const requestId=++sellerDepositRequestId;
+  const owner=currentUser?.id;
+  const list=document.querySelector("#seller-deposits-list");
+  const status=document.querySelector("#seller-deposits-status");
+  const more=document.querySelector("#seller-deposits-more");
+  more.hidden=true;
+  if(!append){list.replaceChildren();sellerDepositNextOffset=null;}
+  if(!idToken||!owner){status.textContent="Connectez-vous pour retrouver vos dépôts privés.";return;}
+  status.textContent="Chargement de vos dépôts…";
+  try{
+    const data=await api("/api/me/seller-deposits?limit=10&offset="+(append?(sellerDepositNextOffset??0):0));
+    if(requestId!==sellerDepositRequestId||currentUser?.id!==owner)return;
+    const items=Array.isArray(data.items)?data.items:[];
+    for(const item of items){
+      const card=document.createElement("article");
+      card.className="seller-deposit-card";
+      const title=document.createElement("strong");title.textContent=item.title;
+      const state=document.createElement("p");state.textContent=sellerDepositLabel(item);
+      const detail=document.createElement("small");detail.textContent=String(item.fileCount)+" fichier(s) enregistré(s) · "+formatBytes(item.byteSize)+" · "+String(item.cleanCount)+" contrôle(s) clean";
+      card.append(title,state,detail);
+      if(item.hasCover){
+        const illustration=document.createElement("small");illustration.textContent=item.coverPending?"Image de couverture : contrôle en attente":"Image de couverture enregistrée";card.append(illustration);
+      }
+      if(Number(item.plannedCount||0)>0){
+        const planned=document.createElement("p");planned.textContent=(item.plannedCount-item.plannedRemaining)+"/"+item.plannedCount+" éléments enregistrés dans le lot.";card.append(planned);
+        const button=document.createElement("button");button.type="button";button.className="btn-small";button.textContent="Voir le lot de fichiers";
+        const region=document.createElement("div");region.className="verified-transfer-list seller-plan-list";region.hidden=true;
+        button.addEventListener("click",()=>loadSellerPlan(item.id,region,button));
+        card.append(button,region);
+      }
+      if(item.rejectionReason){
+        const reason=document.createElement("p");reason.textContent="Motif : "+item.rejectionReason;card.append(reason);
+      }
+      if(item.unfinishedTransfers>0){
+        const warning=document.createElement("p");warning.textContent="Un transfert incomplet est enregistré. Ne créez pas un doublon.";card.append(warning);
+        if(verifiedMultipartResumeEnabled&&item.status==="pending"&&currentUser?.canSubmitFormation){
+          const button=document.createElement("button");button.type="button";button.className="btn-small";button.textContent="Retrouver les transferts vérifiables";
+          const region=document.createElement("div");region.className="verified-transfer-list";region.hidden=true;
+          button.addEventListener("click",()=>loadVerifiedSellerTransfers(item.id,region,button));
+          card.append(button,region);
+        }else{
+          const help=document.createElement("small");help.textContent="Si la sélection d'origine a été perdue, demandez une vérification du transfert.";card.append(help);
+        }
+      }
+      if(item.canCompleteEmpty===true&&currentUser?.canSubmitFormation){
+        const button=document.createElement("button");button.type="button";button.className="btn-small";
+        button.textContent="Compléter ce dépôt";button.dataset.sellerResume=item.id;
+        card.append(button);
+      }
+      list.append(card);
+    }
+    sellerDepositNextOffset=Number.isSafeInteger(data.nextOffset)?data.nextOffset:null;
+    more.hidden=sellerDepositNextOffset===null;
+    status.textContent=list.children.length?"Vos dépôts sont conservés par le serveur. Un dépôt privé n'est pas encore publié.":"Vous n'avez encore aucun dépôt.";
+  }catch(error){
+    if(requestId!==sellerDepositRequestId||currentUser?.id!==owner)return;
+    status.textContent=error.message+" Utilisez Actualiser pour réessayer.";
+  }
+}
+// Workspace stores text and read receipts, never File objects or identity tokens.
+function sellerDraftFields(form) {
+  const value=name=>form.elements.namedItem(name).value;
+  return {title:value("title").trim(),description:value("description").trim(),category:value("category"),
+    priceMga:value("price").trim()===""?null:Number(value("price"))};
+}
+function sellerDraftMatches(a,b) {
+  return Boolean(a&&b&&a.title===b.title&&a.description===b.description&&a.category===b.category&&a.priceMga===b.priceMga);
+}
+function updateSellerDraftControls() {
+  const save=document.querySelector("#seller-draft-save"),resume=document.querySelector("#seller-draft-resume");
+  if(!save||!resume)return;
+  const blocked=!sellerWorkspaceEnabled||!idToken||!currentUser||currentUser.id!==sellerWorkspaceOwner||sellerSubmissionBusy||sellerRecovery||sellerProposalAttempt||pendingUploadProductId;
+  save.hidden=!sellerWorkspaceEnabled;
+  save.disabled=Boolean(blocked||!currentUser?.canSubmitFormation||!sellerDraftLoaded||
+    (sellerServerDraft&&sellerEditingDraft?.id!==sellerServerDraft.id));
+  resume.hidden=!sellerServerDraft;
+  resume.disabled=Boolean(blocked||!sellerDraftLoaded);
+}
+function renderSellerDraftStatus() {
+  const status=document.querySelector("#seller-draft-status");
+  if(!status)return;
+  if(!idToken||!currentUser){status.textContent="Connectez-vous pour retrouver votre brouillon privé.";}
+  else if(!sellerDraftLoaded){status.textContent="Brouillon indisponible. Actualisez pour réessayer.";}
+  else if(sellerServerDraft){
+    status.textContent="Brouillon enregistré : "+(sellerServerDraft.title||"Sans titre")+" · version "+sellerServerDraft.revision+".";
+    if(sellerEditingDraft?.id===sellerServerDraft.id&&sellerEditingDraft.revision!==sellerServerDraft.revision)
+      status.textContent+=" Une version plus récente existe : reprenez-la avant d’enregistrer.";
+  }else status.textContent="Aucun brouillon enregistré.";
+  updateSellerDraftControls();
+}
+function renderSellerNotifications(payload,owner) {
+  const list=document.querySelector("#seller-notifications-list"),status=document.querySelector("#seller-notifications-status");
+  list.replaceChildren();
+  const items=Array.isArray(payload.items)?payload.items:[];
+  status.textContent=String(payload.unreadCount||0)+" non lue(s) · jusqu’à 20 décisions, non lues en priorité.";
+  if(!items.length){status.textContent="Aucune décision de modération à afficher.";return;}
+  for(const item of items){
+    const card=document.createElement("article");card.className="seller-deposit-card seller-notification";
+    const title=document.createElement("strong");title.textContent=item.title;
+    const label=document.createElement("p");label.textContent=({approved:"Produit approuvé",rejected:"Produit refusé",requested_changes:"Modifications demandées"}[item.action]||"Décision de modération")+(item.readAt?" · Lue":" · Nouvelle");
+    card.append(title,label);
+    if(item.reason){const reason=document.createElement("small");reason.textContent="Motif : "+item.reason;card.append(reason);}
+    if(!item.readAt){
+      const read=document.createElement("button");read.type="button";read.className="btn-small";read.textContent="Marquer comme lue";
+      read.addEventListener("click",async()=>{
+        if(!idToken||currentUser?.id!==owner||read.disabled)return;
+        read.disabled=true;
+        try{
+          const receipt=await api("/api/me/seller-notifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({eventId:item.id})});
+          if(currentUser?.id!==owner||!card.isConnected)return;
+          if(receipt.eventId!==item.id||!receipt.readAt)throw new Error("Confirmation de lecture invalide.");
+          read.remove();label.textContent=label.textContent.replace(/ · Nouvelle$/," · Lue");
+          // Explicit refresh after a read; no timers or background polling.
+          await refreshSellerWorkspace();
+        }catch(error){if(currentUser?.id===owner&&card.isConnected){read.disabled=false;notify(error.message);}}
+      });
+      card.append(read);
+    }
+    list.append(card);
+  }
+}
+async function refreshSellerWorkspace() {
+  if(!sellerWorkspaceEnabled)return;
+  const owner=idToken?currentUser?.id||null:null;
+  // Clear private presentation even while an earlier submission is busy.
+  // A same-owner refresh must not invalidate an outstanding save receipt.
+  if(sellerSubmissionBusy&&sellerWorkspaceOwner===owner)return;
+  const requestId=++sellerWorkspaceRequestId;
+  const list=document.querySelector("#seller-notifications-list"),status=document.querySelector("#seller-notifications-status");
+  if(sellerWorkspaceOwner!==owner){
+    // Never expose a restored draft from a previous authenticated account.
+    if(sellerWorkspaceOwner&&sellerEditingDraft&&!pendingUploadProductId&&!sellerProposalAttempt&&!sellerRecovery){
+      document.querySelector("#seller-form").reset();
+      clearSellerCoverPreview();
+      syncSellerMediaConsent();
+      document.querySelector("#media-summary").textContent="Aucun fichier sélectionné.";
+    }
+    sellerWorkspaceOwner=owner;sellerServerDraft=null;sellerEditingDraft=null;sellerDraftLoaded=false;
+    list.replaceChildren();
+    status.textContent=owner?"Chargement de vos notifications…":"Connectez-vous pour consulter vos notifications.";
+    renderSellerDraftStatus();
+  }
+  if(!owner||!idToken){status.textContent="Connectez-vous pour consulter vos notifications.";renderSellerDraftStatus();return;}
+  if(sellerSubmissionBusy)return;
+  const [draft,notifications]=await Promise.allSettled([
+    api("/api/me/seller-draft",{cache:"no-store"}),
+    api("/api/me/seller-notifications",{cache:"no-store"})
+  ]);
+  if(currentUser?.id!==owner||requestId!==sellerWorkspaceRequestId)return;
+  sellerDraftLoaded=draft.status==="fulfilled"&&Object.hasOwn(draft.value,"draft");
+  if(sellerDraftLoaded)sellerServerDraft=draft.value.draft;
+  else sellerServerDraft=null;
+  renderSellerDraftStatus();
+  if(notifications.status==="fulfilled")renderSellerNotifications(notifications.value,owner);
+  else{list.replaceChildren();status.textContent="Notifications indisponibles. Actualisez pour réessayer.";}
+}
+async function saveSellerDraft() {
+  const form=document.querySelector("#seller-form");
+  if(!sellerWorkspaceEnabled||!sellerDraftLoaded||!idToken||!currentUser?.canSubmitFormation||currentUser.id!==sellerWorkspaceOwner||
+    sellerSubmissionBusy||sellerRecovery||sellerProposalAttempt||pendingUploadProductId)return;
+  if(sellerServerDraft&&sellerEditingDraft?.id!==sellerServerDraft.id){notify("Reprenez le brouillon déjà enregistré.");return;}
+  const owner=currentUser.id,fields=sellerDraftFields(form);
+  // Preserve a new id across an uncertain save; never create a second draft.
+  if(!sellerEditingDraft)sellerEditingDraft={id:crypto.randomUUID(),revision:0};
+  const attempt={id:sellerEditingDraft.id,revision:sellerEditingDraft.revision,...fields};
+  sellerSubmissionBusy=true;updateSellerFormLock();
+  // Invalidate an earlier GET so it cannot replace the newly saved receipt.
+  ++sellerWorkspaceRequestId;
+  try{
+    const reply=await api("/api/me/seller-draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(attempt)});
+    if(currentUser?.id!==owner||!idToken)return;
+    const saved=reply.draft;
+    if(saved?.id!==attempt.id||!Number.isSafeInteger(saved.revision)||saved.revision<1||
+      ![attempt.revision,attempt.revision+1].includes(saved.revision)||!sellerDraftMatches(saved,fields))
+      throw new Error("Confirmation du brouillon incohérente.");
+    sellerServerDraft=saved;sellerEditingDraft=saved;sellerDraftLoaded=true;
+    notify("Brouillon enregistré. Les fichiers ne sont pas envoyés.");
+  }catch(error){if(currentUser?.id===owner)notify(error.message);}
+  finally{
+    sellerSubmissionBusy=false;updateSellerFormLock();
+    if(currentUser?.id===owner&&idToken)renderSellerDraftStatus();
+    else await refreshSellerWorkspace();
+  }
+}
+function resumeSellerDraft() {
+  if(!sellerWorkspaceEnabled||!sellerDraftLoaded||!sellerServerDraft||!idToken||currentUser?.id!==sellerWorkspaceOwner||
+    sellerSubmissionBusy||sellerRecovery||sellerProposalAttempt||pendingUploadProductId)return;
+  const form=document.querySelector("#seller-form"),fields=sellerDraftFields(form);
+  if(document.querySelector("#media-files").files.length||currentSellerCover()){notify("Retirez d’abord les fichiers sélectionnés.");return;}
+  if((fields.title||fields.description)&&!sellerDraftMatches(fields,sellerServerDraft)&&
+    !window.confirm("Remplacer les informations saisies par le brouillon enregistré ?"))return;
+  const draft=sellerServerDraft;
+  form.elements.namedItem("title").value=draft.title;
+  form.elements.namedItem("description").value=draft.description;
+  form.elements.namedItem("category").value=draft.category;
+  form.elements.namedItem("price").value=draft.priceMga??"";
+  sellerEditingDraft=draft;
+  renderSellerDraftStatus();
+  form.elements.namedItem("title").focus();
+  notify("Brouillon retrouvé. Sélectionnez vos fichiers lorsque vous êtes prêt.");
+}
+document.querySelector("#seller-draft-save")?.addEventListener("click",saveSellerDraft);
+document.querySelector("#seller-draft-resume")?.addEventListener("click",resumeSellerDraft);
+document.querySelector("#seller-workspace-refresh")?.addEventListener("click",refreshSellerWorkspace);
+
+function sellerPlanFilename(value) {
+  const cleaned=String(value||"file").replace(/[\\/\x00-\x1f\x7f]/g,"_").replace(/^\.+/,"").trim().slice(0,180);
+  return cleaned||"file";
+}
+function makeSellerPlan(files,coverFile) {
+  return files.map(file=>({mediaId:crypto.randomUUID(),filename:sellerPlanFilename(file.name),byteSize:file.size,cover:file===coverFile}));
+}
+function sameSellerPlan(actual,expected) {
+  return JSON.stringify(actual.map(({mediaId,filename,byteSize,cover})=>({mediaId,filename,byteSize,cover})))===JSON.stringify(expected);
+}
+function seedSellerPlanIds(attempt,files,coverFile) {
+  const plan=attempt.product.plan;
+  if(!plan)return;
+  if(plan.length!==files.length||plan.some((item,index)=>item.filename!==sellerPlanFilename(files[index].name)||item.byteSize!==files[index].size||item.cover!==(files[index]===coverFile)))throw new Error("La sélection ne correspond plus au lot.");
+  for(const [index,file] of files.entries())pendingMultipartMediaIds.set((file===coverFile?"cover:":"content:")+fileSignature(file),plan[index].mediaId);
+}
+async function loadSellerPlan(productId,region,button) {
+  if(!idToken||!currentUser||sellerSubmissionBusy)return;
+  const owner=currentUser.id;
+  button.disabled=true;region.hidden=false;region.textContent="Chargement du lot privé…";
+  try{
+    const payload=await api("/api/products/"+encodeURIComponent(productId)+"/plan");
+    if(currentUser?.id!==owner||!region.isConnected)return;
+    if(payload.productId!==productId||!Array.isArray(payload.items))throw new Error("Lot incohérent.");
+    region.replaceChildren();
+    for(const item of payload.items){
+      const row=document.createElement("div");row.className="verified-transfer planned-file";
+      const title=document.createElement("strong");title.textContent=(item.cover?"Couverture · ":"")+item.filename;
+      const detail=document.createElement("small");
+      detail.textContent=formatBytes(item.byteSize)+" · "+({recorded:"Enregistré",transferring:"Transfert à reprendre",not_started:"Non commencé",reconcile:"À réconcilier"}[item.state]||"Statut à vérifier");
+      row.append(title,detail);
+      if(item.state==="not_started"&&payload.status==="pending"&&verifiedMultipartResumeEnabled&&currentUser?.canSubmitFormation&&(!item.cover||productCoversEnabled)){
+        const label=document.createElement("label");label.textContent="Resélectionnez le fichier prévu (aucun octet encore reçu)";
+        const input=document.createElement("input");input.type="file";label.append(input);
+        if(item.cover)input.accept="image/jpeg,image/png,image/webp";
+        // Copy the visible, current provisional notice as text; not HTML.
+        const notice=document.createElement("div");notice.className="planned-file-notice";
+        const original=document.querySelector("#media-scan-consent");
+        if(!original?.parentElement?.parentElement)throw new Error("Notice de contrôle indisponible.");
+        for(const paragraph of original.parentElement.parentElement.querySelectorAll("p")){
+          const copy=document.createElement("p");copy.textContent=paragraph.textContent;notice.append(copy);
+        }
+        const consentLabel=document.createElement("label");consentLabel.className="checkbox-label";
+        const consent=document.createElement("input");consent.type="checkbox";consentLabel.append(consent,document.createTextNode(original.parentElement.textContent.trim()));
+        const action=document.createElement("button");action.type="button";action.className="btn-small";action.textContent="Transférer ce fichier";action.disabled=true;
+        const status=document.createElement("p");status.setAttribute("role","status");
+        const sync=()=>{action.disabled=input.files.length!==1||!consent.checked;};
+        input.addEventListener("change",sync);consent.addEventListener("change",sync);
+        action.addEventListener("click",()=>startPlannedSellerFile(productId,item,input,consent,action,status,owner));
+        row.append(label,notice,consentLabel,action,status);
+      }else if(item.state==="transferring"){
+        const help=document.createElement("small");help.textContent="Utilisez « Retrouver les transferts vérifiables » pour continuer les blocs manquants.";row.append(help);
+      }else if(item.state==="reconcile"){
+        const help=document.createElement("small");help.textContent="Le transfert doit être réconcilié avant tout nouvel envoi.";row.append(help);
+      }
+      region.append(row);
+    }
+  }catch(error){if(currentUser?.id===owner&&region.isConnected)region.textContent=error.message;}
+  finally{button.disabled=false;}
+}
+async function startPlannedSellerFile(productId,item,input,consent,button,status,owner) {
+  if(!idToken||currentUser?.id!==owner||!currentUser?.canSubmitFormation||!verifiedMultipartResumeEnabled||sellerSubmissionBusy||pendingUploadProductId||sellerProposalAttempt)return;
+  const file=input.files[0];
+  if(input.files.length!==1||!file||file.size!==item.byteSize||sellerPlanFilename(file.name)!==item.filename||!consent.checked){
+    status.textContent="Choisissez le fichier prévu, de même nom et taille, puis acceptez la notice.";return;
+  }
+  const assertSession=()=>{if(!idToken||currentUser?.id!==owner)throw new Error("Reconnectez le compte à l’origine du dépôt.");};
+  sellerSubmissionBusy=true;sellerSelectionRevision++;
+  input.disabled=true;consent.disabled=true;button.disabled=true;updateSellerFormLock();
+  try{
+    if(item.cover){if(!productCoversEnabled)throw new Error("Couverture indisponible.");validateSellerCover(file);}
+    const fresh=await api("/api/products/"+encodeURIComponent(productId)+"/plan");
+    assertSession();
+    const same=fresh.items?.find(x=>x.mediaId===item.mediaId);
+    if(fresh.productId!==productId||fresh.status!=="pending"||!same||same.state!=="not_started"||same.filename!==item.filename||same.byteSize!==item.byteSize||same.cover!==item.cover)throw new Error("Le lot a changé. Actualisez Mes dépôts.");
+    await uploadSellerMedia(productId,file,(sent,total)=>{status.textContent="Transfert : "+formatBytes(sent)+" / "+formatBytes(total);},null,item.mediaId,true,{
+      verified:true,cover:item.cover===true,assertSession,onHashProgress:(read,total)=>{status.textContent="Vérification : "+formatBytes(read)+" / "+formatBytes(total);}
+    });
+    assertSession();status.textContent="Fichier enregistré. Le contrôle de sécurité reste obligatoire.";notify("Fichier du lot enregistré.");
+  }catch(error){if(currentUser?.id===owner)status.textContent=error.message+" Actualisez le lot avant de réessayer.";}
+  finally{
+    sellerSubmissionBusy=false;input.disabled=false;consent.disabled=false;
+    // Refresh state after any attempted write; never blindly recreate.
+    button.disabled=true;updateSellerFormLock();
+    if(currentUser?.id===owner)renderSellerDeposits();
+  }
+}
+async function loadVerifiedSellerTransfers(productId, region, button) {
+  if(!verifiedMultipartResumeEnabled||!currentUser?.canSubmitFormation||!idToken||sellerSubmissionBusy)return;
+  const owner=currentUser.id;
+  button.disabled=true;
+  region.hidden=false;
+  region.textContent="Recherche des transferts…";
+  try{
+    const payload=await multipartRequest(productId,"GET",null,"?transfers=1");
+    if(currentUser?.id!==owner||!region.isConnected)return;
+    region.replaceChildren();
+    const items=Array.isArray(payload.items)?payload.items:[];
+    if(!items.length){
+      region.textContent="Aucun transfert vérifiable actuellement. Les anciens transferts ou consentements à renouveler nécessitent une réconciliation; aucun doublon ne sera créé.";
+      return;
+    }
+    for(const item of items){
+      const row=document.createElement("div");row.className="verified-transfer";
+      const title=document.createElement("strong");title.textContent=(item.cover===true?"Couverture · ":"")+item.filename;
+      const detail=document.createElement("small");detail.textContent=formatBytes(item.totalSize)+" · "+item.uploadedCount+"/"+item.partCount+" blocs reconnus";
+      const label=document.createElement("label");label.textContent="Resélectionnez le fichier d’origine";
+      const input=document.createElement("input");input.type="file";label.append(input);
+      const action=document.createElement("button");action.type="button";action.className="btn-small";action.textContent="Vérifier et reprendre";action.disabled=true;
+      const status=document.createElement("p");status.setAttribute("role","status");
+      input.addEventListener("change",()=>{action.disabled=input.files.length!==1;status.textContent="";});
+      action.addEventListener("click",()=>recoverVerifiedSellerTransfer(productId,item,input,action,status));
+      row.append(title,detail,label,action,status);region.append(row);
+    }
+  }catch(error){
+    if(currentUser?.id===owner&&region.isConnected)region.textContent=error.message+" Aucun transfert n’a été recréé.";
+  }finally{button.disabled=false;}
+}
+
+async function recoverVerifiedSellerTransfer(productId,item,input,button,status) {
+  if(!verifiedMultipartResumeEnabled||!currentUser?.canSubmitFormation||!idToken||sellerSubmissionBusy||pendingUploadProductId||sellerProposalAttempt)return;
+  const file=input.files[0];
+  if(!file||input.files.length!==1||file.size!==item.totalSize){
+    status.textContent="Sélectionnez le fichier d’origine de la taille exacte indiquée.";return;
+  }
+  const owner=currentUser.id;
+  const assertSession=()=>{if(!idToken||currentUser?.id!==owner)throw new Error("Reconnectez le compte à l’origine du dépôt.");};
+  sellerSubmissionBusy=true;
+  sellerSelectionRevision++;
+  input.disabled=true;button.disabled=true;
+  updateSellerFormLock();
+  let completed=false;
+  try{
+    await uploadSellerMedia(productId,file,(sent,total)=>{
+      status.textContent="Transfert : "+formatBytes(sent)+" / "+formatBytes(total)+" reconnus.";
+    },null,item.mediaId,false,{
+      verified:true,resumeOnly:true,cover:item.cover===true,assertSession,
+      onHashProgress:(read,total)=>{status.textContent="Vérification du fichier : "+formatBytes(read)+" / "+formatBytes(total)+".";}
+    });
+    assertSession();
+    status.textContent="Fichier enregistré. Il reste privé jusqu’au contrôle et à la modération.";
+    completed=true;
+    notify("Transfert repris et confirmé.");
+  }catch(error){
+    if(currentUser?.id===owner)status.textContent=error.message+" Le dépôt est conservé; aucun nouveau transfert automatique.";
+  }finally{
+    sellerSubmissionBusy=false;
+    input.disabled=false;button.disabled=completed||input.files.length!==1;
+    updateSellerFormLock();
+    if(completed&&currentUser?.id===owner)renderSellerDeposits();
+  }
+}
+
+async function recoverEmptySellerDeposit(id,button) {
+  if(!currentUser?.canSubmitFormation||sellerSubmissionBusy||pendingUploadProductId)return;
+  if(sellerProposalAttempt){notify("Vérifiez d’abord la tentative en cours.");return;}
+  const owner=currentUser.id;
+  button.disabled=true;
+  try{
+    const result=await api("/api/me/seller-deposits?id="+encodeURIComponent(id));
+    if(currentUser?.id!==owner||sellerSubmissionBusy||pendingUploadProductId||sellerProposalAttempt)return;
+    const item=result.items?.[0];
+    if(item?.id!==id||item.canCompleteEmpty!==true||item.status!=="pending"||item.fileCount!==0||item.unfinishedTransfers!==0)throw new Error("Ce dépôt a changé. Actualisez le suivi avant de continuer.");
+    const form=document.querySelector("#seller-form");
+    // Never silently discard a typed proposal or a selected file.
+    if(form.elements.namedItem("title").value||form.elements.namedItem("description").value||document.querySelector("#media-files").files.length||currentSellerCover()){
+      if(!sellerRecovery||sellerRecovery.id!==id)throw new Error("Terminez d'abord le formulaire actuel ou effacez volontairement sa sélection.");
+    }
+    sellerRecovery=item;
+    form.elements.namedItem("title").value=item.title;
+    form.elements.namedItem("description").value=item.description;
+    form.elements.namedItem("category").value=item.category;
+    form.elements.namedItem("price").value=item.priceMga;
+    updateSellerFormLock();
+    document.querySelector("#seller-message").textContent="Dépôt existant retrouvé. Ajoutez vos fichiers sans créer une nouvelle proposition.";
+    document.querySelector("#media-files").focus();
+  }catch(error){notify(error.message);}
+  finally{button.disabled=false;}
+}
+document.querySelector("#seller-deposits-refresh").addEventListener("click",()=>renderSellerDeposits());
+document.querySelector("#seller-deposits-more").addEventListener("click",()=>{if(sellerDepositNextOffset!==null)renderSellerDeposits({append:true});});
+document.querySelector("#seller-deposits-list").addEventListener("click",event=>{
+  const button=event.target.closest("[data-seller-resume]");
+  if(button)recoverEmptySellerDeposit(button.dataset.sellerResume,button);
+});
+document.querySelector("#seller-recovery-clear").addEventListener("click",()=>{
+  if(sellerSubmissionBusy||pendingUploadProductId||(!sellerRecovery&&!sellerProposalAttempt))return;
+  if(sellerProposalAttempt){
+    if(!window.confirm("Quitter cette tentative ? Un dépôt déjà enregistré reste dans Mes dépôts. Aucun fichier du serveur ne sera supprimé."))return;
+    sellerProposalAttempt=null;
+  }else if(document.querySelector("#media-files").files.length||currentSellerCover()){
+    notify("Retirez d'abord les fichiers sélectionnés.");return;
+  }
+  sellerRecovery=null;
+  sellerEditingDraft=null;
+  document.querySelector("#seller-form").reset();
+  clearSellerCoverPreview();
+  document.querySelector("#media-scan-consent").required=false;
+  document.querySelector("#media-summary").textContent="Aucun fichier sélectionné.";
+  document.querySelector("#seller-message").textContent="Le dépôt précédent est conservé sur votre compte.";
+  updateSellerFormLock();
+});
 function renderModeration() {
   renderWithdrawalReview();
   const list = document.querySelector("#moderation-list");
@@ -1045,7 +1759,7 @@ function renderModeration() {
       const canApprove = canAttemptMediaApproval(product.media, scannerState);
       const media = productMedia.map(file => {
         const safe = ["application/pdf", "video/mp4", "video/webm"].includes(file.mimeType) && file.reviewStatus === "pending";
-        const label = file.mimeType === "application/pdf" ? "PDF" : file.mimeType === "video/mp4" ? "Vidéo MP4" : file.mimeType === "video/webm" ? "Vidéo WebM" : "Fichier non prévisualisable";
+        const label = file.cover===1||file.cover===true ? "Image de couverture" : file.mimeType === "application/pdf" ? "PDF" : file.mimeType === "video/mp4" ? "Vidéo MP4" : file.mimeType === "video/webm" ? "Vidéo WebM" : "Fichier non prévisualisable";
         const filename = escapeHtml(file.filename || "Fichier sans nom");
         const size = formatBytes(Number(file.byteSize) || 0);
         const jobState = file.scanJobStatus || "";
@@ -1156,27 +1870,164 @@ async function multipartRequest(productId, method, body, query = "") {
   if (method !== "GET") options.body = body instanceof Blob ? body : JSON.stringify(body);
   const response = await fetch(`/api/products/${encodeURIComponent(productId)}/media${query}`, options);
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || `Erreur transfert (${response.status}).`);
+  if (!response.ok) {
+    const error = new Error(payload.error || `Erreur transfert (${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
   return payload;
 }
-async function uploadSellerMedia(productId, file, onProgress, existingUploadId = null) {
+async function readSellerMediaReceipt(productId,mediaId,file,cover=false) {
+  const response=await fetch("/api/me/seller-deposits?id="+encodeURIComponent(productId)+"&mediaId="+encodeURIComponent(mediaId),{headers:authHeaders(),cache:"no-store"});
+  if(response.status===404)return null;
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"La confirmation du fichier reste indisponible.");
+  const media=data.media;
+  if(data.recorded!==true||media?.id!==mediaId||media.productId!==productId||media.byteSize!==file.size||Boolean(media.cover)!==cover||!["pending","approved","rejected"].includes(media.reviewStatus)){
+    throw new Error("La confirmation reçue ne correspond pas au fichier. Ne recommencez pas le dépôt.");
+  }
+  return {media,recoveredReceipt:true};
+}
+// Read at most one 8 MiB slice into memory; no credentials, filenames or
+// media bytes are persisted by the browser. SHA-256 commits to every chunk.
+async function computeVerifiedFileManifest(file, onProgress, assertSession=()=>{}) {
+  const partSize=8*1024*1024;
+  if(!Number.isSafeInteger(file.size)||file.size<1||file.size>2*1024*1024*1024||!crypto.subtle)throw new Error("Vérification cryptographique indisponible pour ce fichier.");
+  const hashes=[];
+  onProgress?.(0,file.size);
+  for(let offset=0;offset<file.size;offset+=partSize){
+    assertSession();
+    const end=Math.min(file.size,offset+partSize);
+    const bytes=await file.slice(offset,end).arrayBuffer();
+    if(bytes.byteLength!==end-offset)throw new Error("Le fichier sélectionné a changé.");
+    const digest=await crypto.subtle.digest("SHA-256",bytes);
+    assertSession();
+    hashes.push([...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,"0")).join(""));
+    onProgress?.(end,file.size);
+  }
+  return hashes;
+}
+async function uploadSellerMedia(productId, file, onProgress, existingUploadId = null, existingMediaId = null, checkReceipt = true, options = {}) {
   const mimeType = uploadMime(file);
-  const started = existingUploadId ? { uploadId: existingUploadId } : await multipartRequest(productId, "POST", { action:"create", filename:file.name, mimeType, totalSize:file.size });
-  const uploadId = started.uploadId;
+  let uploadId=existingUploadId, mediaId=existingMediaId;
+  const verified=options.verified===true, resumeOnly=options.resumeOnly===true, cover=options.cover===true;
+  const assertSession=options.assertSession||(()=>{});
+  let verifiedIdentity=false;
   try {
-    const state = await multipartRequest(productId, "GET", null, `?uploadId=${encodeURIComponent(uploadId)}`);
+    assertSession();
+    if(resumeOnly&&(!verified||!mediaId))throw new Error("Identité du transfert manquante.");
+    if(cover&&(!verified||file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(mimeType)))throw new Error("Couverture JPG, PNG ou WebP de 5 Mio maximum requise.");
+    // An acknowledged completion may have lost its HTTP response. Ask the
+    // owner-scoped receipt endpoint before trying to use an expired upload ID.
+    if(mediaId&&checkReceipt&&!resumeOnly){
+      const receipt=await readSellerMediaReceipt(productId,mediaId,file,cover);
+      assertSession();
+      if(receipt){onProgress?.(file.size,file.size);return receipt;}
+    }
+    let state=null, partHashes=null;
+    if(verified){
+      if(!mediaId)mediaId=crypto.randomUUID();
+      partHashes=await computeVerifiedFileManifest(file,options.onHashProgress,assertSession);
+      assertSession();
+      if(resumeOnly||uploadId){
+        const resumed=await multipartRequest(productId,"POST",{action:"resume",mediaId,partHashes},"?protocol=verified-v1");
+        assertSession();
+        if(resumed.mediaId!==mediaId||!resumed.uploadId||(uploadId&&resumed.uploadId!==uploadId)||resumed.verifiedResume!==true||Boolean(resumed.cover)!==cover)throw new Error("Identité du transfert inattendue.");
+        uploadId=resumed.uploadId;state=resumed;verifiedIdentity=true;
+      }
+    }
+    if(!uploadId){
+      const started=await multipartRequest(productId,"POST",{
+        action:"create",filename:file.name,mimeType,totalSize:file.size,
+        ...(mediaId?{clientMediaId:mediaId}:{}),
+        scanConsentAccepted:true,noticeVersion:"draft-2",consentVersion:"draft-2",
+        ...(verified?{partHashes}:{}),...(cover?{cover:true}:{})
+      },verified?"?protocol=verified-v1":"");
+      assertSession();
+      if(verified&&(started.verifiedResume!==true||Boolean(started.cover)!==cover))throw new Error("Le serveur n’a pas confirmé le protocole vérifié.");
+      if(mediaId&&started.mediaId!==mediaId)throw new Error("Identité de transfert inattendue; vérifiez Mes dépôts.");
+      uploadId=started.uploadId;mediaId=started.mediaId||mediaId;
+      if(!uploadId)throw new Error("Identifiant de transfert indisponible.");
+    }
+    assertSession();
+    if(!state)state=await multipartRequest(productId, "GET", null, "?uploadId="+encodeURIComponent(uploadId));
+    assertSession();
+    if(verified&&(state.verifiedResume!==true||state.mediaId!==mediaId||state.uploadId!==uploadId||state.totalSize!==file.size||state.partSize!==8*1024*1024||Boolean(state.cover)!==cover))throw new Error("Le transfert vérifié ne correspond pas au fichier.");
+    if(!verified&&state.verifiedResume===true)throw new Error("Ce transfert exige une vérification cryptographique. Retrouvez-le dans Mes dépôts.");
+    if(verified)verifiedIdentity=true;
+    if(state.mediaId&&mediaId&&state.mediaId!==mediaId)throw new Error("Identité du fichier à vérifier.");
+    mediaId=state.mediaId||mediaId;
+    if((state.totalSize!==undefined&&state.totalSize!==file.size)||!Number.isSafeInteger(state.partSize)||state.partSize<=0||!Number.isSafeInteger(state.partCount)||state.partCount!==Math.ceil(file.size/state.partSize)||!Array.isArray(state.uploadedParts)||state.uploadedParts.some(n=>!Number.isSafeInteger(n)||n<1||n>state.partCount))throw new Error("État du transfert incompatible avec le fichier sélectionné.");
     const uploaded = new Set(state.uploadedParts);
+    if(verified&&uploaded.size!==state.uploadedParts.length)throw new Error("Reçus de blocs incohérents.");
+    const partBytes = number => Math.max(0, Math.min(state.partSize, file.size - (number - 1) * state.partSize));
+    let confirmedBytes = [...uploaded].reduce((total, number) => total + partBytes(number), 0);
+    onProgress?.(confirmedBytes, file.size);
     for (let partNumber = 1; partNumber <= state.partCount; partNumber++) {
       if (uploaded.has(partNumber)) continue;
       const start = (partNumber - 1) * state.partSize;
       const chunk = file.slice(start, Math.min(file.size, start + state.partSize));
-      await multipartRequest(productId, "PUT", chunk, `?action=part&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`);
-      onProgress?.(Math.min(file.size, start + chunk.size), file.size);
+      assertSession();
+      const received=await multipartRequest(productId, "PUT", chunk, "?action=part&uploadId="+encodeURIComponent(uploadId)+"&partNumber="+partNumber);
+      assertSession();
+      if(verified&&(received.partNumber!==partNumber||typeof received.etag!=="string"||!received.etag))throw new Error("Reçu du bloc non confirmé.");
+      confirmedBytes += chunk.size;
+      onProgress?.(confirmedBytes, file.size);
     }
-    return await multipartRequest(productId, "POST", { action:"complete", uploadId });
+    try{
+      assertSession();
+      const completed=await multipartRequest(productId,"POST",{action:"complete",uploadId});
+      assertSession();
+      if(!completed.media?.id||(mediaId&&(completed.media.id!==mediaId||completed.media.productId!==productId||completed.media.byteSize!==file.size||Boolean(completed.media.cover)!==cover))){
+        throw new Error("La confirmation du fichier est indisponible. Conservez ce dépôt pour vérification.");
+      }
+      return completed;
+    }catch(error){
+      // Do not issue a second create or complete merely because the response
+      // was lost. At most one read-only receipt check; keep both references.
+      if(mediaId&&(!verified||verifiedIdentity)){
+        try{assertSession();const receipt=await readSellerMediaReceipt(productId,mediaId,file,cover);assertSession();if(receipt)return receipt;}
+        catch{/* Preserve the original transfer error and retry references. */}
+      }
+      throw error;
+    }
   } catch (error) {
-    error.uploadId = uploadId;
+    if(uploadId)error.uploadId=uploadId;
+    if(mediaId)error.mediaId=mediaId;
     throw error;
+  }
+}
+function renderUploadProgress({ phase, filename = "", fileIndex = 0, fileCount = 0, completedFiles = 0, sent = 0, total = 0 }) {
+  const panel = document.querySelector("#upload-progress");
+  const bar = document.querySelector("#upload-progress-bar");
+  const label = document.querySelector("#upload-progress-label");
+  const detail = document.querySelector("#upload-progress-detail");
+  if (!panel || !bar || !label || !detail) return;
+  panel.hidden = false;
+  panel.dataset.state = phase;
+  bar.hidden = phase === "error";
+  bar.removeAttribute("value");
+  bar.removeAttribute("aria-valuetext");
+  if (phase === "complete") {
+    bar.max = fileCount || 1;
+    bar.value = bar.max;
+    label.textContent = fileCount ? "Transferts confirmés" : "Proposition enregistrée";
+    detail.textContent = fileCount ? `${fileCount} fichier(s) enregistré(s) dans le stockage privé. La modération reste nécessaire.` : "Le contenu a été proposé sans fichier joint et attend la modération.";
+  } else if (phase === "error") {
+    label.textContent = "Le dépôt n’est pas terminé";
+    detail.textContent = `${completedFiles} sur ${fileCount} fichier(s) confirmé(s). Consultez le message ci-dessous avant de reprendre le même dépôt.`;
+  } else if (phase === "uploading") {
+    const acknowledged = Math.min(Math.max(0, sent), total);
+    label.textContent = acknowledged === total && total > 0 ? `Finalisation de ${filename}…` : `Transfert de ${filename}…`;
+    if (total > 0 && acknowledged < total) {
+      bar.max = total;
+      bar.value = acknowledged;
+      bar.setAttribute("aria-valuetext", `${formatBytes(acknowledged)} sur ${formatBytes(total)}`);
+    }
+    detail.textContent = `Fichier ${fileIndex} sur ${fileCount} · ${formatBytes(acknowledged)} / ${formatBytes(total)} reconnus · ${completedFiles} fichier(s) confirmé(s).`;
+  } else {
+    label.textContent = "Préparation du dépôt…";
+    detail.textContent = "La proposition est en cours d’enregistrement. Aucun fichier n’est encore confirmé.";
   }
 }
 
@@ -1239,12 +2090,18 @@ if (window.ethereum?.on) window.ethereum.on("chainChanged", chainId => {
 });
 
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
-document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => setView(button.dataset.go)));
-document.querySelector("#browse-button").addEventListener("click", () => document.querySelector("#catalogue-content").scrollIntoView({behavior:"smooth"}));
+document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", event => {
+  event.preventDefault();
+  navigateShortcut(button);
+}));
+document.querySelector("#browse-button").addEventListener("click", () => document.querySelector("#catalogue-content").scrollIntoView({behavior:scrollBehavior()}));
 document.querySelector("#filters").addEventListener("click", event => {
   const button = event.target.closest("[data-category]"); if (!button) return;
   activeCategory = button.dataset.category;
-  document.querySelectorAll(".filter-chip").forEach(chip => chip.classList.toggle("active", chip === button));
+  document.querySelectorAll(".filter-chip").forEach(chip => {
+    chip.classList.toggle("active", chip === button);
+    chip.setAttribute("aria-pressed", String(chip === button));
+  });
   loadCatalogue(true);
 });
 document.querySelector("#search-input").addEventListener("input", event => {
@@ -1253,6 +2110,27 @@ document.querySelector("#search-input").addEventListener("input", event => {
   catalogueSearchTimer = setTimeout(() => loadCatalogue(true), 250);
 });
 document.querySelector("#catalogue-load-more").addEventListener("click", () => loadCatalogue(false));
+for (const selector of ["#format-filter", "#budget-filter", "#catalogue-sort"]) {
+  document.querySelector(selector)?.addEventListener("change", () => { if (!catalogueLoading) renderProducts(); });
+}
+document.querySelector("#catalogue-retry")?.addEventListener("click", () => { if (!catalogueLoading) loadCatalogue(true); });
+document.querySelector("#catalogue-reset")?.addEventListener("click", () => {
+  clearTimeout(catalogueSearchTimer);
+  activeCategory = "Tous"; query = "";
+  for (const [selector, value] of [["#search-input", ""], ["#format-filter", "all"], ["#budget-filter", ""], ["#catalogue-sort", "default"]]) {
+    const control = document.querySelector(selector);
+    if (control) control.value = value;
+  }
+  document.querySelectorAll(".filter-chip").forEach(chip => {
+    const active = chip.dataset.category === "Tous";
+    chip.classList.toggle("active", active);
+    chip.setAttribute("aria-pressed", String(active));
+  });
+  loadCatalogue(true);
+});
+document.addEventListener("error",event=>{
+  if(event.target?.matches?.(".product-cover-photo,.detail-cover-photo"))event.target.hidden=true;
+},true);
 document.querySelector("#product-grid").addEventListener("click", event => {
   const button = event.target.closest("[data-product]"); if (!button) return;
   const product = allProducts().find(item => item.id === button.dataset.product);
@@ -1275,96 +2153,236 @@ document.querySelector("#copy-referral").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(buildReferralUrl(location.origin, member.referralCode)); notify("Lien global copié."); }
   catch { notify("Copie non disponible dans ce navigateur."); }
 });
+function clearSellerCoverPreview() {
+  if(selectedCoverPreviewUrl)URL.revokeObjectURL(selectedCoverPreviewUrl);
+  selectedCoverPreviewUrl=null;
+  const preview=document.querySelector("#seller-cover-preview");
+  if(preview){preview.hidden=true;preview.removeAttribute("src");}
+}
+function currentSellerCover() {
+  if(!productCoversEnabled||sellerRecovery?.hasCover)return null;
+  return document.querySelector("#seller-cover-file")?.files[0]||null;
+}
+function syncSellerMediaConsent() {
+  const consent=document.querySelector("#media-scan-consent");
+  if(consent)consent.required=Boolean(document.querySelector("#media-files")?.files.length||currentSellerCover());
+}
+function validateSellerCover(file) {
+  if(file&&(!Number.isSafeInteger(file.size)||file.size<=0||file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type)))throw new Error("Choisissez une image JPG, PNG ou WebP de 5 Mio maximum.");
+}
+document.querySelector("#seller-cover-file")?.addEventListener("change",event=>{
+  clearSellerCoverPreview();
+  try{
+    const file=currentSellerCover();validateSellerCover(file);
+    if(file){
+      selectedCoverPreviewUrl=URL.createObjectURL(file);
+      const preview=document.querySelector("#seller-cover-preview");
+      preview.src=selectedCoverPreviewUrl;preview.hidden=false;
+    }
+  }catch(error){event.target.value="";notify(error.message);}
+  syncSellerMediaConsent();
+});
 document.querySelector("#media-files").addEventListener("change", async event => {
-  if (pendingUploadProductId && [...event.target.files].map(fileSignature).join("\u0001") !== pendingUploadFiles.map(fileSignature).join("\u0001")) {
-    event.target.value = "";
-    document.querySelector("#seller-message").textContent = "Un transfert est en attente de reprise. Conservez la sélection initiale et renvoyez le formulaire pour terminer ce même dépôt.";
+  if(pendingUploadProductId||sellerSubmissionBusy)return;
+  const revision=++sellerSelectionRevision;
+  let media;
+  try {
+    const files=[...event.target.files];
+    validateSellerFileSelection(files);
+    media=await collectMedia(files);
+  }catch(error){
+    if(revision!==sellerSelectionRevision)return;
+    event.target.value="";
+    syncSellerMediaConsent();
+    document.querySelector("#media-summary").textContent=error.message;
     return;
   }
-  let media;
-  try { media = await collectMedia([...event.target.files]); }
-  catch (error) { event.target.value = ""; document.querySelector("#media-summary").textContent = error.message; return; }
+  if(revision!==sellerSelectionRevision||pendingUploadProductId||sellerSubmissionBusy)return;
+  syncSellerMediaConsent();
   const stats = getContentStats(media);
   const names = media.map(item => escapeHtml(item.name) + (item.type === "video" ? " · " + formatDuration(item.durationSeconds) : "")).join("<br>");
   document.querySelector("#media-summary").innerHTML = media.length ? names + `<hr><strong>${stats.videos} vidéo(s)</strong> · <strong>${stats.documents} document(s)</strong> · ${formatDuration(stats.durationSeconds)} · ${formatBytes(stats.bytes)}<br><small>Informations calculées depuis les fichiers sélectionnés.</small>` : "Aucun fichier sélectionné.";
 });
+async function readSellerProposalReceipt(attempt) {
+  let result;
+  try { result=await api("/api/me/seller-deposits?id="+encodeURIComponent(attempt.id)); }
+  catch(error) { if(error.status===404)return null;throw error; }
+  const item=result.items?.[0], original=attempt.product;
+  if(item?.id!==attempt.id||item.status!=="pending"||(!original.plan&&item.canCompleteEmpty!==true)||item.fileCount!==0||item.unfinishedTransfers!==0||
+    item.title!==original.title||item.description!==original.description||item.category!==original.category||item.priceMga!==original.priceMga){
+    throw new Error("Ce dépôt est enregistré mais a changé. Consultez Mes dépôts avant toute nouvelle soumission.");
+  }
+  if(original.plan){
+    const saved=await api("/api/products/"+encodeURIComponent(attempt.id)+"/plan");
+    if(saved.productId!==attempt.id||saved.status!=="pending"||!Array.isArray(saved.items)||!sameSellerPlan(saved.items,original.plan)||saved.items.some(x=>x.state!=="not_started"))throw new Error("Le lot enregistré a changé. Consultez Mes dépôts.");
+  }
+  return item;
+}
+
 document.querySelector("#seller-form").addEventListener("submit", async event => {
   event.preventDefault();
+  if(candidateMetadataOnly){notify("Le dépôt de fichiers n’est pas encore ouvert dans cet environnement.");return;}
   if (!idToken || !currentUser) { notify("Connectez-vous avec Google avant de proposer un contenu."); return; }
   if (sellerSubmissionBusy) return;
+  if (!currentUser.canSubmitFormation) { notify("Une formation vidéo payée est nécessaire pour proposer un contenu."); return; }
   const form = event.currentTarget;
   const submitButton = form.querySelector("button[type=submit]");
   const fileInput = document.querySelector("#media-files");
-  const selectedFiles = [...fileInput.files];
+  const selectedFiles = pendingUploadProductId ? pendingUploadFiles.filter(file=>file!==pendingCoverFile) : (sellerProposalAttempt?.files || [...fileInput.files]);
+  const coverFile = pendingUploadProductId ? pendingCoverFile : (sellerProposalAttempt ? sellerProposalAttempt.coverFile||null : currentSellerCover());
+  const transferFiles = coverFile ? [coverFile,...selectedFiles] : selectedFiles;
+  const scanConsent = document.querySelector("#media-scan-consent");
+  if (transferFiles.length && !scanConsent?.checked) {
+    notify("Acceptez l'information sur le contrôle de sécurité pour chaque fichier avant le transfert.");
+    scanConsent?.focus();
+    return;
+  }
   const message = document.querySelector("#seller-message");
-  const product = (() => {
+  const product = sellerRecovery || sellerProposalAttempt?.product || (() => {
     const data = new FormData(form);
     return { title:String(data.get("title")).trim(), description:String(data.get("description")).trim(), category:String(data.get("category")), priceMga:Number(data.get("price")) };
   })();
-  if (!pendingUploadProductId && (!product.title || product.description.length < 20 || !Number.isSafeInteger(product.priceMga) || product.priceMga < 1000)) {
+  if (!pendingUploadProductId && (product.title.length < 4 || product.title.length > 120 || product.description.length < 20 || product.description.length > 5000 || !["Business","Numérique","Design","Développement"].includes(product.category) || !Number.isSafeInteger(product.priceMga) || product.priceMga < 1000 || product.priceMga > 100000000)) {
     notify("Vérifiez les champs du formulaire."); return;
   }
   try {
+    validateSellerFileSelection(selectedFiles);
+    validateSellerCover(coverFile);
+    if(coverFile&&!productCoversEnabled)throw new Error("Le transfert de couverture est momentanément indisponible.");
     selectedFiles.forEach(uploadMime);
-    if (pendingUploadProductId && selectedFiles.map(fileSignature).join("\u0001") !== pendingUploadFiles.map(fileSignature).join("\u0001")) {
-      throw new Error("Conservez les mêmes fichiers pour reprendre le transfert du dépôt déjà créé.");
-    }
+    if (sellerRecovery && !selectedFiles.length) throw new Error("Ajoutez au moins un fichier au dépôt existant.");
   } catch (error) { notify(error.message); return; }
 
+  if(!pendingUploadProductId&&!sellerRecovery&&!sellerProposalAttempt&&sellerEditingDraft){
+    if(currentUser.id!==sellerWorkspaceOwner||sellerEditingDraft.revision<1||!sellerDraftMatches(sellerEditingDraft,product)){
+      notify("Enregistrez les modifications du brouillon avant de soumettre.");return;
+    }
+  }
+  const uploadOwner=currentUser.id;
+  const assertUploadSession=()=>{if(!idToken||currentUser?.id!==uploadOwner)throw new Error("Reconnectez le compte à l’origine du dépôt.");};
   sellerSubmissionBusy = true;
-  submitButton.disabled = true;
+  sellerSelectionRevision++;
+  updateSellerFormLock();
   submitButton.textContent = "Enregistrement et transfert…";
+  renderUploadProgress({ phase: "preparing", fileCount: transferFiles.length });
   try {
+    if (!pendingUploadProductId && sellerRecovery) {
+      const fresh = await api("/api/me/seller-deposits?id="+encodeURIComponent(sellerRecovery.id));
+      const item = fresh.items?.[0];
+      if (item?.id !== sellerRecovery.id || item.canCompleteEmpty !== true || item.fileCount !== 0 || item.unfinishedTransfers !== 0) throw new Error("Ce dépôt a changé. Vérifiez son état avant de continuer.");
+      pendingUploadProductId = item.id;
+      pendingUploadFiles = transferFiles;
+      pendingCoverFile = coverFile;
+      uploadedPendingFiles = new Set();
+    }
+    if (!pendingUploadProductId && sellerProposalAttempt) {
+      if (sellerProposalAttempt.ownerId!==currentUser.id) throw new Error("Reconnectez le compte à l'origine du dépôt.");
+      const receipt=await readSellerProposalReceipt(sellerProposalAttempt);
+      if(receipt){
+        assertUploadSession();
+        seedSellerPlanIds(sellerProposalAttempt,transferFiles,coverFile);
+        pendingUploadProductId=receipt.id;
+        pendingUploadFiles=transferFiles;
+        pendingCoverFile=coverFile;
+        uploadedPendingFiles=new Set();
+        sellerProposalAttempt=null;
+      }
+    }
     if (!pendingUploadProductId) {
       if (!sellerTurnstileToken) throw new Error("Validez la vérification anti-robot avant la soumission.");
       const turnstileToken = sellerTurnstileToken;
       sellerTurnstileToken = "";
       if (sellerTurnstileWidgetId !== null) window.turnstile?.reset(sellerTurnstileWidgetId);
-      const created = await api("/api/products", {
-        method:"POST",
-        headers:{ "Content-Type":"application/json", "X-Turnstile-Token":turnstileToken },
-        body:JSON.stringify(product)
-      });
-      if (!created.product?.id) throw new Error("Le serveur n'a pas retourné l'identifiant du dépôt.");
+      const isFirstAttempt=!sellerProposalAttempt;
+      if(!sellerProposalAttempt){
+        const submitted= sellerSubmissionPlanEnabled&&selectedFiles.length?{...product,plan:makeSellerPlan(transferFiles,coverFile)}:product;
+        sellerProposalAttempt={id:sellerEditingDraft?.id||crypto.randomUUID(),ownerId:currentUser.id,product:submitted,files:selectedFiles,coverFile};
+      }
+      let created;
+      try {
+        created=await api("/api/products"+(sellerProposalAttempt.product.plan?"?protocol=planned-v1":""), {
+          method:"POST",
+          headers:{ "Content-Type":"application/json", "X-Turnstile-Token":turnstileToken, "Idempotency-Key":sellerProposalAttempt.id },
+          body:JSON.stringify(sellerProposalAttempt.product)
+        });
+      }catch(error){
+        // Definite pre-insert validation/auth refusal on the first call
+        // allows correction. Never discard a previously uncertain attempt.
+        if(isFirstAttempt&&([400,401,403,415].includes(error.status)||(sellerEditingDraft&&error.status===409)))sellerProposalAttempt=null;
+        throw error;
+      }
+      assertUploadSession();
+      if (created.product?.id!==sellerProposalAttempt.id||created.product?.status!=="pending"||Boolean(created.planned)!==Boolean(sellerProposalAttempt.product.plan)) throw new Error("La confirmation du dépôt est incertaine. Vérifiez Mes dépôts avant de recommencer.");
+      seedSellerPlanIds(sellerProposalAttempt,transferFiles,coverFile);
       pendingUploadProductId = created.product.id;
-      pendingUploadFiles = selectedFiles;
+      pendingUploadFiles = transferFiles;
+      pendingCoverFile = coverFile;
       uploadedPendingFiles = new Set();
+      sellerProposalAttempt=null;
     }
-    for (const file of pendingUploadFiles) {
-      const signature = fileSignature(file);
+    for (const [index, file] of pendingUploadFiles.entries()) {
+      const isCover=file===pendingCoverFile;
+      const signature = (isCover?"cover:":"content:")+fileSignature(file);
       if (uploadedPendingFiles.has(signature)) continue;
       message.textContent = `Transfert de ${file.name}…`;
+      renderUploadProgress({ phase: "uploading", filename: file.name, fileIndex: index + 1, fileCount: pendingUploadFiles.length, completedFiles: uploadedPendingFiles.size, total: file.size });
+      const retryFile=pendingMultipartMediaIds.has(signature);
+      if(!retryFile)pendingMultipartMediaIds.set(signature,crypto.randomUUID());
       const result = await uploadSellerMedia(pendingUploadProductId, file, (sent, total) => {
         message.textContent = `Transfert de ${file.name} : ${formatBytes(sent)} / ${formatBytes(total)}…`;
-      }, pendingMultipartIds.get(signature) || null);
+        renderUploadProgress({ phase: "uploading", filename: file.name, fileIndex: index + 1, fileCount: pendingUploadFiles.length, completedFiles: uploadedPendingFiles.size, sent, total });
+      }, pendingMultipartIds.get(signature) || null, pendingMultipartMediaIds.get(signature) || null,retryFile,{
+        verified:verifiedMultipartResumeEnabled,cover:isCover,assertSession:assertUploadSession,
+        onHashProgress:(read,total)=>{
+          message.textContent="Vérification de "+file.name+" : "+formatBytes(read)+" / "+formatBytes(total)+"…";
+        }
+      });
       pendingMultipartIds.delete(signature);
+      pendingMultipartMediaIds.delete(signature);
       uploadedPendingFiles.add(signature);
     }
-    const uploadedCount = uploadedPendingFiles.size;
+    const totalConfirmed = uploadedPendingFiles.size;
+    const uploadedCover = Boolean(pendingCoverFile);
+    const uploadedCount = totalConfirmed - (uploadedCover?1:0);
+    renderUploadProgress({ phase: "complete", fileCount: totalConfirmed });
     form.reset();
+    clearSellerCoverPreview();
+    document.querySelector("#media-scan-consent").required = false;
+    sellerRecovery = null;
+    sellerEditingDraft = null;
+    sellerProposalAttempt = null;
     pendingUploadProductId = null;
     pendingUploadFiles = [];
+    pendingCoverFile = null;
     uploadedPendingFiles = new Set();
     pendingMultipartIds = new Map();
+    pendingMultipartMediaIds = new Map();
     document.querySelector("#media-summary").textContent = uploadedCount ? `${uploadedCount} fichier(s) transféré(s) dans le stockage privé et soumis à modération.` : "Proposition enregistrée sans fichier joint.";
-    message.textContent = "Proposition et fichiers enregistrés. Le contenu attend la vérification de l'équipe.";
-    renderModeration();
-    notify("Proposition et transferts terminés.");
+    if(uploadedCover)document.querySelector("#media-summary").textContent+=" Image de couverture privée enregistrée.";
+    message.textContent = totalConfirmed ? "Fichiers enregistrés. Vous pouvez quitter cette page et retrouver le statut dans Mes dépôts." : "Dépôt privé enregistré. Ajoutez vos fichiers plus tard depuis Mes dépôts.";
+    if (["admin","moderator"].includes(currentUser?.role)) renderModeration();
+    notify(uploadedCount ? "Proposition et transferts terminés." : "Dépôt enregistré.");
   } catch (error) {
-    if (error.uploadId && pendingUploadFiles.length) {
-      const failedFile = pendingUploadFiles.find(file => !uploadedPendingFiles.has(fileSignature(file)));
-      if (failedFile) pendingMultipartIds.set(fileSignature(failedFile), error.uploadId);
+    renderUploadProgress({ phase: "error", fileCount: pendingUploadFiles.length || transferFiles.length, completedFiles: uploadedPendingFiles.size });
+    if ((error.uploadId||error.mediaId) && pendingUploadFiles.length) {
+      const failedFile = pendingUploadFiles.find(file => !uploadedPendingFiles.has((file===pendingCoverFile?"cover:":"content:")+fileSignature(file)));
+      if (failedFile) {
+        const signature=(failedFile===pendingCoverFile?"cover:":"content:")+fileSignature(failedFile);
+        if(error.uploadId)pendingMultipartIds.set(signature,error.uploadId);
+        if(error.mediaId)pendingMultipartMediaIds.set(signature,error.mediaId);
+      }
     }
     if (pendingUploadProductId) {
       message.textContent = `Dépôt ${pendingUploadProductId} créé. ${uploadedPendingFiles.size}/${pendingUploadFiles.length} fichier(s) transféré(s). Erreur : ${error.message} Renvoyez le formulaire sans modifier les fichiers pour reprendre sans créer un doublon.`;
     } else {
-      message.textContent = error.message;
+      message.textContent = sellerProposalAttempt ? "Enregistrement à vérifier. Reprenez cette même tentative : aucun nouveau dépôt ne sera créé sans vérification. "+error.message : error.message;
     }
     notify(error.message);
   } finally {
     sellerSubmissionBusy = false;
-    submitButton.disabled = !currentUser;
-    submitButton.innerHTML = 'Envoyer pour modération <span>→</span>';
+    updateSellerFormLock();
+    submitButton.textContent = pendingUploadProductId ? "Reprendre le transfert" : sellerProposalAttempt ? "Vérifier et reprendre" : "Envoyer pour modération";
+    renderSellerDeposits();
   }
 });
 
@@ -1708,7 +2726,48 @@ async function runOperationsAgentAudit() {
 document.querySelector("#operations-agent-run").addEventListener("click", runOperationsAgentAudit);
 document.querySelector("#operations-agent-refresh").addEventListener("click", loadOperationsAgentHistory);
 
-document.querySelector("#profile-button").addEventListener("click", () => notify(currentUser ? `Connecté : ${currentUser.displayName}` : "Connectez-vous avec Google."));
+function profilePresentation(user) {
+  if (!user) return {
+    name: "Bienvenue dans votre espace",
+    role: "Non connecté",
+    session: "Connectez-vous avec Google depuis le bloc de connexion pour retrouver votre bibliothèque, votre portefeuille et votre lien de parrainage."
+  };
+  const roles = { member: "Membre", moderator: "Modérateur", admin: "Administrateur" };
+  return {
+    name: typeof user.displayName === "string" && user.displayName.trim() ? user.displayName.trim() : "Membre",
+    role: Object.hasOwn(roles, user.role) ? roles[user.role] : "Compte connecté",
+    session: "Votre compte est connecté. Vos contenus et vos opérations sont disponibles dans votre espace personnel."
+  };
+}
+let profileReturnFocus = null;
+let profileNavigationPending = false;
+function openProfile(trigger) {
+  const dialog = document.querySelector("#profile-dialog");
+  if (!dialog || dialog.open) return;
+  const presentation = profilePresentation(currentUser);
+  for (const [id, value] of Object.entries({ "profile-name": presentation.name, "profile-role": presentation.role, "profile-session": presentation.session })) {
+    const node = document.querySelector("#" + id);
+    if (node) node.textContent = value;
+  }
+  const actions = document.querySelector("#profile-actions");
+  if (actions) actions.hidden = !currentUser;
+  profileReturnFocus = trigger?.closest("#quick-launcher") ? document.querySelector("#launcher-toggle") : trigger || document.querySelector("#profile-button");
+  profileNavigationPending = false;
+  dialog.showModal();
+}
+document.querySelector("#profile-button").addEventListener("click", event => openProfile(event.currentTarget));
+document.querySelectorAll("[data-profile-open]").forEach(button => button.addEventListener("click", () => openProfile(button)));
+document.querySelector("#profile-close")?.addEventListener("click", () => document.querySelector("#profile-dialog")?.close());
+document.querySelector("#profile-dialog")?.addEventListener("click", event => {
+  if (event.target.closest("[data-go]")) {
+    profileNavigationPending = true;
+    event.currentTarget.close();
+  } else if (event.target === event.currentTarget) event.currentTarget.close();
+}, true);
+document.querySelector("#profile-dialog")?.addEventListener("close", () => {
+  if (!profileNavigationPending) profileReturnFocus?.focus();
+  profileNavigationPending = false;
+});
 
 loadCatalogue();
 renderSpace();

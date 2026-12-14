@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
+import { registerHooks } from "node:module";
 import { onRequestGet, onRequestPost } from "../functions/api/admin/operations.js";
 
 const clientId = "marketplace-test.apps.googleusercontent.com";
@@ -134,7 +135,7 @@ test("Admin GET retrieves only the fixed audit history path", async () => withGo
     url: call.url
   })), [{
     method: "GET",
-    url: "https://operations-agent.internal/runs"
+    url: "https://operations-agent.internal/internal/runs"
   }]);
 }));
 
@@ -155,7 +156,7 @@ test("Admin POST triggers only the fixed read-only Preview audit", async () => w
     url: call.url
   })), [{
     method: "POST",
-    url: "https://operations-agent.internal/readiness-audit"
+    url: "https://operations-agent.internal/internal/readiness-audit"
   }]);
 }));
 
@@ -191,4 +192,61 @@ test("upstream failures do not expose Service Binding details", async () => with
   });
   assert.equal(response.status, 503);
   assert.ok(!(await response.text()).includes("sensitive internal routing details"));
+}));
+
+test("Admin requests cross the actual Worker route boundary before reaching its Durable Object", async () => withGoogleKeys(async () => {
+  // Node supplies only the runtime base class; the actual Worker router is imported unchanged.
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === "cloudflare:workers") {
+        return { url: "data:text/javascript,export class DurableObject {}", shortCircuit: true };
+      }
+      return nextResolve(specifier, context);
+    }
+  });
+  let worker;
+  try {
+    ({ default: worker } = await import("../ops-agent/src/index.js"));
+  } finally {
+    hooks.deregister();
+  }
+
+  const durableCalls = [];
+  const history = { items: [{ id: "audit-contract-1", status: "degraded" }] };
+  const audit = { id: "audit-contract-2", status: "degraded" };
+  const workerEnv = {
+    AGENT_MODE: "preview",
+    APP_PREVIEW_ORIGIN: "https://scan-mainline-preview.academie-numerique-preview.pages.dev",
+    OPERATIONS_AGENT: {
+      idFromName(name) {
+        assert.equal(name, "preview-singleton");
+        return "preview-object-id";
+      },
+      get(id) {
+        assert.equal(id, "preview-object-id");
+        return {
+          async fetch(request) {
+            const path = new URL(request.url).pathname;
+            durableCalls.push({ method: request.method, path });
+            if (request.method === "GET" && path === "/runs") return Response.json(history);
+            if (request.method === "POST" && path === "/readiness-audit") return Response.json(audit);
+            return Response.json({ error: "Unexpected Durable Object route." }, { status: 404 });
+          }
+        };
+      }
+    }
+  };
+  const { env } = makeEnv();
+  env.OPERATIONS_AGENT.fetch = request => worker.fetch(request, workerEnv);
+
+  const historyResponse = await onRequestGet({ request: makeRequest("GET"), env });
+  assert.equal(historyResponse.status, 200);
+  assert.deepEqual(await historyResponse.json(), history);
+  const auditResponse = await onRequestPost({ request: makeRequest("POST"), env });
+  assert.equal(auditResponse.status, 200);
+  assert.deepEqual(await auditResponse.json(), audit);
+  assert.deepEqual(durableCalls, [
+    { method: "GET", path: "/runs" },
+    { method: "POST", path: "/readiness-audit" }
+  ]);
 }));

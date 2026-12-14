@@ -85,7 +85,7 @@ async function callOperationsAgent(env, path, method) {
 export async function onRequestGet({ request, env }) {
   const auth = await authorizeAdmin(request, env);
   if (auth.response) return auth.response;
-  return callOperationsAgent(env, "/runs", "GET");
+  return callOperationsAgent(env, "/internal/runs", "GET");
 }
 
 /**
@@ -99,5 +99,5 @@ export async function onRequestPost({ request, env }) {
   if (await hasRequestBody(request)) {
     return json({ error: "Cette action n'accepte aucun paramètre." }, 400);
   }
-  return callOperationsAgent(env, "/readiness-audit", "POST");
+  return callOperationsAgent(env, "/internal/readiness-audit", "POST");
 }

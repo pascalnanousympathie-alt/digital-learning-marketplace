@@ -1,0 +1,37 @@
+name: Codespaces development container QA
+
+on:
+  push:
+    paths:
+      - '.devcontainer/**'
+      - 'tests/codespaces-config.test.mjs'
+      - '.github/workflows/codespaces-devcontainer.yml'
+  pull_request:
+    paths:
+      - '.devcontainer/**'
+      - 'tests/codespaces-config.test.mjs'
+      - '.github/workflows/codespaces-devcontainer.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codespaces-development-container-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  development-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build development container without application secrets
+        run: docker build --pull -t academie-devcontainer:ci .devcontainer
+      - name: Validate non-root runtime and configuration offline
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --mount type=bind,src="$GITHUB_WORKSPACE",dst=/workspace,readonly \
+            -w /workspace academie-devcontainer:ci \
+            bash -c 'bash .devcontainer/preflight.sh && node --test tests/codespaces-config.test.mjs'

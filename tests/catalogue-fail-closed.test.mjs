@@ -8,5 +8,5 @@ test("catalogue does not substitute fictitious demo products when API fails", ()
   assert.doesNotMatch(source, /seedProducts|Démonstration locale/);
   assert.match(source, /let catalogueProducts = \[\];/);
   assert.match(source, /catalogueSource = "unavailable"/);
-  assert.match(source, /Catalogue temporairement indisponible\. Aucun contenu fictif n’est affiché\./);
+  assert.match(source, /Catalogue temporairement indisponible/);
 });

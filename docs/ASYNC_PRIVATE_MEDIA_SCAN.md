@@ -142,3 +142,33 @@ Ces preuves valident les tests, le build et les métadonnées de déploiement. E
 - Ne pas utiliser Master Key B2 ni élargir les permissions.
 - Ne pas contourner Google sign-in, Turnstile, RBAC, privacy consent ou l'approbation Admin.
 - Ne pas fusionner la PR, activer le workflow, effectuer un vrai scan, déployer en Production ou activer paiement/wallet/payout sans autorisation explicite.
+
+## Autonomous Operations Agent safety gates — 10 December 2026
+
+- The Preview Operations Agent now reads aggregate queue status through `GET /api/internal/media-scan-status` and can reconcile only already-expired pending/running jobs through its empty-body `POST`. This endpoint requires a separate `MEDIA_SCAN_STATUS_SECRET` and the Preview-only `OPERATIONS_AGENT` Service Binding; it is not a public or Production recovery path.
+- The recovery endpoint never reads or downloads media, never changes `review_status`, never publishes a product, and never creates a retry. It marks only expired queue jobs as expired, clears expired inspection leases, and writes an audit row.
+- The scheduled Operations Agent runs regression tests/build twice daily, checks Preview health/config/catalogue, inspects aggregate queue counts, performs expired-lease recovery, and may dispatch the existing scanner workflow only if there is a pending job and no scanner run already queued/in progress.
+- Six separate GitHub repository variables must all equal `true` before scanner claim: `PRIVATE_MEDIA_SCAN_ENABLED`, `PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED`, `PRIVATE_MEDIA_SCAN_CONSENT_APPROVED`, `PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED`, `PRIVATE_MEDIA_SCAN_OWNER_APPROVED`, and `PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED`. The workflow and claim script independently enforce all six. Evidence references and the exact B2 read-only scope are checked separately.
+- Dedicated `MEDIA_SCAN_STATUS_SECRET` must be set independently in Pages Preview and GitHub Actions. Never reuse the runner or callback secret.
+- Current activation remains blocked until the dedicated B2 read-only key/secrets are configured and the privacy notice, seller consent, processor review and owner approval are complete. Do not enable the three gates merely to make CI green.
+
+
+## Central governance manifest and readiness API — 10 December 2026
+
+- `config/private-media-scan-policy.js` is the single central policy file. It contains the exact B2 bucket/prefix/permission, secret *names* (never values), required approval flags, draft privacy notice, draft seller consent, processor-review checklist and owner-approval record requirements.
+- Authenticated Preview endpoint: `GET /api/internal/media-scan-readiness`. It serves this manifest and computes checks from Preview environment metadata. It requires the dedicated `MEDIA_SCAN_STATUS_SECRET` and Preview-only `OPERATIONS_AGENT` binding; responses are `no-store` and contain no credential values.
+- The Operations Agent validates the manifest identity and exact B2 scope before queue access. The scanner workflow and claim script independently enforce privacy publication, consent, processor review, owner approval, per-file consent enforcement, evidence references and the exact read-only B2 scope.
+- All governance records remain draft/pending. The manifest explicitly records that per-file seller consent enforcement is not implemented. Therefore the API reports `ready=false`, and both scheduled and manual scanner runs remain blocked. No secrets, B2 objects or approval variables were changed.
+
+
+## Per-file seller consent update — 10 Dec 2026
+
+- Consent is now captured separately for each uploaded file and stored in D1 with versioned text hashes and an audit event. A database trigger rejects scan jobs without an active per-file consent.
+- The consent and privacy notice remain `draft-1`, not approved or published. The app's upload checkbox records the seller's provisional acknowledgement; it does not authorize a scan while the legal/processor gates remain blocked.
+- The current readiness gates include the approved policy status, privacy notice, seller consent, processor review, owner approval, exact B2 scope and the six explicit approval flags.
+- See `docs/PRIVATE_MEDIA_SCAN_GOVERNANCE_FR.md` for the Madagascar Law 2014-038 Art. 20 transfer review and processor checklist.
+
+
+## Important usage restriction — production scanning blocked
+
+The GitHub Actions hosted-runner design is retained only as a test/preview implementation. GitHub's public Additional Product Terms restrict Actions to developing and testing applications. Do not use this workflow to scan real production seller uploads unless GitHub provides written authorization for that processing use. The processor review is therefore BLOCKED in `config/private-media-scan-policy.js`; a different production-capable processor may be required.

@@ -1,4 +1,4 @@
-export const PREVIEW_ORIGIN = "https://feat-github-actions-private.academie-numerique-preview.pages.dev";
+export const PREVIEW_ORIGIN = "https://scan-mainline-preview.academie-numerique-preview.pages.dev";
 
 const ALLOWED_ORIGIN = PREVIEW_ORIGIN;
 const REQUEST_TIMEOUT_MS = 6_000;

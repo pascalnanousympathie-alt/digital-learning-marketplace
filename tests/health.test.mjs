@@ -52,6 +52,32 @@ test("health reports the D1 binding state without returning database details", a
   assert.equal(JSON.stringify(present).includes("prepare"), false);
 });
 
+test("health reports absent, empty and non-string Turnstile server bindings as not configured", async () => {
+  const absent = await readHealth({});
+  assert.equal(absent.turnstileServerVerification, "not-configured");
+  for (const value of [undefined, null, "", false, 1, {}]) {
+    const payload = await readHealth({ TURNSTILE_SECRET_KEY: value });
+    assert.equal(payload.turnstileServerVerification, "not-configured");
+  }
+});
+
+test("health reports Turnstile binding presence without exposing the secret or contacting the provider", async (t) => {
+  const providerFetch = t.mock.method(globalThis, "fetch", () => {
+    throw new Error("Health must not contact the verification provider.");
+  });
+  const env = { TURNSTILE_SECRET_KEY: "synthetic-turnstile-server-secret" };
+  const payload = await readHealth(env);
+  assert.equal(payload.turnstileServerVerification, "configured");
+  assert.equal(payload.payments, "disabled");
+  const serialized = JSON.stringify(payload);
+  assert.equal(serialized.includes(env.TURNSTILE_SECRET_KEY), false);
+  assert.equal(serialized.includes("TURNSTILE_SECRET_KEY"), false);
+  // Match the verifier's nonempty-string check; this does not validate a secret with the provider.
+  const nonempty = await readHealth({ TURNSTILE_SECRET_KEY: " " });
+  assert.equal(nonempty.turnstileServerVerification, "configured");
+  assert.equal(providerFetch.mock.callCount(), 0);
+});
+
 test("health reports media scanner binding presence without exposing service details", async () => {
   const absent = await readHealth({});
   assert.equal(absent.mediaScanner, "not-configured");
@@ -88,4 +114,16 @@ test("health reports GitHub Actions queue readiness without exposing scanner sec
   const serialized = JSON.stringify(present);
   assert.equal(serialized.includes(env.MEDIA_SCAN_RUNNER_SECRET), false);
   assert.equal(serialized.includes(env.MEDIA_SCAN_CALLBACK_SECRET), false);
+});
+
+test("health reports the selected storage adapter, never an inherited R2 binding",async()=>{
+  const env={MEDIA_BUCKET:{get(){}},B2_S3_ENDPOINT:"https://s3.us-east-005.backblazeb2.com",
+    B2_BUCKET:"candidate-test",B2_KEY_ID:"fixture",B2_APPLICATION_KEY:"fixture-secret"};
+  const valid=await readHealth(env);
+  assert.equal(valid.storageProvider,"b2");
+  const partial=await readHealth({...env,B2_APPLICATION_KEY:""});
+  assert.equal(partial.storage,"not-configured");
+  assert.equal(partial.storageProvider,null);
+  const legacy=await readHealth({MEDIA_BUCKET:env.MEDIA_BUCKET});
+  assert.equal(legacy.storageProvider,"r2");
 });

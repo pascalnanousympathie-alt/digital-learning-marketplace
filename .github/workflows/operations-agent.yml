@@ -1,0 +1,61 @@
+name: Académie Numérique Operations Agent
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Twice daily to preserve GitHub Free Actions minutes.
+    - cron: "17 */12 * * *"
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: academie-operations-agent-main
+  cancel-in-progress: false
+
+jobs:
+  operations:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Run regression suite
+        run: npm test
+
+      - name: Build Preview application assets
+        run: npm run build
+
+      - name: Run Preview diagnostics, scanner queue recovery and gated dispatch
+        run: node scripts/operations-agent.mjs
+        env:
+          OPS_AGENT_PREVIEW_ORIGIN: https://scan-mainline-preview.academie-numerique-preview.pages.dev
+          MEDIA_SCAN_STATUS_SECRET: ${{ secrets.MEDIA_SCAN_STATUS_SECRET }}
+          MEDIA_SCAN_RUNNER_SECRET: ${{ secrets.MEDIA_SCAN_RUNNER_SECRET }}
+          MEDIA_SCAN_CALLBACK_SECRET: ${{ secrets.MEDIA_SCAN_CALLBACK_SECRET }}
+          B2_READONLY_KEY_ID: ${{ secrets.B2_READONLY_KEY_ID }}
+          B2_READONLY_APPLICATION_KEY: ${{ secrets.B2_READONLY_APPLICATION_KEY }}
+          B2_READONLY_BUCKET_NAME: ${{ secrets.B2_READONLY_BUCKET_NAME }}
+          PRIVATE_MEDIA_SCAN_ENABLED: ${{ vars.PRIVATE_MEDIA_SCAN_ENABLED }}
+          PRIVATE_MEDIA_SCAN_CONSENT_APPROVED: ${{ vars.PRIVATE_MEDIA_SCAN_CONSENT_APPROVED }}
+          PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED: ${{ vars.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED }}
+          PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED: ${{ vars.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED }}
+          PRIVATE_MEDIA_SCAN_OWNER_APPROVED: ${{ vars.PRIVATE_MEDIA_SCAN_OWNER_APPROVED }}
+          PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED: ${{ vars.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED }}
+          B2_READONLY_PREFIX: ${{ vars.B2_READONLY_PREFIX }}
+          B2_READONLY_PERMISSIONS: ${{ vars.B2_READONLY_PERMISSIONS }}
+          B2_READONLY_SCOPE_VERIFIED: ${{ vars.B2_READONLY_SCOPE_VERIFIED }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}

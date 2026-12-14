@@ -1,0 +1,50 @@
+name: Synthetic ClamAV Self-test (Preview Branch)
+
+on:
+  push:
+    branches:
+      - fix/ops-agent-current-preview-origin-20261210
+    paths:
+      - .github/workflows/clamav-synthetic-selftest.yml
+      - scripts/local-scanner-selftest.mjs
+      - scripts/private-media-scan-lib.mjs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: academie-clamav-synthetic-selftest
+  cancel-in-progress: false
+
+jobs:
+  synthetic-selftest:
+    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the triggering source commit
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install Ubuntu ClamAV packages
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clamav clamav-freshclam
+
+      - name: Refresh the official signature databases
+        run: |
+          sudo systemctl stop clamav-freshclam.service
+          sudo freshclam --stdout --datadir=/var/lib/clamav
+
+      - name: Verify synthetic clean and EICAR detection
+        env:
+          CLAMAV_DATABASE_DIRECTORY: /var/lib/clamav
+        run: node scripts/local-scanner-selftest.mjs

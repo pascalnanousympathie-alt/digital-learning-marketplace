@@ -138,6 +138,7 @@ export function normalizeCatalogueItem(item) {
     },
     status: "approved",
     icon: "✦",
+    ...(item.has_cover===1||item.has_cover===true?{hasCover:true}:{}),
     cover: ({ Business: "cover-1", Numérique: "cover-2", Design: "cover-3", Développement: "cover-4" })[category],
     source: "api"
   };
@@ -168,4 +169,36 @@ export function encodeErc20TransferData(recipient, amountUnits) {
   catch { throw new TypeError("Montant ERC-20 invalide."); }
   if (units <= 0n || units >= 2n ** 256n) throw new TypeError("Montant ERC-20 hors limites.");
   return "0xa9059cbb" + recipient.slice(2).toLowerCase().padStart(64, "0") + units.toString(16).padStart(64, "0");
+}
+
+
+// Client-side preflight only; server admission remains authoritative.
+export const SELLER_MAX_FILES=30;
+export const SELLER_MAX_FILE_BYTES=2*1024*1024*1024;
+export function sellerFileIdentity(file) {
+  return JSON.stringify([file.name,file.size,file.lastModified,file.type]);
+}
+export function validateSellerFileSelection(files) {
+  if(!Array.isArray(files)||files.length>SELLER_MAX_FILES)throw new Error("Choisissez au maximum 30 fichiers par produit.");
+  const seen=new Set();
+  for(const file of files){
+    if(!file||!Number.isSafeInteger(file.size)||file.size<=0)throw new Error("Retirez les fichiers vides avant de continuer.");
+    if(file.size>SELLER_MAX_FILE_BYTES)throw new Error("Chaque fichier doit faire au maximum 2 Gio pour être inspecté intégralement.");
+    const key=sellerFileIdentity(file);
+    if(seen.has(key))throw new Error("Un même fichier est sélectionné plusieurs fois. Retirez le doublon.");
+    seen.add(key);
+  }
+}
+export function sellerDepositLabel(item) {
+  if(item.status==="approved")return "Publié";
+  if(item.status==="rejected")return "Refusé";
+  if(item.status==="archived")return "Archivé";
+  if(item.status==="draft")return "Brouillon";
+  if(item.status!=="pending")return "Statut à vérifier";
+  if(item.unfinishedTransfers>0)return "Transfert à vérifier";
+  if(item.issueCount>0)return "Contrôle à revoir";
+  if(item.plannedRemaining>0)return "Lot à compléter";
+  if(item.canCompleteEmpty===true)return "Dépôt à compléter";
+  if(item.fileCount>0&&item.cleanCount===item.fileCount&&!item.coverPending)return "En attente de modération";
+  return "En attente du contrôle de sécurité";
 }

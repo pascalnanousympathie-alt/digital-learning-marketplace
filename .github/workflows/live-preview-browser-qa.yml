@@ -1,0 +1,44 @@
+name: Stable Preview read-only browser QA
+on:
+  push:
+    branches:
+      - fix/ops-agent-current-preview-origin-20261210
+    paths:
+      - '.github/workflows/live-preview-browser-qa.yml'
+      - 'scripts/live-preview-browser-qa.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stable-preview-browser-readonly
+  cancel-in-progress: true
+jobs:
+  live-browser:
+    if: github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install isolated Chromium
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.65.2
+          npx --no-install playwright install --only-shell chromium
+          if ! node --input-type=module -e 'import { chromium } from "playwright"; const b=await chromium.launch({headless:true}); await b.close();'; then
+            npx --no-install playwright install-deps chromium
+          fi
+      - name: Verify public stable Preview (no authentication or writes)
+        run: node scripts/live-preview-browser-qa.mjs
+      - name: Archive anonymous launcher screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stable-preview-launcher-readonly
+          path: ui-qa-artifacts/stable-preview/
+          if-no-files-found: ignore
+          retention-days: 3

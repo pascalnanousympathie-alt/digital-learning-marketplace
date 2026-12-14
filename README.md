@@ -1,3 +1,85 @@
+## Checkpoint prioritaire — Preview stable livrée, 12 décembre 2026, 08:20 Madagascar
+
+- **[Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/)** : deployment `e14967a3-055e-4979-b509-a64b4a2c67bf`, source applicative `0aaad13d622370d520158bbfcec53625a5c44743`, branche de déploiement Preview `scan-mainline-preview`, étape deploy success à 08:20:47 Madagascar. Main et le ref Git stable historique ne sont pas déplacés. Production `da1f1528-f708-46ba-a963-1b88ab4c613f` inchangée, production_auto=false.
+- Smoke stable exécuté via Desktop Commander : **24/24**. 18 assets publics conformes aux sources (HTML après retrait de l'unique enveloppe Analytics injectée de 214 octets), six WebP hashes/MIME conformes; health D1/B2/Turnstile configured, catalogue public 200 vide, membre/wallet/Admin anonymes 401, paiements disabled. Le manifeste 18 assets et les bindings retournés correspondent au déploiement Preview automatique vérifié. Pas de nouveau login réel.
+- La cause de non-reproductibilité (un commentaire de chemin temporaire Wrangler) est traitée; la comparaison canonique reste identique sur trois builds. Le Worker brut réellement livré est un **nouveau rebuild validé**, SHA256 8e8a2de525663da3a6f0335853662c6dc9ed979927d1b5a63cb5c74d13045691, 332849 octets. L'ancien fichier historique de 357911 octets n'a pas été retrouvé; aucune prétention d'identité binaire historique. Revue fondée sur diff source complet, égalité canonique, bindings et nouveaux tests runtime. [Linux CI 48935277725](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48935277725) 482/482; [Release QA 48935277727](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48935277727) : 19/19 fichiers statiques, **17/17 requêtes Worker compilé / D1 local avec toutes les migrations**, artifact 16599877702. Tests exclusivement synthétiques, aucune mutation de données réelles.
+- Browser QA 48934266088 : 9/9 largeurs, les six scènes réellement décodées à 390 et 1366 px, boucles et rotation réelle 8 s après reprise, artifact 16599895690. [Smoke navigateur stable 48935870304](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48935870304) completed/success sur b2acc56f0d5bf3cc48db80587f017c626ee7b833 : 6/6 scènes à 390 et 1366 px, boucles, fermeture, rotation réelle, deux captures scène 06 (artifact 16600021004). GET/HEAD exclusivement, tiers bloqués, sans login ni mutation. Linux CI 48935870259 success. Pas de test Google réel, Safari/Firefox ou téléphone physique.
+- Codespaces : instance unique, budget 0 USD/Usage blocked précédemment confirmé, devcontainer SSH validé en CI. Rebuild ordinaire demandé avec metadata clean; Available ensuite, mais SSH réel a encore échoué `failed to start SSH server`. Logs de création indisponibles; la configuration du worktree réellement utilisée reste à vérifier. Stop ciblé exécuté et état Shutdown relu. Pas de deuxième instance ni de nouvelle relance à l'identique. [Runbook Codespaces](docs/CODESPACES_RUNBOOK_FR.md) : reprendre via terminal VS Code Web, inspecter worktree, fetch/switch détaché uniquement si clean, vérifier Dockerfile et rebuild; ne pas écraser les changements.
+- Scanner : GitHub Actions clean/EICAR déjà validé (48780839319 attempt 2), aucun retour à Android lourd. Gates contractuels et protection des données/consentement toujours requis pour traitement réel; aucun transfert de média vendeur, scan réel ou publication. Continuer les intégrations marketplace/finance synthétiques. [Plan directeur](docs/PLAN_DIRECTEUR_FR.md) · [Runbook release](docs/PREVIEW_RELEASE_RUNBOOK_FR.md). Aucune modification de paiement, retrait, Production, secrets ou RBAC.
+
+---
+
+## Priorité de reprise — Codespaces et continuité, 12 décembre 2026
+
+- [Plan directeur consolidé](docs/PLAN_DIRECTEUR_FR.md) et [runbook Codespaces](docs/CODESPACES_RUNBOOK_FR.md) : références de séquence. PR #170 draft, code avant ce correctif `b7a0d35d72efd12d769b7545c688a31416ccee5e`. Main inchangée. Connexion Desktop Commander choisie par le propriétaire confirmée, GitHub CLI authentifié, aucun Codespace au contrôle. Machine 2 CPU/8 Gio/32 Gio disponible; facturation API 404 (scope user manquant), solde et plafond de dépenses non vérifiés. Ne pas créer de Codespace payant ni élargir les permissions.
+- Devcontainer Node 24/Python/SQLite créé dans `b7a0d35d72efd12d769b7545c688a31416ccee5e`. Construction Docker réussie et runtime non-root hors réseau vérifié dans le [run 48932036530](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48932036530) (Node 24.22.3, SQLite 3.40.1). Un test a échoué à cause d'une expression régulière sans mode multilignes, alors que le Dockerfile et le runtime étaient corrects. Ce correctif vérifie la liste exacte des directives USER root puis node. Attendre les résultats du nouveau CI avant d'annoncer PASS.
+- Dernières preuves applicatives complètes : 471/471 Linux CI et 9/9 Browser QA sur `060b4829`. Le Preview du launcher est déployé, mais smoke complet et synchronisation stable restent à vérifier; la branche développement était 166 commits ahead et 16 behind par rapport au ref Git stable lors de la comparaison précédente. Ne pas confondre ref stable Git et SHA du déploiement direct stable.
+- GitHub Actions reste la cible des tests ClamAV; succès synthétique 48780839319 attempt 2. Aucun retour à un scanner lourd sur téléphone. Le média pilote privé est déjà uploadé; scan réel encore soumis aux validations de gouvernance et d'usage du processeur. Codespaces est un environnement de développement, pas un serveur opérationnel.
+- Réduction des métadonnées privées dans les documents publics courants; les preuves détaillées restent dans le registre privé. Cette correction n'efface pas les commits antérieurs ni d'éventuelles copies. Pas de réécriture d'historique. Le champ Instructions du Project ChatGPT doit toujours être sauvegardé/relu séparément.
+
+---
+
+## Checkpoint vérifié — launcher personnalisé, 12 décembre 2026
+
+- Code applicatif `060b4829d85669fd4b4f79ca8b9abeb55c7818ec`, PR #170 draft/non fusionnée; main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` inchangée au contrôle. Les anciens checkpoints UI décrivent l'historique et ne remplacent pas cette preuve.
+- Six illustrations décoratives WebP 1439 × 810, 492 930 octets au total, cinq révisées selon les références du propriétaire. Les originaux ne sont pas ajoutés au dépôt. Rotation 8 secondes, précédent/suivant, pause/reprise, suspension onglet masqué/dialogue fermé, démarrage en pause pour reduced-motion ou économie de données.
+- [Linux CI 48927189036](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48927189036) : **471/471 tests, 0 échec, 0 skipped**, vérifications SQLite/ledger, syntaxe et build success; les cinq tests launcher nouveaux sont inclus. [Browser QA 48927188917](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48927188917) : **9/9 largeurs Chromium** (320/360/390/430/768/1024/1366/1920/2560), fixtures synthétiques; vérification des contrôles d'images, contraste ciblé et navigation. [Operations Agent CI 48927193485](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48927193485) : success, bundle sans déploiement.
+- [Preview exacte du launcher](https://f07b7752.academie-numerique-preview.pages.dev/) : Cloudflare a confirmé le déploiement `f07b7752-e4d5-4979-89ec-1a72902239be`, source `060b4829d85669fd4b4f79ca8b9abeb55c7818ec`, cinq étapes success, terminé le 12 décembre à 06:49:07 Madagascar. Ne pas confondre avec un smoke navigateur réel ou la validation Google sur cette origine.
+- Alias stable `scan-mainline-preview.academie-numerique-preview.pages.dev` : dernière preuve Cloudflare `07f5d751-7969-4bbf-8e5d-f4b3ffc2080e` / `c93f00b2`. Le ref Git `scan-mainline-preview` est divergé (branche développement 166 commits ahead et 16 behind par rapport au ref stable selon la comparaison GitHub du 12 décembre); ne pas forcer son déplacement. Préserver les différences de configuration Preview/OAuth, vérifier le diff réel et effectuer un déploiement stable distinct uniquement après contrôles. Aucun nouveau smoke HTTP complet attesté.
+- Scanner : upload pilote privé confirmé; aucun verdict réel ni publication. GitHub Actions a validé le moteur sur fixtures; ne pas relancer de scan lourd sur le téléphone. La connexion de contrôle Desktop Commander a été confirmée depuis ce checkpoint. Les autorisations du processeur et la gouvernance restent à résoudre; Codespaces et Actions sont réservés au développement/test.
+- Aucun changement de secrets, de politique approuvée, de paiement, de retrait, de main ou de Production. Le fichier CHATGPT_PROJECT_INSTRUCTIONS.md est une source Git, pas une preuve de sauvegarde dans les paramètres ChatGPT Project.
+
+---
+
+## État prioritaire — noir absolu, orange-or chromé et mini-switch, 11 décembre 2026
+
+Code applicatif **`c93f00b289b223d4d4b8c38d77fca5261e6b0181`**, branche `fix/ops-agent-current-preview-origin-20261210`, PR #170 draft/non fusionnée. Fond sombre `#000000`, cartes `#080808`, accent `#FFB323` chromé ; switch soleil/lune de 42 × 22 px dans une cible de 44 × 44 px. Automatique reste accessible par Espaces → Apparence. Aucun nouveau changement de logique runtime pendant cette continuation.
+
+**[Linux CI 48853202545](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48853202545) : 466/466 tests ; [Browser QA 48853202562](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48853202562) : 9/9 largeurs Chromium**, 320/360/390/430/768/1024/1366/1920/2560 px, contrastes ciblés ≥ 4,5:1. Les 20 captures de l'artifact 16558328054 sont synthétiques, sans requête externe ni mutation réelle. Safari/Firefox/téléphone physique et audit WCAG complet non couverts.
+
+**[Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/)** : déploiement `07f5d751-7969-4bbf-8e5d-f4b3ffc2080e`, source c93f00b2, étape deploy success à **22:24:08 Madagascar** ; alias stable confirmé par Cloudflare. **Smoke HTTP à 22:26:57 Madagascar : 9/9 statuts attendus**, health `ok:true`, D1/B2/Turnstile configurés, dispatch `github-actions-queue`, paiements disabled, catalogue vide ; endpoints membre/Admin sans authentification HTTP 401. Quatre assets CSS/JS/manifest identiques aux SHA256 source ; le HTML n'est pas déclaré identique octet pour octet. **Revue publique vérifiée** : noir réel, chrome, dimensions du switch, bascule clavier, focus visible, Auto via Apparence et Escape ; viewport 1363 px sans débordement. [Capture sombre](docs/ui-chrome-20261211/accueil-sombre-stable.jpg) · [capture claire](docs/ui-chrome-20261211/accueil-clair-stable.jpg). Aucun nouveau blocker de livraison CSS. 49 backend/config et bundle Worker conservés identiques. Main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` inchangée, Production automatique désactivée ; aucun merge, paiement, secret ou nouveau login réel.
+
+[Checkpoint complet et preuves](PROJECT_STATUS.md) · [Runbook UI](docs/ADAPTIVE_UI_RUNBOOK_FR.md). Les anciens états UI et blockers ci-dessous sont historiques ; les deux runs actuels réussis ne justifient aucune relance ni réouverture d'un problème billing résolu.
+
+[Rapport technique et mesures](docs/ui-chrome-20261211/verification.json).
+
+---
+
+## État prioritaire — UI adaptative appliquée le 11 décembre 2026
+
+Code `f70b267f68fdbb779af1128f2dc0618cf3429225` appliqué au [Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/) : déploiement `f3668679-f0b0-447a-9f65-5eb14ca54353`, deploy success à 19:41:55 Madagascar. Health à 19:43:01 : D1/B2/Turnstile configured, paiements disabled, scanner dispatch GitHub Actions.
+
+Thèmes auto/clair/sombre, launcher étendu, profil, navigation mobile, filtres sur contenus chargés, fiche produit et progression des transferts. CI exacte : **466/466 tests** et **9/9 largeurs Chromium** avec fixtures isolées. Pas de nouveau login réel ni transfert privé pendant ce chantier UI. [Runbook UI](docs/ADAPTIVE_UI_RUNBOOK_FR.md), [checkpoint et preuves](PROJECT_STATUS.md).
+
+La branche source reste `fix/ops-agent-current-preview-origin-20261210`, PR#170 draft/non fusionnée; main fbc4f4c inchangée. Les anciens blockers Google/Turnstile/billing dans l’historique ci-dessous sont supersédés par PROJECT_STATUS, pas des résultats courants. Scanner sur GitHub Actions; ne pas relancer le scanner lourd Termux. Catalogue public encore vide, gates de scan privé et paiements inchangés.
+
+---
+
+## Dépôt public et scanner GitHub — 11 décembre 2026
+
+Ce checkpoint prévaut sur les anciens blocages de facturation et de capacité Termux ci-dessous.
+
+- Dépôt devenu **public** sur demande explicite du propriétaire, vérifié à **16:27:48 Madagascar** par réponse GitHub puis GET anonyme HTTP 200. Aucune modification de facturation.
+- **Vrai ClamAV clean/EICAR PASS sur GitHub Actions** à **16:28:33 Madagascar**: [run 48780839319, tentative 2](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48780839319), job `150008252347`, neuf étapes SUCCESS, ClamAV 1.5.5, base 28208 fraîche. Une seule relance après le changement de visibilité.
+- Source exécutée `9d81c2ed90b032e8338e43623874ee8b09f9e971`; workflow/selftest/lib strictement identiques au checkpoint `25715f2fc7dab7e2373389d9d10295fe426aad59`. Le mot « Local » dans le log est un ancien libellé du script: le moteur tourne sur GitHub Ubuntu.
+- Le téléphone n'est plus une cible scanner: aucun nouvel essai antivirus Termux. Voir [le runbook GitHub](docs/GITHUB_SCANNER_RUNBOOK_FR.md). Aucun média vendeur, objet B2, claim ou callback traité; les gates du workflow réel restent en place.
+- Google: formulaire sécurisé ChatGPT présenté et soumis; Google a ensuite affiché « Something went wrong ». Pas de succès de connexion/Admin revendiqué; reprise humaine dans ce même navigateur nécessaire. Tests ciblés Auth/Admin 49/49 et scanner simulé 15/15 PASS.
+- Cette reprise ne modifie que la documentation. Main non fusionné, application Preview `87365b30...` inchangée. Détails et limites dans [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Checkpoint actuel — 11 décembre 2026, PR #170
+
+Ce checkpoint prévaut sur les états historiques ci-dessous. Code applicatif déployé [`87365b30b12c801cfbc0d7c076d6b6f69339180f`](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/commit/87365b30b12c801cfbc0d7c076d6b6f69339180f): coordonnées du responsable fournies par l'utilisateur intégrées aux drafts notice/consentement `draft-2`, versions UI/serveur alignées; contrôles de consentement, upload, auth et configuration conservés. **450/450 tests locaux PASS**, dont **20/20** pour le préflight local corrigé. La CI [48785852949](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48785852949) reste refusée avant toute step: annotation actuelle « paiements du compte ou limite de dépenses », cause précise non distinguée. Aucun changement de facturation.
+
+[Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev): déploiement **`6836934e-182b-4658-8de9-5c90aa2e473c`**, SUCCESS à **15:49:55 Madagascar**. À **15:51:57**, readiness authentifiée **200 JSON, 25 checks / 13 blockers / ready=false**; quatre checks B2 vrais, versions `draft-2` exactes, contrôle par fichier vrai, scanner false. App.js 200 et hash vérifié. Les records de gouvernance, rétention, base juridique, procédures des droits et revue du processeur restent à compléter; identité/contact ne sont plus manquants.
+
+Le Worker Preview est corrigé et relu exact, sans changement de namespace/config. Le diagnostic Termux final reconnaît Android/Node 26.4.0, ClamAV/FFprobe et la base fraîche; **~870 MiB disponibles et ~5,07 GiB temporaires** restent sous les budgets conservateurs du projet (4/6 GiB). Le préflight est bloqué, aucun verdict antivirus. Les scans GitHub restent réservés aux fixtures synthétiques; aucun média vendeur réel n'est traité.
+
+Les autorisations techniques demandées sont accordées. Google/Admin E2E attend la connexion humaine; dernière lecture navigateur NON CONNECTÉ, bouton Google normal, handoff préservé. PR #170 draft/non fusionnée, main inchangée; workflow/script du cycle récurrent absents de main, audits effectués ponctuellement. Production et paiements désactivés. Voir [PROJECT_STATUS.md](PROJECT_STATUS.md) et [le runbook local](docs/LOCAL_SCANNER_RUNBOOK_FR.md).
+
+## Reprise du 11 décembre 2026 — PR #170
+
+Consulter le dernier checkpoint de [PROJECT_STATUS.md](PROJECT_STATUS.md) pour les preuves actuelles. L'origine OAuth stable atteint le formulaire Google; login/Turnstile/Admin restent à vérifier. Le Preview stable et le Preview PR servent des versions/configurations différentes. Le scanner local trouve désormais ses signatures avec un chemin explicite, mais son essai synthétique réel a expiré sans verdict; aucun fichier vendeur n'est autorisé au scan.
+
 ## État vérifié — 10 décembre 2026, après PR #164
 
 > Ce checkpoint prévaut sur les anciens snapshots. Les déclenchements automatiques Production sont désactivés, mais un ancien déploiement ad_hoc marqué Production existe; il n'est pas fonctionnel et ne doit pas être modifié.
@@ -462,3 +544,15 @@ Les observations d'infrastructure de cette date sont conservées dans `PROJECT_S
 - La PR #9 exige une attestation complète du scanner (`scanComplete=true`, `limitsExceeded=false`, `bytesScanned` exact, SHA-256 et versions). Le binding `MEDIA_SCANNER` est absent; l'inspection échoue fermée et les médias restent privés/pending. Aucun média privé n'a été envoyé à un scanner tiers.
 - `BSC_CHECKOUT_ENABLED=false`; aucun achat réel, transfert wallet, retrait, remboursement externe, activation de facturation vendeur, migration Production ou paiement live n'a été effectué. Le login Google est désactivé en attente d'un Client ID dédié; le téléchargement après un achat réellement payé reste à valider.
 - La politique de frais vendeur de PR #5 (débit automatique MGA et diversion de commission) n'est pas approuvée; ne pas fusionner #5/#6 ni activer la facturation. Voir `PROJECT_STATUS.md` et `MEDIA_SECURITY_OPERATIONS.md` pour l'historique et les preuves détaillées.
+
+
+## Dernier checkpoint — 10 décembre 2026, PR #170
+
+Ce checkpoint prévaut sur les snapshots historiques ci-dessus. Le commit `main` vérifié comme base de PR #170 est `fbc4f4c636b1e325186c299e53b2c95fbe7c4567`. La branche de travail est `fix/ops-agent-current-preview-origin-20261210`, HEAD `41d6e9cad3f450bf30e6e324d505a7f21954e346`; PR #170 reste Open/Draft/Unmerged.
+
+- Linux CI run `48610913070`: **387/387 tests PASS**, 0 failure; invariants SQLite/ledger, syntax JS et build PASS.
+- Preview Pages deployment `4db6037c-20cc-4bc3-a84e-011570af2f8e` pour ce HEAD: dernier stage SUCCESS; URL `https://4db6037c.academie-numerique-preview.pages.dev`. C'est un déploiement Preview Pages, pas un déploiement du Worker ni Production.
+- Le CLI Operations Agent retourne maintenant exit code 1 si son rapport est `blocked` ou `degraded`; le test d'intégration confirme le comportement sans réseau.
+- Le Worker Operations Agent n'a pas été redéployé par PR #170. `MEDIA_SCAN_STATUS_SECRET` reste absent de Pages Preview et GitHub Actions; les secrets B2 read-only dédiés ne sont pas configurés. Les approvals privacy/consent/processor/owner ne sont pas établis. Le scanner reste désactivé.
+- Aucun accès B2, scan privé, écriture D1, merge, Production, paiement, wallet ou retrait n'a eu lieu pendant ce checkpoint.
+- Product scope: le Notification System est prévu dans une phase distincte; Social Network Service est différé. Aucun des deux n'est ajouté à PR #170.

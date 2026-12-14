@@ -1,3 +1,4 @@
+import { validPapiFee } from "./papi.js";
 import { prepareCommissionPosting } from "./commission-posting.js";
 
 function jsonDigestHex(bytes) {
@@ -21,8 +22,8 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
   paymentMethod,
   providerFeeMGA
 }) {
-  const fee = Number(providerFeeMGA);
-  if (!Number.isSafeInteger(fee) || fee < 0 || fee > Number(attempt.amount_mga)) {
+  const fee = providerFeeMGA;
+  if (!validPapiFee(fee, Number(attempt.amount_mga))) {
     throw new Error("papi_fee_invalid");
   }
   if (!["PENDING", "FAILED", "SUCCESS"].includes(paymentStatus) ||

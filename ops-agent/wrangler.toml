@@ -1,6 +1,8 @@
 name = "academie-numerique-ops-agent-preview"
 main = "src/index.js"
 compatibility_date = "2026-12-08"
+# Required for the fixed probes' redirect: "error" before its 2026-12-22 default.
+compatibility_flags = ["fetch_redirect_error"]
 workers_dev = false
 
 # This worker has no public workers.dev hostname and no route/custom domain.
@@ -15,4 +17,4 @@ new_sqlite_classes = ["OperationsAgent"]
 
 [vars]
 AGENT_MODE = "preview"
-APP_PREVIEW_ORIGIN = "https://feat-github-actions-private.academie-numerique-preview.pages.dev"
+APP_PREVIEW_ORIGIN = "https://scan-mainline-preview.academie-numerique-preview.pages.dev"

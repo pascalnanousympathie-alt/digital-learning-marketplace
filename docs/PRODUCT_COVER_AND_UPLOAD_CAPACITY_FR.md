@@ -1,0 +1,36 @@
+# Couverture facultative et capacité des fichiers numériques
+
+12 décembre 2026 — base 12b3d9ff0250e2a486f7f37d8226d9d4db751fa7, PR #170 draft. Demande produit: vendre tout format de contenu et supprimer les plafonds artificiels de taille; permettre une illustration ou un fond personnalisé facultatif.
+
+## Formats et correction EPUB/MOBI
+
+Le champ de contenu n'a pas d'attribut accept limitant PDF/vidéo. Le serveur détecte les signatures des formats connus; les formats non reconnus restent application/octet-stream et sont servis en téléchargement avec nosniff, jamais comme HTML ou script. Les archives, documents bureautiques, images, audio et ebooks ne sont pas refusés sur leur seule extension. Admission n'est pas publication: antivirus complet, métadonnées et modération restent exigés; un fichier chiffré, une archive non inspectable, un contenu infecté ou refusé n'est pas publiable.
+
+Root cause: le détecteur reconnaissait application/epub+zip et application/x-mobipocket-ebook, mais le CHECK historique du mime_type multipart (0018) excluait ces deux valeurs. Le correctif conserve ZIP/octet-stream comme labels de stockage compatibles et inscrit le type ebook détecté par le serveur dans le reçu du premier bloc. La finalisation reconstitue le type exact, classe ebook, n'envoie que numéros/ETag au provider. Aucun type déclaré arbitraire n'est cru. Tests sur SQLite avec signatures synthétiques, chemins classique et verified-v1; pas de prétention sur la lisibilité d'ebooks réels.
+
+## Couverture facultative
+
+Champ Image de couverture (facultative), aperçu local, une image JPG/PNG/WebP, 5 Mio au maximum pour l'illustration optimisée (limite distincte du contenu commercial). Sans image, les fonds graphiques par catégorie sont conservés. Le vendeur choisit explicitement l'image destinée à devenir publique après scan/modération. Le navigateur ne persiste pas les octets ni les références et révoque l'URL d'aperçu.
+
+Le dépôt utilise le même flux privé multipart verified-v1 avec cover:true, consentement courant et identité cryptographique; refus du rôle inattendu, des signatures non raster, des doublons, des accès d'un autre compte. Reprise via Mes dépôts, reçu avec rôle. La migration additive 0022 ajoute is_cover par défaut 0 aux deux tables, unicité d'une couverture par produit, rôle immuable et contraintes de finalisation. Aucun changement de rôle rétroactif ni suppression de données. Le plafond existant de 30 fichiers de contenu n'inclut pas cette couverture. Une image seule ne suffit pas pour publier et un transfert de couverture non terminé bloque l'approbation. Tous les médias, y compris la couverture, restent soumis au scan complet et à la modération. La liste et la taille des contenus vendus, la bibliothèque et la route de téléchargement payant excluent la couverture. Le suivi vendeur distingue l'illustration et son contrôle.
+
+GET /api/products/:id/cover ne retourne que la couverture explicitement désignée d'un produit approuvé et média approuvé, inspection clean complète et consentement non révoqué. Clé privée liée au produit et média, taille bornée, signature raster, SHA-256 de l'objet effectivement lu égal à l'attestation. Aucun lien de stockage ni autre fichier exposé. no-store, nosniff, CSP sandbox; pas de SVG, URL externe arbitraire ou traitement de code utilisateur. La signature n'est pas un décodeur d'image complet; avant production, évaluer les dimensions/décodage, les limites de pixels, les miniatures, la charge et le coût des lectures publiques. Pas de modification de couverture d'un produit déjà approuvé dans ce chantier.
+
+## Activation et compatibilité
+
+PRODUCT_COVERS_ENABLED et VERIFIED_MULTIPART_RESUME_ENABLED doivent être true, migrations 0021 et 0022 vérifiées, tous les Workers/aliases partageant D1/B2 alignés. Le probe de colonne seul ne certifie pas les contraintes complètes. Les requêtes lisent les rôles même si la création de nouvelles couvertures est désactivée; elles ne reviennent au schéma historique que sur l'erreur précise no such column: is_cover (avant migration, aucune couverture ne peut exister). Une erreur opérationnelle ne déclenche pas de contournement. Aucune migration distante, activation, promotion ou déploiement manuel dans cette session.
+
+## Taille des contenus — BLOCKED
+
+La demande de suppression du plafond arbitraire est enregistrée. Le plafond actuel de 2 Gio est partagé par l'admission, verified-v1 (256 blocs maximum), la migration 0021, les claims/scan-jobs, le runner et le préflight navigateur. Il reste en place: ClamAV documente une limite interne de 2 GB pour un fichier, même si Backblaze B2 supporte de grands objets. Sources techniques publiques:
+- https://github.com/Cisco-Talos/clamav/blob/main/docs/man/clamd.conf.5.in (MaxFileSize);
+- https://www.backblaze.com/docs/cloud-storage-large-files (capacité du large-file API; ne pas assimiler automatiquement toutes les API et quotas).
+
+Supprimer le nombre dans le frontend, changer MaxFileSize arbitrairement ou scanner uniquement des tranches ne prouverait pas l'inspection complète du fichier original et pourrait faire payer du stockage invendable. Ne pas affaiblir les gates. Action requise: processeur autorisé, preuve de scan complet de fichiers et archives au-delà de 2 Gio, capacité de téléchargement/stockage/temp/temps et budget vérifiés, nouveau protocole de manifeste paginé/adaptatif si nécessaire, migrations/validation admission et scanner cohérentes, tests limites et anti-DoS. Pour vidéos, des segments autonomes et inspectables peuvent constituer plusieurs vrais fichiers d'une formation; aucun résultat clean fictif sur le fichier original. Pas de promesse de stockage illimité/gratuit. Le quota de 30 contenus par produit reste un sujet distinct. Pas de réel scanner/paiement/stockage modifié.
+
+## Tests et limites
+
+Les tests utilisent uniquement SQLite en mémoire, des octets synthétiques et des providers simulés. La première régression a révélé que le fixture sans 0021 appliquait par erreur 0022 dépendante; le fixture saute désormais toutes les migrations >=0021 pour représenter l'ancien schéma. Le test de révocation avait aussi une date antérieure au consentement enregistré; la date est maintenant celle de l'acceptation dans la fixture. Aucun gate supprimé. 8/8 intégration ciblée (y compris les trois tests couverture et le test EPUB/MOBI), 12/12 config/VM ciblés, anciens chemins 24/24 et 53/53. Browser QA étendue à une véritable image PNG synthétique à décoder, aperçu facultatif et absence de mutations réelles, 9 largeurs; résultats Chromium du nouveau commit à relire.
+
+
+Suite générale locale: node --test --test-concurrency=2 tests/*.test.mjs, 510/510 PASS, 0 fail/skipped/cancelled, exit 0 (129705,8 ms). Le vérificateur Python a initialement échoué à extraire l'ancienne forme textuelle SQL de la route de modération; correction ciblée de l'extraction, substitution stricte des deux variantes, comparaison des décisions sur les fixtures historiques. Relance python3 scripts/verify-purchase-reversal-schema.py: 22 migrations, clés étrangères, invariants scanner/modération et financiers PASS. npm run build et git diff --check PASS. Pas de résultat Chromium du nouveau commit revendiqué.

@@ -110,6 +110,7 @@ async function invoke({
         merchantPaymentReference: reference,
         notificationToken,
         amount: payload.amount,
+        fee: statusData.fee,
         currency: "MGA",
         isTestMode: statusData.isTestMode ?? true,
         linkStatus: statusData.linkStatus ?? (payload.paymentStatus === "SUCCESS" ? "PAID" : "ACTIVE"),
@@ -225,4 +226,16 @@ test("a repeated Papi SUCCESS callback cannot post commissions twice", async () 
   assert.equal(body.status, "paid");
   assert.equal(body.duplicate, true);
   assert.equal(db.state.batches.length, 0);
+});
+
+test("Papi rejects a signed fee inconsistent with provider read-back before posting", async () => {
+  for (const fee of [0, 501, "500"]) {
+    const db = makeDB();
+    const { response } = await invoke({
+      db, payload: callback({ paymentStatus: "SUCCESS" }), statusData: { fee }
+    });
+    assert.equal(response.status, 409);
+    assert.equal(db.state.purchaseStatus, "pending");
+    assert.equal(db.state.statements.length, 0);
+  }
 });

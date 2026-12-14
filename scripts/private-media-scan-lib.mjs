@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { isAbsolute } from "node:path";
 
 export const MAX_SCANNABLE_MEDIA_BYTES = 2 * 1024 * 1024 * 1024;
 export const PREVIEW_CALLBACK_URL =
@@ -147,6 +148,18 @@ export function interpretClamAvResult(exitCode, output) {
   if (exitCode === 0 && !/\bFOUND\b/i.test(text)) return "clean";
   if (exitCode === 1 && /\bFOUND\b/i.test(text)) return "infected";
   throw new Error("ClamAV returned an incomplete or invalid result.");
+}
+
+// Some local packages (including Termux) keep signatures outside clamscan's
+// compiled default. Use the same explicit database for version and scan checks.
+export function clamAvDatabaseArgs(env = {}) {
+  const directory = env.CLAMAV_DATABASE_DIRECTORY;
+  if (directory === undefined) return [];
+  if (typeof directory !== "string" || !isAbsolute(directory) ||
+      /[\r\n\0]/.test(directory)) {
+    throw new Error("ClamAV database directory must be an absolute local path.");
+  }
+  return ["--database=" + directory];
 }
 
 export function parseClamAvVersion(output) {

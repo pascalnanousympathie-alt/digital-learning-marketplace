@@ -1,5 +1,7 @@
 import { authenticateRequest, authErrorResponse } from "../../_shared/rbac.js";
 import {
+  validPapiFee,
+  allowedSandboxAttempt,
   papiSandboxEnabled,
   readPapiPaymentLink,
   validatePapiSandboxStatus
@@ -28,15 +30,22 @@ export async function onRequestGet({ request, env }) {
   if (!UUID.test(purchaseId)) return json({ error: "Identifiant de commande invalide." }, 400);
   try {
     const attempt = await env.DB.prepare(`
-      SELECT a.*, p.status AS purchaseStatus
+      SELECT a.*, p.product_id AS productId, p.status AS purchaseStatus
       FROM papi_payment_attempts a
       JOIN purchases p ON p.id = a.purchase_id
       WHERE a.purchase_id = ? AND a.buyer_user_id = ?
       LIMIT 1
     `).bind(purchaseId, user.id).first();
-    if (!attempt) return json({ error: "Commande Papi introuvable." }, 404);
-    if (attempt.status === "paid" || attempt.purchaseStatus === "paid") {
+    if (!attempt || !allowedSandboxAttempt(env, attempt)) return json({ error: "Commande Papi introuvable." }, 404);
+    // Provider success is historical; the current purchase controls entitlement.
+    if (["refunded", "chargeback"].includes(attempt.purchaseStatus)) {
+      return json({ status: attempt.purchaseStatus, purchaseId: purchaseId, error: "Cet achat a été annulé après remboursement ou contestation. Le contenu reste verrouillé." }, 409);
+    }
+    if (attempt.purchaseStatus === "paid") {
       return json({ status: "paid", purchaseId, isTestMode: true });
+    }
+    if (attempt.purchaseStatus !== "pending" || attempt.status === "paid") {
+      return json({ status: "blocked", purchaseId: purchaseId, error: "État de commande incohérent. Rapprochement nécessaire." }, 409);
     }
     if (!["initiating", "pending", "expired", "disabled"].includes(attempt.status) ||
         !attempt.payment_link || !attempt.notification_token) {
@@ -55,14 +64,14 @@ export async function onRequestGet({ request, env }) {
     }
 
     if (data.linkStatus === "PAID" && data.paymentStatus === "SUCCESS") {
-      if (Number.isSafeInteger(Number(data.fee)) && Number(data.fee) >= 0 &&
+      if (validPapiFee(data.fee, Number(attempt.amount_mga)) &&
           typeof data.papiPaymentReference === "string" && PROVIDERS.has(data.paymentMethod)) {
         const result = await recordPapiPaymentStatus(env, attempt, data, {
           rawBody: new TextEncoder().encode(JSON.stringify(data)),
           paymentReference: data.papiPaymentReference,
           paymentStatus: "SUCCESS",
           paymentMethod: data.paymentMethod,
-          providerFeeMGA: Number(data.fee)
+          providerFeeMGA: data.fee
         });
         return json({ status: result.status, purchaseId, isTestMode: true, idempotent: Boolean(result.idempotent) });
       }

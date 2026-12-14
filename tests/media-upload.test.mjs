@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { onRequestPost, onRequestPut, onRequestGet, onRequestDelete } from "../functions/api/products/[id]/media.js";
 import { MAX_SCANNABLE_MEDIA_BYTES } from "../functions/_shared/media-limits.js";
+import { PRIVATE_MEDIA_SCAN_POLICY } from "../config/private-media-scan-policy.js";
+
+const noticeVersion = PRIVATE_MEDIA_SCAN_POLICY.records.privacyNotice.version;
+const consentVersion = PRIVATE_MEDIA_SCAN_POLICY.records.sellerConsent.version;
 
 const clientId = "marketplace-test.apps.googleusercontent.com";
 const productId = "11111111-1111-4111-8111-111111111111";
@@ -20,9 +24,9 @@ function token() {
 }
 function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount = 0, failBatch = false } = {}) {
   const state = {
-    upload: null, objects: new Map(), audits: [], media: [], inspections: [],
+    upload: null, objects: new Map(), audits: [], media: [], inspections: [], consents: [],
     nextUpload: 1, failComplete: false, failDelete: false, failAbort: false,
-    failCompleteBatch: false, throwAfterCompleteBatch: false,
+    failCompleteBatch: false, throwAfterCompleteBatch: false, throwAfterCreateBatch: false,
     uploadReadBarrier: null, uploadReadCount: 0, releaseUploadReads: null
   };
   const DB = {
@@ -37,12 +41,15 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
           if (sql.includes("FROM products")) return owner ? { id:productId, status } : null;
           if (sql.includes("private_object_key")) return state.media.find(media => media.private_object_key === args[0]) || null;
           if (sql.includes("FROM media_inspections")) return state.inspections.find(item => item.media_id === args[0]) || null;
+          if (sql.includes("FROM media_scan_consents")) return state.consents.find(item => item.media_id === args[0] && item.seller_user_id === args[1] && item.revoked_at === null) || null;
           if (sql.includes("media_count")) return { media_count:mediaCount };
+          if (sql.includes("SELECT id FROM media_assets WHERE id = ?")) return state.media.find(media=>media.id===args[0])||null;
           if (sql.includes("upload_count")) return { upload_count:activeCount + (state.upload ? 1 : 0) };
           if (sql.includes("FROM media_multipart_uploads")) {
-            if (!state.upload || state.upload.upload_id !== args[0] || state.upload.owner_user_id !== args[1] || state.upload.product_id !== args[2]) return null;
+            const key=sql.includes("WHERE media_id = ?")?"media_id":"upload_id";
+            if (!state.upload || state.upload[key] !== args[0] || state.upload.owner_user_id !== args[1] || state.upload.product_id !== args[2]) return null;
             const projection = sql.slice(sql.indexOf("SELECT") + 6, sql.indexOf("FROM media_multipart_uploads"));
-            const snapshot = Object.fromEntries(projection.split(",").map(column => {
+            const snapshot = projection.trim() === "*" ? { ...state.upload } : Object.fromEntries(projection.split(",").map(column => {
               const name = column.trim().split(/\s+AS\s+/i).at(-1).trim().split(/\s+/).at(-1);
               return [name, state.upload[name]];
             }));
@@ -122,14 +129,26 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
             mime_type:a[7], total_size:a[8], part_size:a[9],
             uploaded_parts_json:"[]", status:"uploading", last_activity_at:"created",
             cleanup_state:"active", completion_state:"open",
-            completion_token:null, completion_lease_until:null
+            completion_token:null, completion_lease_until:null,
+            scan_consent_accepted:1, scan_consent_notice_version:a[10],
+            scan_consent_version:a[11], scan_consent_notice_sha256:a[12],
+            scan_consent_text_sha256:a[13], scan_consent_accepted_at:a[14]
           };
         } else if (statement.sql.includes("INSERT INTO media_assets")) {
           state.media.push({ id:a[0], product_id:a[1], media_type:a[2], private_object_key:a[3], original_filename:a[4], mime_type:a[5], byte_size:a[6], review_status:"pending" });
         } else if (statement.sql.includes("INSERT INTO media_inspections")) {
           state.inspections.push({ id:a[0], media_id:a[1], status:"pending" });
+        } else if (statement.sql.includes("INSERT INTO media_scan_consents")) {
+          state.consents.push({
+            id:a[0], media_id:a[1], seller_user_id:a[2],
+            notice_version:a[3], consent_version:a[4],
+            notice_text_sha256:a[5], consent_text_sha256:a[6],
+            accepted_at:a[7], revoked_at:null
+          });
         } else if (statement.sql.includes("INSERT INTO audit_log")) {
-          state.audits.push({ action:statement.sql.includes("seller_media_upload_started") ? "seller_media_upload_started" : "seller_media_uploaded", resource_id:a[2] });
+          const action = statement.sql.includes("seller_media_upload_started") ? "seller_media_upload_started" :
+            statement.sql.includes("seller_media_scan_consent_accepted") ? "seller_media_scan_consent_accepted" : "seller_media_uploaded";
+          state.audits.push({ action, resource_id:a[2] });
         } else if (statement.sql.includes("DELETE FROM media_multipart_uploads")) {
           if (statement.sql.includes("completion_token = ?") &&
               (!state.upload || state.upload.completion_token !== a.at(-1) ||
@@ -138,6 +157,9 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
           }
           state.upload = null;
         }
+      }
+      if (state.throwAfterCreateBatch && statements.some(statement => statement.sql.includes("INSERT INTO media_multipart_uploads"))) {
+        throw new Error("Simulated lost D1 create response after commit.");
       }
       if (state.throwAfterCompleteBatch && statements.some(statement => statement.sql.includes("INSERT INTO media_assets"))) {
         throw new Error("Simulated lost D1 completion response after commit.");
@@ -189,9 +211,21 @@ function makeEnv({ owner = true, status = "pending", mediaCount = 0, activeCount
   return { DB, MEDIA_BUCKET, GOOGLE_CLIENT_ID:clientId, state };
 }
 function request(method, url, body, headers = {}) {
+  let requestBody = body;
+  if (method === "POST" && typeof body === "string") {
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed.action === "create" && parsed.scanConsentAccepted === undefined) {
+        parsed.scanConsentAccepted = true;
+        parsed.noticeVersion = noticeVersion;
+        parsed.consentVersion = consentVersion;
+      }
+      requestBody = JSON.stringify(parsed);
+    } catch { /* Keep non-JSON bodies unchanged. */ }
+  }
   return new Request("https://marketplace.test" + url, {
     method, headers:{ Authorization:"Bearer " + token(), ...headers },
-    ...(body === undefined ? {} : { body })
+    ...(requestBody === undefined ? {} : { body:requestBody })
   });
 }
 async function withKeys(fn) {
@@ -203,6 +237,21 @@ async function withKeys(fn) {
 }
 const params = { id:productId };
 const route = "/api/products/" + productId + "/media";
+
+test("multipart create refuses upload when the seller has not explicitly accepted scan processing", async () => withKeys(async () => {
+  const env = makeEnv();
+  const res = await onRequestPost({
+    request:request("POST",route,JSON.stringify({
+      action:"create",filename:"lesson.pdf",mimeType:"application/pdf",
+      totalSize:pdf.length,scanConsentAccepted:false,
+      noticeVersion,consentVersion
+    }),{"Content-Type":"application/json"}),
+    env, params
+  });
+  assert.equal(res.status,400);
+  assert.equal(env.state.objects.size,0);
+  assert.equal(env.state.upload,null);
+}));
 
 test("multipart upload creates private upload state and records audit", async () => withKeys(async () => {
   const env = makeEnv();
@@ -216,6 +265,12 @@ test("multipart upload creates private upload state and records audit", async ()
   assert.equal(env.state.upload.completion_state,"open");
   assert.equal(env.state.upload.completion_token,null);
   assert.equal(env.state.upload.last_activity_at,"created");
+  assert.equal(env.state.upload.scan_consent_accepted,1);
+  assert.equal(env.state.upload.scan_consent_notice_version,noticeVersion);
+  assert.equal(env.state.upload.scan_consent_version,consentVersion);
+  assert.match(env.state.upload.scan_consent_notice_sha256,/^[0-9a-f]{64}$/);
+  assert.match(env.state.upload.scan_consent_text_sha256,/^[0-9a-f]{64}$/);
+  assert.ok(env.state.upload.scan_consent_accepted_at);
   assert.equal(env.state.audits[0].action,"seller_media_upload_started");
 }));
 
@@ -299,9 +354,43 @@ test("multipart completion writes pending media and audit without exposing objec
   assert.equal(payload.media.byteSize,pdf.length);
   assert.equal(Object.hasOwn(payload.media,"private_object_key"),false);
   assert.equal(env.state.media.length,1);
+  assert.equal(env.state.consents.length,1);
+  assert.equal(env.state.consents[0].media_id,payload.media.id);
+  assert.equal(env.state.consents[0].seller_user_id,"seller-1");
+  assert.equal(env.state.consents[0].notice_version,noticeVersion);
+  assert.equal(env.state.consents[0].consent_version,consentVersion);
+  assert.match(env.state.consents[0].notice_text_sha256,/^[0-9a-f]{64}$/);
+  assert.match(env.state.consents[0].consent_text_sha256,/^[0-9a-f]{64}$/);
+  assert.ok(env.state.audits.some(item => item.action === "seller_media_scan_consent_accepted"));
   assert.equal(env.state.audits.at(-1).action,"seller_media_uploaded");
   assert.deepEqual(env.state.inspections, [{ id: env.state.inspections[0].id, media_id: payload.media.id, status:"pending" }]);
   assert.equal(env.state.upload,null);
+}));
+
+test("a zero-row multipart delete triggers reconciliation without deleting the committed private media", async () => withKeys(async () => {
+  const env = makeEnv();
+  const create = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"create",filename:"lesson.pdf",mimeType:"application/pdf",totalSize:pdf.length}),{"Content-Type":"application/json"}), env, params });
+  const { uploadId } = await create.json();
+  await onRequestPut({ request:request("PUT",route + "?action=part&uploadId=" + uploadId + "&partNumber=1",pdf), env, params });
+  const batch = env.DB.batch.bind(env.DB);
+  env.DB.batch = async statements => {
+    const results = await batch(statements.filter(statement => !statement.sql.includes("DELETE FROM media_multipart_uploads")));
+    return statements.map(statement => statement.sql.includes("DELETE FROM media_multipart_uploads")
+      ? { meta:{ changes:0 } }
+      : results.shift());
+  };
+  let objectChecks = 0;
+  const getObject = env.MEDIA_BUCKET.get.bind(env.MEDIA_BUCKET);
+  env.MEDIA_BUCKET.get = async key => { objectChecks++; return getObject(key); };
+  env.MEDIA_BUCKET.delete = async () => { assert.fail("A referenced private object must never be deleted."); };
+  const complete = await onRequestPost({ request:request("POST",route,JSON.stringify({action:"complete",uploadId}),{"Content-Type":"application/json"}), env, params });
+  assert.equal(complete.status,201);
+  assert.equal(env.state.upload,null);
+  assert.equal(objectChecks,1);
+  assert.equal(env.state.media.length,1);
+  assert.equal(env.state.consents.length,1);
+  assert.equal(env.state.media[0].review_status,"pending");
+  assert.equal(env.state.objects.has(env.state.media[0].private_object_key),true);
 }));
 
 test("concurrent multipart completion requests are serialized and cannot delete the committed object", async () => withKeys(async () => {
@@ -447,4 +536,25 @@ test("multipart create aborts the R2 upload when the D1 transaction fails", asyn
   const response = await onRequestPost({request:req,env,params});
   assert.equal(response.status,503);
   assert.equal(env.state.objects.size,0);
+}));
+
+
+test("multipart create reuses the exact owner attempt after a lost acknowledgment",async()=>withKeys(async()=>{
+  const env=makeEnv();
+  const clientMediaId="10000000-0000-4000-8000-000000000088";
+  const data={action:"create",clientMediaId,filename:"fixture.pdf",mimeType:"application/pdf",totalSize:pdf.length};
+  const create=body=>onRequestPost({request:request("POST",route,JSON.stringify(body),{"Content-Type":"application/json"}),env,params});
+  env.state.throwAfterCreateBatch=true;
+  const recovered=await create(data);
+  assert.equal(recovered.status,200);
+  const first=await recovered.json();
+  assert.equal(first.mediaId,clientMediaId);assert.equal(first.reused,true);
+  assert.ok(env.state.objects.has(first.uploadId),"Committed upload must not be aborted");
+  env.state.throwAfterCreateBatch=false;
+  const retry=await create(data);assert.equal(retry.status,200);assert.equal((await retry.json()).uploadId,first.uploadId);
+  assert.equal((await create({...data,totalSize:pdf.length+1})).status,409);
+  assert.equal((await create({...data,filename:"different.pdf"})).status,409);
+  assert.equal((await create({...data,clientMediaId:"invalid"})).status,400);
+  assert.equal(env.state.nextUpload,2);
+  assert.equal(env.state.audits.filter(x=>x.action==="seller_media_upload_started").length,1);
 }));

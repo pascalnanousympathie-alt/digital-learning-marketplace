@@ -1,0 +1,101 @@
+name: Preview release artifact QA
+on:
+  push:
+    branches:
+      - fix/ops-agent-current-preview-origin-20261210
+    paths:
+      - '.github/workflows/preview-release-prepare.yml'
+      - 'scripts/verify-preview-release.mjs'
+      - 'tests/preview-release.test.mjs'
+      - 'scripts/diagnose-preview-worker.py'
+      - 'tests/preview-worker-diagnostic.test.mjs'
+      - 'scripts/compiled-preview-api-qa.mjs'
+      - 'tests/fixtures/compiled-preview-api.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: preview-release-prepare-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify source scope and build static assets
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor c93f00b289b223d4d4b8c38d77fca5261e6b0181 HEAD
+          git diff --exit-code c93f00b289b223d4d4b8c38d77fca5261e6b0181 HEAD -- functions/ config/ migrations/ ops-agent/ wrangler.toml package.json scripts/build.mjs public/_routes.json public/_headers public/_redirects
+          node --test tests/preview-release.test.mjs tests/preview-worker-diagnostic.test.mjs tests/launcher-wallpapers.test.mjs
+          npm run build
+      - name: Compile Pages Functions without deployment credentials
+        run: |
+          set -euo pipefail
+          # Two isolated source archives at exactly the same path. No checkout mutation.
+          compare_root="$(mktemp -d "$RUNNER_TEMP/academie-worker-compare.XXXXXX")"
+          release="$RUNNER_TEMP/academie-preview-release"
+          mkdir "$release"
+          build_snapshot() {
+            local sha="$1"
+            mkdir "$compare_root/source" "$compare_root/worker"
+            git archive "$sha" | tar -x -C "$compare_root/source"
+            (
+              cd "$compare_root/source"
+              npm run build
+              npm exec --yes --package=wrangler@4.172.1 -- wrangler pages functions build functions --outdir "$compare_root/worker" --project-directory "$compare_root/source" --build-output-directory "$compare_root/source/dist"
+            )
+          }
+          build_snapshot c93f00b289b223d4d4b8c38d77fca5261e6b0181
+          mv "$compare_root/source" "$compare_root/baseline-source"
+          mv "$compare_root/worker" "$compare_root/baseline-worker"
+          build_snapshot "$GITHUB_SHA"
+          sha256sum "$compare_root/baseline-worker/index.js" "$compare_root/worker/index.js"
+          # Always independently rebuild the same candidate again to test reproducibility.
+          {
+            diagnostic="$RUNNER_TEMP/academie-preview-diagnostic"
+            mkdir "$diagnostic"
+            cp "$compare_root/baseline-worker/index.js" "$diagnostic/baseline.js"
+            cp "$compare_root/worker/index.js" "$diagnostic/candidate.js"
+            mv "$compare_root/source" "$compare_root/first-candidate-source"
+            mv "$compare_root/worker" "$compare_root/first-candidate-worker"
+            build_snapshot "$GITHUB_SHA"
+            cp "$compare_root/worker/index.js" "$diagnostic/repeat.js"
+            python3 scripts/diagnose-preview-worker.py "$diagnostic"
+            # Keep raw bundles unchanged; the verifier compares every byte except
+            # the single, precisely identified generated route-source comment.
+          }
+          cp -R "$compare_root/worker" "$release/worker"
+          cp -R "$compare_root/source/dist" "$release/static"
+          node scripts/verify-preview-release.mjs "$release" "$compare_root/baseline-worker/index.js" "$diagnostic/candidate.js"
+          git diff --exit-code
+      - name: Exercise compiled Worker with local D1 and synthetic data
+        run: node scripts/compiled-preview-api-qa.mjs "$RUNNER_TEMP/academie-preview-release"
+      - name: Archive exact public runtime only
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-release-${{ github.sha }}
+          path: ${{ runner.temp }}/academie-preview-release/
+          if-no-files-found: error
+          retention-days: 2
+      - name: Archive build diagnostics only on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-diagnostic-${{ github.sha }}
+          path: ${{ runner.temp }}/academie-preview-diagnostic/
+          if-no-files-found: ignore
+          retention-days: 1

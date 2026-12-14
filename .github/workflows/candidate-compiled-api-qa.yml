@@ -1,0 +1,84 @@
+name: Candidate compiled API QA (local only)
+on:
+  push:
+    branches:
+      - fix/ops-agent-current-preview-origin-20261210
+    paths:
+      - '.github/workflows/candidate-compiled-api-qa.yml'
+      - 'scripts/compiled-candidate-api-qa.mjs'
+      - 'scripts/prepare-backend-review.mjs'
+      - 'scripts/verify-preview-release.mjs'
+      - 'scripts/rehearse-seller-d1-upgrade.py'
+      - 'tests/backend-review.test.mjs'
+      - 'functions/**'
+      - 'migrations/**'
+      - 'config/**'
+      - 'public/**'
+      - 'wrangler.toml'
+      - 'scripts/build.mjs'
+      - 'candidate-hosting/**'
+      - 'scripts/build-candidate-hosting.mjs'
+      - 'tests/candidate-hosting.test.mjs'
+      - 'tests/candidate-workspace-mode.test.mjs'
+      - 'tests/candidate-workspace-auth.test.mjs'
+      - 'package.json'
+      - 'tests/fixtures/compiled-preview-api.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: candidate-compiled-api-qa
+  cancel-in-progress: true
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Compile candidate from exact Git source, without deployment
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          root="$(mktemp -d "$RUNNER_TEMP/academie-candidate.XXXXXX")"
+          mkdir "$root/source" "$root/worker" "$root/home"
+          git show "$GITHUB_SHA:candidate-hosting/wrangler.toml" > "$root/source/wrangler.toml"
+          node --test tests/candidate-hosting.test.mjs tests/candidate-workspace-mode.test.mjs
+          CANDIDATE_STAGE="$root/source" node --input-type=module -e 'import {stageCandidate,candidateBranch} from "./scripts/build-candidate-hosting.mjs"; console.log(JSON.stringify(await stageCandidate({source:process.cwd(),target:process.env.CANDIDATE_STAGE,branch:candidateBranch,commit:process.env.GITHUB_SHA})));'
+          (
+            cd "$root/source"
+            export HOME="$root/home"
+            npm exec --yes --package=wrangler@4.172.1 -- wrangler pages functions build functions --outdir "$root/worker" --project-directory "$root/source" --build-output-directory "$root/source/dist"
+          )
+          sha256sum "$root/worker/index.js"
+          printf 'CANDIDATE_WORKER=%s\n' "$root/worker/index.js" >> "$GITHUB_ENV"
+          printf 'CANDIDATE_STATIC=%s\n' "$root/source/dist" >> "$GITHUB_ENV"
+      - name: Exercise compiled candidate on synthetic local D1 only
+        run: |
+          set -euo pipefail
+          CANDIDATE_AUTH_COMPILED_WORKER="$CANDIDATE_WORKER" node --test tests/candidate-workspace-auth.test.mjs
+          node scripts/compiled-candidate-api-qa.mjs "$CANDIDATE_WORKER" | tee "$RUNNER_TEMP/academie-candidate-api.log"
+          git diff --exit-code
+      - name: Rehearse recovery and prepare exact backend review package
+        run: |
+          set -euo pipefail
+          node --test tests/backend-review.test.mjs
+          python3 scripts/rehearse-seller-d1-upgrade.py | tee "$RUNNER_TEMP/academie-candidate-recovery.log"
+          node scripts/prepare-backend-review.mjs "$RUNNER_TEMP/academie-backend-review" "$CANDIDATE_WORKER" "$CANDIDATE_STATIC" "$RUNNER_TEMP/academie-candidate-api.log" "$RUNNER_TEMP/academie-candidate-recovery.log"
+          git diff --exit-code
+      - name: Archive review-only public runtime, migrations and proofs
+        uses: actions/upload-artifact@v4
+        with:
+          name: academie-backend-review
+          path: ${{ runner.temp }}/academie-backend-review/
+          if-no-files-found: error
+          retention-days: 2

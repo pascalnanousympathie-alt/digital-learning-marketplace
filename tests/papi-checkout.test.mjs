@@ -305,43 +305,45 @@ test("Papi checkout resumes an expired buyer-owned purchase with the same mercha
   assert.equal(DB.state.attempt.notification_token, "papi-notification-token-new");
 });
 
-test("Papi purchase-ID resume refuses a payment already marked paid by Papi without creating a second link", async () => {
-  const DB = makeDb({
-    existing: {
-      id: attemptId,
-      purchase_id: purchaseId,
-      buyer_user_id: "buyer-1",
-      merchant_reference: reference,
-      idempotency_key: "papi-checkout-key-0001",
-      provider: "MVOLA",
-      amount_mga: 12000,
-      currency: "MGA",
-      status: "expired",
-      is_test_mode: 1,
-      payment_link: "https://payment-form.papi.mg/sandbox-shop/payments/old",
-      notification_token: "papi-notification-token-old"
-    }
+for (const fee of [undefined, null, false, "", " ", [], 0.5, -1, 999999]) {
+  test(`Papi purchase-ID resume refuses a payment already marked paid by Papi without creating a second link (fee=${JSON.stringify(fee)})`, async () => {
+    const DB = makeDb({
+      existing: {
+        id: attemptId,
+        purchase_id: purchaseId,
+        buyer_user_id: "buyer-1",
+        merchant_reference: reference,
+        idempotency_key: "papi-checkout-key-0001",
+        provider: "MVOLA",
+        amount_mga: 12000,
+        currency: "MGA",
+        status: "expired",
+        is_test_mode: 1,
+        payment_link: "https://payment-form.papi.mg/sandbox-shop/payments/old",
+        notification_token: "papi-notification-token-old"
+      }
+    });
+    const { response, calls } = await invoke({
+      DB,
+      body: { purchaseId },
+      onPapiRequest: async () => new Response(JSON.stringify({ data: {
+        merchantPaymentReference: reference,
+        notificationToken: "papi-notification-token-old",
+        amount: 12000, currency: "MGA", isTestMode: true,
+        fee, linkStatus: "PAID", paymentStatus: "SUCCESS",
+        paymentMethod: "MVOLA", papiPaymentReference: "papi-transaction-001",
+        paymentLink: DB.state.attempt.payment_link,
+        linkExpirationDateTime: Date.now() - 60000
+      } }), { status: 200, headers: { "content-type": "application/json" } })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 202);
+    assert.equal(body.status, "confirming");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].options.method, "GET");
+    assert.equal(DB.state.batchCalls, 0);
   });
-  const { response, calls } = await invoke({
-    DB,
-    body: { purchaseId },
-    onPapiRequest: async () => new Response(JSON.stringify({ data: {
-      merchantPaymentReference: reference,
-      notificationToken: "papi-notification-token-old",
-      amount: 12000, currency: "MGA", isTestMode: true,
-      linkStatus: "PAID", paymentStatus: "SUCCESS",
-      paymentMethod: "MVOLA", papiPaymentReference: "papi-transaction-001",
-      paymentLink: DB.state.attempt.payment_link,
-      linkExpirationDateTime: Date.now() - 60000
-    } }), { status: 200, headers: { "content-type": "application/json" } })
-  });
-  const body = await response.json();
-  assert.equal(response.status, 202);
-  assert.equal(body.status, "confirming");
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].options.method, "GET");
-  assert.equal(DB.state.batchCalls, 0);
-});
+}
 
 test("Papi purchase-ID resume is restricted to the authenticated buyer", async () => {
   const DB = makeDb();

@@ -1,7 +1,10 @@
+import { ANQA_MODE } from "../../_shared/candidate-workspace-mode.js";
 import { authenticateRequest, authErrorResponse } from "../../_shared/rbac.js";
 import { readBoundedJson } from "../../_shared/http.js";
 import {
   createPapiPaymentLink,
+  validPapiFee,
+  allowedSandboxAttempt,
   papiSandboxEnabled,
   PAPI_PROVIDERS,
   readPapiPaymentLink,
@@ -47,8 +50,16 @@ async function markAttemptBlocked(DB, attempt, code) {
 }
 
 async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl) {
-  if (attempt.status === "paid" || attempt.purchaseStatus === "paid") {
+  if (!allowedSandboxAttempt(env, attempt)) return json({ error: "Commande indisponible." }, 404);
+  // Provider success is historical; the current purchase controls entitlement.
+  if (["refunded", "chargeback"].includes(attempt.purchaseStatus)) {
+    return json({ status: attempt.purchaseStatus, purchaseId: attempt.purchase_id, error: "Cet achat a été annulé après remboursement ou contestation. Le contenu reste verrouillé." }, 409);
+  }
+  if (attempt.purchaseStatus === "paid") {
     return json({ status: "paid", purchaseId: attempt.purchase_id, reused: true });
+  }
+  if (attempt.purchaseStatus !== "pending" || attempt.status === "paid") {
+    return json({ status: "blocked", purchaseId: attempt.purchase_id, error: "État de commande incohérent. Rapprochement nécessaire." }, 409);
   }
   if (attempt.status === "blocked") {
     return json({ error: "Paiement suspendu: cette référence Papi n'a pas été vérifiée comme sandbox." }, 503);
@@ -60,18 +71,19 @@ async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl) {
   if (attempt.payment_link && attempt.notification_token &&
       ["pending", "expired", "disabled"].includes(attempt.status)) {
     const data = await readPapiPaymentLink(env, attempt.merchant_reference);
-    if (!validatePapiSandboxStatus(data, attempt)) {
+    if (!validatePapiSandboxStatus(data, attempt) ||
+        (env.ACADEMIE_RUNTIME_MODE === ANQA_MODE && data.paymentLink !== attempt.payment_link)) {
       await markAttemptBlocked(env.DB, attempt, data?.isTestMode === false ? "papi_live_shop_rejected" : "papi_status_mismatch");
       return json({ error: "Le statut Papi ne confirme pas une cotation sandbox cohérente. Aucun accès n'a été débloqué." }, 503);
     }
     if (data.linkStatus === "PAID" && data.paymentStatus === "SUCCESS") {
-      if (Number.isSafeInteger(Number(data.fee)) && Number(data.fee) >= 0) {
+      if (validPapiFee(data.fee, Number(attempt.amount_mga))) {
         const settled = await recordPapiPaymentStatus(env, attempt, data, {
           rawBody: new TextEncoder().encode(JSON.stringify(data)),
           paymentReference: data.papiPaymentReference,
           paymentStatus: "SUCCESS",
           paymentMethod: data.paymentMethod,
-          providerFeeMGA: Number(data.fee)
+          providerFeeMGA: data.fee
         });
         if (settled.status === "paid") return json({ status: "paid", purchaseId: attempt.purchase_id, reused: true });
       }
@@ -148,10 +160,13 @@ async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl) {
   ).run();
   if (Number(saved?.meta?.changes || 0) !== 1) {
     const current = await findAttempt(env.DB, attempt.buyer_user_id, attempt.idempotency_key);
-    if (current?.status === "paid" || current?.purchaseStatus === "paid") {
+    if (current && ["refunded", "chargeback"].includes(current.purchaseStatus)) {
+      return json({ status: current.purchaseStatus, purchaseId: attempt.purchase_id, error: "Cet achat a été annulé après remboursement ou contestation. Le contenu reste verrouillé." }, 409);
+    }
+    if (current?.purchaseStatus === "paid") {
       return json({ status: "paid", purchaseId: attempt.purchase_id, reused: true });
     }
-    if (current?.status !== "pending" || current?.payment_link !== created.paymentLink) {
+    if (current?.purchaseStatus !== "pending" || current?.status !== "pending" || current?.payment_link !== created.paymentLink) {
       return json({ error: "Le lien sandbox n'a pas pu être enregistré de façon idempotente." }, 503);
     }
   }
@@ -177,6 +192,8 @@ export async function onRequestPost({ request, env }) {
   }
   if (!env?.DB || typeof env.DB.batch !== "function") return json({ error: "Base de données indisponible." }, 503);
 
+  const anqa = env.ACADEMIE_RUNTIME_MODE === ANQA_MODE;
+  if (anqa && user.id !== env.CANDIDATE_QA_USER_ID) return json({ error: "Accès réservé aux tests." }, 403);
   const key = request.headers.get("idempotency-key") || "";
   if (!IDEMPOTENCY_KEY.test(key)) return json({ error: "En-tête Idempotency-Key invalide ou absent." }, 400);
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
@@ -215,6 +232,9 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Identifiants de commande invalides." }, 400);
   }
   const provider = providerValue(body.provider);
+  if (anqa && (provider !== "MVOLA" || body.productId !== env.CANDIDATE_QA_PRODUCT_ID || body.referralCode)) {
+    return json({ error: "Commande hors du périmètre de test." }, 403);
+  }
   if (!PAPI_PROVIDERS.includes(provider)) {
     return json({ error: "Moyen de paiement Papi non autorisé." }, 400);
   }
