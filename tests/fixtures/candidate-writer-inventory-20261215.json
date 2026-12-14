@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-15",
+  "project": "academie-numerique-candidate",
+  "canonicalOrigin": "https://fix-ops-agent-current-previe.academie-numerique-candidate.pages.dev",
+  "databaseId": "d2f844d4-d5dd-46d0-a985-d0d31efeeb13",
+  "observedDeploymentCount": 46,
+  "observedSkippedIdle": 42,
+  "successful": [
+    {
+      "id": "0a1f5fa4-ecff-4f63-85f5-196c11dcb3f4",
+      "commit": "1678ec058c271582e4cc089a854b43a0c8d5ce5e",
+      "origin": "https://0a1f5fa4.academie-numerique-candidate.pages.dev",
+      "mode": "candidate-storage-v3",
+      "middleware": "e098c108089e3e38ab168366971066f2bfd7bd7a",
+      "guard": "9e3c1a74475a0d96df9d97277d27c55aa3b6f596",
+      "canonical": true
+    },
+    {
+      "id": "35dd62ee-c6c0-4924-99ad-a1b237c02bd1",
+      "commit": "7ff72a55edc377bb4a47c1cf0d03d966ec6091f0",
+      "origin": "https://35dd62ee.academie-numerique-candidate.pages.dev",
+      "mode": "candidate-workspace-v2",
+      "middleware": "e098c108089e3e38ab168366971066f2bfd7bd7a",
+      "guard": "9e3c1a74475a0d96df9d97277d27c55aa3b6f596",
+      "canonical": false
+    },
+    {
+      "id": "be6b3056-7899-4e18-a2f6-6e3a79bff47e",
+      "commit": "972c8ea024ac2a767da73df14b29cf59e4fcbd0d",
+      "origin": "https://be6b3056.academie-numerique-candidate.pages.dev",
+      "mode": "candidate-workspace-v2",
+      "middleware": "e098c108089e3e38ab168366971066f2bfd7bd7a",
+      "guard": "ec7fd39374607225683dfe16cf721e7bc13c6c84",
+      "canonical": false
+    },
+    {
+      "id": "35aa692a-80f5-4fcf-a849-0f4832e049c4",
+      "commit": "bf68867978a5c1bd52fd2e104ec567000fd350ae",
+      "origin": "https://35aa692a.academie-numerique-candidate.pages.dev",
+      "mode": "candidate-workspace-v1",
+      "middleware": "69c59b51075269ad9fc390a991a62ec3f59c48a2",
+      "guard": "df3b73f91a583cbf530c4068f10bdbee138a58e1",
+      "canonical": false
+    }
+  ]
+}

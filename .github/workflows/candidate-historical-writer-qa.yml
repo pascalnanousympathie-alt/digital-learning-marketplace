@@ -1,0 +1,44 @@
+name: Candidate historical writer guard QA (no deployment)
+on:
+  push:
+    branches:
+      - qa/candidate-writer-isolation-20261215
+    paths:
+      - '.github/workflows/candidate-historical-writer-qa.yml'
+      - 'scripts/qa-candidate-historical-writers.mjs'
+      - 'tests/fixtures/candidate-writer-inventory-20261215.json'
+permissions:
+  contents: read
+concurrency:
+  group: candidate-writer-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  historical:
+    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && github.ref == 'refs/heads/qa/candidate-writer-isolation-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Compile pinned historical commits and test origin and closed routes
+        run: |
+          set -euo pipefail
+          unset CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL
+          root="$(mktemp -d "$RUNNER_TEMP/academie-writer-guard.XXXXXX")"
+          node scripts/qa-candidate-historical-writers.mjs "$root"
+          cp "$root/writer-source-proof.json" "$RUNNER_TEMP/writer-source-proof.json"
+      - name: Archive synthetic proof only
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-writer-source-proof
+          path: ${{ runner.temp }}/writer-source-proof.json
+          if-no-files-found: error
+          retention-days: 2
