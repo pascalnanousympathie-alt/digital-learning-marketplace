@@ -5,6 +5,7 @@ on:
       - fix/ops-agent-current-preview-origin-20261210
       - qa/candidate-media-v4-20261214
       - qa/consolidated-release-20261214
+      - qa/v4-writer-isolation-20261214
     paths:
       - '.github/workflows/candidate-compiled-api-qa.yml'
       - 'scripts/compiled-candidate-api-qa.mjs'
@@ -33,7 +34,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   candidate:
-    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && (github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210' || github.ref == 'refs/heads/qa/candidate-media-v4-20261214' || github.ref == 'refs/heads/qa/consolidated-release-20261214')
+    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && (github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210' || github.ref == 'refs/heads/qa/candidate-media-v4-20261214' || github.ref == 'refs/heads/qa/consolidated-release-20261214' || github.ref == 'refs/heads/qa/v4-writer-isolation-20261214')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:

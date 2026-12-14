@@ -463,3 +463,33 @@ test("Candidate ANQA verifies scope, checkout, signed callback, duplicate and st
   assert.deepEqual(entries.map(row=>[row.direction,row.amount_minor]),[["credit",10000],["debit",10000]]);
 },{...qaScope,ACADEMIE_RUNTIME_MODE:"candidate-papi-sandbox-v4",PAPI_SANDBOX_ONLY:"true",
   PAPI_SANDBOX_SHOP_CODE:"ANQA",PAPI_SANDBOX_API_KEY:"synthetic-sandbox-key",PAPI_SANDBOX_SIGNING_SECRET:"pwhsec_"+"a".repeat(64)}));
+
+
+for(const fixtureProfile of [
+  {ACADEMIE_RUNTIME_MODE:"candidate-media-qa-v4",VERIFIED_MULTIPART_RESUME_ENABLED:"true",PRODUCT_COVERS_ENABLED:"true"},
+  {ACADEMIE_RUNTIME_MODE:"candidate-papi-sandbox-v4",PAPI_SANDBOX_ONLY:"true",PAPI_SANDBOX_SHOP_CODE:"ANQA",PAPI_SANDBOX_API_KEY:"synthetic-sandbox-key",PAPI_SANDBOX_SIGNING_SECRET:"pwhsec_"+"b".repeat(64)}
+]){
+  test("QA workspace rejects enrollment and non-fixture access: "+fixtureProfile.ACADEMIE_RUNTIME_MODE,()=>fixture(async f=>{
+    seedQA(f,fixtureProfile.ACADEMIE_RUNTIME_MODE==="candidate-media-qa-v4");
+    const before={users:f.count("users"),refs:f.count("referral_codes"),drafts:f.count("seller_drafts"),notes:f.count("seller_notification_reads")};
+    for(const sub of ["fixture-other","fixture-admin","unknown-fixture"]){
+      await f.call(me,"/api/me",401,{auth:token(sub),challenge:"good"});
+      await f.call(getDraft,"/api/me/seller-draft",401,{auth:token(sub)});
+      await f.call(notes,"/api/me/seller-notifications",401,{auth:token(sub)});
+    }
+    await f.call(me,"/api/me",403,{auth:token("fixture-member"),challenge:"bad"});
+    assert.equal(f.count("users"),before.users);
+    assert.equal(f.count("referral_codes"),before.refs);
+    const member=await f.call(me,"/api/me",200,{auth:token("fixture-member"),challenge:"good"});
+    assert.equal(member.user.id,qaScope.CANDIDATE_QA_USER_ID);
+    assert.equal(member.user.role,"member");
+    assert.equal(f.count("users"),before.users);
+    assert.equal(f.count("referral_codes"),before.refs+1);
+    await f.call(saveDraft,"/api/me/seller-draft",503,{body:{id:randomUUID(),revision:0,title:"Fixture",description:"Text",category:"Numérique",priceMga:5000}});
+    await f.call(()=>{throw Error("Unexpected notification write");},"/api/me/seller-notifications",503,{body:{eventId:randomUUID()}});
+    assert.equal(f.count("seller_drafts"),before.drafts);
+    assert.equal(f.count("seller_notification_reads"),before.notes);
+    assert.equal(f.count("purchases"),0);
+    assert.equal(f.count("media_assets"),0);
+  },{...qaScope,...fixtureProfile}));
+}

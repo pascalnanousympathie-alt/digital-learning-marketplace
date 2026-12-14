@@ -1,4 +1,4 @@
-import { candidateAuthMode, candidateConfigSafe, CANDIDATE_ORIGIN } from "./candidate-workspace-mode.js";
+import { candidateAuthMode, candidateFixtureMode, candidateConfigSafe, CANDIDATE_ORIGIN } from "./candidate-workspace-mode.js";
 import {
   AuthConfigurationError,
   AuthProviderUnavailableError,
@@ -21,7 +21,8 @@ export async function authenticateRequest(request, env, { requireTurnstile = fal
   if (candidate && (!candidateConfigSafe(env) || new URL(request.url).origin!==CANDIDATE_ORIGIN)) {
     throw new AuthConfigurationError("Candidate authentication is not configured.");
   }
-  const candidateEnrollment=candidate && requireTurnstile && turnstileAction==="login" &&
+  const fixtureMode=candidateFixtureMode(env);
+  const candidateEnrollment=candidate && !fixtureMode && requireTurnstile && turnstileAction==="login" &&
     request.method==="GET" && new URL(request.url).pathname==="/api/me";
   const authorization = request.headers.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+(\S+)$/i);
@@ -59,6 +60,13 @@ export async function authenticateRequest(request, env, { requireTurnstile = fal
   if (!user) {
     if (candidate) throw new AuthTokenError("Candidate login required.");
     throw new Error("Authenticated user could not be loaded.");
+  }
+  // Existing QA fixture is the only account allowed to read/initialize the
+  // workspace in v4. In particular /api/me cannot enroll or provision referral
+  // codes for another account. Provider routes keep their own ownership checks.
+  if (fixtureMode && (new URL(request.url).pathname==="/api/me" ||
+      new URL(request.url).pathname.startsWith("/api/me/")) && user.id!==env.CANDIDATE_QA_USER_ID) {
+    throw new AuthTokenError("Candidate fixture identity required.");
   }
   return user;
 }

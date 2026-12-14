@@ -20,6 +20,9 @@ export function anqaCredentialsValid(env) {
 }
 export const CANDIDATE_TURNSTILE_SITE_KEY = "0x4AAAAAAGsKBuJFlV-hr3Fb";
 export const CANDIDATE_GOOGLE_CLIENT_ID = "831223867098-u9m69cvhr3cuc3ecpie6o53n034ks5qm.apps.googleusercontent.com";
+export function candidateFixtureMode(env) {
+  return env?.ACADEMIE_RUNTIME_MODE === ANQA_MODE || env?.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE;
+}
 export function candidateAuthMode(env) {
   return env?.ACADEMIE_RUNTIME_MODE === ANQA_MODE || env?.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE ||
     env?.ACADEMIE_RUNTIME_MODE === CANDIDATE_AUTH_MODE ||
@@ -63,6 +66,7 @@ export function candidateConfigSafe(env) {
   const storage=sandbox || media || env?.ACADEMIE_RUNTIME_MODE===CANDIDATE_STORAGE_MODE;
   if ((sandbox || media) && ![env.CANDIDATE_QA_USER_ID,env.CANDIDATE_QA_PRODUCT_ID]
       .every(id=>typeof id==="string" && fixtureId.test(id))) return false;
+  if ((sandbox || media) && env.CANDIDATE_QA_USER_ID===env.CANDIDATE_QA_PRODUCT_ID) return false;
   if (sandbox && !anqaCredentialsValid(env)) return false;
   const enabled = new Set(authenticated ? ["SELLER_WORKSPACE_ENABLED"] : []);
   if (sandbox) enabled.add("PAPI_SANDBOX_ONLY");
@@ -108,7 +112,9 @@ export function candidateRouteAllowed(request,env) {
       url.pathname === "/api/products/"+env.CANDIDATE_QA_PRODUCT_ID+"/media") {
     return ["GET","POST","PUT","DELETE"].includes(request.method);
   }
-  if (request.method === "POST") return authenticated && authenticatedPostRoutes.has(url.pathname);
+  // QA v4 is a provider-fixture-only window. Metadata writes remain enabled
+  // in v2/v3, but are not needed for media or Papi qualification.
+  if (request.method === "POST") return authenticated && !candidateFixtureMode(env) && authenticatedPostRoutes.has(url.pathname);
   if (request.method !== "GET") return false;
   return getRoutes.has(url.pathname) || (authenticated&&authenticatedGetRoutes.has(url.pathname)) ||
     /^\/api\/products\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(url.pathname);

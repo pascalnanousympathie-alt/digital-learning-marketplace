@@ -78,7 +78,7 @@ async function probe(profile,path,method="GET",origin=CANDIDATE_ORIGIN){
 test("Candidate QA profiles require explicit scope and cannot inherit unrelated privileges", async()=>{
   for(const profile of [sandbox,media]){
     assert.equal(candidateConfigSafe(config(profile)),true);
-    for(const changes of [{CANDIDATE_QA_USER_ID:""},{CANDIDATE_QA_PRODUCT_ID:"../other"},
+    for(const changes of [{CANDIDATE_QA_USER_ID:""},{CANDIDATE_QA_PRODUCT_ID:"../other"},{CANDIDATE_QA_PRODUCT_ID:scope.CANDIDATE_QA_USER_ID},
       {BSC_CHECKOUT_ENABLED:"true"},{MEDIA_SCANNER:{}},{PRIVATE_MEDIA_SCAN_ENABLED:"true"},
       {PAPI_UNEXPECTED:"x"},{B2_BUCKET:"academie-numerique-private"},{GOOGLE_CLIENT_ID:"other"}]){
       assert.equal(candidateConfigSafe(config({...profile,...changes})),false);
@@ -107,4 +107,20 @@ test("Candidate QA isolates verified media from sandbox money routes",async()=>{
     assert.equal(await probe(media,upload.replace(qaProduct,scope.CANDIDATE_QA_USER_ID),method),503);
   }
   assert.equal(await probe(media,upload+"/extra","GET"),503);
+});
+
+
+test("v4 metadata write routes are closed before D1 or any handler; v3 behavior unchanged",async()=>{
+  for(const profile of [media,sandbox]){
+    let dbCalls=0;
+    const env=config({...profile,DB:{prepare(){dbCalls++;throw Error("Unexpected D1 access");}}});
+    for(const route of ["/api/me/seller-draft","/api/me/seller-notifications"]){
+      const response=await onRequest({env,request:new Request(CANDIDATE_ORIGIN+route,{method:"POST"}),next(){throw Error("Forbidden handler reached");}});
+      assert.equal(response.status,503);
+      assert.equal(response.headers.get("cache-control"),"no-store");
+    }
+    assert.equal(dbCalls,0);
+  }
+  for(const route of ["/api/me/seller-draft","/api/me/seller-notifications"])
+    assert.equal(await probe({},route,"POST"),204);
 });
