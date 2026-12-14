@@ -37,6 +37,8 @@ print(chr(10).join(d.iterdump()))
     assert.equal(run("",0o600,true),1);
     assert.equal(run("DELETE FROM referral_codes;"),1);
     assert.equal(run("UPDATE d1_migrations SET name='wrong' WHERE id=1;"),1);
+    assert.equal(run("ALTER TABLE users ADD COLUMN unexpected TEXT;"),1);
+    assert.equal(run("DROP TRIGGER wallet_entries_immutable_update; CREATE TRIGGER wallet_entries_immutable_update BEFORE UPDATE ON wallet_ledger_entries BEGIN SELECT 1; END;"),1);
     assert.equal(run("DROP TABLE wallet_ledger_entries;"),1);
     assert.equal(run("UPDATE referral_codes SET user_id='unknown';"),1);
     const other=join(dir,"outside.db");

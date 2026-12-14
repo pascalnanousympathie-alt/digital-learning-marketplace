@@ -20,8 +20,10 @@ def require(ok):
 
 
 def objects(db):
-    return set(db.execute("""SELECT type,name,tbl_name FROM sqlite_schema
-        WHERE name NOT GLOB '_*' AND name NOT LIKE 'sqlite_%'"""))
+    # D1 maintains its own migration table. Its ordered rows are checked separately.
+    return {(kind, name, table, None if kind == "table" and name == "d1_migrations" else sql)
+            for kind, name, table, sql in db.execute("""SELECT type,name,tbl_name,sql FROM sqlite_schema
+        WHERE name NOT GLOB '_*' AND name NOT LIKE 'sqlite_%'""")}
 
 
 def authorize(op, name, value, database, source):
@@ -61,7 +63,7 @@ def verify(path, digest):
             require(not db.execute("PRAGMA foreign_key_check").fetchall())
             require(db.execute("SELECT name FROM d1_migrations ORDER BY id").fetchall()
                     == [(f.name,) for f in MIGRATIONS])
-            for kind, table, _ in expected:
+            for kind, table, _, _ in expected:
                 if kind == "table":
                     require(db.execute(f'SELECT count(*) FROM "{table}"').fetchone()[0]
                             == NONEMPTY.get(table, 0))

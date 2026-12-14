@@ -1,3 +1,7 @@
+## 14 décembre 2026 — Vérification du schéma restauré
+
+Le contrôle hors ligne acceptait une colonne supplémentaire. Il compare maintenant le SQL des objets applicatifs avec les 24 migrations. Les tests rejettent aussi le remplacement du trigger d’immutabilité du journal par un trigger inactif portant le même nom. 141 tests ciblés réussis sous Node 24 sur données synthétiques. Aucun export distant restauré. La session éphémère ANQA-02 est terminée. La lecture précédente reste acquise, sans preuve de conservation dans le coffre ni de signature.
+
 ## 13 décembre 2026 — Lecture API ANQA réelle
 
 Le GET authentifié sur le reçu manuel ANQA-20261213-01 a renvoyé HTTP 200 sur Vanessa. Le lien standard porte le chemin /anqa/payments/ en minuscules. Deux tests échouaient avant correction. Le validateur accepte les deux graphies exactes ANQA et anqa pour les liens standard et conserve les contrôles du domaine et du chemin. Les 141 tests ciblés passent sous Node 24. La relecture réelle avec le validateur corrigé confirme le mode test, la référence, le statut payé, MVOLA et 10 000 MGA. Aucune création de paiement. La signature, le stockage permanent et le parcours API v4 restent à vérifier.

@@ -1,3 +1,7 @@
+## 14 décembre 2026 — Vérification du schéma restauré
+
+Avant les fixtures v4, exécuter le contrôle de restauration isolée sur un export autorisé et son empreinte. Comparaison stricte du SQL applicatif, y compris les triggers et index. Examiner les différences de format de l’export en cas de refus. La table système d1_migrations reste contrôlée par la liste ordonnée des migrations. Pour ANQA, utiliser les entrées dédiées du coffre local déverrouillé et le GET de contrôle. Ne pas renouveler la clé sur la seule base de l’expiration de la session de transfert.
+
 ## 13 décembre 2026 — Reprise ANQA après lecture authentifiée
 
 Le reçu manuel est lisible avec la clé de remplacement. Conserver le contrôle strict du lien standard, y compris le chemin minuscule observé. Ne pas rejouer le paiement manuel. Confirmer séparément la conservation sécurisée, le secret de signature et la réception du webhook sur une commande API synthétique dédiée avant de conclure. Ne rien ajouter au profil v3.
