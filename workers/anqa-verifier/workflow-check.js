@@ -1,7 +1,8 @@
 import {createVerifier} from "./index.js";
 
 export const purpose = "verify-anqa-sandbox";
-const denied = () => ({ok:false, signingSecretVerified:false, checkoutPerformed:false});
+const denied = (eventAccepted=false, stepCompleted=false) => ({ok:false,
+  signingSecretVerified:false, checkoutPerformed:false, eventAccepted, stepCompleted});
 const verified = () => ({ok:true, shopVerified:true, sandboxVerified:true,
   referenceVerified:true, signingSecretFormatVerified:true,
   signingSecretVerified:false, checkoutPerformed:false});
@@ -10,7 +11,10 @@ const verified = () => ({ok:true, shopVerified:true, sandboxVerified:true,
 // Enforce a fixed operation and one canonical UTC-daily instance ID.
 // Operators must not restart an existing instance or send secret parameters.
 export function approvedEvent(event) {
-  const p = event?.payload, stamp = event?.timestamp;
+  const payload = event?.payload, stamp = event?.timestamp;
+  // REST creation stores the canonical JSON string; the binding API can pass an object.
+  // Accept only the exact fixed string, never arbitrary JSON or additional parameters.
+  const p = payload === JSON.stringify({purpose}) ? {purpose} : payload;
   if (event?.schedule != null || !p || typeof p !== "object" || Array.isArray(p) ||
       Object.keys(p).length !== 1 || p.purpose !== purpose ||
       !(stamp instanceof Date) || !Number.isFinite(stamp.getTime())) return false;
@@ -23,8 +27,10 @@ export function denyHttp() {
 }
 
 export async function runManagedVerification(event, step, env, fetchImpl=fetch) {
+  let eventAccepted = false, stepCompleted = false;
   try {
-    if (!approvedEvent(event) || typeof step?.do !== "function") return denied();
+    eventAccepted = approvedEvent(event);
+    if (!eventAccepted || typeof step?.do !== "function") return denied(eventAccepted, false);
     const out = await step.do("read-only-anqa-sandbox-receipt", {
       retries:{limit:0,delay:"1 second",backoff:"constant"}, timeout:"20 seconds"
     }, async () => {
@@ -35,16 +41,17 @@ export async function runManagedVerification(event, step, env, fetchImpl=fetch) 
           data.sandboxVerified !== true || data.referenceVerified !== true ||
           data.signingSecretFormatVerified !== true ||
           data.signingSecretVerified !== false || data.checkoutPerformed !== false)
-        return denied();
+        return denied(true, true);
       return verified();
     });
+    stepCompleted = true;
     // Reconstruct allowlisted booleans again at the instance output boundary.
     if (out?.ok === true && out.shopVerified === true && out.sandboxVerified === true &&
         out.referenceVerified === true && out.signingSecretFormatVerified === true &&
         out.signingSecretVerified === false && out.checkoutPerformed === false)
       return verified();
-    return denied();
+    return denied(eventAccepted, stepCompleted);
   } catch {
-    return denied();
+    return denied(eventAccepted, stepCompleted);
   }
 }

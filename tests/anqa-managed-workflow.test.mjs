@@ -4,7 +4,9 @@ import {readFile} from "node:fs/promises";
 import {approvedEvent,denyHttp,runManagedVerification,purpose} from "../workers/anqa-verifier/workflow-check.js";
 
 const event = {instanceId:"anqa-verify-20261214",timestamp:new Date("2026-12-14T23:59:59Z"),payload:{purpose}};
-const bad = {ok:false,signingSecretVerified:false,checkoutPerformed:false};
+const bad = {ok:false,signingSecretVerified:false,checkoutPerformed:false,eventAccepted:false,stepCompleted:false};
+const badAfterStep={...bad,eventAccepted:true,stepCompleted:true};
+const badStepError={...bad,eventAccepted:true};
 const good = {ok:true,shopVerified:true,sandboxVerified:true,referenceVerified:true,
  signingSecretFormatVerified:true,signingSecretVerified:false,checkoutPerformed:false};
 function setup({providerStatus=200,wrongReceipt=false,failSecrets=false}={}) {
@@ -35,16 +37,25 @@ function setup({providerStatus=200,wrongReceipt=false,failSecrets=false}={}) {
 
 test("authenticated management trigger contract accepts only canonical daily instance and purpose",()=>{
  assert.equal(approvedEvent(event),true);
+ assert.equal(approvedEvent({...event,payload:JSON.stringify({purpose})}),true);
  for(const e of [null,{}, {...event,instanceId:"other"}, {...event,instanceId:"anqa-verify-20261215"},
   {...event,timestamp:new Date("invalid")},{...event,timestamp:"2026-12-14"},
   {...event,payload:{purpose,reference:"other"}},{...event,payload:{purpose:"checkout"}},
-  {...event,payload:[purpose]},{...event,schedule:{cron:"* * * * *"}}])
+  {...event,payload:[purpose]},{...event,payload:JSON.stringify({purpose,reference:"other"})},
+  {...event,payload:"verify-anqa-sandbox"},{...event,payload:JSON.stringify(JSON.stringify({purpose}))},
+  {...event,schedule:{cron:"* * * * *"}}])
   assert.equal(approvedEvent(e),false);
 });
 
 test("one bounded read-only step, no automatic retry or secret/result leakage",async()=>{
  const s=setup();
  assert.deepEqual(await runManagedVerification(event,s.step,s.env,s.fetchImpl),good);
+ assert.equal(s.steps,1);assert.equal(s.reads,2);assert.equal(s.requests,1);
+});
+
+test("canonical REST string payload reaches exactly one synthetic verification step",async()=>{
+ const s=setup(), restEvent={...event,payload:JSON.stringify({purpose})};
+ assert.deepEqual(await runManagedVerification(restEvent,s.step,s.env,s.fetchImpl),good);
  assert.equal(s.steps,1);assert.equal(s.reads,2);assert.equal(s.requests,1);
 });
 
@@ -59,18 +70,18 @@ test("unapproved trigger or schedule refuses before step, secret read or provide
 test("provider denial, wrong mode, secret read failure or step exception fail closed",async()=>{
  for(const cfg of [{providerStatus:401},{wrongReceipt:true},{failSecrets:true}]){
   const s=setup(cfg);
-  assert.deepEqual(await runManagedVerification(event,s.step,s.env,s.fetchImpl),bad);
+  assert.deepEqual(await runManagedVerification(event,s.step,s.env,s.fetchImpl),badAfterStep);
   assert.equal(s.steps,1);assert.equal(s.requests,cfg.failSecrets?0:1);
  }
  const s=setup();
- assert.deepEqual(await runManagedVerification(event,{async do(){throw Error("synthetic error")}},s.env,s.fetchImpl),bad);
+ assert.deepEqual(await runManagedVerification(event,{async do(){throw Error("synthetic error")}},s.env,s.fetchImpl),badStepError);
  assert.equal(s.reads,0);assert.equal(s.requests,0);
 });
 
 test("cached step output is projected onto explicit safe booleans",async()=>{
  const s=setup();
  assert.deepEqual(await runManagedVerification(event,{async do(){return {...good,unexpected:"synthetic-private-output"}}},s.env,s.fetchImpl),good);
- assert.deepEqual(await runManagedVerification(event,{async do(){return {...good,signingSecretVerified:true}}},s.env,s.fetchImpl),bad);
+ assert.deepEqual(await runManagedVerification(event,{async do(){return {...good,signingSecretVerified:true}}},s.env,s.fetchImpl),badAfterStep);
  assert.equal(s.reads,0);assert.equal(s.requests,0);
 });
 

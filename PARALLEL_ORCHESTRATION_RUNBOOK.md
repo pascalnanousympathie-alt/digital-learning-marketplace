@@ -1,3 +1,6 @@
+## 15 décembre 2026 — Reprise du Workflow ANQA privé
+Worker QA déployé v1, Workflow créé. Instance UTC anqa-verify-20261214 complete/ok=false/0 step: aucun GET qualifié. Ne pas rejouer ni restart. Le paramètre REST relu est la chaîne JSON canonique; compatibilité stricte ajoutée en QA avec diagnostics booléens. Relire CI, version déployée et ingress; prochaine invocation canonique uniquement sur un jour UTC distinct. Pas de saisie Termux, nouvelle clé ou activation Candidate v4 sur cette seule preuve. Voir docs/ANQA_MANAGED_SECRET_REVIEW_FR.md.
+
 ## 14 décembre 2026 — Reprise ANQA après provisioning Cloudflare
 
 Les deux secrets ANQA du magasin academie-secure-store sont active (scope workers), GET de métadonnées vérifié. L'ancien parcours Termux/Agent Lea n'est plus le parcours principal. Ne pas réimporter, relire ou renouveler leurs valeurs. Le code de revue QA propose une seule invocation Workflow quotidienne canonique par l'API de gestion Cloudflare, sans endpoint public ni cron. Avant création/invocation distante: compiler sans déploiement, vérifier le périmètre du Worker et autorisation QA explicite; lire docs/ANQA_MANAGED_SECRET_REVIEW_FR.md. Ne pas connecter Papi au profil v3. Aucun POST Papi dans ce Workflow. Ne pas considérer un résultat booléen de lecture comme preuve webhook. Les autres gates historiques restent en vigueur.
