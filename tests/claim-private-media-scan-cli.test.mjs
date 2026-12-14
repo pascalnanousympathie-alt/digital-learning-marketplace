@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PRIVATE_MEDIA_SCAN_POLICY } from "../config/private-media-scan-policy.js";
 
-async function runClaim(overrides = {}, { approved = true } = {}) {
+async function runClaim(overrides = {}, { approved = true, redirectResponse = false } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "academie-claim-cli-test-"));
   try {
     await mkdir(join(directory, "scripts"));
@@ -30,9 +30,9 @@ async function runClaim(overrides = {}, { approved = true } = {}) {
       import { appendFile } from "node:fs/promises";
       globalThis.fetch = async (url, init) => {
         await appendFile(${JSON.stringify(callsPath)}, JSON.stringify({
-          url: String(url), method: init.method
+          url: String(url), method: init.method, redirect: init.redirect
         }) + "\\n");
-        return new Response(null, { status: 404 });
+        return ${redirectResponse ? 'new Response(null, {status:307,headers:{Location:"https://example.invalid/"}})' : 'new Response(null, {status:404})'};
       };
     `);
     const env = {
@@ -79,7 +79,7 @@ test("claim CLI with current notice and consent versions reaches only the mocked
   assert.equal(result.output, "has_job=false\n");
   assert.deepEqual(result.calls, [{
     url: "https://scan-mainline-preview.academie-numerique-preview.pages.dev/api/internal/media-scan-claim",
-    method: "POST"
+    method: "POST", redirect: "error"
   }]);
 });
 
@@ -101,4 +101,13 @@ test("claim CLI still rejects the draft policy even when both versions match", a
   assert.equal(result.status, 1);
   assert.deepEqual(result.calls, []);
   assert.equal(result.output, "");
+});
+
+test("claim CLI rejects a redirect without a second request or claimed job", async () => {
+  const result = await runClaim({}, {redirectResponse:true});
+  assert.equal(result.status,1);
+  assert.equal(result.calls.length,1);
+  assert.equal(result.calls[0].redirect,"error");
+  assert.equal(result.output,"");
+  assert.match(result.stderr,/failed closed/);
 });

@@ -1,7 +1,7 @@
 import { readFile, rm } from "node:fs/promises";
 import {
   buildScanFailureCallbackPayload,
-  signMediaScanCallback
+  sendSignedScanCallback
 } from "./private-media-scan-lib.mjs";
 
 function requiredEnv(name, minLength = 1) {
@@ -24,20 +24,7 @@ async function main() {
 
   const callbackSecret = requiredEnv("MEDIA_SCAN_CALLBACK_SECRET", 32);
   const payload = buildScanFailureCallbackPayload(claim);
-  const signed = signMediaScanCallback(payload, callbackSecret);
-  const response = await fetch(claim.callbackUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Media-Scan-Signature": signed.signature,
-      "Accept": "application/json"
-    },
-    body: signed.body,
-    signal: AbortSignal.timeout(30_000)
-  });
-  if (!response.ok) {
-    throw new Error("Preview did not accept the scanner setup failure notification.");
-  }
+  await sendSignedScanCallback(claim, payload, callbackSecret);
   process.stdout.write("Private-media scan lease released after scanner setup failure.\n");
 }
 

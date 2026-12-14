@@ -3,7 +3,8 @@ import { execFile } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -14,7 +15,8 @@ import {
   clamAvDatabaseArgs,
   interpretClamAvResult,
   parseClamAvVersion,
-  signMediaScanCallback
+  buildScanFailureCallbackPayload,
+  sendSignedScanCallback
 } from "./private-media-scan-lib.mjs";
 import { classifyMediaType } from "../functions/_shared/media-types.js";
 
@@ -22,8 +24,8 @@ const execFileAsync = promisify(execFile);
 const MAX_DOWNLOAD_MS = 15 * 60 * 1000;
 const COMMAND_TIMEOUT_MS = 20 * 60 * 1000;
 
-function requiredEnv(name, minLength = 1) {
-  const value = process.env[name];
+function requiredEnv(env, name, minLength = 1) {
+  const value = env[name];
   if (typeof value !== "string" || value.length < minLength ||
       /[\r\n\0]/.test(value)) {
     throw new Error("Required scanner configuration is unavailable.");
@@ -37,7 +39,10 @@ async function runCommand(command, args, timeout = COMMAND_TIMEOUT_MS) {
       timeout,
       maxBuffer: 2 * 1024 * 1024,
       windowsHide: true,
-      encoding: "utf8"
+      encoding: "utf8",
+      // Do not inherit B2, queue or callback secrets into native parser processes.
+      env: Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+        ["PATH","HOME","TMPDIR","TMP","TEMP","LANG","LC_ALL","TZ"].includes(key)))
     });
     return { code: 0, stdout: result.stdout || "", stderr: result.stderr || "" };
   } catch (error) {
@@ -48,8 +53,8 @@ async function runCommand(command, args, timeout = COMMAND_TIMEOUT_MS) {
   }
 }
 
-async function authorizeB2(keyId, applicationKey, bucketName, objectKey) {
-  const response = await fetch("https://api.backblazeb2.com/b2api/v4/b2_authorize_account", {
+async function authorizeB2(keyId, applicationKey, bucketName, objectKey, fetchImpl) {
+  const response = await fetchImpl("https://api.backblazeb2.com/b2api/v4/b2_authorize_account", {
     method: "GET",
     redirect: "error",
     headers: {
@@ -63,9 +68,9 @@ async function authorizeB2(keyId, applicationKey, bucketName, objectKey) {
   return assertReadOnlyB2Authorization(data, bucketName, objectKey);
 }
 
-async function downloadAndHash(claim, b2Auth, bucketName, directory) {
+async function downloadAndHash(claim, b2Auth, bucketName, directory, fetchImpl) {
   const url = buildB2DownloadUrl(b2Auth.downloadUrl, bucketName, claim.objectKey);
-  const response = await fetch(url, {
+  const response = await fetchImpl(url, {
     headers: { "Authorization": b2Auth.authorizationToken },
     redirect: "error",
     signal: AbortSignal.timeout(MAX_DOWNLOAD_MS)
@@ -107,18 +112,18 @@ async function downloadAndHash(claim, b2Auth, bucketName, directory) {
   return { filePath, sha256: digest.digest("hex"), bytesScanned };
 }
 
-async function detectMediaMetadata(filePath, mimeType, status) {
+export async function detectMediaMetadata(filePath, mimeType, status, run = runCommand) {
   const storedMediaType = classifyMediaType(mimeType);
+  // Never invoke a second native parser on a known infected file.
+  if (status === "infected") return { detectedMediaType: storedMediaType, durationSeconds: 0 };
   if (storedMediaType === "pdf" || storedMediaType === "ebook") {
     return { detectedMediaType: storedMediaType, durationSeconds: 0 };
   }
   const storedAsVideo = storedMediaType === "video";
-  if (status === "infected" && storedAsVideo) {
-    return { detectedMediaType: "video", durationSeconds: 0 };
-  }
   if (storedAsVideo || mimeType === "application/octet-stream") {
-    const probe = await runCommand("ffprobe", [
+    const probe = await run("ffprobe", [
       "-v", "error",
+      "-protocol_whitelist", "file",
       "-show_entries", "stream=codec_type:format=duration",
       "-of", "json",
       filePath
@@ -145,7 +150,7 @@ async function detectMediaMetadata(filePath, mimeType, status) {
   return { detectedMediaType: "document", durationSeconds: 0 };
 }
 
-async function postCallback(claim, scanResult, callbackSecret) {
+async function postCallback(claim, scanResult, callbackSecret, fetchImpl) {
   const payload = {
     jobId: claim.jobId,
     nonce: claim.nonce,
@@ -164,47 +169,11 @@ async function postCallback(claim, scanResult, callbackSecret) {
     detectedMediaType: scanResult.detectedMediaType,
     durationSeconds: scanResult.durationSeconds
   };
-  const signed = signMediaScanCallback(payload, callbackSecret);
-  const response = await fetch(claim.callbackUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Media-Scan-Signature": signed.signature,
-      "Accept": "application/json"
-    },
-    body: signed.body,
-    signal: AbortSignal.timeout(30_000)
-  });
-  if (!response.ok) throw new Error("Preview did not accept the scan attestation.");
+  await sendSignedScanCallback(claim, payload, callbackSecret, fetchImpl);
 }
 
-async function postFailureCallback(claim, callbackSecret) {
-  const payload = {
-    jobId: claim.jobId,
-    nonce: claim.nonce,
-    leaseToken: claim.leaseToken,
-    mediaId: claim.mediaId,
-    objectKey: claim.objectKey,
-    expiresAt: claim.expiresAt,
-    status: "failed",
-    errorCode: "runner_failed"
-  };
-  const signed = signMediaScanCallback(payload, callbackSecret);
-  const response = await fetch(claim.callbackUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Media-Scan-Signature": signed.signature,
-      "Accept": "application/json"
-    },
-    body: signed.body,
-    signal: AbortSignal.timeout(30_000)
-  });
-  if (!response.ok) throw new Error("Preview did not accept the failure notification.");
-}
-
-async function main() {
-  const claimPath = requiredEnv("SCAN_CLAIM_PATH", 1);
+export async function runPrivateMediaScan({env=process.env, fetchImpl=fetch, run=runCommand}={}) {
+  const claimPath = requiredEnv(env, "SCAN_CLAIM_PATH", 1);
   let claim;
   try {
     claim = JSON.parse(await readFile(claimPath, "utf8"));
@@ -213,21 +182,22 @@ async function main() {
   }
   assertValidScanClaim(claim);
 
-  const callbackSecret = requiredEnv("MEDIA_SCAN_CALLBACK_SECRET", 32);
+  const callbackSecret = requiredEnv(env, "MEDIA_SCAN_CALLBACK_SECRET", 32);
   let directory;
+  let callbackAttempted = false;
   try {
-    const b2KeyId = requiredEnv("B2_READONLY_KEY_ID", 10);
-    const b2ApplicationKey = requiredEnv("B2_READONLY_APPLICATION_KEY", 20);
-    const bucketName = requiredEnv("B2_READONLY_BUCKET_NAME", 3);
-    const databaseArgs = clamAvDatabaseArgs(process.env);
-    const versionResult = await runCommand("clamscan", [...databaseArgs, "--version"], 15_000);
+    const b2KeyId = requiredEnv(env, "B2_READONLY_KEY_ID", 10);
+    const b2ApplicationKey = requiredEnv(env, "B2_READONLY_APPLICATION_KEY", 20);
+    const bucketName = requiredEnv(env, "B2_READONLY_BUCKET_NAME", 3);
+    const databaseArgs = clamAvDatabaseArgs(env);
+    const versionResult = await run("clamscan", [...databaseArgs, "--version"], 15_000);
     if (versionResult.code !== 0) throw new Error("ClamAV version check failed.");
     const versions = parseClamAvVersion(versionResult.stdout);
     directory = await mkdtemp(join(tmpdir(), "academie-media-scan-"));
 
-    const b2Auth = await authorizeB2(b2KeyId, b2ApplicationKey, bucketName, claim.objectKey);
-    const downloaded = await downloadAndHash(claim, b2Auth, bucketName, directory);
-    const clam = await runCommand("clamscan", [
+    const b2Auth = await authorizeB2(b2KeyId, b2ApplicationKey, bucketName, claim.objectKey, fetchImpl);
+    const downloaded = await downloadAndHash(claim, b2Auth, bucketName, directory, fetchImpl);
+    const clam = await run("clamscan", [
       ...databaseArgs,
       "--no-summary",
       "--alert-exceeds-max=yes",
@@ -239,9 +209,10 @@ async function main() {
     ]);
     const clamOutput = `${clam.stdout || ""}\n${clam.stderr || ""}`;
     const status = interpretClamAvResult(clam.code ?? 0, clamOutput);
-    const mediaMetadata = await detectMediaMetadata(downloaded.filePath, claim.mimeType, status);
+    const mediaMetadata = await detectMediaMetadata(downloaded.filePath, claim.mimeType, status, run);
     // A long download/scan must not let signatures age past the 24-hour limit.
     parseClamAvVersion(versionResult.stdout);
+    callbackAttempted = true;
     await postCallback(claim, {
       status,
       scannerVersion: versions.scannerVersion,
@@ -249,18 +220,26 @@ async function main() {
       sha256: downloaded.sha256,
       bytesScanned: downloaded.bytesScanned,
       ...mediaMetadata
-    }, callbackSecret);
-    process.stdout.write(`Private media scan attestation accepted: status=${status}, bytes=${downloaded.bytesScanned}.\n`);
+    }, callbackSecret, fetchImpl);
+    return {status, bytesScanned:downloaded.bytesScanned};
   } catch {
-    // Release the lease promptly on scanner-side failures without leaking diagnostics.
-    try { await postFailureCallback(claim, callbackSecret); } catch { /* TTL/expiry recovery remains the fallback. */ }
+    // Release only for a pre-callback failure. After uncertain dispatch, do not
+    // send a contradictory failed verdict; server status/lease expiry decides.
+    if (!callbackAttempted) {
+      try { await sendSignedScanCallback(claim, buildScanFailureCallbackPayload(claim), callbackSecret, fetchImpl); } catch {}
+    }
     throw new Error("Private media scan failed closed.");
   } finally {
     if (directory) await rm(directory, { recursive: true, force: true });
   }
 }
 
-main().catch(() => {
-  console.error("Private media scan failed closed; the media remains private.");
-  process.exitCode = 1;
-});
+if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
+  runPrivateMediaScan().then(({status,bytesScanned}) => {
+    process.stdout.write("Private media scan attestation accepted: status="+status+", bytes="+bytesScanned+".\n");
+  }).catch(() => {
+    console.error("Private media scan failed closed; the media remains private.");
+    process.exitCode = 1;
+  });
+}
+

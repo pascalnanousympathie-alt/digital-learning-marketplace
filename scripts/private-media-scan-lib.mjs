@@ -33,12 +33,12 @@ export function assertValidScanClaim(claim) {
     throw new Error("Invalid scan claim.");
   }
   const idPattern = new RegExp("^" + UUID + "$", "i");
-  if (!idPattern.test(claim.jobId) || !idPattern.test(claim.mediaId) ||
-      !idPattern.test(claim.productId)) {
+  if (![claim.jobId, claim.mediaId, claim.productId].every(id =>
+    typeof id === "string" && idPattern.test(id))) {
     throw new Error("Invalid scan claim identifiers.");
   }
   const objectKeyPattern = new RegExp(
-    "^products/" + claim.productId + "/" + claim.mediaId + "(?:\.(pdf|mp4|webm|epub|mobi))?$",
+    "^products/" + claim.productId + "/" + claim.mediaId + "(?:\\.(pdf|mp4|webm|epub|mobi))?$",
     "i"
   );
   const objectKeyMatch = typeof claim.objectKey === "string"
@@ -166,8 +166,8 @@ export function parseClamAvVersion(output) {
   const match = String(output || "").trim().match(/^ClamAV\s+([^/\s]+)\/(\d+)\/(.+)$/);
   if (!match) throw new Error("ClamAV signature database version is unavailable.");
   const updatedAt = new Date(match[3]);
-  if (!Number.isFinite(updatedAt.getTime()) ||
-      Date.now() - updatedAt.getTime() > 24 * 60 * 60 * 1000) {
+  const age = Date.now() - updatedAt.getTime();
+  if (!Number.isFinite(age) || age < -5 * 60 * 1000 || age > 24 * 60 * 60 * 1000) {
     throw new Error("ClamAV signatures are missing or older than 24 hours.");
   }
   return {
@@ -183,4 +183,61 @@ export function signMediaScanCallback(payload, secret) {
   const body = JSON.stringify(payload);
   const signature = createHmac("sha256", secret).update(body, "utf8").digest("hex");
   return { body, signature: `sha256=${signature}` };
+}
+
+
+// Claim responses contain private one-time authorizations, never log their body.
+// Limit allocation even when a response has no Content-Length.
+export async function readBoundedScanClaim(response) {
+  const limit = 16 * 1024;
+  let reader;
+  try {
+    if (!response.ok || response.redirected ||
+        !/^application\/json(?:\s*;|$)/i.test(response.headers.get("content-type") || "") ||
+        !response.body) throw new Error("Invalid claim response");
+    const length = response.headers.get("content-length");
+    if (length !== null && (!/^\d+$/.test(length) || Number(length) > limit))
+      throw new Error("Invalid claim length");
+    reader = response.body.getReader();
+    let size = 0;
+    const parts = [];
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      if (!(value instanceof Uint8Array)) throw new Error("Invalid claim bytes");
+      size += value.byteLength;
+      if (size > limit) throw new Error("Claim exceeded limit");
+      parts.push(value);
+    }
+    const claim = JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(Buffer.concat(parts)));
+    assertValidScanClaim(claim);
+    return claim;
+  } catch {
+    try { if (reader) await reader.cancel(); else await response?.body?.cancel(); } catch {}
+    throw new Error("Private scan claim response was rejected.");
+  } finally {
+    if (reader) reader.releaseLock();
+  }
+}
+
+// One POST to the exact canonical endpoint, no redirect or automatic replay.
+// A network error after dispatch is uncertain; caller must not send a second verdict.
+export async function sendSignedScanCallback(claim, payload, secret, fetchImpl = fetch) {
+  assertValidScanClaim(claim);
+  if (!payload || !["clean", "infected", "failed"].includes(payload.status) ||
+      !["jobId","nonce","leaseToken","mediaId","objectKey","expiresAt"].every(k=>payload[k]===claim[k]))
+    throw new Error("Callback is not bound to the scan claim.");
+  const signed = signMediaScanCallback(payload, secret);
+  try {
+    const response = await fetchImpl(PREVIEW_CALLBACK_URL, {
+      method:"POST", redirect:"error",
+      headers:{"Content-Type":"application/json","X-Media-Scan-Signature":signed.signature,"Accept":"application/json"},
+      body:signed.body, signal:AbortSignal.timeout(30_000)
+    });
+    if (!response.ok || response.redirected) throw new Error("Callback not confirmed");
+    // Response contents are unnecessary for the acknowledgement.
+    try { await response.body?.cancel(); } catch {}
+  } catch {
+    throw new Error("Private scan callback acknowledgement was not confirmed.");
+  }
 }

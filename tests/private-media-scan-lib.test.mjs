@@ -9,6 +9,8 @@ import {
   interpretClamAvResult,
   parseClamAvVersion,
   signMediaScanCallback,
+  readBoundedScanClaim,
+  sendSignedScanCallback,
   validatePrivateScanPrerequisites
 } from "../scripts/private-media-scan-lib.mjs";
 
@@ -250,4 +252,44 @@ test("callback signing returns the HMAC header without exposing the secret", () 
   assert.equal(signed.body, '{"status":"clean"}');
   assert.match(signed.signature, /^sha256=[a-f0-9]{64}$/);
   assert.equal(signed.body.includes("test-callback-secret"), false);
+});
+
+test("claim object key must use a literal dot and string UUIDs",()=>{
+  for(const bad of [
+    {...claim,objectKey:"products/"+productId+"/"+mediaId+"Xpdf"},
+    {...claim,jobId:[claim.jobId]},
+    {...claim,mediaId:[claim.mediaId]}
+  ])assert.throws(()=>assertValidScanClaim(bad));
+});
+
+test("future signature timestamps do not satisfy scanner freshness",()=>{
+  assert.throws(()=>parseClamAvVersion("ClamAV 1.5.5/30000/"+new Date(Date.now()+3600000).toUTCString()));
+});
+
+test("bounded claim reads only valid canonical JSON within 16 KiB",async()=>{
+  const valid=Response.json(claim);
+  assert.deepEqual(await readBoundedScanClaim(valid),claim);
+  for(const response of [
+    new Response(JSON.stringify(claim),{headers:{"content-type":"text/plain"}}),
+    new Response(JSON.stringify(claim),{headers:{"content-type":"application/json","content-length":"20000"}}),
+    Response.json({...claim,padding:"x".repeat(20000)}),
+    Response.json({...claim,callbackUrl:"https://example.invalid/"}),
+    new Response("not json",{headers:{"content-type":"application/json"}})
+  ])await assert.rejects(readBoundedScanClaim(response),/response was rejected/);
+});
+
+test("signed callback uses exact endpoint and never follows or retries redirects",async()=>{
+  const payload=buildScanFailureCallbackPayload(claim), secret="synthetic-secret-value-for-callback-test";
+  let calls=0;
+  await assert.rejects(sendSignedScanCallback(claim,payload,secret,async(url,init)=>{
+    calls++;
+    assert.equal(url,claim.callbackUrl);assert.equal(init.redirect,"error");
+    assert.equal(init.method,"POST");assert.deepEqual(JSON.parse(init.body),payload);
+    assert.match(init.headers["X-Media-Scan-Signature"],/^sha256=[a-f0-9]{64}$/);
+    return new Response(null,{status:307,headers:{Location:"https://example.invalid/"}});
+  }),/acknowledgement was not confirmed/);
+  assert.equal(calls,1);
+  await assert.rejects(sendSignedScanCallback(claim,{...payload,mediaId:productId},secret,async()=>{calls++;}),/not bound/);
+  assert.equal(calls,1);
+  await sendSignedScanCallback(claim,payload,secret,async()=>new Response(null,{status:200}));
 });

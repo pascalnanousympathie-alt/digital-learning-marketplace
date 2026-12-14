@@ -2,7 +2,7 @@ import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PRIVATE_MEDIA_SCAN_POLICY } from "../config/private-media-scan-policy.js";
 import {
-  assertValidScanClaim,
+  readBoundedScanClaim,
   validatePrivateScanPrerequisites
 } from "./private-media-scan-lib.mjs";
 
@@ -70,6 +70,7 @@ async function main() {
   const outputPath = requiredEnv("GITHUB_OUTPUT", 1);
   const response = await fetch(CLAIM_URL, {
     method: "POST",
+    redirect: "error",
     headers: {
       "Authorization": `Bearer ${runnerSecret}`,
       "Content-Type": "application/json",
@@ -88,8 +89,7 @@ async function main() {
     throw new Error("The Preview scan queue did not return a valid claim.");
   }
 
-  const claim = await response.json();
-  assertValidScanClaim(claim);
+  const claim = await readBoundedScanClaim(response);
   const claimPath = join(runnerTemp, "academie-media-scan-claim.json");
   await writeFile(claimPath, JSON.stringify(claim), {
     encoding: "utf8",
