@@ -133,3 +133,44 @@ test("invalid IDs and unsafe file metadata are rejected", () => withKeys(async (
   const response = await readPurchasedMedia({ request: request(`/api/purchases/${purchaseId}/media/${mediaId}`), env: { DB, MEDIA_BUCKET: { async get() { assert.fail("unsafe object must not be read"); } }, GOOGLE_CLIENT_ID: clientId }, params: { id: purchaseId, mediaId } });
   assert.equal(response.status, 415);
 }));
+
+
+test("private download rechecks the exact entitlement after storage returns and cancels on denial", () => withKeys(async () => {
+  const media = {productId,objectKey:privateObjectKey,filename:"cours.pdf",mimeType:"application/pdf",byteSize:3};
+  for (const [label,after,expected] of [
+    ["revoked",null,404],
+    ["metadata changed",{...media,filename:"other.pdf"},409],
+    ["object changed",{...media,objectKey:"products/"+productId+"/"+mediaId},409],
+    ["database error",new Error("synthetic D1 failure"),503]
+  ]) {
+    let reads=0,cancelled=0,storageReads=0;
+    const DB=makeDb({media});
+    const prepare=DB.prepare.bind(DB);
+    DB.prepare=sql=>{
+      const stmt=prepare(sql);
+      if(sql.includes("FROM purchases p")){
+        stmt.first=async()=>{
+          reads++;
+          if(reads===1)return media;
+          if(after instanceof Error)throw after;
+          return after;
+        };
+      }
+      return stmt;
+    };
+    const MEDIA_BUCKET={async get(key){
+      storageReads++;assert.equal(key,privateObjectKey);
+      return {size:3,body:new ReadableStream({
+        start(controller){controller.enqueue(new Uint8Array([1,2,3]));},
+        cancel(){cancelled++;}
+      })};
+    }};
+    const r=await readPurchasedMedia({request:request("/api/purchases/"+purchaseId+"/media/"+mediaId),
+      env:{DB,MEDIA_BUCKET,GOOGLE_CLIENT_ID:clientId},params:{id:purchaseId,mediaId}});
+    assert.equal(r.status,expected,label);
+    assert.equal(r.headers.get("cache-control"),"no-store");
+    assert.equal(r.headers.get("content-disposition"),null);
+    assert.match(r.headers.get("content-type"),/^application\/json/);
+    assert.equal(reads,2,label);assert.equal(storageReads,1,label);assert.equal(cancelled,1,label);
+  }
+}));

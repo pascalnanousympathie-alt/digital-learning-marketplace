@@ -24,8 +24,8 @@ export async function onRequestGet({ request, env, params }) {
   if (!UUID.test(purchaseId) || !UUID.test(mediaId)) {
     return errorResponse({ error: "Identifiant invalide." }, 400);
   }
-  try {
-    const media = await withCoverSchema(hasSchema=>env.DB.prepare(`
+  let object;
+  const readEntitlement = () => withCoverSchema(hasSchema=>env.DB.prepare(`
       SELECT m.product_id AS productId, m.private_object_key AS objectKey,
              m.original_filename AS filename, m.mime_type AS mimeType,
              m.byte_size AS byteSize
@@ -35,6 +35,12 @@ export async function onRequestGet({ request, env, params }) {
       WHERE p.id = ? AND p.buyer_user_id = ? AND p.status = 'paid'
       LIMIT 1
     `).bind(mediaId, purchaseId, user.id).first());
+  const cancelObject = async () => {
+    try { await object?.body?.cancel(); } catch { /* Never expose unapproved object bytes. */ }
+    object = undefined;
+  };
+  try {
+    const media = await readEntitlement();
     if (!media) return errorResponse({ error: "Achat ou fichier introuvable, non payé ou non autorisé." }, 404);
     const mediaBucket = getMediaBucket(env);
     if (!mediaBucket) {
@@ -48,11 +54,26 @@ export async function onRequestGet({ request, env, params }) {
     if (!Number.isSafeInteger(expectedSize) || expectedSize <= 0) {
       return errorResponse({ error: "Taille du média invalide." }, 409);
     }
-    const object = await mediaBucket.get(media.objectKey);
+    object = await mediaBucket.get(media.objectKey);
     if (!object) return errorResponse({ error: "Fichier indisponible." }, 404);
     if (!Number.isSafeInteger(object.size) || object.size !== expectedSize) {
-      try { await object.body?.cancel(); } catch { /* Ne pas diffuser un objet de taille incohérente. */ }
+      await cancelObject();
       return errorResponse({ error: "La taille de l'objet privé ne correspond pas aux métadonnées du média." }, 409);
+    }
+    // The private storage read can be slow. Recheck the same buyer entitlement
+    // and exact metadata before handing out a stream. A completed refund,
+    // chargeback, moderation change or changed media binding during that
+    // read must not expose the object. This cannot recall bytes already sent.
+    const current = await readEntitlement();
+    if (!current) {
+      await cancelObject();
+      return errorResponse({ error: "Achat ou fichier introuvable, non payé ou non autorisé." }, 404);
+    }
+    if (current.productId !== media.productId || current.objectKey !== media.objectKey ||
+        current.mimeType !== media.mimeType || current.filename !== media.filename ||
+        Number(current.byteSize) !== expectedSize) {
+      await cancelObject();
+      return errorResponse({ error: "Le fichier a changé pendant la vérification. Réessayez." }, 409);
     }
     const fallback = "contenu";
     const filename = String(media.filename || fallback).replace(/[\\"\r\n]/g, "_").slice(0, 160) || fallback;
@@ -69,8 +90,11 @@ export async function onRequestGet({ request, env, params }) {
       "Referrer-Policy": "no-referrer"
     });
     headers.set("Content-Length", String(object.size));
-    return new Response(object.body, { status: 200, headers });
+    const response = new Response(object.body, { status: 200, headers });
+    object = undefined; // Ownership passes to the response, not to the cleanup path.
+    return response;
   } catch {
+    await cancelObject();
     return errorResponse({ error: "Lecture sécurisée du contenu indisponible." }, 503);
   }
 }

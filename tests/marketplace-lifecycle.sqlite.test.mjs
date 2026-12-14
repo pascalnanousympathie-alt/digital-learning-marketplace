@@ -414,7 +414,45 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     const params = { id: order.purchaseId };
     await call(reverse, path, { who: order.who, body, params, status: 403 });
     const requests = network.creates + network.reads;
-    const result = await call(reverse, path, { who: actor.admin, body, params });
+    // Deterministic race: buyer starts a download while paid, then a real
+    // reversal commits in this same SQLite DB before storage returns bytes.
+    // All fixtures and providers are in-process; no real storage or payments.
+    const get = env.MEDIA_BUCKET.get;
+    let entered, unblock, timeout, cancelled = 0, pending, result;
+    const ready = new Promise(resolve => { entered = resolve; });
+    const release = new Promise(resolve => { unblock = resolve; });
+    env.MEDIA_BUCKET.get = async function(key) {
+      const object = await get.call(this,key);
+      assert.ok(object,"synthetic media missing");
+      entered();
+      await release;
+      const bytes = new Uint8Array(await new Response(object.body).arrayBuffer());
+      return {size:object.size,body:new ReadableStream({
+        start(controller){controller.enqueue(bytes);},
+        cancel(){cancelled++;}
+      })};
+    };
+    try {
+      pending = download({env,params:order.params,request:new Request(origin+order.mediaPath,{
+        headers:{authorization:"Bearer "+token(order.who)}
+      })});
+      await Promise.race([ready,new Promise((_,reject)=>{
+        timeout=setTimeout(()=>reject(Error("Synthetic storage barrier not reached")),3000);
+      })]);
+      result = await call(reverse, path, { who: actor.admin, body, params });
+      assert.equal(sql.prepare("SELECT status FROM purchases WHERE id=?").get(order.purchaseId).status,
+        kind === "refund" ? "refunded" : "chargeback");
+    } finally {
+      clearTimeout(timeout);
+      unblock();
+      env.MEDIA_BUCKET.get=get;
+    }
+    const raced=await pending;
+    assert.equal(raced.status,404,"reversal committed before storage returned");
+    assert.equal(raced.headers.get("content-disposition"),null);
+    assert.equal(raced.headers.get("cache-control"),"no-store");
+    assert.equal(cancelled,1,"unapproved stream cancelled");
+    console.log("PASS entitlement rechecked after concurrent "+kind+" before response");
     assert.equal(result.status, kind === "refund" ? "refunded" : "chargeback");
     assert.equal(result.payout, "disabled");
     assert.equal(network.creates + network.reads, requests, "Reversal must not call the provider");
