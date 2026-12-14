@@ -1,0 +1,83 @@
+name: Candidate final compiled qualification (local only)
+on:
+  push:
+    branches:
+      - qa/download-revocation-race-20261215
+    paths:
+      - '.github/workflows/candidate-final-compiled-qa.yml'
+      - 'tests/helpers/compiled-purchase-handler.mjs'
+      - 'tests/purchased-library.test.mjs'
+      - 'tests/purchased-ebook-download.test.mjs'
+      - 'functions/**'
+      - 'config/**'
+      - 'public/**'
+      - 'migrations/**'
+      - 'candidate-hosting/**'
+      - 'scripts/build-candidate-hosting.mjs'
+      - 'scripts/compiled-candidate-api-qa.mjs'
+      - 'tests/candidate-workspace-auth.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: candidate-final-compiled-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && github.ref == 'refs/heads/qa/download-revocation-race-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Compile exact candidate source, no deployment
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          unset CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL
+          root="$(mktemp -d "$RUNNER_TEMP/academie-final-compiled.XXXXXX")"
+          mkdir "$root/source" "$root/worker" "$root/home"
+          git show "$GITHUB_SHA:candidate-hosting/wrangler.toml" > "$root/source/wrangler.toml"
+          CANDIDATE_STAGE="$root/source" node --input-type=module -e 'import {stageCandidate,candidateBranch} from "./scripts/build-candidate-hosting.mjs"; console.log(JSON.stringify(await stageCandidate({source:process.cwd(),target:process.env.CANDIDATE_STAGE,branch:candidateBranch,commit:process.env.GITHUB_SHA})));'
+          (
+            cd "$root/source"
+            export HOME="$root/home"
+            npm exec --yes --package=wrangler@4.172.1 -- wrangler pages functions build functions --outdir "$root/worker" --project-directory "$root/source" --build-output-directory "$root/source/dist"
+          )
+          sha256sum "$root/worker/index.js"
+          printf 'CANDIDATE_WORKER=%s\n' "$root/worker/index.js" >> "$GITHUB_ENV"
+          printf 'REVIEW_ROOT=%s\n' "$root" >> "$GITHUB_ENV"
+      - name: Verify compiled purchase authorization and candidate scope
+        run: |
+          set -euo pipefail
+          CANDIDATE_PURCHASE_COMPILED_WORKER="$CANDIDATE_WORKER" node --test tests/purchased-library.test.mjs tests/purchased-ebook-download.test.mjs | tee "$REVIEW_ROOT/purchase-tests.log"
+          CANDIDATE_AUTH_COMPILED_WORKER="$CANDIDATE_WORKER" node --test tests/candidate-workspace-auth.test.mjs | tee "$REVIEW_ROOT/candidate-auth-tests.log"
+          git diff --exit-code
+      - name: Exercise compiled API against isolated local D1
+        run: |
+          set -euo pipefail
+          node scripts/compiled-candidate-api-qa.mjs "$CANDIDATE_WORKER" | tee "$REVIEW_ROOT/api-tests.log"
+          git diff --exit-code
+      - name: Archive review-only bundle and synthetic proofs
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/academie-final-review"
+          mkdir "$review"
+          cp "$CANDIDATE_WORKER" "$review/worker.mjs"
+          cp "$REVIEW_ROOT/purchase-tests.log" "$REVIEW_ROOT/candidate-auth-tests.log" "$REVIEW_ROOT/api-tests.log" "$review/"
+          printf '%s\n' "$GITHUB_SHA" > "$review/source-commit.txt"
+          (cd "$review" && sha256sum worker.mjs > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: academie-final-compiled-review
+          path: ${{ runner.temp }}/academie-final-review/
+          if-no-files-found: error
+          retention-days: 2

@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { onRequestGet } from "../functions/api/purchases/[id]/media/[mediaId].js";
+import { onRequestGet as sourceReadPurchasedMedia } from "../functions/api/purchases/[id]/media/[mediaId].js";
+
+import { compiledPurchaseHandler } from "./helpers/compiled-purchase-handler.mjs";
+const onRequestGet = compiledPurchaseHandler(sourceReadPurchasedMedia);
 
 const clientId = "marketplace-test.apps.googleusercontent.com";
 const purchaseId = "33333333-3333-4333-8333-333333333333";
