@@ -3,7 +3,7 @@ import {createHash,createHmac} from "node:crypto";
 import {onRequestPost as checkout} from "../functions/api/papi/checkout.js";
 import {onRequestGet as status} from "../functions/api/papi/status.js";
 import {onRequestPost as webhook} from "../functions/api/webhooks/papi.js";
-import {onRequestPost as upload,onRequestPut as putPart,onRequestGet as download} from "../functions/api/products/[id]/media.js";
+import {onRequestPost as upload,onRequestPut as putPart,onRequestGet as download,onRequestDelete as abortUpload} from "../functions/api/products/[id]/media.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -93,10 +93,10 @@ async function fixture(fn,overrides={}){
       hostname:challenge==="subdomain"?"nested."+hostname:hostname,action:"login"});
   };
   const count=table=>sql.prepare("SELECT COUNT(*) AS n FROM "+table).get().n;
-  const call=async(handler,path,status,{auth=token(),challenge,body,bytes,extra={},params={},origin=CANDIDATE_ORIGIN,binary=false}={})=>{
+  const call=async(handler,path,status,{auth=token(),challenge,body,bytes,extra={},params={},origin=CANDIDATE_ORIGIN,binary=false,method}={})=>{
     const headers={...extra,...(auth?{Authorization:"Bearer "+auth}:{}),...(challenge?{"X-Turnstile-Token":challenge}:{}),
       ...(body!==undefined?{"Content-Type":"application/json"}:{})};
-    const request=new Request(origin+path,{method:bytes?"PUT":body===undefined?"GET":"POST",headers,
+    const request=new Request(origin+path,{method:method||(bytes?"PUT":body===undefined?"GET":"POST"),headers,
       ...(bytes?{body:bytes}:body===undefined?{}:{body:JSON.stringify(body)})});
     const response=compiled
       ? await compiled.fetch(request,{...env,ASSETS:{fetch(){throw Error("Unexpected static asset fallback");}}},
@@ -229,6 +229,41 @@ function mockMultipart(params){
   };
   return {id,uploadId,get writes(){return writes}};
 }
+test("media QA refuses wrong fixture product and file metadata before any provider operation",()=>fixture(async f=>{
+  seedQA(f,true);
+  const params={id:qaScope.CANDIDATE_QA_PRODUCT_ID},path="/api/products/"+params.id+"/media";
+  const protocol=path+"?protocol=verified-v1";
+  const mediaId=randomUUID(),bytes=new TextEncoder().encode("%PDF-1.7\\n%%EOF");
+  const records=PRIVATE_MEDIA_SCAN_POLICY.records;
+  const body={action:"create",clientMediaId:mediaId,scanConsentAccepted:true,
+    noticeVersion:records.privacyNotice.version,consentVersion:records.sellerConsent.version,
+    partHashes:[createHash("sha256").update(bytes).digest("hex")],
+    totalSize:bytes.length,filename:"qa.pdf",mimeType:"application/pdf"};
+  const authFetch=globalThis.fetch;
+  let calls=0;
+  globalThis.fetch=async(url,options)=>{
+    if(String(url).startsWith(CANDIDATE_ENDPOINT+"/")){calls++;throw Error("Forbidden provider operation");}
+    return authFetch(url,options);
+  };
+  for(const [title,state] of [["Not a QA fixture","pending"],[MEDIA_QA_FIXTURE_TITLE,"draft"],[MEDIA_QA_FIXTURE_TITLE,"approved"]]){
+    f.sql.prepare("UPDATE products SET title=?,status=? WHERE id=?").run(title,state,params.id);
+    await f.call(upload,protocol,404,{params,body});
+    await f.call(putPart,path+"?action=part&uploadId=untrusted&partNumber=1",404,{params,bytes});
+    await f.call(download,path+"?transfers=1",404,{params});
+    await f.call(abortUpload,path+"?uploadId=untrusted",404,{params,method:"DELETE"});
+  }
+  f.sql.prepare("UPDATE products SET title=?,status='pending' WHERE id=?").run(MEDIA_QA_FIXTURE_TITLE,params.id);
+  for(const change of [{filename:"seller.pdf"},{filename:" qa.pdf"},{mimeType:"application/zip"},
+    {filename:"qa.png",mimeType:"image/png"},{totalSize:16*1024*1024+1},
+    {filename:"qa.jpg",mimeType:"image/jpeg",cover:true},{filename:"qa.pdf",cover:true}]){
+    await f.call(upload,protocol,400,{params,body:{...body,...change}});
+  }
+  assert.equal(calls,0);
+  assert.equal(f.count("media_multipart_uploads"),0);
+  assert.equal(f.count("media_assets"),0);
+  assert.equal(f.count("media_scan_consents"),0);
+},{...qaScope,ACADEMIE_RUNTIME_MODE:"candidate-media-qa-v4",VERIFIED_MULTIPART_RESUME_ENABLED:"true",PRODUCT_COVERS_ENABLED:"true"}));
+
 test("media QA checks ownership and verified protocol before storage",()=>fixture(async f=>{
   seedQA(f,true);
   const params={id:qaScope.CANDIDATE_QA_PRODUCT_ID},path="/api/products/"+params.id+"/media";
@@ -251,6 +286,19 @@ test("media QA checks ownership and verified protocol before storage",()=>fixtur
     partHashes,totalSize:first.length+last.length,filename:"qa.pdf",mimeType:"application/pdf"}});
   assert.equal(opened.partCount,2);
   const part=path+"?action=part&uploadId="+uploadId+"&partNumber=";
+  await f.call(putPart,part+2,415,{bytes:last,params});
+  await f.call(putPart,part+1,415,{bytes:new Uint8Array(first.length),params});
+  assert.equal(storage.writes,0);
+  const record=f.sql.prepare("SELECT object_key FROM media_multipart_uploads WHERE upload_id=?").get(uploadId);
+  f.sql.prepare("UPDATE media_multipart_uploads SET object_key=? WHERE upload_id=?").run("products/"+params.id+"/"+randomUUID(),uploadId);
+  await f.call(upload,protocol,404,{params,body:{action:"resume",mediaId:id,partHashes}});
+  await f.call(putPart,part+1,404,{bytes:first,params});
+  await f.call(download,path+"?uploadId="+uploadId,404,{params});
+  assert.deepEqual((await f.call(download,path+"?transfers=1",200,{params})).items,[]);
+  await f.call(upload,path,404,{params,body:{action:"complete",uploadId}});
+  await f.call(abortUpload,path+"?uploadId="+uploadId,404,{params,method:"DELETE"});
+  assert.equal(storage.writes,0);
+  f.sql.prepare("UPDATE media_multipart_uploads SET object_key=? WHERE upload_id=?").run(record.object_key,uploadId);
   await f.call(putPart,part+1,200,{bytes:first,params});
   const resumed=await f.call(upload,protocol,200,{params,body:{action:"resume",mediaId:id,partHashes}});
   assert.deepEqual(resumed.uploadedParts,[1]);

@@ -18,6 +18,25 @@ function choosePartSize(totalSize) {
   return Math.ceil(required / (1024 * 1024)) * 1024 * 1024;
 }
 const FALLBACK_MIME_TYPE = "application/octet-stream";
+const MEDIA_QA_MAX_PDF_BYTES = 16 * 1024 * 1024;
+const MEDIA_QA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+function qaFixtureMetadata(filename, size, cover) {
+  return Number.isSafeInteger(size) && size > 0 &&
+    (cover === true ? filename === "qa.png" && size <= MAX_COVER_BYTES :
+      cover === false && filename === "qa.pdf" && size <= MEDIA_QA_MAX_PDF_BYTES);
+}
+function qaFixtureMime(cover) {
+  return cover ? "image/png" : "application/pdf";
+}
+function qaFixtureTransfer(record, productId) {
+  return Boolean(record && (record.is_cover === 0 || record.is_cover === 1) &&
+    MEDIA_QA_UUID.test(record.media_id || "") &&
+    record.object_key === "products/" + productId + "/" + record.media_id &&
+    typeof record.resume_manifest_json === "string" && record.resume_manifest_json.length > 0 &&
+    qaFixtureMetadata(record.original_filename, record.total_size, record.is_cover === 1) &&
+    record.part_size === choosePartSize(record.total_size) &&
+    (record.mime_type === FALLBACK_MIME_TYPE || record.mime_type === qaFixtureMime(record.is_cover === 1)));
+}
 // Historical multipart CHECK permits ZIP/octet-stream but not the two
 // detected ebook MIME types. Keep its storage label and record exact
 // server-detected ebook evidence on the first part receipt.
@@ -52,7 +71,10 @@ async function contextFor({ request, env, productId }) {
   if (!/^[0-9a-f-]{36}$/i.test(productId || "")) return { response: json({ error: "Identifiant produit invalide." }, 400) };
   let product;
   try {
-    product = await env.DB.prepare("SELECT id, status FROM products WHERE id = ? AND owner_user_id = ? LIMIT 1").bind(productId, user.id).first();
+    const fixture = env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE;
+    product = await env.DB.prepare("SELECT id, status FROM products WHERE id = ? AND owner_user_id = ?" +
+      (fixture ? " AND title = ? AND status = 'pending'" : "") + " LIMIT 1")
+      .bind(productId, user.id, ...(fixture ? [MEDIA_QA_FIXTURE_TITLE] : [])).first();
   } catch { return { response: json({ error: "Vérification du produit indisponible." }, 503) }; }
   if (!product) return { response: json({ error: "Produit introuvable." }, 404) };
   if (!["draft", "pending"].includes(product.status)) return { response: json({ error: "Ce produit n'accepte plus de nouveaux médias." }, 409) };
@@ -60,7 +82,7 @@ async function contextFor({ request, env, productId }) {
 }
 async function uploadRecord(env, uploadId, userId, productId) {
   const record = await env.DB.prepare("SELECT * FROM media_multipart_uploads WHERE upload_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1").bind(uploadId, userId, productId).first();
-  if (env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE && !record?.resume_manifest_json) return null;
+  if (env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE && !qaFixtureTransfer(record, productId)) return null;
   return record;
 }
 
@@ -105,7 +127,9 @@ export async function onRequestPost({ request, env, params }) {
     }
     try {
       const record = await env.DB.prepare("SELECT * FROM media_multipart_uploads WHERE media_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1").bind(body.mediaId, ctx.user.id, productId).first();
-      if (!record) return json({ error: "Transfert introuvable." }, 404);
+      if (!record || (env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE && !qaFixtureTransfer(record, productId))) {
+        return json({ error: "Transfert introuvable." }, 404);
+      }
       if (record.status !== "uploading" || record.cleanup_state !== "active" || record.completion_state !== "open" ||
           !await currentScanConsent(record) || (record.is_cover===1&&!coverUploadEnabled(env))) return json({ error: "Transfert ou consentement à réconcilier." }, 409);
       const hashes = readVerifiedManifest(record);
@@ -154,6 +178,11 @@ export async function onRequestPost({ request, env, params }) {
     if (cover && (!isCoverMime(declaredMimeType) || totalSize > MAX_COVER_BYTES)) return json({ error: "Couverture JPG, PNG ou WebP de 5 Mio maximum requise." }, 400);
     if (!Number.isSafeInteger(totalSize) || totalSize <= 0) return json({ error: "Taille de fichier invalide." }, 400);
     if (totalSize > MAX_SCANNABLE_MEDIA_BYTES) return json({ error: "La taille maximale pour une inspection antivirus complète est de 2 Gio." }, 413);
+    if (env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE &&
+        (body.filename !== filename || !qaFixtureMetadata(filename, totalSize, cover) ||
+         declaredMimeType !== qaFixtureMime(cover))) {
+      return json({ error: "Fixture de test PDF ou PNG invalide." }, 400);
+    }
     const partSize = choosePartSize(totalSize);
     const partCount = Math.ceil(totalSize / partSize);
     if (partSize > MAX_PART_SIZE || partCount > MAX_PARTS) return json({ error: "Le fichier dépasse la capacité maximale autorisée par le service d'hébergement." }, 413);
@@ -174,6 +203,9 @@ export async function onRequestPost({ request, env, params }) {
       "SELECT * FROM media_multipart_uploads WHERE media_id = ? AND owner_user_id = ? AND product_id = ? LIMIT 1"
     ).bind(mediaId,ctx.user.id,productId).first();
     const replay=record=>{
+      if (env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE && !qaFixtureTransfer(record, productId)) {
+        return json({ error: "Transfert de fixture invalide." }, 409);
+      }
       if(record.media_id!==mediaId||record.original_filename!==filename||Number(record.total_size)!==totalSize||
         (record.resume_manifest_json ?? null)!==manifest||Boolean(record.is_cover)!==cover||
         Number(record.part_size)!==partSize||record.status!=="uploading"||record.cleanup_state!=="active"||record.completion_state!=="open"||
@@ -272,6 +304,9 @@ export async function onRequestPost({ request, env, params }) {
     if (record.cleanup_state && record.cleanup_state !== "active") return json({ error: "Transfert en cours de réconciliation." }, 409);
     if (record.completion_state !== "open") return json({ error: "Finalisation ou annulation déjà en cours." }, 409);
 
+    if (env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE && record.mime_type !== qaFixtureMime(record.is_cover === 1)) {
+      return json({ error: "Type réel de la fixture non vérifié." }, 409);
+    }
     if (record.is_cover===1 && (!coverUploadEnabled(env) || !isCoverMime(record.mime_type) || Number(record.total_size)>MAX_COVER_BYTES)) {
       return json({ error: "Couverture non vérifiée ou indisponible." }, 409);
     }
@@ -442,6 +477,10 @@ export async function onRequestPut({ request, env, params }) {
   const bytes = body.value;
   if (bytes.byteLength !== expectedSize) return json({ error: "Taille du bloc incorrecte." }, 400);
   const exactMime = partNumber === 1 ? detectMediaMimeType(bytes.subarray(0, 80)) : (record.mime_type || FALLBACK_MIME_TYPE);
+  if (env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE &&
+      exactMime !== qaFixtureMime(record.is_cover === 1)) {
+    return json({ error: "Type réel de la fixture invalide ou premier bloc non vérifié." }, 415);
+  }
   const ebookMimeType = partNumber===1 && ebookStorageMime(exactMime) ? exactMime : null;
   const detectedMimeType = ebookStorageMime(exactMime) || exactMime;
   if (record.is_cover===1 && (!coverUploadEnabled(env) || partNumber!==1 || !isCoverMime(detectedMimeType) || bytes.byteLength>MAX_COVER_BYTES)) {
@@ -520,9 +559,9 @@ async function downloadQAFixture(env, ctx, productId, mediaId) {
         await sha256Text(notice.draftFr),await sha256Text(consent.draftFr)).first();
     if (!row) return json({error:"Fichier introuvable."},404);
     if (row.objectKey!=="products/"+productId+"/"+mediaId ||
-        !Number.isSafeInteger(row.byteSize) || row.byteSize<1 || row.byteSize>16*1024*1024 ||
-        !((row.mimeType==="application/pdf" && row.filename==="qa.pdf" && row.cover===0) ||
-          (row.mimeType==="image/png" && row.filename==="qa.png" && row.cover===1 && row.byteSize<=MAX_COVER_BYTES))) {
+        !(row.cover === 0 || row.cover === 1) ||
+        !qaFixtureMetadata(row.filename, row.byteSize, row.cover === 1) ||
+        row.mimeType !== qaFixtureMime(row.cover === 1)) {
       return json({error:"Fixture invalide."},409);
     }
     const object=await ctx.mediaBucket.get(row.objectKey);
@@ -556,13 +595,14 @@ export async function onRequestGet({ request, env, params }) {
     if (!verifiedResumeEnabled(env)) return json({ error: "Reprise vérifiée non activée." }, 503);
     try {
       const result = await withCoverSchema(hasSchema=>env.DB.prepare(`SELECT media_id, original_filename, total_size, part_size,
-        uploaded_parts_json, resume_manifest_json${hasSchema?", is_cover":""}, scan_consent_accepted, scan_consent_notice_version,
+        uploaded_parts_json, resume_manifest_json${hasSchema?", is_cover":""}${env.ACADEMIE_RUNTIME_MODE===MEDIA_QA_MODE?", object_key, mime_type":""}, scan_consent_accepted, scan_consent_notice_version,
         scan_consent_version, scan_consent_notice_sha256, scan_consent_text_sha256, scan_consent_accepted_at
         FROM media_multipart_uploads WHERE owner_user_id = ? AND product_id = ? AND status = 'uploading'
           AND cleanup_state = 'active' AND completion_state = 'open' AND resume_manifest_json IS NOT NULL
         ORDER BY created_at, media_id LIMIT 31`).bind(ctx.user.id, productId).all());
       const items = [];
       for (const row of result.results || []) {
+        if (env.ACADEMIE_RUNTIME_MODE === MEDIA_QA_MODE && !qaFixtureTransfer(row, productId)) continue;
         if (!await currentScanConsent(row) || (row.is_cover===1&&!coverUploadEnabled(env))) continue;
         const hashes = readVerifiedManifest(row);
         const parts = readVerifiedParts(row, hashes);

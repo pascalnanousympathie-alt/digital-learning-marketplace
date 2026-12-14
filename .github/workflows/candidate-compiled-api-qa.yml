@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/ops-agent-current-preview-origin-20261210
+      - qa/candidate-media-v4-20261214
     paths:
       - '.github/workflows/candidate-compiled-api-qa.yml'
       - 'scripts/compiled-candidate-api-qa.mjs'
@@ -27,11 +28,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: candidate-compiled-api-qa
+  group: candidate-compiled-api-qa-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   candidate:
-    if: github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210'
+    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && (github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210' || github.ref == 'refs/heads/qa/candidate-media-v4-20261214')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
