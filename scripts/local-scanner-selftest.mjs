@@ -39,11 +39,21 @@ export async function runOfflineScannerSelftest(run = localCommand, env = {}) {
     const eicar = join(directory, "eicar.txt");
     await writeFile(clean, "Académie Numérique local scanner self-test.\n", { mode: 0o600, flag: "wx" });
     await writeFile(eicar, EICAR, { mode: 0o600, flag: "wx" });
-    for (const [file, expected] of [[clean, "clean"], [eicar, "infected"]]) {
-      const scan = await run("clamscan", [...databaseArgs, "--no-summary", "--alert-exceeds-max=yes", "--alert-encrypted=yes", file]);
-      if (interpretClamAvResult(scan.code, scan.output) !== expected) {
-        throw new Error("Synthetic antivirus detection did not match expectation.");
-      }
+    // Load the signature database only once. The aggregate exit status alone
+    // is insufficient: require an unambiguous verdict for each fixture.
+    const scan = await run("clamscan", [
+      ...databaseArgs, "--no-summary", "--alert-exceeds-max=yes", "--alert-encrypted=yes",
+      clean, eicar
+    ]);
+    const verdict = interpretClamAvResult(scan.code, scan.output);
+    const lines = String(scan.output || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const eicarVerdicts = lines.filter(line => line.startsWith(eicar + ": "));
+    const signature = eicarVerdicts.length === 1
+      ? eicarVerdicts[0].slice(eicar.length + 2) : "";
+    if (verdict !== "infected" || lines.length !== 2 ||
+        lines.filter(line => line === clean + ": OK").length !== 1 ||
+        !/^[A-Za-z0-9_.-]+ FOUND$/.test(signature) || !/eicar/i.test(signature)) {
+      throw new Error("Synthetic antivirus detection did not match expectation.");
     }
     return { ok: true, ...signatures };
   } finally {
