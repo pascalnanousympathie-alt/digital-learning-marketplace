@@ -1,3 +1,6 @@
+## 15 décembre 2026 — Reprise après qualification compilée consolidée
+Lire PROJECT_STATUS.md en tête. Runtime bef5c42db64f41e466e58f70874648038a20644a, qualification c327467771430c00872af20764b46364e24f8222. CI 645/645, Worker compilé 13/13 achats/download, 8/8 auth Candidate, 24/24 HTTP local, artifact 16816630730. Ne pas refaire la qualification inchangée, ni backup déjà restauré, ni ClamAV clean/EICAR. Gates restants: ANQA à prochaine date UTC, B2 réconciliation opérateur, identité/fixtures, isolation réelle, processeur et gouvernance scanner. Pas de nouvel accès B2 ni rejeu ANQA ce jour UTC, aucun changement production ou publication.
+
 ## 15 décembre 2026 — Reprise après correctif concurrence téléchargement
 Branche qa/download-revocation-race-20261215, code bef5c42db64f41e466e58f70874648038a20644a, Linux CI 645/645 PASS. Quatre réversions pendant l'attente du GET stockage, testées dans lifecycle SQLite existant; lecture du droit renouvelée avant remise du flux, annulation sur refus. Ne pas refaire le lifecycle déjà vérifié. Ne pas assimiler ce test à un download Papi/B2 distant ou à la révocation de bytes déjà émis. Voir PROJECT_STATUS.md et docs/DOWNLOAD_REVOCATION_RACE_QA_FR.md. Aucun changement à l'application active; gates ANQA/B2/identité/isolation/gouvernance restent distincts.
 
