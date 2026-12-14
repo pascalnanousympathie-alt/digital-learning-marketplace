@@ -1968,10 +1968,41 @@ async function uploadSellerMedia(productId, file, onProgress, existingUploadId =
       const start = (partNumber - 1) * state.partSize;
       const chunk = file.slice(start, Math.min(file.size, start + state.partSize));
       assertSession();
-      const received=await multipartRequest(productId, "PUT", chunk, "?action=part&uploadId="+encodeURIComponent(uploadId)+"&partNumber="+partNumber);
-      assertSession();
-      if(verified&&(received.partNumber!==partNumber||typeof received.etag!=="string"||!received.etag))throw new Error("Reçu du bloc non confirmé.");
-      confirmedBytes += chunk.size;
+      try {
+        const received=await multipartRequest(productId, "PUT", chunk, "?action=part&uploadId="+encodeURIComponent(uploadId)+"&partNumber="+partNumber);
+        assertSession();
+        if(verified&&(received.partNumber!==partNumber||typeof received.etag!=="string"||!received.etag)){
+          const error=new Error("Reçu du bloc non confirmé.");
+          error.partReceiptUnconfirmed=true;
+          throw error;
+        }
+      } catch(error) {
+        // A lost response is not proof that the provider or DB rejected
+        // the part. Ask once for the same manifest's acknowledged state.
+        // Never automatically repeat PUT, create, abort or complete here.
+        const uncertain=error?.partReceiptUnconfirmed===true||
+          ["TypeError","AbortError","TimeoutError"].includes(error?.name)||
+          [408,502,503,504].includes(error?.status);
+        if(!verified||!verifiedIdentity||!uncertain)throw error;
+        try {
+          assertSession();
+          const receipt=await multipartRequest(productId,"POST",{action:"resume",mediaId,partHashes},"?protocol=verified-v1");
+          assertSession();
+          if(receipt.verifiedResume!==true||receipt.mediaId!==mediaId||receipt.uploadId!==uploadId||
+              receipt.totalSize!==file.size||receipt.partSize!==state.partSize||receipt.partCount!==state.partCount||
+              Boolean(receipt.cover)!==cover||!Array.isArray(receipt.uploadedParts)||
+              receipt.uploadedParts.some(n=>!Number.isSafeInteger(n)||n<1||n>state.partCount))throw error;
+          const acknowledged=new Set(receipt.uploadedParts);
+          if(acknowledged.size!==receipt.uploadedParts.length||!acknowledged.has(partNumber)||
+              [...uploaded].some(n=>!acknowledged.has(n)))throw error;
+          for(const n of acknowledged)uploaded.add(n);
+        } catch {
+          // Preserve the original failure and the retry references below.
+          throw error;
+        }
+      }
+      uploaded.add(partNumber);
+      confirmedBytes=[...uploaded].reduce((total,number)=>total+partBytes(number),0);
       onProgress?.(confirmedBytes, file.size);
     }
     try{
