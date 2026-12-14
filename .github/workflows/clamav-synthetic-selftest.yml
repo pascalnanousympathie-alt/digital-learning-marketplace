@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/ops-agent-current-preview-origin-20261210
+      - qa/clamav-single-load-20261214
     paths:
       - .github/workflows/clamav-synthetic-selftest.yml
       - scripts/local-scanner-selftest.mjs
@@ -14,12 +15,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: academie-clamav-synthetic-selftest
+  group: academie-clamav-synthetic-selftest-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   synthetic-selftest:
-    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210'
+    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && (github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210' || github.ref == 'refs/heads/qa/clamav-single-load-20261214')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -33,6 +34,13 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+
+      - name: Verify triggering commit and scanner regression tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check scripts/local-scanner-selftest.mjs
+          node --test tests/local-scanner-selftest.test.mjs
 
       - name: Install Ubuntu ClamAV packages
         run: |
