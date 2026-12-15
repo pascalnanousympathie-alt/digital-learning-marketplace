@@ -73,6 +73,7 @@ function harness() {
       addEventListener() {}
     },
     localStorage: { getItem: () => null, setItem() {} },
+    currentUser: {role:"admin"},
     catalogueProducts: [], catalogueSource: "api", catalogueHasMore: false, catalogueLoading: false,
     activeCategory: "Tous", query: "",
     getContentStats, formatBytes, formatDuration, isPublicProduct,
@@ -171,4 +172,9 @@ test("redesigned catalogue still renders only approved products and escapes prod
   assert.match(html, /Design &lt;img src=x&gt;/);
   assert.match(html, /data-product="approved"/);
   assert.match(h.nodes.get("#result-count").textContent, /^1 contenu/);
+});
+
+test("anonymous or member navigation cannot activate the moderation view",()=>{
+ const h=harness();h.context.setView("catalogue");
+ for(const user of [null,{role:"member"}]){h.context.currentUser=user;assert.equal(h.context.setView("moderation"),false);assert.ok(h.views[0].classList.contains("active"));assert.equal(h.views[3].classList.contains("active"),false);}
 });

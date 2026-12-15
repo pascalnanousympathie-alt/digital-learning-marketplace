@@ -1,3 +1,4 @@
+import { bindPageNavigation } from "./page-navigation.js?v=20261215-navigation-v1";
 import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData, validateSellerFileSelection, sellerDepositLabel } from "./domain.js?v=20261212-seller-plan-v1";
 
 const member = { name:"", referralCode:"" };
@@ -295,6 +296,8 @@ function scrollBehavior() {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth";
 }
 function setView(name) {
+  if (!["catalogue","espace","vendeur","moderation"].includes(name)) return false;
+  if (name === "moderation" && (typeof currentUser === "undefined" || !["admin","moderator"].includes(currentUser?.role))) return false;
   document.querySelectorAll(".view").forEach(view => view.classList.toggle("active", view.id === "view-" + name));
   document.querySelectorAll(".nav-link").forEach(button => {
     const active = button.dataset.view === name;
@@ -310,11 +313,12 @@ function setView(name) {
     renderTurnstileWidgets();
   }
   window.scrollTo({top:0,behavior:scrollBehavior()});
+  return true;
 }
 function navigateShortcut(button) {
   const viewName = button.dataset.go;
   if (!["catalogue", "espace", "vendeur", "moderation"].includes(viewName)) return;
-  setView(viewName);
+  if (!setView(viewName)) return;
   const sectionId = (button.dataset.section || "").replace(/^#/, "");
   if (!/^[a-z][a-z0-9-]*$/.test(sectionId)) return;
   const view = document.querySelector("#view-" + viewName);
@@ -2120,7 +2124,10 @@ if (window.ethereum?.on) window.ethereum.on("chainChanged", chainId => {
   renderProductCheckoutPanel();
 });
 
-document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
+document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => {
+  if (button.dataset.section) navigateShortcut({dataset:{go:button.dataset.view,section:button.dataset.section}});
+  else setView(button.dataset.view);
+}));
 document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", event => {
   event.preventDefault();
   navigateShortcut(button);
@@ -2805,6 +2812,10 @@ renderSpace();
 renderEligibility();
 renderModeration();
 updateAuthUI();
+bindPageNavigation({doc:document,view:window,getRole:()=>currentUser?.role,openRoute:route=>{
+  if(route.section) navigateShortcut({dataset:{go:route.view,section:route.section}});
+  else setView(route.view);
+}});
 initializeGoogleSignIn();
 
 // Exemple de calcul vérifiable : les frais prestataire restent séparés de la base des commissions.

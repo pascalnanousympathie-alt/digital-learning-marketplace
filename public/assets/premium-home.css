@@ -62,3 +62,21 @@ html[data-theme="dark"] {--an-primary:#ffad61;--an-focus:#ffad61}
   .home-category-grid button {padding:12px}
 }
 @media(prefers-reduced-motion:reduce) {.home-wallpaper-image {transition:none!important}}
+
+/* Member and team navigation uses the existing authorized panels, never duplicate data. */
+.workspace-layout {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--an-space-2);align-items:start}
+.workspace-content {min-width:0;display:grid;gap:var(--an-space-2)}
+.workspace-content > :is(.panel,.notice,.stats-grid) {margin:0;min-width:0}
+.section-shortcuts a[aria-current="location"] {background:var(--an-accent);color:var(--an-on-accent);font-weight:750;text-decoration:none}
+#view-vendeur :is(#seller-deposits,#seller-rules,#seller-form) {scroll-margin-top:125px}
+@media(min-width:1100px) {
+ .workspace-layout {grid-template-columns:minmax(180px,210px) minmax(0,1fr);gap:var(--an-space-3)}
+ .workspace-layout > .section-shortcuts {position:sticky;top:120px;display:grid;align-content:start;gap:6px;margin:0;padding:12px}
+ .workspace-layout > .section-shortcuts a {min-width:0}
+ #view-espace .stats-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:850px) {
+ .home-wallpaper-shade {background:linear-gradient(180deg,rgba(8,8,8,.94) 0%,rgba(8,8,8,.86) 46%,rgba(8,8,8,.53) 68%,rgba(8,8,8,.16) 100%)}
+ .home-wallpaper-controls {margin-top:clamp(66px,18vw,115px)}
+ .home-wallpaper-image {object-position:72% center}
+}

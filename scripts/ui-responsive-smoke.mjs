@@ -241,7 +241,6 @@ try {
       await noOverflow(page,"catalogue list "+width);
       await page.locator('[data-catalogue-layout="grid"]').click();
       if(width===390||width===1366){
-        const current=page.locator("#accueil .home-wallpaper-image.is-current");
         await page.locator("#home-wallpaper-next").click();
         await page.waitForFunction(()=>{const im=document.querySelector("#accueil .home-wallpaper-image.is-current");return im?.getAttribute("src")==="/assets/launcher/02-formation.webp"&&im.complete&&im.naturalWidth>0;});
         await page.locator("#home-wallpaper-choice").selectOption("0");
@@ -254,12 +253,25 @@ try {
         }
         await page.locator("#home-wallpaper-choice").selectOption("0");
         await page.waitForFunction(()=>document.querySelector("#accueil .home-wallpaper-image.is-current")?.getAttribute("src")==="/assets/launcher/01-mentorat.webp");
-        await page.locator("#accueil").scrollIntoViewIfNeeded();
+        await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
         await screenshot(page,"accueil-premium-"+width);
         await page.locator('[data-home-category="Business"]').click();
         await page.waitForFunction(()=>document.querySelector('#filters [data-category="Business"]')?.getAttribute("aria-pressed")==="true");
         await page.locator('#filters [data-category="Tous"]').click();
         await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===3);
+        const navSelector=width<=760?".mobile-dock":".main-nav";
+        await page.locator(navSelector+' [data-route-tab="accueil"]').click();
+        await page.waitForFunction(()=>location.hash==="#accueil");
+        await page.locator(navSelector+' [data-route-tab="catalogue-content"]').click();
+        await page.waitForFunction(()=>location.hash==="#catalogue-content");
+        await page.goBack();
+        await page.waitForFunction(()=>location.hash==="#accueil");
+        await page.evaluate(()=>{location.hash="#view-moderation";});
+        await page.waitForFunction(()=>location.hash==="#accueil"&&document.querySelector("#view-catalogue").classList.contains("active"));
+        assert.equal(await page.locator("#view-moderation").isVisible(),false);
+        await noOverflow(page,"navigation routes "+width);
+        console.log("PASS: home/catalogue history and denied admin deep link at "+width);
       }
       assert.equal(await page.locator(".product-card").count(),3);
       assert.equal(await page.locator(".mobile-dock").isVisible(),width<=760);
