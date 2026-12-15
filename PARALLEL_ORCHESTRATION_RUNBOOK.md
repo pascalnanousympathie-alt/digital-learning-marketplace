@@ -1,3 +1,9 @@
+## 15 décembre 2026 — Reprise après activation ANQA QA v3
+
+Lire le premier bloc de PROJECT_STATUS.md. La branche qa/operational-diagnostics-20261215 a passé 648/648 tests et dry-run ANQA 16/16; déploiement privé 556071fa-898b-4ad9-a098-9f6a8bc0b43d, version 8a668820-767f-4d69-8ef8-5a8582d22847 à 100 %, mêmes bindings et ingress fermé. Ne pas recréer ni redéployer à l'identique. Ne pas rejouer l'instance du 15/12. Prochaine date UTC distincte 16/12 à 03:00 Madagascar: préflight, GET absence de l'instance canonique, un seul POST Workflow autorisé, GET final projeté sur booléens et enum de diagnostic safeAnqaDiagnostic; aucun payload ni secret. Si refus, corriger selon la catégorie, pas de nouvelle tentative le même jour. V2 disponible pour rollback contrôlé.
+
+En parallèle, utiliser le fichier cible B2 privé déjà préparé, le diagnostic HTTP 403 et les documents de gouvernance existants. Aucun contournement d'accès ni annulation non autorisée. OCI Always Free A1 est une piste d'hôte, pas une ressource créée; compte, région, capacité, quota et validation processeur requis. Ne pas partager les fichiers vendeurs avant validation. Conserver v3 et Preview historique. Aucun nouveau test général sans modification pertinente.
+
 ## 15 décembre 2026 — Reprise des diagnostics opérationnels
 
 Lire le premier bloc de PROJECT_STATUS.md sur qa/operational-diagnostics-20261215. L'instance ANQA du 15/12 UTC a atteint une étape et retourné ok=false: ne pas redéclencher aujourd'hui. Le correctif diagnostic isolé a passé 16 tests ciblés; vérifier CI/dry-run et autorisation de déploiement QA avant toute nouvelle version puis invocation canonique lors d'une autre journée UTC. N'autoriser qu'un code de diagnostic listé, jamais un secret ni une erreur brute. Garder le checkout et le webhook désactivés tant que GET Sandbox et signature réelle ne sont pas qualifiés.

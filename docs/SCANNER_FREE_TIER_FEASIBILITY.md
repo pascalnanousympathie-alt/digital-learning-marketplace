@@ -1,3 +1,11 @@
+## 15 décembre 2026 — Candidat hôte privé à qualifier, sans création
+
+Les inventaires Render et Railway connectés n'ont pas montré de service scanner Académie dédié. Ne pas réutiliser un service d'un autre projet. Render Free annonce 512 MB RAM, arrêt après inactivité, disque éphémère et pas d'entrée réseau privée; insuffisant pour notre préflight 4 Gio disponibles / 6 Gio temporaires. Sources: https://render.com/pricing et https://render.com/docs/free .
+
+Option à instruire: OCI Always Free VM.Standard.A1.Flex, allocation maximale actuelle 2 OCPU / 12 GB RAM par tenancy, stockage bloc 200 GB partagé avec boot volumes dans home region. Proposer un seul hôte Ubuntu ARM64 dédié, budget cible 50 GB boot, aucun service applicatif exposé au public, accès admin strict, egress limité aux mises à jour et endpoints autorisés, aucun cron scanner ni credential B2 pendant le préflight. Vérifier disponibilité réelle de la shape, limites cumulées, compte et coût; les instances inactives peuvent être reprises et la création de compte demande généralement une carte. Sources officielles: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm et https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm .
+
+Ne pas souscrire ni créer d'instance sur cette base. Aucun compte OCI ou capacité réel vérifié. Avant qualification: approbation de l'hôte/processeur, région/transfert/rétention, identifiants administratifs protégés, quotas Free et absence de paiement; exécuter le préflight existant sans secret puis essais synthétiques isolés, y compris mémoire/disque, ClamAV signatures fraîches, FFprobe, limites, nettoyage et callback. Le plan est un candidat technique, pas une garantie de disponibilité, de coût nul ni un scanner opérationnel. Le plafond d'inspection intégrale et les gates de consentement restent inchangés.
+
 # Faisabilité du scanner privé sur les offres gratuites
 
 **Évaluation datée du 9 décembre 2026 — Académie Numérique uniquement.**
