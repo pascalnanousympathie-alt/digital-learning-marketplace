@@ -2,7 +2,7 @@
 import { WALLPAPERS, WALLPAPER_ROTATION_MS } from "./launcher-wallpapers.js?v=20261212-wallpaper-v2";
 const PREF="an-home-wallpaper-v1";
 const validIndex=value=>Number.isInteger(value)&&value>=0&&value<WALLPAPERS.length;
-export function createHomeWallpapers({layers,counter,previous,next,pause,choice,doc,view,isActive}){
+export function createHomeWallpapers({layers,counter,previous,next,pause,choice,doc,view,isActive,isOnscreen=()=>true}){
   let saved={};
   try {const value=JSON.parse(view.localStorage?.getItem(PREF)||"{}");if(value&&typeof value==="object")saved=value;}catch{}
   const motion=view.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -13,7 +13,7 @@ export function createHomeWallpapers({layers,counter,previous,next,pause,choice,
   const active=()=>!doc.hidden&&isActive();
   function persist(){try{view.localStorage?.setItem(PREF,JSON.stringify({paused,index:displayed}));}catch{}}
   function stop(){if(timer!==null){view.clearTimeout(timer);timer=null;}}
-  function schedule(){stop();if(active()&&!paused&&!loading)timer=view.setTimeout(()=>show(requested+1),WALLPAPER_ROTATION_MS);}
+  function schedule(){stop();if(active()&&isOnscreen()&&!paused&&!loading)timer=view.setTimeout(()=>show(requested+1),WALLPAPER_ROTATION_MS);}
   function status(){
     counter.textContent="Image "+(displayed+1)+" / "+WALLPAPERS.length;
     choice.value=String(displayed);
@@ -22,7 +22,7 @@ export function createHomeWallpapers({layers,counter,previous,next,pause,choice,
     pause.setAttribute("aria-label",paused?"Reprendre le défilement automatique":"Mettre en pause le défilement automatique");
   }
   function show(index,remember=false){
-    if(!active())return;
+    if(!active()||(!remember&&!isOnscreen()))return;
     stop();requested=(index%WALLPAPERS.length+WALLPAPERS.length)%WALLPAPERS.length;
     const ticket=++generation,target=requested,candidate=new view.Image();
     pending=remember?target:null;
@@ -30,6 +30,7 @@ export function createHomeWallpapers({layers,counter,previous,next,pause,choice,
     candidate.onload=()=>{
       if(ticket!==generation||!active())return;
       loading=false;pending=null;
+      if(!remember&&!isOnscreen()){schedule();return;}
       const back=1-front;
       layers[back].src=WALLPAPERS[target];
       layers[back].classList.add("is-current");
@@ -50,6 +51,7 @@ export function createHomeWallpapers({layers,counter,previous,next,pause,choice,
   }
   function sync(){
     if(!active()){stop();++generation;loading=false;return;}
+    if(!isOnscreen()){stop();return;}
     if(loading)return;
     if(pending!==null)show(pending,true);else schedule();
   }
@@ -91,15 +93,16 @@ if(typeof document!=="undefined"){
   const root=document.querySelector("#accueil"),controls=document.querySelector("#home-wallpaper-controls"),catalogue=document.querySelector("#view-catalogue"),launcher=document.querySelector("#quick-launcher");
   const layers=root?.querySelectorAll(".home-wallpaper-image");
   if(root&&controls&&catalogue&&layers?.length===2){
-    let onscreen=true;
-    const controller=createHomeWallpapers({layers,counter:document.querySelector("#home-wallpaper-count"),previous:document.querySelector("#home-wallpaper-prev"),next:document.querySelector("#home-wallpaper-next"),pause:document.querySelector("#home-wallpaper-pause"),choice:document.querySelector("#home-wallpaper-choice"),doc:document,view:window,isActive:()=>onscreen&&catalogue.classList.contains("active")&&!launcher?.open});
+    // Geometry is checked synchronously; IntersectionObserver delivery can lag a user click after scrolling.
+    const isOnscreen=()=>{const r=root.getBoundingClientRect();return r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;};
+    const controller=createHomeWallpapers({layers,counter:document.querySelector("#home-wallpaper-count"),previous:document.querySelector("#home-wallpaper-prev"),next:document.querySelector("#home-wallpaper-next"),pause:document.querySelector("#home-wallpaper-pause"),choice:document.querySelector("#home-wallpaper-choice"),doc:document,view:window,isActive:()=>catalogue.classList.contains("active")&&!launcher?.open,isOnscreen});
     const observer=new MutationObserver(()=>controller.sync());
     observer.observe(catalogue,{attributes:true,attributeFilter:["class"]});
     if(launcher)observer.observe(launcher,{attributes:true,attributeFilter:["open"]});
     if(typeof IntersectionObserver==="function"){
-      const intersection=new IntersectionObserver(entries=>{onscreen=entries[0]?.isIntersecting!==false;controller.sync();});
+      const intersection=new IntersectionObserver(()=>controller.sync());
       intersection.observe(root);
-    }
+    }else window.addEventListener("scroll",()=>controller.sync(),{passive:true});
     controls.hidden=false;controller.sync();
   }
   connectHomeCategories(document);
