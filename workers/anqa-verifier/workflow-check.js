@@ -1,8 +1,9 @@
-import {createVerifier} from "./index.js";
+import {createVerifier,safeAnqaDiagnostic} from "./index.js";
 
 export const purpose = "verify-anqa-sandbox";
-const denied = (eventAccepted=false, stepCompleted=false) => ({ok:false,
-  signingSecretVerified:false, checkoutPerformed:false, eventAccepted, stepCompleted});
+const denied = (eventAccepted=false, stepCompleted=false, diagnostic) => ({ok:false,
+  signingSecretVerified:false, checkoutPerformed:false, eventAccepted, stepCompleted,
+  ...(stepCompleted ? {diagnostic:safeAnqaDiagnostic(diagnostic)} : {})});
 const verified = () => ({ok:true, shopVerified:true, sandboxVerified:true,
   referenceVerified:true, signingSecretFormatVerified:true,
   signingSecretVerified:false, checkoutPerformed:false});
@@ -34,14 +35,14 @@ export async function runManagedVerification(event, step, env, fetchImpl=fetch) 
     const out = await step.do("read-only-anqa-sandbox-receipt", {
       retries:{limit:0,delay:"1 second",backoff:"constant"}, timeout:"20 seconds"
     }, async () => {
-      const r = await createVerifier(fetchImpl).fetch(
+      const r = await createVerifier(fetchImpl,{diagnostics:true}).fetch(
         new Request("https://anqa-verifier.internal/verify"), env);
       const data = await r.json();
       if (r.status !== 200 || data.ok !== true || data.shopVerified !== true ||
           data.sandboxVerified !== true || data.referenceVerified !== true ||
           data.signingSecretFormatVerified !== true ||
           data.signingSecretVerified !== false || data.checkoutPerformed !== false)
-        return denied(true, true);
+        return denied(true, true, data.ok===false ? data.diagnostic : undefined);
       return verified();
     });
     stepCompleted = true;
@@ -50,7 +51,7 @@ export async function runManagedVerification(event, step, env, fetchImpl=fetch) 
         out.referenceVerified === true && out.signingSecretFormatVerified === true &&
         out.signingSecretVerified === false && out.checkoutPerformed === false)
       return verified();
-    return denied(eventAccepted, stepCompleted);
+    return denied(eventAccepted, stepCompleted, out?.ok===false ? out.diagnostic : undefined);
   } catch {
     return denied(eventAccepted, stepCompleted);
   }

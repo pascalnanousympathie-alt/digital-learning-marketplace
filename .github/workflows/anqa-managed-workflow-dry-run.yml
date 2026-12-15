@@ -3,10 +3,12 @@ on:
   push:
     branches:
       - qa/anqa-managed-secret-verifier-20261214
+      - qa/operational-diagnostics-20261215
     paths:
       - '.github/workflows/anqa-managed-workflow-dry-run.yml'
       - 'workers/anqa-verifier/**'
       - 'tests/anqa-managed-*.test.mjs'
+      - 'tests/anqa-operational-diagnostics.test.mjs'
       - 'functions/_shared/papi.js'
       - 'functions/_shared/candidate-workspace-mode.js'
 permissions:
@@ -16,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compile:
-    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && github.ref == 'refs/heads/qa/anqa-managed-secret-verifier-20261214'
+    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && (github.ref == 'refs/heads/qa/anqa-managed-secret-verifier-20261214' || github.ref == 'refs/heads/qa/operational-diagnostics-20261215')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
@@ -36,6 +38,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           node --check workers/anqa-verifier/workflow.js
           node --test tests/anqa-managed-secret-verifier.test.mjs tests/anqa-managed-workflow.test.mjs
+          if test -f tests/anqa-operational-diagnostics.test.mjs; then node --test tests/anqa-operational-diagnostics.test.mjs; fi
       - name: Bundle private workflow in dry-run only
         run: |
           set -euo pipefail

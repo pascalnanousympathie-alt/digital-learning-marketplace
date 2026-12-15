@@ -5,7 +5,7 @@ import {approvedEvent,denyHttp,runManagedVerification,purpose} from "../workers/
 
 const event = {instanceId:"anqa-verify-20261214",timestamp:new Date("2026-12-14T23:59:59Z"),payload:{purpose}};
 const bad = {ok:false,signingSecretVerified:false,checkoutPerformed:false,eventAccepted:false,stepCompleted:false};
-const badAfterStep={...bad,eventAccepted:true,stepCompleted:true};
+const badAfterStep={...bad,eventAccepted:true,stepCompleted:true,diagnostic:"verification_internal_error"};
 const badStepError={...bad,eventAccepted:true};
 const good = {ok:true,shopVerified:true,sandboxVerified:true,referenceVerified:true,
  signingSecretFormatVerified:true,signingSecretVerified:false,checkoutPerformed:false};
@@ -70,7 +70,7 @@ test("unapproved trigger or schedule refuses before step, secret read or provide
 test("provider denial, wrong mode, secret read failure or step exception fail closed",async()=>{
  for(const cfg of [{providerStatus:401},{wrongReceipt:true},{failSecrets:true}]){
   const s=setup(cfg);
-  assert.deepEqual(await runManagedVerification(event,s.step,s.env,s.fetchImpl),badAfterStep);
+  assert.deepEqual(await runManagedVerification(event,s.step,s.env,s.fetchImpl),{...badAfterStep,diagnostic:cfg.failSecrets?"api_key_read_failed":cfg.wrongReceipt?"receipt_mismatch":"provider_http_unauthorized"});
   assert.equal(s.steps,1);assert.equal(s.requests,cfg.failSecrets?0:1);
  }
  const s=setup();
