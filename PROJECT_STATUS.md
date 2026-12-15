@@ -1,3 +1,15 @@
+## 15 décembre 2026 — Inventaire D1 des écrivains et reprise opérationnelle
+
+Inventaire Cloudflare en lecture seule à 14:48:16 UTC : 2 projets Pages uniques examinés; un seul binding vers D1 Candidate d2f844d4-d5dd-46d0-a985-d0d31efeeb13, DB de Preview du projet academie-numerique-candidate. Paramètres de 4/4 Workers lisibles, aucun binding correspondant. À 14:49:16 UTC, 4/4 scripts et leurs 4 versions actuellement actives examinés, aucun binding D1 Candidate, aucune lecture incomplète. Périmètre: ressources listées dans ce compte, pas une preuve exhaustive de tous les clients REST, anciennes versions Pages ni requêtes en vol.
+
+D1 à 14:49:52 UTC : users=2; drafts, notification reads, audits, products, media, multipart, purchases, ledger, scan jobs=0; SELECT rows_written=0, changed_db=false. Journal Cloudflare filtré sur cette D1 depuis 12:00 UTC, lu à 14:50:13 UTC: deux événements database.query, POST /query, HTTP 200, action create success, à 12:36:49.566 et 12:37:43.300 UTC, aucun curseur renvoyé. Un POST /query dans ce journal peut être une lecture SELECT; le contenu SQL n'a pas été récupéré. Ces événements ne prouvent ni une mutation ni l'exhaustivité des accès.
+
+La lecture du call_id b272a0bf-3259-40c2-8e45-03b47033d022 retourne Timeout - no response from device. La liste directe du dossier de preuves sur Vanessa est refusée car aucun appareil Desktop Commander actuellement online (dernière activité 19 minutes avant cette lecture). Les deux agents Mada Commander sont déconnectés et aucun projet Académie enregistré n'a été retrouvé par ce connecteur. Ne pas rejouer les POST négatifs historiques dont le fichier remote-write-rejection-20261215.json n'a pas été récupéré. writerIsolationVerified=false. Les quatre autorisations conditionnelles sont conservées.
+
+Automatisation ANQA 6b2126b11a6c819187adfc592e8b87ad relue active, prochaine exécution 16/12 à 03:05 Madagascar. Pas de seconde invocation ni de duplication de tâche. La précédente piste d'hébergement explicitement exclue par le titulaire est définitivement écartée; les entrées historiques la concernant ne constituent plus une consigne de reprise. Les offres alternatives consultées n'ont pas fourni de compte et de plafond zéro frais vérifiés. Scanner non provisionné; aucun transfert vendeur.
+
+Aucune modification du runtime, des permissions, de l'état D1, de B2, des paiements, des déploiements ou de la publication. Les preuves opérationnelles restent partielles. NO GO.
+
 ## 15 decembre 2026 — Acces HTTP QA retabli, autorisations conditionnelles et preuves distantes
 
 Le titulaire autorise explicitement: annulation du seul multipart B2 synthetique identifie apres rapprochement fournisseur; provisionnement scanner si absence de frais/abonnement payant verifiee; activation Preview Candidate v4 apres PASS de tous les gates et rollback; publication Trading Malagasy apres scan, moderation et E2E PASS. Aucune autorisation de paiement reel, changement de permissions, suppression des protections ou production generale. Ne pas redemander ces quatre autorisations conditionnelles; leurs conditions restent obligatoires.
