@@ -29,8 +29,23 @@ const server=createServer(async(req,res)=>{
       const q=(url.searchParams.get("q")||"").toLowerCase();
       const category=url.searchParams.get("category");
       const offset=Number(url.searchParams.get("offset")||0);
-      const items=catalogue.filter(p=>(!category||p.category===category)&&(!q||[p.title,p.seller,p.description].join(" ").toLowerCase().includes(q))).slice(offset,offset+50);
-      return json(res,{items});
+      const format=url.searchParams.get("format")||"all", duration=url.searchParams.get("duration")||"all", sort=url.searchParams.get("sort")||"default";
+      const budget=url.searchParams.has("budget")?Number(url.searchParams.get("budget")):null;
+      let items=catalogue.filter(p=>(!category||p.category===category)&&(!q||[p.title,p.seller,p.description].join(" ").toLowerCase().includes(q)));
+      items=items.filter(p=>{
+        if(budget!==null&&p.price_mga>budget)return false;
+        if((format==="video"||format==="mixed")&&!p.video_count)return false;
+        if((format==="documents"||format==="mixed")&&!p.document_count)return false;
+        if(duration!=="all"&&(!p.video_count||p.duration_seconds<=0))return false;
+        if(duration==="short"&&p.duration_seconds>1800)return false;
+        if(duration==="medium"&&(p.duration_seconds<=1800||p.duration_seconds>7200))return false;
+        if(duration==="long"&&p.duration_seconds<=7200)return false;
+        return true;
+      });
+      if(sort==="price-asc")items.sort((a,b)=>a.price_mga-b.price_mga);
+      if(sort==="price-desc")items.sort((a,b)=>b.price_mga-a.price_mga);
+      if(sort==="title")items.sort((a,b)=>a.title.localeCompare(b.title,"fr"));
+      return json(res,{items:items.slice(offset,offset+50),refinementVersion:1});
     }
     if(path==="/api/products/10000000-0000-4000-8000-000000000097/media"&&url.searchParams.get("transfers")==="1"){
       if(req.headers.authorization!=="Bearer fixture-identity")return json(res,{error:"Authentification de test requise"},401);
@@ -389,11 +404,20 @@ try {
       }
       await page.locator("#catalogue-refinements summary").click();
       await page.locator("#format-filter").selectOption("documents");
-      assert.equal(await page.locator(".product-card").count(),2);
+      await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===2);
       await page.locator("#budget-filter").fill("10000");
       await page.locator("#budget-filter").press("Tab");
-      assert.equal(await page.locator(".product-card").count(),1);
+      await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===1);
       assert.match(await page.locator(".product-card h3").innerText(),/Guide PDF/);
+      assert.match(await page.locator("#catalogue-refinement-note").innerText(),/avant la pagination/);
+      if(width===390||width===1366){
+        await page.locator("#catalogue-reset").click();
+        await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===3);
+        await page.locator("#duration-filter").selectOption("medium");
+        await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===2);
+        await page.locator("#catalogue-sort").selectOption("price-desc");
+        await page.waitForFunction(()=>document.querySelector(".product-card h3")?.textContent.includes("Formation et documents"));
+      }
       await page.locator("#catalogue-reset").click();
       await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===3);
       await page.locator(".card-link").first().click();

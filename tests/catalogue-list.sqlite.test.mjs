@@ -156,3 +156,20 @@ test("catalogue binds search text and applies pagination in SQLite", async () =>
   assert.equal(payload.offset, 1);
   assert.deepEqual(payload.items.map(item => item.id), ["approved-2"]);
 });
+
+test("real SQLite filters approved media, budget and duration before pagination",async()=>{
+ const cases=[
+  ["format=mixed&budget=14000&sort=price-asc",["approved-1"]],
+  ["format=video&sort=price-desc&limit=1&offset=1",["approved-1"]],
+  ["format=documents&duration=short",["approved-2"]],
+  ["duration=medium",["approved-1"]],
+  ["duration=long",[]],
+  ["format=video&budget=10000",[]]
+ ];
+ for(const [query,expected] of cases){
+  const response=await onRequestGet({request:new Request("https://marketplace.test/api/products?"+query),env:{DB:makeSqliteDb()}});
+  assert.equal(response.status,200,query);
+  const payload=await response.json();assert.equal(payload.refinementVersion,1);
+  assert.deepEqual(payload.items.map(x=>x.id),expected,query);
+ }
+});

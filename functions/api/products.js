@@ -143,8 +143,35 @@ export async function onRequestGet({ request, env }) {
     return Response.json({ error: "Invalid category." }, { status: 400 });
   }
 
+  // All refinements apply before LIMIT/OFFSET. SQL expressions are fixed, values bound.
+  const format = url.searchParams.get("format") || "all";
+  const duration = url.searchParams.get("duration") || "all";
+  const sort = url.searchParams.get("sort") || "default";
+  const budgetRaw = url.searchParams.get("budget");
+  const sortOrders = new Map([
+    ["default","p.created_at DESC, p.id ASC"],
+    ["price-asc","p.price_mga ASC, p.created_at DESC, p.id ASC"],
+    ["price-desc","p.price_mga DESC, p.created_at DESC, p.id ASC"],
+    ["title","p.title COLLATE NOCASE ASC, p.id ASC"]
+  ]);
+  if (!["all","video","documents","mixed"].includes(format) ||
+      !["all","short","medium","long"].includes(duration) ||
+      !sortOrders.has(sort) ||
+      (budgetRaw !== null && (!/^(0|[1-9][0-9]{0,8})$/.test(budgetRaw) || Number(budgetRaw)>100_000_000))) {
+    return Response.json({error:"Filtres du catalogue invalides."},{status:400});
+  }
   const conditions = ["p.status = 'approved'"];
+  const aggregates = [];
   const values = [];
+  if (budgetRaw !== null) { conditions.push("p.price_mga <= ?"); values.push(Number(budgetRaw)); }
+  if (format === "video" || format === "mixed") aggregates.push("video_count > 0");
+  if (format === "documents" || format === "mixed") aggregates.push("document_count > 0");
+  if (duration !== "all") {
+    aggregates.push("video_count > 0", "duration_seconds > 0");
+    if (duration === "short") aggregates.push("duration_seconds <= 1800");
+    if (duration === "medium") aggregates.push("duration_seconds > 1800", "duration_seconds <= 7200");
+    if (duration === "long") aggregates.push("duration_seconds > 7200");
+  }
   if (category) { conditions.push("p.category = ?"); values.push(category); }
   if (search) {
     conditions.push("(p.title LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\')");
@@ -165,9 +192,10 @@ export async function onRequestGet({ request, env }) {
     LEFT JOIN media_assets m ON m.product_id = p.id AND m.review_status = 'approved' ${hasSchema?"AND m.is_cover=0":""}
     WHERE ${conditions.join(" AND ")}
     GROUP BY p.id
-    ORDER BY p.created_at DESC
+    ${aggregates.length ? "HAVING "+aggregates.join(" AND ") : ""}
+    ORDER BY ${sortOrders.get(sort)}
     LIMIT ? OFFSET ?`).bind(...values).all());
-  return Response.json({ items: result.results || [], limit, offset }, {
+  return Response.json({ items: result.results || [], limit, offset, refinementVersion: 1 }, {
     headers: {
       "Cache-Control": "public, max-age=30, s-maxage=60",
       "X-Content-Type-Options": "nosniff"

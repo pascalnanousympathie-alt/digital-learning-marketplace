@@ -9,6 +9,7 @@ let catalogueSource = "unavailable";
 let catalogueOffset = 0;
 let catalogueHasMore = false;
 let catalogueLoading = false;
+let catalogueServerRefinements = false;
 let catalogueRequestId = 0;
 let catalogueSearchTimer = null;
 let activeCategory = "Tous";
@@ -332,15 +333,21 @@ function cataloguePreferences() {
   const format = document.querySelector("#format-filter")?.value || "all";
   const budgetRaw = document.querySelector("#budget-filter")?.value || "";
   const sort = document.querySelector("#catalogue-sort")?.value || "default";
-  const budget = budgetRaw !== "" && Number.isSafeInteger(Number(budgetRaw)) && Number(budgetRaw) >= 0 ? Number(budgetRaw) : null;
-  return { format, budget, sort };
+  const duration = document.querySelector("#duration-filter")?.value || "all";
+  const budget = budgetRaw !== "" && Number.isSafeInteger(Number(budgetRaw)) && Number(budgetRaw) >= 0 && Number(budgetRaw) <= 100000000 ? Number(budgetRaw) : null;
+  return { format, budget, sort, duration };
 }
-function refineLoadedProducts(products, { format = "all", budget = null, sort = "default" } = {}) {
+function refineLoadedProducts(products, { format = "all", budget = null, sort = "default", duration = "all" } = {}) {
   const filtered = products.filter(product => {
     const stats = product.stats || getContentStats(product.media);
     if (format === "video" && !(stats.videos > 0)) return false;
     if (format === "documents" && !(stats.documents > 0)) return false;
     if (format === "mixed" && !(stats.videos > 0 && stats.documents > 0)) return false;
+    const seconds=Number(stats.durationSeconds)||0;
+    if(duration!=="all"&&(!(stats.videos>0)||seconds<=0))return false;
+    if(duration==="short"&&seconds>1800)return false;
+    if(duration==="medium"&&(seconds<=1800||seconds>7200))return false;
+    if(duration==="long"&&seconds<=7200)return false;
     return budget === null || product.price <= budget;
   });
   if (sort === "price-asc") filtered.sort((a,b) => a.price - b.price);
@@ -355,15 +362,19 @@ function productCoverMarkup(product, className) {
 }
 function renderProducts() {
   const prefs = cataloguePreferences();
-  const filtered = prefs.format !== "all" || prefs.budget !== null;
+  const filtered = prefs.format !== "all" || prefs.budget !== null || prefs.duration !== "all";
   const refined = filtered || prefs.sort !== "default";
   const searchActive = Boolean(query || activeCategory !== "Tous" || filtered);
-  const products = refineLoadedProducts(allProducts().filter(isPublicProduct).filter(product => {
+  const serverRefined = typeof catalogueServerRefinements !== "undefined" && catalogueServerRefinements;
+  const publicProducts = allProducts().filter(isPublicProduct).filter(product => {
     const categoryMatch = activeCategory === "Tous" || product.category === activeCategory;
     const haystack = (product.title + " " + product.description + " " + product.seller).toLowerCase();
     return categoryMatch && haystack.includes(query.toLowerCase());
-  }), prefs);
-  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Catalogue indisponible") + (refined ? " · Résultats chargés" : "");
+  });
+  const products=serverRefined?publicProducts:refineLoadedProducts(publicProducts,prefs);
+  const scope=document.querySelector("#catalogue-refinement-note");
+  if(scope)scope.textContent=serverRefined?"Les filtres sont appliqués à tout le catalogue approuvé avant la pagination.":"Filtres locaux : seules les formations déjà chargées sont prises en compte.";
+  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Catalogue indisponible") + (refined ? (serverRefined?" · Résultats filtrés":" · Résultats chargés") : "");
   const reset = document.querySelector("#catalogue-reset");
   if (reset) reset.hidden = !(searchActive || refined);
   const retry = document.querySelector("#catalogue-retry");
@@ -954,6 +965,7 @@ async function loadCatalogue(reset = true) {
     catalogueProducts = [];
     catalogueOffset = 0;
     catalogueHasMore = false;
+    catalogueServerRefinements = false;
     document.querySelector("#result-count").textContent = "Chargement du catalogue…";
     document.querySelector("#product-grid").innerHTML = '<div class="empty-state catalogue-loading"><span class="loading-indicator" aria-hidden="true"></span>Chargement des contenus approuvés…</div>';
     const retry = document.querySelector("#catalogue-retry");
@@ -964,6 +976,11 @@ async function loadCatalogue(reset = true) {
   const params = new URLSearchParams({ limit:"50", offset:String(offset) });
   if (activeCategory !== "Tous") params.set("category", activeCategory);
   if (query) params.set("q", query);
+  const prefs=cataloguePreferences();
+  if(prefs.format!=="all")params.set("format",prefs.format);
+  if(prefs.budget!==null)params.set("budget",String(prefs.budget));
+  if(prefs.sort!=="default")params.set("sort",prefs.sort);
+  if(prefs.duration!=="all")params.set("duration",prefs.duration);
   try {
     const response = await fetch("/api/products?" + params.toString(), { headers: { Accept:"application/json" } });
     const payload = await response.json().catch(() => ({}));
@@ -971,6 +988,9 @@ async function loadCatalogue(reset = true) {
       throw new Error(payload.error || `Catalogue indisponible (HTTP ${response.status}).`);
     }
     if (requestId !== catalogueRequestId) return;
+    const serverRefined=payload.refinementVersion===1;
+    if(!reset&&catalogueServerRefinements!==serverRefined)throw new Error("Version du catalogue modifiée.");
+    catalogueServerRefinements=serverRefined;
     const page = payload.items.map(normalizeCatalogueItem);
     catalogueProducts = reset ? page : [...catalogueProducts, ...page];
     catalogueOffset = offset + page.length;
@@ -2148,14 +2168,17 @@ document.querySelector("#search-input").addEventListener("input", event => {
   catalogueSearchTimer = setTimeout(() => loadCatalogue(true), 250);
 });
 document.querySelector("#catalogue-load-more").addEventListener("click", () => loadCatalogue(false));
-for (const selector of ["#format-filter", "#budget-filter", "#catalogue-sort"]) {
-  document.querySelector(selector)?.addEventListener("change", () => { if (!catalogueLoading) renderProducts(); });
+for (const selector of ["#format-filter", "#budget-filter", "#catalogue-sort", "#duration-filter"]) {
+  document.querySelector(selector)?.addEventListener("change", event => {
+    if(event.currentTarget.checkValidity?.()===false){event.currentTarget.reportValidity();return;}
+    clearTimeout(catalogueSearchTimer);loadCatalogue(true);
+  });
 }
 document.querySelector("#catalogue-retry")?.addEventListener("click", () => { if (!catalogueLoading) loadCatalogue(true); });
 document.querySelector("#catalogue-reset")?.addEventListener("click", () => {
   clearTimeout(catalogueSearchTimer);
   activeCategory = "Tous"; query = "";
-  for (const [selector, value] of [["#search-input", ""], ["#format-filter", "all"], ["#budget-filter", ""], ["#catalogue-sort", "default"]]) {
+  for (const [selector, value] of [["#search-input", ""], ["#format-filter", "all"], ["#budget-filter", ""], ["#catalogue-sort", "default"], ["#duration-filter", "all"]]) {
     const control = document.querySelector(selector);
     if (control) control.value = value;
   }

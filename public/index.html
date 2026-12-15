@@ -89,13 +89,14 @@
         <button class="filter-chip" data-category="Développement" aria-pressed="false"><span aria-hidden="true">⌘</span> Développement</button>
       </div>
       <details class="catalogue-refinements" id="catalogue-refinements">
-        <summary><span class="refinement-symbol" aria-hidden="true">☷</span> Affiner les contenus chargés <span class="refinement-hint">Format · prix · ordre</span></summary>
+        <summary><span class="refinement-symbol" aria-hidden="true">☷</span> Affiner le catalogue <span class="refinement-hint">Format · prix · durée · ordre</span></summary>
         <div class="refinement-fields">
           <label>Format<select id="format-filter"><option value="all">Tous les formats</option><option value="video">Avec vidéo</option><option value="documents">Avec documents</option><option value="mixed">Vidéo et documents</option></select></label>
-          <label>Budget maximum (Ar)<input id="budget-filter" type="number" min="0" step="1" inputmode="numeric" placeholder="Sans limite"></label>
-          <label>Ordre<select id="catalogue-sort"><option value="default">Ordre du catalogue</option><option value="price-asc">Prix croissant</option><option value="price-desc">Prix décroissant</option><option value="title">Titre A–Z</option></select></label>
+          <label>Budget maximum (Ar)<input id="budget-filter" type="number" min="0" max="100000000" step="1" inputmode="numeric" placeholder="Sans limite"></label>
+          <label>Durée vidéo<select id="duration-filter"><option value="all">Toutes les durées</option><option value="short">30 min ou moins</option><option value="medium">Plus de 30 min à 2 h</option><option value="long">Plus de 2 h</option></select></label>
+          <label>Ordre<select id="catalogue-sort"><option value="default">Les plus récentes</option><option value="price-asc">Prix croissant</option><option value="price-desc">Prix décroissant</option><option value="title">Titre A–Z</option></select></label>
         </div>
-        <p class="refinement-note">Ces options s’appliquent aux contenus déjà chargés. Chargez la suite du catalogue pour élargir les résultats.</p>
+        <p class="refinement-note" id="catalogue-refinement-note">Vérification des filtres disponibles sur le serveur…</p>
       </details>
       <div class="results-line"><span id="result-count" role="status">0 contenu</span><div class="catalogue-layout" id="catalogue-layout" role="group" aria-label="Présentation du catalogue" hidden><button class="btn-small" type="button" data-catalogue-layout="grid" aria-pressed="true">Grille</button><button class="btn-small" type="button" data-catalogue-layout="list" aria-pressed="false">Liste</button></div><button class="btn-small catalogue-reset" id="catalogue-reset" type="button" hidden>Effacer les filtres</button></div>
       <div id="product-grid" class="product-grid" aria-live="polite"></div>
@@ -274,7 +275,7 @@
 </dialog>
 <script async src="https://accounts.google.com/gsi/client"></script>
 <script async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
-<script type="module" src="/assets/app.js?v=20261215-navigation-v1"></script>
+<script type="module" src="/assets/app.js?v=20261215-catalogue-v1"></script>
 <script type="module" src="/assets/ui-enhancements.js?v=20261211-gold-v3"></script>
 <script type="module" src="/assets/launcher-wallpapers.js?v=20261212-wallpaper-v2"></script>
 <script type="module" src="/assets/home-wallpapers.js?v=20261215-home-v2"></script>
