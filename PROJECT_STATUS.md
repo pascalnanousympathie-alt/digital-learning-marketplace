@@ -1,3 +1,7 @@
+## 15 décembre 2026 — Lot UI premium indépendant
+
+Accueil animé, six visuels existants, tokens orange/noir/blanc, raccourcis catégories et grille/liste implémentés sur la branche isolée qa/premium-accueil-20261215. Tests ajoutés, résultats CI à relever au SHA exact. Le commit Turnstile local 4495f3a reste distinct; pas de merge ni activation Candidate. Voir docs/PREMIUM_HOME_QA_FR.md. Les gates opérationnels antérieurs restent obligatoires; pas de paiement réel ni de modification de permissions.
+
 ## 15 décembre 2026 — Inventaire D1 des écrivains et reprise opérationnelle
 
 Inventaire Cloudflare en lecture seule à 14:48:16 UTC : 2 projets Pages uniques examinés; un seul binding vers D1 Candidate d2f844d4-d5dd-46d0-a985-d0d31efeeb13, DB de Preview du projet academie-numerique-candidate. Paramètres de 4/4 Workers lisibles, aucun binding correspondant. À 14:49:16 UTC, 4/4 scripts et leurs 4 versions actuellement actives examinés, aucun binding D1 Candidate, aucune lecture incomplète. Périmètre: ressources listées dans ce compte, pas une preuve exhaustive de tous les clients REST, anciennes versions Pages ni requêtes en vol.

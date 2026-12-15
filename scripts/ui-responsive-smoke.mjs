@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 
 const root=resolve("public");
 const screenshotDir=resolve("ui-qa-artifacts");
-const widths=[320,360,390,430,768,1024,1366,1920,2560];
+const widths=[320,360,390,430,768,1024,1366,1440,1920,2560];
 const syntheticCoverId="10000000-0000-4000-8000-000000000095";
 const syntheticCover=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAABAUlEQVR4nA3LobJGERSA0fs4f5Z3MyNINKMoRvMlQZZlWZZlz3bP6uvvJyhBBCM4IQpZQOjCEKawhC0c4QpP+PtplEY0RuM0UZM1aLpmaKZmabbmaK7m6S9YlEUsxuIs0ZItWLplWKZlWbblWK7l2S94lEc8xuM80ZM9eLpneKZnebbneK7n+S8EVEACJuACMZADBHpgBGZgBXbgBG7ghS8kVEISJuESMZETJHpiJGZiJXbiJG7ipS8UVEEKpuAKsZALFHphFGZhFXbhFG7hlS9UVEUqpuIqsZIrVHplVGZlVXblVG7l1S80VEMapuEasZEbNHpjNGZjNXbjNG7jNf4BRfiwEQSfP3AAAAAASUVORK5CYII=","base64");
 const catalogue=[
@@ -233,6 +233,34 @@ try {
       await visible(page,"#google-signin button");
       assert.equal(await page.locator("#auth-entry").isVisible(),true);
       await noOverflow(page,"catalogue "+width);
+      await page.waitForFunction(()=>{const im=document.querySelector("#accueil .home-wallpaper-image.is-current");return im?.complete&&im.naturalWidth>0;});
+      assert.equal(await page.locator("#home-wallpaper-pause").getAttribute("aria-pressed"),"true");
+      assert.equal(await page.locator("#accueil .home-wallpaper-image.is-current").getAttribute("src"),"/assets/launcher/01-mentorat.webp");
+      await page.locator('[data-catalogue-layout="list"]').click();
+      assert.equal(await page.locator("#product-grid").getAttribute("data-layout"),"list");
+      await noOverflow(page,"catalogue list "+width);
+      await page.locator('[data-catalogue-layout="grid"]').click();
+      if(width===390||width===1366){
+        const current=page.locator("#accueil .home-wallpaper-image.is-current");
+        await page.locator("#home-wallpaper-next").click();
+        await page.waitForFunction(()=>{const im=document.querySelector("#accueil .home-wallpaper-image.is-current");return im?.getAttribute("src")==="/assets/launcher/02-formation.webp"&&im.complete&&im.naturalWidth>0;});
+        await page.locator("#home-wallpaper-choice").selectOption("0");
+        await page.waitForFunction(()=>document.querySelector("#accueil .home-wallpaper-image.is-current")?.getAttribute("src")==="/assets/launcher/01-mentorat.webp");
+        if(width===1366){
+          await page.locator("#home-wallpaper-pause").click();
+          await page.waitForFunction(()=>document.querySelector("#accueil .home-wallpaper-image.is-current")?.getAttribute("src")==="/assets/launcher/02-formation.webp",null,{timeout:15000});
+          await page.locator("#home-wallpaper-pause").click();
+          console.log("PASS: homepage real eight-second autoplay");
+        }
+        await page.locator("#home-wallpaper-choice").selectOption("0");
+        await page.waitForFunction(()=>document.querySelector("#accueil .home-wallpaper-image.is-current")?.getAttribute("src")==="/assets/launcher/01-mentorat.webp");
+        await page.locator("#accueil").scrollIntoViewIfNeeded();
+        await screenshot(page,"accueil-premium-"+width);
+        await page.locator('[data-home-category="Business"]').click();
+        await page.waitForFunction(()=>document.querySelector('#filters [data-category="Business"]')?.getAttribute("aria-pressed")==="true");
+        await page.locator('#filters [data-category="Tous"]').click();
+        await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===3);
+      }
       assert.equal(await page.locator(".product-card").count(),3);
       assert.equal(await page.locator(".mobile-dock").isVisible(),width<=760);
       assert.equal(await page.locator(".main-nav [data-team-nav]").isVisible(),false);

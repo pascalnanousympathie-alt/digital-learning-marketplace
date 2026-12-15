@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/assets/styles.css?v=20261211-gold-v3">
   <link rel="stylesheet" href="/assets/premium-theme.css?v=20261211-gold-v3">
   <link rel="stylesheet" href="/assets/adaptive-ui.css?v=20261212-wallpaper-v2-seller-v5">
+  <link rel="stylesheet" href="/assets/premium-home.css?v=20261215-home-v1">
 </head>
 <body>
 <a class="skip-link" href="#main-content">Aller au contenu</a>
@@ -33,21 +34,31 @@
 
 <main id="main-content" tabindex="-1">
   <section id="view-catalogue" class="view active">
-    <section class="hero">
+    <section class="hero premium-home" id="accueil" aria-labelledby="home-title" tabindex="-1">
+      <div class="home-wallpaper" aria-hidden="true">
+        <img class="home-wallpaper-image is-current" src="/assets/launcher/01-mentorat.webp" alt="" fetchpriority="high" decoding="async">
+        <img class="home-wallpaper-image" alt="" decoding="async">
+      </div>
+      <div class="home-wallpaper-shade" aria-hidden="true"></div>
       <div class="hero-copy">
         <p class="eyebrow"><span class="eyebrow-line"></span> FORMATIONS & RESSOURCES NUMÉRIQUES</p>
-        <h1>Donnez vie<br>à vos <em>ambitions.</em></h1>
-        <p class="hero-text">Une compétence à explorer. Une idée à concrétiser.<br> Des formations, e-books et ressources pour avancer à votre rythme.</p>
+        <h1 id="home-title">Développez vos<br><em>compétences.</em></h1>
+        <p class="hero-text">Apprenez à votre rythme. Explorez des formations vidéo, des e-books et des ressources pratiques pour concrétiser vos projets.</p>
         <div class="hero-actions"><button class="btn btn-orange" id="browse-button">Explorer le catalogue <span aria-hidden="true">↗</span></button><button class="btn btn-ghost" data-go="espace">Mon espace <span aria-hidden="true">→</span></button></div>
         <div class="hero-note"><span class="hero-note-icon" aria-hidden="true">✦</span><p>Apprendre, progresser, transmettre.<br><strong>Chaque idée mérite sa prochaine étape.</strong></p></div>
       </div>
-      <div class="learning-scene" aria-hidden="true">
-        <div class="scene-orbit scene-orbit-one"></div><div class="scene-orbit scene-orbit-two"></div><div class="scene-glow"></div><div class="scene-platform"></div>
-        <span class="scene-coordinate">LE SAVOIR EN MOUVEMENT</span><span class="scene-spark">✳</span>
-        <div class="scene-book"><div class="book-cover"><span class="book-edition">LES CARNETS DE L’ACADÉMIE</span><span class="book-symbol">a<span>↗</span></span><b>L’idée<br>devient<br><em>possible.</em></b><span class="book-footer">APPRENDRE · CRÉER <span>01</span></span></div></div>
-        <div class="scene-document"><div class="document-top"><span>PDF</span><span>↗</span></div><span class="document-lines"></span><strong>Une idée.<br>Un nouvel<br>horizon.</strong><span class="document-footer">RESSOURCES À EXPLORER</span></div>
-        <div class="scene-video"><span class="video-play"><svg viewBox="0 0 24 24"><path d="M9 5l11 7-11 7z"/></svg></span><div class="video-caption"><b>À votre rythme.</b><span>FORMATIONS VIDÉO</span></div><span class="video-progress"><i></i></span></div>
-        <div class="scene-label"><span></span> Votre prochain déclic.</div>
+      <div id="home-wallpaper-controls" class="home-wallpaper-controls" role="group" aria-label="Images de l’accueil" hidden>
+        <div class="home-wallpaper-status"><span id="home-wallpaper-count" aria-live="off">Image 1 / 6</span><span class="home-wallpaper-kicker">VOTRE ESPACE D’APPRENTISSAGE</span></div>
+        <div class="home-wallpaper-actions">
+          <button id="home-wallpaper-prev" type="button" aria-label="Image précédente">←</button>
+          <button id="home-wallpaper-pause" type="button" aria-pressed="false">Pause</button>
+          <button id="home-wallpaper-next" type="button" aria-label="Image suivante">→</button>
+        </div>
+        <label class="home-wallpaper-choice" for="home-wallpaper-choice">Choisir un fond fixe
+          <select id="home-wallpaper-choice">
+            <option value="0">Mentorat</option><option value="1">Formation</option><option value="2">Collaboration</option><option value="3">Bibliothèque</option><option value="4">Entrepreneuriat</option><option value="5">Madagascar</option>
+          </select>
+        </label>
       </div>
     </section>
 
@@ -58,6 +69,15 @@
       <div class="format-item"><span class="format-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><strong>Votre propre rythme</strong><span>Une étape après l’autre.</span></div></div>
     </section>
 
+    <nav class="home-categories" aria-label="Explorer les univers">
+      <div class="home-categories-heading"><p class="eyebrow">À VOUS DE CHOISIR</p><h2>Explorez les catégories</h2></div>
+      <div class="home-category-grid">
+        <button type="button" data-home-category="Business"><span aria-hidden="true">↗</span><strong>Business</strong><small>Entreprendre et progresser</small></button>
+        <button type="button" data-home-category="Numérique"><span aria-hidden="true">◎</span><strong>Numérique</strong><small>Maîtriser les outils</small></button>
+        <button type="button" data-home-category="Design"><span aria-hidden="true">◇</span><strong>Design</strong><small>Créer et communiquer</small></button>
+        <button type="button" data-home-category="Développement"><span aria-hidden="true">⌘</span><strong>Développement</strong><small>Apprendre à programmer</small></button>
+      </div>
+    </nav>
     <section class="catalog-section" id="catalogue-content" tabindex="-1">
       <div class="section-heading"><div><p class="eyebrow">LA CURIOSITÉ EST UN BON DÉPART</p><h2>Trouvez votre prochain déclic.</h2><p class="section-subtitle">Explorez les univers qui vous donnent envie d’avancer.</p></div><div class="catalog-tools"><label class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" placeholder="Une compétence, un sujet…" aria-label="Rechercher une formation"></label></div></div>
       <div class="filter-row" id="filters">
@@ -76,7 +96,7 @@
         </div>
         <p class="refinement-note">Ces options s’appliquent aux contenus déjà chargés. Chargez la suite du catalogue pour élargir les résultats.</p>
       </details>
-      <div class="results-line"><span id="result-count" role="status">0 contenu</span><button class="btn-small catalogue-reset" id="catalogue-reset" type="button" hidden>Effacer les filtres</button></div>
+      <div class="results-line"><span id="result-count" role="status">0 contenu</span><div class="catalogue-layout" id="catalogue-layout" role="group" aria-label="Présentation du catalogue" hidden><button class="btn-small" type="button" data-catalogue-layout="grid" aria-pressed="true">Grille</button><button class="btn-small" type="button" data-catalogue-layout="list" aria-pressed="false">Liste</button></div><button class="btn-small catalogue-reset" id="catalogue-reset" type="button" hidden>Effacer les filtres</button></div>
       <div id="product-grid" class="product-grid" aria-live="polite"></div>
       <div class="catalogue-more"><button class="btn-small" id="catalogue-retry" type="button" hidden>Réessayer</button><button class="btn-small" id="catalogue-load-more" type="button" hidden>Charger plus de contenus</button></div>
     </section>
@@ -246,5 +266,6 @@
 <script type="module" src="/assets/app.js?v=20261212-login-feedback-v2"></script>
 <script type="module" src="/assets/ui-enhancements.js?v=20261211-gold-v3"></script>
 <script type="module" src="/assets/launcher-wallpapers.js?v=20261212-wallpaper-v2"></script>
+<script type="module" src="/assets/home-wallpapers.js?v=20261215-home-v1"></script>
 </body>
 </html>

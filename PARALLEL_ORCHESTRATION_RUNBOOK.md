@@ -1,3 +1,7 @@
+## 15 décembre 2026 — Lot UI premium indépendant
+
+Accueil animé, six visuels existants, tokens orange/noir/blanc, raccourcis catégories et grille/liste implémentés sur la branche isolée qa/premium-accueil-20261215. Tests ajoutés, résultats CI à relever au SHA exact. Le commit Turnstile local 4495f3a reste distinct; pas de merge ni activation Candidate. Voir docs/PREMIUM_HOME_QA_FR.md. Les gates opérationnels antérieurs restent obligatoires; pas de paiement réel ni de modification de permissions.
+
 ## 15 décembre 2026 — Inventaire D1 des écrivains et reprise opérationnelle
 
 Ne pas rejouer les commandes POST à résultat inconnu. Call_id b272a0bf-3259-40c2-8e45-03b47033d022 terminé par timeout sans réponse; dossier de preuves non lisible car appareil hors ligne. À la prochaine session disponible, lire remote-write-rejection-20261215.json avant toute répétition. L'inventaire Cloudflare des bindings D1 actuels est acquis (2 Pages, 4 Workers et 4 versions actives), seul DB Preview Candidate correspond; ne pas refaire cet inventaire inchangé. Les événements database.query du journal n'établissent pas le type SQL ni la totalité des accès. writerIsolationVerified reste false. Voir PROJECT_STATUS.md pour les compteurs et heures exactes.
