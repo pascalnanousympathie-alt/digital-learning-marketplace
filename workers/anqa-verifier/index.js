@@ -16,6 +16,7 @@ const diagnosticCodes = Object.freeze([
   "api_key_format_invalid", "signing_secret_format_invalid", "config_invalid",
   "provider_http_unauthorized", "provider_http_not_found",
   "provider_http_rate_limited", "provider_http_other", "provider_transport_failed",
+  "provider_timeout", "provider_aborted",
   "provider_response_invalid", "receipt_mismatch", "verification_internal_error"
 ]);
 export function safeAnqaDiagnostic(value) {
@@ -58,18 +59,21 @@ export function createVerifier(fetchImpl=fetch, {diagnostics=false}={}){
           return refusal(503,"signing_secret_format_invalid");
         return refusal(503,"config_invalid");
       }
-      let attempted=false, upstreamStatus=null, transportFailed=false;
+      let attempted=false, upstreamStatus=null, transportCode=null;
       const fixedGet=async(url,options)=>{
         if(String(url)!==APPROVED_PROVIDER_URL||options?.method!=="GET"||
-            options.redirect!=="error"||options.body!==undefined||attempted)
+            options.redirect!=="manual"||options.body!==undefined||attempted)
           throw Error("provider_operation_denied");
         attempted=true;
         try {
           const response=await fetchImpl(APPROVED_PROVIDER_URL,options);
           upstreamStatus=response.status;
           return response;
-        } catch {
-          transportFailed=true;
+        } catch (error) {
+          // Use only standard, closed categories. Never retain exception text.
+          const reason = options.signal?.aborted ? options.signal.reason : error;
+          transportCode = reason?.name === "TimeoutError" ? "provider_timeout" :
+            reason?.name === "AbortError" ? "provider_aborted" : "provider_transport_failed";
           throw Error("provider_transport_failed");
         }
       };
@@ -77,7 +81,7 @@ export function createVerifier(fetchImpl=fetch, {diagnostics=false}={}){
       try {
         r=await verifyAnqaShop(config,fixedGet);
       } catch(error) {
-        if(transportFailed)return refusal(503,"provider_transport_failed");
+        if(transportCode)return refusal(503,transportCode);
         if(Number.isInteger(upstreamStatus)&&(upstreamStatus<200||upstreamStatus>=300))
           return refusal(503,providerDiagnostic(upstreamStatus));
         if(attempted && error?.message==="papi_anqa_shop_unverified")

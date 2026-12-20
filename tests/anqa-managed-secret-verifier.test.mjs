@@ -19,7 +19,7 @@ function setup({api=syntheticApi,signing=syntheticSigning,change={},rejectRead=f
   calls++;
   assert.equal(url,provider);
   assert.equal(options.method,"GET");
-  assert.equal(options.redirect,"error");
+  assert.equal(options.redirect,"manual");
   assert.equal(options.body,undefined);
   assert.equal(options.headers.Token,syntheticApi);
   return new Response(JSON.stringify({data:{...receipt,...change,unexpected:syntheticSigning}}),{
