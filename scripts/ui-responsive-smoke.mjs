@@ -251,6 +251,13 @@ try {
       await page.waitForFunction(()=>{const im=document.querySelector("#accueil .home-wallpaper-image.is-current");return im?.complete&&im.naturalWidth>0;});
       assert.equal(await page.locator("#home-wallpaper-pause").getAttribute("aria-pressed"),"true");
       assert.equal(await page.locator("#accueil .home-wallpaper-image.is-current").getAttribute("src"),"/assets/launcher/01-mentorat.webp");
+      const heroPhoto=await page.locator("#accueil").evaluate(hero=>{
+        const box=hero.getBoundingClientRect();
+        const photo=hero.querySelector(".home-wallpaper-image.is-current").getBoundingClientRect();
+        return {top:photo.top-box.top,width:photo.width/box.width,visible:Math.min(photo.bottom,innerHeight)-Math.max(photo.top,0)};
+      });
+      assert.ok(Math.abs(heroPhoto.top)<4 && heroPhoto.width>.98 && heroPhoto.visible>75,
+        "Full-width opening image at "+width+" "+JSON.stringify(heroPhoto));
       await page.locator('[data-catalogue-layout="list"]').click();
       assert.equal(await page.locator("#product-grid").getAttribute("data-layout"),"list");
       await noOverflow(page,"catalogue list "+width);
