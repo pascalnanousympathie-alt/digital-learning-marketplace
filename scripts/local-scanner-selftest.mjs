@@ -14,10 +14,10 @@ import { clamAvDatabaseArgs, interpretClamAvResult, parseClamAvVersion } from ".
 const execFileAsync = promisify(execFile);
 const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
-async function localCommand(command, args) {
+async function localCommand(command, args, env) {
   try {
     const result = await execFileAsync(command, args, {
-      timeout: 120_000, maxBuffer: 65536, encoding: "utf8"
+      env, killSignal: "SIGKILL", timeout: 120_000, maxBuffer: 65536, encoding: "utf8"
     });
     return { code: 0, output: (result.stdout || "") + "\n" + (result.stderr || "") };
   } catch (error) {
@@ -29,11 +29,14 @@ async function localCommand(command, args) {
 }
 
 export async function runOfflineScannerSelftest(run = localCommand, env = {}) {
+  const root = env.SCANNER_LOCAL_TEMP_ROOT || tmpdir();
+  const nativeEnv = { LANG:"C", LC_ALL:"C", TZ:"UTC", TMPDIR:root };
+  for (const key of ["PATH","HOME","PREFIX"]) if (env[key]) nativeEnv[key]=env[key];
   const databaseArgs = clamAvDatabaseArgs(env);
-  const version = await run("clamscan", [...databaseArgs, "--version"]);
+  const version = await run("clamscan", [...databaseArgs, "--version"], nativeEnv);
   if (version.code !== 0) throw new Error("ClamAV version check failed.");
   const signatures = parseClamAvVersion(version.output.trim());
-  const directory = await mkdtemp(join(tmpdir(), "academie-clam-selftest-"));
+  const directory = await mkdtemp(join(root, "academie-clam-selftest-"));
   try {
     const clean = join(directory, "clean.txt");
     const eicar = join(directory, "eicar.txt");
@@ -44,7 +47,7 @@ export async function runOfflineScannerSelftest(run = localCommand, env = {}) {
     const scan = await run("clamscan", [
       ...databaseArgs, "--no-summary", "--alert-exceeds-max=yes", "--alert-encrypted=yes",
       clean, eicar
-    ]);
+    ], nativeEnv);
     const verdict = interpretClamAvResult(scan.code, scan.output);
     const lines = String(scan.output || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const eicarVerdicts = lines.filter(line => line.startsWith(eicar + ": "));

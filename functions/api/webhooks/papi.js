@@ -4,11 +4,11 @@ import {
   readPapiCallbackBody,
   readPapiPaymentLink,
   validatePapiSandboxStatus,
+  validMerchantReference,
   verifyPapiSignature
 } from "../../_shared/papi.js";
-import { recordPapiPaymentStatus } from "../../_shared/papi-settlement.js";
+import { assertSamePapiSettlement, PapiSettlementConflict, recordPapiPaymentStatus } from "../../_shared/papi-settlement.js";
 
-const REFERENCE = /^AN-[0-9a-f-]{36}$/i;
 const PROVIDERS = new Set(["MVOLA", "ORANGE_MONEY", "AIRTEL_MONEY", "BRED"]);
 
 function json(data, status = 200) {
@@ -46,7 +46,7 @@ export async function onRequestPost({ request, env }) {
     paymentStatus, paymentMethod, currency, amount, fee,
     merchantPaymentReference, paymentReference, notificationToken
   } = payload;
-  if (!REFERENCE.test(merchantPaymentReference || "") ||
+  if (!validMerchantReference(merchantPaymentReference) ||
       typeof notificationToken !== "string" || notificationToken.length < 16 || notificationToken.length > 128 ||
       typeof paymentReference !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(paymentReference) ||
       !["PENDING", "SUCCESS", "FAILED"].includes(paymentStatus) ||
@@ -70,7 +70,10 @@ export async function onRequestPost({ request, env }) {
         (attempt.provider && attempt.provider !== paymentMethod)) {
       return json({ error: "Montant ou fournisseur différent de la commande." }, 409);
     }
-    if (attempt.status === "paid") return json({ received: true, status: "paid", duplicate: true });
+    if (attempt.status === "paid") {
+      assertSamePapiSettlement(attempt, payload);
+      return json({ received: true, status: "paid", duplicate: true });
+    }
 
     const statusData = await readPapiPaymentLink(env, merchantPaymentReference);
     if (!validatePapiSandboxStatus(statusData, attempt) ||
@@ -101,7 +104,10 @@ export async function onRequestPost({ request, env }) {
       test: true,
       idempotent: Boolean(result.idempotent)
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof PapiSettlementConflict) {
+      return json({ error: "Notification incompatible avec le paiement déjà enregistré." }, 409);
+    }
     // Papi marks a non-2xx callback as failed; the merchant can resend it
     // from the application dashboard. Never acknowledge an uncommitted event.
     return json({ error: "Notification Papi non rapprochée; le paiement reste non confirmé." }, 503);

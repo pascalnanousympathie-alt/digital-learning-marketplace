@@ -23,7 +23,7 @@ test("clean video FFprobe disables network protocols and verifies duration",asyn
   assert.deepEqual(r,{detectedMediaType:"video",durationSeconds:12});
 });
 
-async function runFixture({callbackMode="ok",scanFails=false,infected=false}={}){
+async function runFixture({callbackMode="ok",scanFails=false,infected=false,scanReply}={}){
   const root=await mkdtemp(join(tmpdir(),"academie-scanner-transport-fixture-"));
   const productId="11111111-1111-4111-8111-111111111111",mediaId="22222222-2222-4222-8222-222222222222";
   const data=Buffer.from("synthetic-fixture-only");
@@ -62,7 +62,8 @@ async function runFixture({callbackMode="ok",scanFails=false,infected=false}={})
       if(args.includes("--version"))return {code:0,stdout:"ClamAV 1.5.5/30000/"+new Date().toUTCString()};
       filePath=args.at(-1);assert.deepEqual(await readFile(filePath),data);
       if(scanFails)return {code:2,stdout:"scanner error"};
-      return infected?{code:1,stdout:"fixture FOUND"}:{code:0,stdout:"fixture OK"};
+      if(scanReply)return scanReply(filePath);
+      return infected?{code:1,stdout:filePath+": Eicar-Test-Signature FOUND"}:{code:0,stdout:filePath+": OK"};
     }}).catch(e=>{error=e;});
     await assert.rejects(access(claimPath),/ENOENT/);
     assert.ok(filePath);await assert.rejects(access(filePath),/ENOENT/);
@@ -94,3 +95,19 @@ test("infected opaque fixture sends infected verdict with no metadata parser",as
   assert.equal(r.result.status,"infected");assert.deepEqual(r.callbacks,["infected"]);
   assert.deepEqual(r.native,["clamscan","clamscan"]);
 });
+
+for(const [name, scanReply] of Object.entries({
+  empty:()=>({code:0,stdout:""}),
+  skipped:()=>({code:0,stdout:"skipped"}),
+  other:()=>({code:0,stdout:"another.bin: OK"}),
+  missingCode:p=>({stdout:p+": OK"}),
+  warning:p=>({code:0,stdout:p+": OK",stderr:"WARNING: incomplete scan"}),
+  duplicate:p=>({code:0,stdout:p+": OK\n"+p+": OK"}),
+  wrongInfection:()=>({code:1,stdout:"other.bin: Test FOUND"})
+})){
+  test("runner refuses ambiguous verdict and releases exactly once - "+name,async()=>{
+    const r=await runFixture({scanReply});
+    assert.deepEqual(r.callbacks,["failed"]);
+    assert.match(r.error.message,/failed closed/);
+  });
+}

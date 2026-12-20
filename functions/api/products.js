@@ -143,8 +143,38 @@ export async function onRequestGet({ request, env }) {
     return Response.json({ error: "Invalid category." }, { status: 400 });
   }
 
+  // All refinements apply before LIMIT/OFFSET. SQL expressions are fixed, values bound.
+  const format = url.searchParams.get("format") || "all";
+  const duration = url.searchParams.get("duration") || "all";
+  const sort = url.searchParams.get("sort") || "default";
+  const budgetRaw = url.searchParams.get("budget");
+  const sortOrders = new Map([
+    ["default","p.created_at DESC, p.id ASC"],
+    ["price-asc","p.price_mga ASC, p.created_at DESC, p.id ASC"],
+    ["price-desc","p.price_mga DESC, p.created_at DESC, p.id ASC"],
+    ["title","p.title COLLATE NOCASE ASC, p.id ASC"]
+  ]);
+  if (!["all","video","documents","mixed"].includes(format) ||
+      !["all","short","medium","long"].includes(duration) ||
+      !sortOrders.has(sort) ||
+      (budgetRaw !== null && (!/^(0|[1-9][0-9]{0,8})$/.test(budgetRaw) || Number(budgetRaw)>100_000_000))) {
+    return Response.json({error:"Filtres du catalogue invalides."},{status:400});
+  }
   const conditions = ["p.status = 'approved'"];
+  const aggregates = [];
   const values = [];
+  if (budgetRaw !== null) { conditions.push("p.price_mga <= ?"); values.push(Number(budgetRaw)); }
+  if (format === "video" || format === "mixed") aggregates.push("video_count > 0");
+  if (format === "documents" || format === "mixed") aggregates.push("document_count > 0");
+  // SQLite resolves HAVING duration_seconds against a single media row.
+  // Filter the same aggregate returned to the client, including split lessons.
+  const videoDuration = "COALESCE(SUM(CASE WHEN m.media_type = 'video' THEN m.duration_seconds ELSE 0 END), 0)";
+  if (duration !== "all") {
+    aggregates.push("video_count > 0", `${videoDuration} > 0`);
+    if (duration === "short") aggregates.push(`${videoDuration} <= 1800`);
+    if (duration === "medium") aggregates.push(`${videoDuration} > 1800`, `${videoDuration} <= 7200`);
+    if (duration === "long") aggregates.push(`${videoDuration} > 7200`);
+  }
   if (category) { conditions.push("p.category = ?"); values.push(category); }
   if (search) {
     conditions.push("(p.title LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\')");
@@ -158,16 +188,17 @@ export async function onRequestGet({ request, env }) {
       ${hasSchema?"EXISTS (SELECT 1 FROM media_assets c WHERE c.product_id=p.id AND c.is_cover=1 AND c.review_status='approved') AS has_cover,":""}
       COALESCE(SUM(CASE WHEN m.media_type = 'video' THEN 1 ELSE 0 END), 0) AS video_count,
       COALESCE(SUM(CASE WHEN m.media_type IN ('pdf','document','ebook') THEN 1 ELSE 0 END), 0) AS document_count,
-      COALESCE(SUM(CASE WHEN m.media_type = 'video' THEN m.duration_seconds ELSE 0 END), 0) AS duration_seconds,
+      ${videoDuration} AS duration_seconds,
       COALESCE(SUM(m.byte_size), 0) AS byte_size
     FROM products p
     JOIN users u ON u.id = p.owner_user_id
     LEFT JOIN media_assets m ON m.product_id = p.id AND m.review_status = 'approved' ${hasSchema?"AND m.is_cover=0":""}
     WHERE ${conditions.join(" AND ")}
     GROUP BY p.id
-    ORDER BY p.created_at DESC
+    ${aggregates.length ? "HAVING "+aggregates.join(" AND ") : ""}
+    ORDER BY ${sortOrders.get(sort)}
     LIMIT ? OFFSET ?`).bind(...values).all());
-  return Response.json({ items: result.results || [], limit, offset }, {
+  return Response.json({ items: result.results || [], limit, offset, refinementVersion: 1 }, {
     headers: {
       "Cache-Control": "public, max-age=30, s-maxage=60",
       "X-Content-Type-Options": "nosniff"

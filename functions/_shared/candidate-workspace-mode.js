@@ -63,6 +63,7 @@ export function candidateConfigSafe(env) {
   const storage=sandbox || media || env?.ACADEMIE_RUNTIME_MODE===CANDIDATE_STORAGE_MODE;
   if ((sandbox || media) && ![env.CANDIDATE_QA_USER_ID,env.CANDIDATE_QA_PRODUCT_ID]
       .every(id=>typeof id==="string" && fixtureId.test(id))) return false;
+  if ((sandbox || media) && env.CANDIDATE_QA_USER_ID === env.CANDIDATE_QA_PRODUCT_ID) return false;
   if (sandbox && !anqaCredentialsValid(env)) return false;
   const enabled = new Set(authenticated ? ["SELLER_WORKSPACE_ENABLED"] : []);
   if (sandbox) enabled.add("PAPI_SANDBOX_ONLY");

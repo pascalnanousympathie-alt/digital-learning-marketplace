@@ -1,4 +1,5 @@
 import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { onRequestPost } from "../functions/api/admin/purchases/[id]/reverse.js";
@@ -301,4 +302,27 @@ test("refund remains pending until 12 confirmations", async () => {
   });
   assert.equal(response.status, 202);
   assert.equal(DB.statements.length, 0);
+});
+
+test("a competing chargeback cannot attribute its own evidence to the winner", async () => {
+  const DB = makeDb();
+  const { response } = await call({ DB });
+  assert.equal(response.status, 200);
+  const audit = DB.statements.find(s => s.sql.includes("INSERT INTO audit_log"));
+  const reversalId = DB.statements[0].args[0];
+  const sql = new DatabaseSync(":memory:");
+  try {
+    sql.exec(`
+      CREATE TABLE purchases (id TEXT PRIMARY KEY, status TEXT);
+      CREATE TABLE purchase_reversals (id TEXT PRIMARY KEY, purchase_id TEXT);
+      CREATE TABLE audit_log (id TEXT, actor_user_id TEXT, action TEXT, resource_type TEXT, resource_id TEXT, metadata_json TEXT);
+    `);
+    sql.prepare("INSERT INTO purchases VALUES (?, 'chargeback')").run(purchaseId);
+    sql.prepare("INSERT INTO purchase_reversals VALUES ('other-reversal', ?)").run(purchaseId);
+    assert.equal(sql.prepare(audit.sql).run(...audit.args).changes, 0);
+    sql.prepare("UPDATE purchase_reversals SET id = ?").run(reversalId);
+    assert.equal(sql.prepare(audit.sql).run(...audit.args).changes, 1);
+  } finally {
+    sql.close();
+  }
 });

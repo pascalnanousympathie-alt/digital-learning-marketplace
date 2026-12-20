@@ -1,7 +1,8 @@
 /**
- * Offline preparation only: no queue, B2 authorization, media, callback or scan.
+ * Offline preparation only: no queue, B2 authorization, seller media or callback.
  * A version probe cannot establish that the full antivirus engine works.
  */
+import { runOfflineScannerSelftest } from "./local-scanner-selftest.mjs";
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { access, lstat, mkdtemp, open, readFile, realpath, rmdir, statfs, unlink } from "node:fs/promises";
@@ -170,8 +171,9 @@ function governanceChecks(policy, env) {
     policyApproved: policy?.status === "approved",
     policyRecordsApproved: ["privacyNotice", "sellerConsent", "processorReview", "ownerApproval"]
       .every(name => records[name]?.status === "approved"),
-    // Reserved for a future reviewed local profile; no such profile is activated here.
-    localProcessorPolicy: records.processorReview?.executionBackend === "local-controlled-host",
+    // This offline check cannot approve a host or activate the runner.
+    localProcessorPolicy: records.processorReview?.executionBackend === "local-controlled-host" &&
+      present(records.processorReview.processor) && !/github/i.test(records.processorReview.processor),
     approvalFlagsPresent: APPROVAL_FLAGS.every(name => env[name] === "true"),
     governanceVersionsExact: versionsExact,
     governanceReferencesPresent: EVIDENCE_REFERENCES.every(name => present(env[name])),
@@ -187,7 +189,8 @@ function governanceChecks(policy, env) {
 export async function runLocalScannerPreflight({
   env = process.env, policy = PRIVATE_MEDIA_SCAN_POLICY,
   probe = runVersion, memoryReader = readMemory, diskReader = readFreeDisk,
-  platform = process.platform
+  processMemoryReader = () => process.availableMemory(),
+  verifyEngine = false, engineCommand, platform = process.platform
 } = {}) {
   const checks = {
     nodeSupported: Number(process.versions.node.split(".")[0]) >= 24,
@@ -198,18 +201,23 @@ export async function runLocalScannerPreflight({
     temporaryRootSafe: false, temporaryDiskBudgetAvailable: false,
     privateTemporaryProbeVerified: false, temporaryProbeRemoved: false,
     ...governanceChecks(policy, env),
-    fullEngineVerdictVerified: false, localRunOnceImplemented: false
+    fullEngineVerdictVerified: false, localRunOnceImplemented: true
   };
   const versions = { clamav: null, signatureDatabase: null, ffprobe: null };
   let memory = null;
   try {
     const raw = await memoryReader();
+    // /proc/meminfo may describe the host even when the scanner runs in a
+    // constrained container. Respect the lower of both available budgets.
+    const processAvailableBytes = await processMemoryReader();
     const names = ["totalBytes", "availableBytes", "swapTotalBytes", "swapFreeBytes"];
-    if (names.every(name => validNumber(raw?.[name])) && raw.totalBytes > 0 &&
+    if (validNumber(processAvailableBytes) && names.every(name => validNumber(raw?.[name])) && raw.totalBytes > 0 &&
         raw.availableBytes <= raw.totalBytes && raw.swapFreeBytes <= raw.swapTotalBytes) {
       memory = Object.fromEntries(names.map(name => [name, raw[name]]));
+      memory.processAvailableBytes = processAvailableBytes;
+      memory.effectiveAvailableBytes = Math.min(memory.availableBytes, processAvailableBytes);
       checks.memoryMetricsAvailable = true;
-      checks.memoryBudgetAvailable = memory.availableBytes >= LOCAL_PREFLIGHT_BUDGET.minimumAvailableMemoryBytes;
+      checks.memoryBudgetAvailable = memory.effectiveAvailableBytes >= LOCAL_PREFLIGHT_BUDGET.minimumAvailableMemoryBytes;
     }
   } catch { /* Missing MemAvailable must not fall back to total RAM or swap. */ }
   const temporary = await temporaryStorage(env.SCANNER_LOCAL_TEMP_ROOT || tmpdir(), diskReader);
@@ -251,10 +259,19 @@ export async function runLocalScannerPreflight({
     checks.ffprobeAvailable = result.code === 0 && Boolean(version);
     if (checks.ffprobeAvailable) versions.ffprobe = version[1];
   } catch { /* No raw diagnostic output. */ }
+  if (verifyEngine === true && checks.nodeSupported && checks.localPlatformSupported &&
+      checks.signaturesFresh && checks.memoryBudgetAvailable && checks.temporaryDiskBudgetAvailable &&
+      checks.temporaryRootSafe && checks.privateTemporaryProbeVerified && checks.temporaryProbeRemoved) {
+    try {
+      const result = await runOfflineScannerSelftest(engineCommand, env);
+      checks.fullEngineVerdictVerified = result.ok === true && result.scannerVersion === versions.clamav &&
+        result.signatureDatabaseVersion === versions.signatureDatabase;
+    } catch { /* No native error or private paths in the report. */ }
+  }
   return {
     schemaVersion: 1, mode: "offline-local-preflight", checkedAt: new Date().toISOString(),
     runtime: { platform: checks.localPlatformSupported ? platform : "unsupported", nodeVersion: process.versions.node },
-    preflightComplete: true, scannerReady: false, engineVerdict: "unverified",
+    preflightComplete: true, scannerReady: false, engineVerdict: checks.fullEngineVerdictVerified ? "synthetic-pass" : "unverified",
     credentials: "not-read", b2Authorization: "not-checked-offline",
     networkRequests: 0, queueClaims: 0, callbacks: 0, sellerFilesRead: 0, remoteMutations: 0,
     budget: LOCAL_PREFLIGHT_BUDGET, resources: { memory, temporaryFreeBytes: temporary.freeBytes },
@@ -264,11 +281,11 @@ export async function runLocalScannerPreflight({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
-  if (args.length > 1 || (args.length === 1 && args[0] !== "--preflight")) {
+  if (args.length > 1 || (args.length === 1 && !["--preflight","--self-test"].includes(args[0]))) {
     console.log(JSON.stringify({ mode: "offline-local-preflight", error: "unsupported_arguments", scannerReady: false }));
     process.exitCode = 2;
   } else {
-    runLocalScannerPreflight().then(report => {
+    runLocalScannerPreflight({verifyEngine:args[0] === "--self-test"}).then(report => {
       console.log(JSON.stringify(report, null, 2));
       process.exitCode = report.blockers.length ? 1 : 0;
     }).catch(() => {

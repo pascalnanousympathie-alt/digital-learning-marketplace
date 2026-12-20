@@ -439,7 +439,25 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
       await Promise.race([ready,new Promise((_,reject)=>{
         timeout=setTimeout(()=>reject(Error("Synthetic storage barrier not reached")),3000);
       })]);
-      result = await call(reverse, path, { who: actor.admin, body, params });
+      // A competing request passed the prechecks, but loses the race to the
+      // same reversal kind with different evidence before its atomic batch.
+      const originalBatch = adapter.batch;
+      adapter.batch = async statements => {
+        adapter.batch = originalBatch;
+        result = await call(reverse, path, { who: actor.admin, body, params });
+        return originalBatch.call(adapter, statements);
+      };
+      try {
+        await call(reverse, path, { who: actor.admin, params, status: 409,
+          body: { ...body, externalReference: body.externalReference + "-loser",
+            providerReference: body.providerReference + "-loser" } });
+      } finally {
+        adapter.batch = originalBatch;
+      }
+      const audit = sql.prepare("SELECT metadata_json FROM audit_log WHERE resource_id=? AND action=?")
+        .all(order.purchaseId, "papi_" + kind + "_recorded");
+      assert.equal(audit.length, 1, "only the winning reversal may create an audit record");
+      assert.equal(JSON.parse(audit[0].metadata_json).providerReference, body.providerReference);
       assert.equal(sql.prepare("SELECT status FROM purchases WHERE id=?").get(order.purchaseId).status,
         kind === "refund" ? "refunded" : "chargeback");
     } finally {

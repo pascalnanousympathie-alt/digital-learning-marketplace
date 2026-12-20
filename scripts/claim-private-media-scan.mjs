@@ -24,6 +24,7 @@ async function main() {
       records.privacyNotice.status !== "approved" ||
       records.sellerConsent.status !== "approved" ||
       records.processorReview.status !== "approved" ||
+      records.processorReview.executionBackend !== "github-hosted" ||
       records.ownerApproval.status !== "approved") {
     throw new Error("The central privacy and processor policy has not been formally approved.");
   }

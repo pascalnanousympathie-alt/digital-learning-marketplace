@@ -463,3 +463,18 @@ test("Candidate ANQA verifies scope, checkout, signed callback, duplicate and st
   assert.deepEqual(entries.map(row=>[row.direction,row.amount_minor]),[["credit",10000],["debit",10000]]);
 },{...qaScope,ACADEMIE_RUNTIME_MODE:"candidate-papi-sandbox-v4",PAPI_SANDBOX_ONLY:"true",
   PAPI_SANDBOX_SHOP_CODE:"ANQA",PAPI_SANDBOX_API_KEY:"synthetic-sandbox-key",PAPI_SANDBOX_SIGNING_SECRET:"pwhsec_"+"a".repeat(64)}));
+
+test("repeat Candidate login with provisioned referral uses only reads after Turnstile",()=>fixture(async f=>{
+  const first=await f.call(me,"/api/me",200,{challenge:"good"});
+  const prepare=f.env.DB.prepare;
+  let mutations=0;
+  f.env.DB.prepare=statement=>{
+    if (!/^\s*SELECT\b/i.test(statement)) mutations++;
+    return prepare(statement);
+  };
+  await f.call(me,"/api/me",403,{challenge:"bad"});
+  const second=await f.call(me,"/api/me",200,{challenge:"good"});
+  assert.deepEqual(second.user,first.user);
+  assert.equal(f.challenges(),2);
+  assert.equal(mutations,0);
+}));

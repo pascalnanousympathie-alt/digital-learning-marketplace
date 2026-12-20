@@ -59,11 +59,13 @@ connection.executemany(
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
     media,
 )
+if payload["splitDuration"]:
+    connection.execute("UPDATE media_assets SET duration_seconds=1800 WHERE id='video-1'")
 cursor = connection.execute(payload["sql"], payload["args"])
 print(json.dumps([dict(row) for row in cursor.fetchall()], ensure_ascii=False))
 `;
 
-const makeSqliteDb = () => ({
+const makeSqliteDb = (splitDuration = false) => ({
   prepare(sql) {
     let args = [];
     return {
@@ -74,7 +76,7 @@ const makeSqliteDb = () => ({
       async all() {
         const execution = spawnSync("python3", ["-c", sqliteBridge], {
           encoding: "utf8",
-          input: JSON.stringify({ schema, sql, args }),
+          input: JSON.stringify({ schema, sql, args, splitDuration }),
           maxBuffer: 1024 * 1024,
         });
         if (execution.error) throw execution.error;
@@ -155,4 +157,32 @@ test("catalogue binds search text and applies pagination in SQLite", async () =>
   assert.equal(payload.limit, 1);
   assert.equal(payload.offset, 1);
   assert.deepEqual(payload.items.map(item => item.id), ["approved-2"]);
+});
+
+test("real SQLite filters approved media, budget and duration before pagination",async()=>{
+ const cases=[
+  ["format=mixed&budget=14000&sort=price-asc",["approved-1"]],
+  ["format=video&sort=price-desc&limit=1&offset=1",["approved-1"]],
+  ["format=documents&duration=short",["approved-2"]],
+  ["duration=medium",["approved-1"]],
+  ["duration=long",[]],
+  ["format=video&budget=10000",[]]
+ ];
+ for(const [query,expected] of cases){
+  const response=await onRequestGet({request:new Request("https://marketplace.test/api/products?"+query),env:{DB:makeSqliteDb()}});
+  assert.equal(response.status,200,query);
+  const payload=await response.json();assert.equal(payload.refinementVersion,1);
+  assert.deepEqual(payload.items.map(x=>x.id),expected,query);
+ }
+});
+
+test("two 30-minute lessons form one medium course before pagination", async () => {
+  for (const [duration, expected] of [["medium", "approved-1"], ["short", "approved-2"]]) {
+    const response = await onRequestGet({
+      request: new Request("https://marketplace.test/api/products?limit=1&duration=" + duration),
+      env: { DB: makeSqliteDb(true) },
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).items.map(item => item.id), [expected]);
+  }
 });

@@ -108,3 +108,11 @@ test("Candidate QA isolates verified media from sandbox money routes",async()=>{
   }
   assert.equal(await probe(media,upload+"/extra","GET"),503);
 });
+
+for (const profile of [sandbox, media]) {
+  test(profile.ACADEMIE_RUNTIME_MODE + " refuses identical user and product UUIDs before routing", async () => {
+    const collision = {...profile, CANDIDATE_QA_USER_ID: qaProduct};
+    assert.equal(await probe(collision, "/api/me"), 503);
+    assert.equal(candidateConfigSafe(config(collision)), false);
+  });
+}

@@ -97,7 +97,7 @@ test("section shortcuts focus only an existing visible section in their selected
 
 function progressHarness() {
   const nodes = new Map(["upload-progress", "upload-progress-bar", "upload-progress-label", "upload-progress-detail"].map(id => ["#" + id, element(id)]));
-  const context = vm.createContext({ document: { querySelector: selector => nodes.get(selector) }, formatBytes });
+  const context = vm.createContext({currentUser:null, document: { querySelector: selector => nodes.get(selector) }, formatBytes });
   vm.runInContext(sourceBetween("function renderUploadProgress(", "async function collectMedia("), context);
   return { context, nodes };
 }

@@ -1,3 +1,4 @@
+import { bindPageNavigation } from "./page-navigation.js?v=20261215-navigation-v1";
 import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData, validateSellerFileSelection, sellerDepositLabel } from "./domain.js?v=20261212-seller-plan-v1";
 
 const member = { name:"", referralCode:"" };
@@ -8,6 +9,7 @@ let catalogueSource = "unavailable";
 let catalogueOffset = 0;
 let catalogueHasMore = false;
 let catalogueLoading = false;
+let catalogueServerRefinements = false;
 let catalogueRequestId = 0;
 let catalogueSearchTimer = null;
 let activeCategory = "Tous";
@@ -62,10 +64,21 @@ const BSC_USDT_CONTRACT = "0x55d398326f99059fF775485246999027B3197955";
 const BSC_CHAIN_PARAMS = { chainId:BSC_CHAIN_ID, chainName:"BNB Smart Chain", nativeCurrency:{name:"BNB",symbol:"BNB",decimals:18}, rpcUrls:["https://bsc-dataseed.bnbchain.org"], blockExplorerUrls:["https://bscscan.com"] };
 
 function authHeaders() { return idToken ? { Authorization: `Bearer ${idToken}` } : {}; }
+function endPageSession() {
+  if (!currentUser) return;
+  idToken = currentUser = pendingGoogleCredential = null;
+  member.name = member.referralCode = loginTurnstileToken = sellerTurnstileToken = "";
+  // Discard private views, pending callbacks and temporary object URLs together.
+  location.reload();
+}
 async function api(path, options = {}) {
+  const session = currentUser;
   const response = await fetch(path, { ...options, headers: { ...authHeaders(), ...(options.headers || {}) } });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 401 && session && session === currentUser && !options.headers?.Authorization) {
+      endPageSession();
+    }
     const error = new Error(payload.error || `Erreur serveur (${response.status}).`);
     error.status = response.status;
     if (response.status === 409 && (path === "/api/papi/checkout" || path.startsWith("/api/papi/status?")) &&
@@ -295,6 +308,8 @@ function scrollBehavior() {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth";
 }
 function setView(name) {
+  if (!["catalogue","espace","vendeur","moderation"].includes(name)) return false;
+  if (name === "moderation" && (typeof currentUser === "undefined" || !["admin","moderator"].includes(currentUser?.role))) return false;
   document.querySelectorAll(".view").forEach(view => view.classList.toggle("active", view.id === "view-" + name));
   document.querySelectorAll(".nav-link").forEach(button => {
     const active = button.dataset.view === name;
@@ -310,16 +325,18 @@ function setView(name) {
     renderTurnstileWidgets();
   }
   window.scrollTo({top:0,behavior:scrollBehavior()});
+  return true;
 }
 function navigateShortcut(button) {
   const viewName = button.dataset.go;
   if (!["catalogue", "espace", "vendeur", "moderation"].includes(viewName)) return;
-  setView(viewName);
+  if (!setView(viewName)) return;
   const sectionId = (button.dataset.section || "").replace(/^#/, "");
   if (!/^[a-z][a-z0-9-]*$/.test(sectionId)) return;
   const view = document.querySelector("#view-" + viewName);
   const section = document.querySelector("#" + sectionId);
   if (!section || !view?.contains(section) || section.hidden || section.closest("[hidden]")) return;
+  if (viewName === "catalogue") document.documentElement?.setAttribute?.("data-page", sectionId);
   section.setAttribute("tabindex", "-1");
   section.focus({ preventScroll: true });
   section.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
@@ -328,15 +345,21 @@ function cataloguePreferences() {
   const format = document.querySelector("#format-filter")?.value || "all";
   const budgetRaw = document.querySelector("#budget-filter")?.value || "";
   const sort = document.querySelector("#catalogue-sort")?.value || "default";
-  const budget = budgetRaw !== "" && Number.isSafeInteger(Number(budgetRaw)) && Number(budgetRaw) >= 0 ? Number(budgetRaw) : null;
-  return { format, budget, sort };
+  const duration = document.querySelector("#duration-filter")?.value || "all";
+  const budget = budgetRaw !== "" && Number.isSafeInteger(Number(budgetRaw)) && Number(budgetRaw) >= 0 && Number(budgetRaw) <= 100000000 ? Number(budgetRaw) : null;
+  return { format, budget, sort, duration };
 }
-function refineLoadedProducts(products, { format = "all", budget = null, sort = "default" } = {}) {
+function refineLoadedProducts(products, { format = "all", budget = null, sort = "default", duration = "all" } = {}) {
   const filtered = products.filter(product => {
     const stats = product.stats || getContentStats(product.media);
     if (format === "video" && !(stats.videos > 0)) return false;
     if (format === "documents" && !(stats.documents > 0)) return false;
     if (format === "mixed" && !(stats.videos > 0 && stats.documents > 0)) return false;
+    const seconds=Number(stats.durationSeconds)||0;
+    if(duration!=="all"&&(!(stats.videos>0)||seconds<=0))return false;
+    if(duration==="short"&&seconds>1800)return false;
+    if(duration==="medium"&&(seconds<=1800||seconds>7200))return false;
+    if(duration==="long"&&seconds<=7200)return false;
     return budget === null || product.price <= budget;
   });
   if (sort === "price-asc") filtered.sort((a,b) => a.price - b.price);
@@ -351,29 +374,36 @@ function productCoverMarkup(product, className) {
 }
 function renderProducts() {
   const prefs = cataloguePreferences();
-  const filtered = prefs.format !== "all" || prefs.budget !== null;
+  const filtered = prefs.format !== "all" || prefs.budget !== null || prefs.duration !== "all";
   const refined = filtered || prefs.sort !== "default";
   const searchActive = Boolean(query || activeCategory !== "Tous" || filtered);
-  const products = refineLoadedProducts(allProducts().filter(isPublicProduct).filter(product => {
+  const serverRefined = typeof catalogueServerRefinements !== "undefined" && catalogueServerRefinements;
+  const publicProducts = allProducts().filter(isPublicProduct).filter(product => {
     const categoryMatch = activeCategory === "Tous" || product.category === activeCategory;
     const haystack = (product.title + " " + product.description + " " + product.seller).toLowerCase();
     return categoryMatch && haystack.includes(query.toLowerCase());
-  }), prefs);
-  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Catalogue indisponible") + (refined ? " · Résultats chargés" : "");
+  });
+  const products=serverRefined?publicProducts:refineLoadedProducts(publicProducts,prefs);
+  const scope=document.querySelector("#catalogue-refinement-note");
+  if(scope)scope.textContent=serverRefined?"Les filtres sont appliqués à tout le catalogue approuvé avant la pagination.":"Filtres locaux : seules les formations déjà chargées sont prises en compte.";
+  document.querySelector("#result-count").textContent = products.length + (products.length > 1 ? " contenus" : " contenu") + (catalogueSource === "api" ? " · Catalogue en ligne" : " · Catalogue indisponible") + (refined ? (serverRefined?" · Résultats filtrés":" · Résultats chargés") : "");
   const reset = document.querySelector("#catalogue-reset");
   if (reset) reset.hidden = !(searchActive || refined);
   const retry = document.querySelector("#catalogue-retry");
   if (retry) retry.hidden = catalogueSource !== "unavailable";
   document.querySelector("#catalogue-load-more").hidden = catalogueSource !== "api" || !catalogueHasMore;
   document.querySelector("#catalogue-load-more").disabled = catalogueLoading;
+  const categoryArt = new Map([["Business","business"],["Design","design"],["Développement","development"],["Numérique","digital"]]);
   document.querySelector("#product-grid").innerHTML = products.length ? products.map(product => {
     const stats = product.stats || getContentStats(product.media);
-    return `<article class="product-card">
+    const artwork = categoryArt
+      .get(product.category) || (stats.videos ? "video" : "books");
+    return `<article class="product-card" data-art="${artwork}">
       <div class="product-cover ${escapeHtml(product.cover || "cover-2")}"><span class="cover-icon">${escapeHtml(product.icon || "✦")}</span>${productCoverMarkup(product,"product-cover-photo")}<span class="cover-category">${escapeHtml(product.category)}</span></div>
       <div class="card-body"><div class="card-meta"><span>PAR ${escapeHtml(product.seller)}</span><span>${product.rating ? "★ " + escapeHtml(product.rating) : "Sans avis"}</span></div>
         <h3>${escapeHtml(product.title)}</h3><p class="product-desc">${escapeHtml(product.description)}</p>
         <div class="content-stats"><span>▶ ${stats.videos} vidéos</span><span>▤ ${stats.documents} documents</span><span>◷ ${formatDuration(stats.durationSeconds)}</span><span>↓ ${formatBytes(stats.bytes)}</span></div>
-        <div class="card-bottom"><div class="price">${money(product.price)} <small>/ accès</small></div><button class="card-link" data-product="${escapeHtml(product.id)}">Découvrir →</button></div>
+        <div class="card-bottom"><div class="price">${money(product.price)} <small>/ accès</small></div><button class="card-link" data-product="${escapeHtml(product.id)}" aria-label="Découvrir ${escapeHtml(product.title)}">Découvrir →</button></div>
       </div></article>`;
   }).join("") : `<div class="empty-state catalogue-empty"><span class="empty-mark" aria-hidden="true">${catalogueSource === "unavailable" ? "↻" : "✦"}</span><div><h3>${catalogueSource === "unavailable" ? "Catalogue temporairement indisponible" : searchActive ? "Aucun résultat pour cette recherche" : "Le catalogue prend forme"}</h3><p>${catalogueSource === "unavailable" ? "Réessayez dans quelques instants pour découvrir les contenus disponibles." : searchActive ? "Modifiez les filtres, le mot-clé ou chargez d’autres contenus si disponibles." : "Les premières formations et ressources apparaîtront ici après leur validation. Revenez découvrir la sélection."}</p></div></div>`;
 }
@@ -950,6 +980,7 @@ async function loadCatalogue(reset = true) {
     catalogueProducts = [];
     catalogueOffset = 0;
     catalogueHasMore = false;
+    catalogueServerRefinements = false;
     document.querySelector("#result-count").textContent = "Chargement du catalogue…";
     document.querySelector("#product-grid").innerHTML = '<div class="empty-state catalogue-loading"><span class="loading-indicator" aria-hidden="true"></span>Chargement des contenus approuvés…</div>';
     const retry = document.querySelector("#catalogue-retry");
@@ -960,6 +991,11 @@ async function loadCatalogue(reset = true) {
   const params = new URLSearchParams({ limit:"50", offset:String(offset) });
   if (activeCategory !== "Tous") params.set("category", activeCategory);
   if (query) params.set("q", query);
+  const prefs=cataloguePreferences();
+  if(prefs.format!=="all")params.set("format",prefs.format);
+  if(prefs.budget!==null)params.set("budget",String(prefs.budget));
+  if(prefs.sort!=="default")params.set("sort",prefs.sort);
+  if(prefs.duration!=="all")params.set("duration",prefs.duration);
   try {
     const response = await fetch("/api/products?" + params.toString(), { headers: { Accept:"application/json" } });
     const payload = await response.json().catch(() => ({}));
@@ -967,6 +1003,9 @@ async function loadCatalogue(reset = true) {
       throw new Error(payload.error || `Catalogue indisponible (HTTP ${response.status}).`);
     }
     if (requestId !== catalogueRequestId) return;
+    const serverRefined=payload.refinementVersion===1;
+    if(!reset&&catalogueServerRefinements!==serverRefined)throw new Error("Version du catalogue modifiée.");
+    catalogueServerRefinements=serverRefined;
     const page = payload.items.map(normalizeCatalogueItem);
     catalogueProducts = reset ? page : [...catalogueProducts, ...page];
     catalogueOffset = offset + page.length;
@@ -1862,13 +1901,19 @@ function classify(file) {
   return mimeType === "application/pdf" ? "pdf" : mimeType.startsWith("video/") ? "video" : "document";
 }
 function fileSignature(file) { return `${file.name}\u0000${file.size}\u0000${file.lastModified}\u0000${file.type}`; }
+async function fetchPrivateMedia(path, options) {
+  const session = currentUser;
+  const response = await fetch(path, options);
+  if (response.status === 401 && session && session === currentUser) endPageSession();
+  return response;
+}
 async function multipartRequest(productId, method, body, query = "") {
   const options = {
     method,
     headers: { ...authHeaders(), ...(body instanceof Blob ? { "Content-Type":"application/octet-stream" } : { "Content-Type":"application/json" }) }
   };
   if (method !== "GET") options.body = body instanceof Blob ? body : JSON.stringify(body);
-  const response = await fetch(`/api/products/${encodeURIComponent(productId)}/media${query}`, options);
+  const response = await fetchPrivateMedia(`/api/products/${encodeURIComponent(productId)}/media${query}`, options);
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(payload.error || `Erreur transfert (${response.status}).`);
@@ -1878,7 +1923,7 @@ async function multipartRequest(productId, method, body, query = "") {
   return payload;
 }
 async function readSellerMediaReceipt(productId,mediaId,file,cover=false) {
-  const response=await fetch("/api/me/seller-deposits?id="+encodeURIComponent(productId)+"&mediaId="+encodeURIComponent(mediaId),{headers:authHeaders(),cache:"no-store"});
+  const response=await fetchPrivateMedia("/api/me/seller-deposits?id="+encodeURIComponent(productId)+"&mediaId="+encodeURIComponent(mediaId),{headers:authHeaders(),cache:"no-store"});
   if(response.status===404)return null;
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||"La confirmation du fichier reste indisponible.");
@@ -2120,7 +2165,10 @@ if (window.ethereum?.on) window.ethereum.on("chainChanged", chainId => {
   renderProductCheckoutPanel();
 });
 
-document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
+document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => {
+  if (button.dataset.section) navigateShortcut({dataset:{go:button.dataset.view,section:button.dataset.section}});
+  else setView(button.dataset.view);
+}));
 document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", event => {
   event.preventDefault();
   navigateShortcut(button);
@@ -2141,14 +2189,17 @@ document.querySelector("#search-input").addEventListener("input", event => {
   catalogueSearchTimer = setTimeout(() => loadCatalogue(true), 250);
 });
 document.querySelector("#catalogue-load-more").addEventListener("click", () => loadCatalogue(false));
-for (const selector of ["#format-filter", "#budget-filter", "#catalogue-sort"]) {
-  document.querySelector(selector)?.addEventListener("change", () => { if (!catalogueLoading) renderProducts(); });
+for (const selector of ["#format-filter", "#budget-filter", "#catalogue-sort", "#duration-filter"]) {
+  document.querySelector(selector)?.addEventListener("change", event => {
+    if(event.currentTarget.checkValidity?.()===false){event.currentTarget.reportValidity();return;}
+    clearTimeout(catalogueSearchTimer);loadCatalogue(true);
+  });
 }
 document.querySelector("#catalogue-retry")?.addEventListener("click", () => { if (!catalogueLoading) loadCatalogue(true); });
 document.querySelector("#catalogue-reset")?.addEventListener("click", () => {
   clearTimeout(catalogueSearchTimer);
   activeCategory = "Tous"; query = "";
-  for (const [selector, value] of [["#search-input", ""], ["#format-filter", "all"], ["#budget-filter", ""], ["#catalogue-sort", "default"]]) {
+  for (const [selector, value] of [["#search-input", ""], ["#format-filter", "all"], ["#budget-filter", ""], ["#catalogue-sort", "default"], ["#duration-filter", "all"]]) {
     const control = document.querySelector(selector);
     if (control) control.value = value;
   }
@@ -2424,7 +2475,7 @@ async function previewModerationMedia(button) {
   if (!mediaId || !["application/pdf", "video/mp4", "video/webm"].includes(mimeType)) return;
   button.disabled = true;
   try {
-    const response = await fetch(`/api/admin/media/${encodeURIComponent(mediaId)}`, { headers: authHeaders() });
+    const response = await fetchPrivateMedia(`/api/admin/media/${encodeURIComponent(mediaId)}`, { headers: authHeaders() });
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
       throw new Error(payload.error || `Lecture refusée (${response.status}).`);
@@ -2454,7 +2505,7 @@ async function downloadModerationMedia(button) {
   if (!mediaId) return;
   button.disabled = true;
   try {
-    const response = await fetch(`/api/admin/media/${encodeURIComponent(mediaId)}`, { headers: authHeaders() });
+    const response = await fetchPrivateMedia(`/api/admin/media/${encodeURIComponent(mediaId)}`, { headers: authHeaders() });
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
       throw new Error(payload.error || `Téléchargement refusé (${response.status}).`);
@@ -2485,7 +2536,7 @@ async function openPurchasedMedia(button, download = false) {
   button.disabled = true;
   try {
     const url = `/api/purchases/${encodeURIComponent(purchaseId)}/media/${encodeURIComponent(mediaId)}${download ? "?download=1" : ""}`;
-    const response = await fetch(url, { headers: authHeaders() });
+    const response = await fetchPrivateMedia(url, { headers: authHeaders() });
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
       throw new Error(payload.error || `Accès refusé (${response.status}).`);
@@ -2580,7 +2631,8 @@ document.querySelector("#media-preview-close").addEventListener("click", closeMe
 document.querySelector("#media-preview-dialog").addEventListener("click", event => {
   if (event.target === event.currentTarget) closeMediaPreview();
 });
-document.querySelector("#media-preview-dialog").addEventListener("close", () => {
+document.querySelector("#media-preview-dialog").addEventListener("close", event => {
+  if (event.currentTarget.open) return;
   if (activePreviewUrl) URL.revokeObjectURL(activePreviewUrl);
   activePreviewUrl = null;
 });
@@ -2788,6 +2840,7 @@ function openProfile(trigger) {
 }
 document.querySelector("#profile-button").addEventListener("click", event => openProfile(event.currentTarget));
 document.querySelectorAll("[data-profile-open]").forEach(button => button.addEventListener("click", () => openProfile(button)));
+document.querySelector("#profile-logout")?.addEventListener("click", () => endPageSession());
 document.querySelector("#profile-close")?.addEventListener("click", () => document.querySelector("#profile-dialog")?.close());
 document.querySelector("#profile-dialog")?.addEventListener("click", event => {
   if (event.target.closest("[data-go]")) {
@@ -2805,6 +2858,10 @@ renderSpace();
 renderEligibility();
 renderModeration();
 updateAuthUI();
+bindPageNavigation({doc:document,view:window,getRole:()=>currentUser?.role,openRoute:route=>{
+  if(route.section) navigateShortcut({dataset:{go:route.view,section:route.section}});
+  else setView(route.view);
+}});
 initializeGoogleSignIn();
 
 // Exemple de calcul vérifiable : les frais prestataire restent séparés de la base des commissions.

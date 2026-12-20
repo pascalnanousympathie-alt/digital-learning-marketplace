@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PRIVATE_MEDIA_SCAN_POLICY } from "../config/private-media-scan-policy.js";
 
-async function runClaim(overrides = {}, { approved = true, redirectResponse = false } = {}) {
+async function runClaim(overrides = {}, { approved = true, redirectResponse = false, backend = 'github-hosted' } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "academie-claim-cli-test-"));
   try {
     await mkdir(join(directory, "scripts"));
@@ -15,6 +15,7 @@ async function runClaim(overrides = {}, { approved = true, redirectResponse = fa
       await copyFile(new URL(`../scripts/${name}`, import.meta.url), join(directory, "scripts", name));
     }
     const policy = structuredClone(PRIVATE_MEDIA_SCAN_POLICY);
+    policy.records.processorReview.executionBackend = backend;
     if (approved) {
       policy.status = "approved";
       for (const record of Object.values(policy.records)) record.status = "approved";
@@ -110,4 +111,13 @@ test("claim CLI rejects a redirect without a second request or claimed job", asy
   assert.equal(result.calls[0].redirect,"error");
   assert.equal(result.output,"");
   assert.match(result.stderr,/failed closed/);
+});
+
+test("GitHub claim cannot inherit an approval for a different execution backend",async()=>{
+  for(const backend of ["local-controlled-host",null,""]){
+    const result=await runClaim({}, {backend});
+    assert.equal(result.status,1);
+    assert.deepEqual(result.calls,[]);
+    assert.equal(result.output,"");
+  }
 });

@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 
 const root=resolve("public");
 const screenshotDir=resolve("ui-qa-artifacts");
-const widths=[320,360,390,430,768,1024,1366,1920,2560];
+const widths=[320,360,390,430,768,1024,1366,1440,1920,2560];
 const syntheticCoverId="10000000-0000-4000-8000-000000000095";
 const syntheticCover=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAABAUlEQVR4nA3LobJGERSA0fs4f5Z3MyNINKMoRvMlQZZlWZZlz3bP6uvvJyhBBCM4IQpZQOjCEKawhC0c4QpP+PtplEY0RuM0UZM1aLpmaKZmabbmaK7m6S9YlEUsxuIs0ZItWLplWKZlWbblWK7l2S94lEc8xuM80ZM9eLpneKZnebbneK7n+S8EVEACJuACMZADBHpgBGZgBXbgBG7ghS8kVEISJuESMZETJHpiJGZiJXbiJG7ipS8UVEEKpuAKsZALFHphFGZhFXbhFG7hlS9UVEUqpuIqsZIrVHplVGZlVXblVG7l1S80VEMapuEasZEbNHpjNGZjNXbjNG7jNf4BRfiwEQSfP3AAAAAASUVORK5CYII=","base64");
 const catalogue=[
@@ -29,8 +29,23 @@ const server=createServer(async(req,res)=>{
       const q=(url.searchParams.get("q")||"").toLowerCase();
       const category=url.searchParams.get("category");
       const offset=Number(url.searchParams.get("offset")||0);
-      const items=catalogue.filter(p=>(!category||p.category===category)&&(!q||[p.title,p.seller,p.description].join(" ").toLowerCase().includes(q))).slice(offset,offset+50);
-      return json(res,{items});
+      const format=url.searchParams.get("format")||"all", duration=url.searchParams.get("duration")||"all", sort=url.searchParams.get("sort")||"default";
+      const budget=url.searchParams.has("budget")?Number(url.searchParams.get("budget")):null;
+      let items=catalogue.filter(p=>(!category||p.category===category)&&(!q||[p.title,p.seller,p.description].join(" ").toLowerCase().includes(q)));
+      items=items.filter(p=>{
+        if(budget!==null&&p.price_mga>budget)return false;
+        if((format==="video"||format==="mixed")&&!p.video_count)return false;
+        if((format==="documents"||format==="mixed")&&!p.document_count)return false;
+        if(duration!=="all"&&(!p.video_count||p.duration_seconds<=0))return false;
+        if(duration==="short"&&p.duration_seconds>1800)return false;
+        if(duration==="medium"&&(p.duration_seconds<=1800||p.duration_seconds>7200))return false;
+        if(duration==="long"&&p.duration_seconds<=7200)return false;
+        return true;
+      });
+      if(sort==="price-asc")items.sort((a,b)=>a.price_mga-b.price_mga);
+      if(sort==="price-desc")items.sort((a,b)=>b.price_mga-a.price_mga);
+      if(sort==="title")items.sort((a,b)=>a.title.localeCompare(b.title,"fr"));
+      return json(res,{items:items.slice(offset,offset+50),refinementVersion:1});
     }
     if(path==="/api/products/10000000-0000-4000-8000-000000000097/media"&&url.searchParams.get("transfers")==="1"){
       if(req.headers.authorization!=="Bearer fixture-identity")return json(res,{error:"Authentification de test requise"},401);
@@ -233,6 +248,64 @@ try {
       await visible(page,"#google-signin button");
       assert.equal(await page.locator("#auth-entry").isVisible(),true);
       await noOverflow(page,"catalogue "+width);
+      await page.waitForFunction(()=>{const im=document.querySelector("#accueil .home-wallpaper-image.is-current");return im?.complete&&im.naturalWidth>0;});
+      assert.equal(await page.locator("#home-wallpaper-pause").getAttribute("aria-pressed"),"true");
+      assert.equal(await page.locator("#accueil .home-wallpaper-image.is-current").getAttribute("src"),"/assets/launcher/01-mentorat.webp");
+      await page.locator('[data-catalogue-layout="list"]').click();
+      assert.equal(await page.locator("#product-grid").getAttribute("data-layout"),"list");
+      await noOverflow(page,"catalogue list "+width);
+      await page.locator('[data-catalogue-layout="grid"]').click();
+      if(width===390||width===1366){
+        await page.locator("#home-wallpaper-next").click();
+        await page.waitForFunction(()=>{const im=document.querySelector("#accueil .home-wallpaper-image.is-current");return im?.getAttribute("src")==="/assets/launcher/02-formation.webp"&&im.complete&&im.naturalWidth>0;});
+        await page.locator("#home-wallpaper-choice").selectOption("0");
+        await page.waitForFunction(()=>document.querySelector("#accueil .home-wallpaper-image.is-current")?.getAttribute("src")==="/assets/launcher/01-mentorat.webp");
+        if(width===1366){
+          await page.locator("#home-wallpaper-pause").click();
+          await page.waitForFunction(()=>document.querySelector("#accueil .home-wallpaper-image.is-current")?.getAttribute("src")==="/assets/launcher/02-formation.webp",null,{timeout:15000});
+          await page.locator("#home-wallpaper-pause").click();
+          console.log("PASS: homepage real eight-second autoplay");
+        }
+        await page.locator("#home-wallpaper-choice").selectOption("0");
+        await page.waitForFunction(()=>document.querySelector("#accueil .home-wallpaper-image.is-current")?.getAttribute("src")==="/assets/launcher/01-mentorat.webp");
+        await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        await screenshot(page,"accueil-premium-"+width);
+        await page.locator('[data-home-category="Business"]').click();
+        await page.waitForFunction(()=>document.querySelector('#filters [data-category="Business"]')?.getAttribute("aria-pressed")==="true");
+        await page.locator('#filters [data-category="Tous"]').click();
+        await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===3);
+        const navSelector=width<=760?".mobile-dock":".main-nav";
+        await page.locator(navSelector+' [data-route-tab="accueil"]').click();
+        await page.waitForFunction(()=>location.hash==="#accueil");
+        await page.locator(navSelector+' [data-route-tab="catalogue-content"]').click();
+        await page.waitForFunction(()=>location.hash==="#catalogue-content");
+        assert.equal(await page.locator("#accueil").isVisible(),false);
+        await page.locator("#catalogue-refinements summary").click();
+        await noOverflow(page,"catalogue autonome "+width);
+        await page.waitForFunction(()=>document.querySelector("#product-grid .product-cover"));
+        const art=await page.locator("#product-grid .product-cover").first().evaluate(async cover=>{
+          const url=getComputedStyle(cover,"::before").backgroundImage;
+          const img=new Image();
+          img.src=url.slice(5,-2);
+          await img.decode();
+          return img.naturalWidth>0 && img.src.includes("/assets/course-art/");
+        });
+        assert.equal(art,true);
+        const fieldWidths=await page.locator(".refinement-fields :is(input,select)").evaluateAll(fields=>fields.map(field=>field.getBoundingClientRect().width));
+        assert.ok(fieldWidths.length===4 && fieldWidths.every(w=>w>=150),"Filter widths "+fieldWidths.join(","));
+        await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+        await screenshot(page,"catalogue-autonome-"+width);
+        await page.locator("#catalogue-refinements summary").click();
+        await page.goBack();
+        await page.locator("#accueil").waitFor({state:"visible"});
+        await page.waitForFunction(()=>location.hash==="#accueil");
+        await page.evaluate(()=>{location.hash="#view-moderation";});
+        await page.waitForFunction(()=>location.hash==="#accueil"&&document.querySelector("#view-catalogue").classList.contains("active"));
+        assert.equal(await page.locator("#view-moderation").isVisible(),false);
+        await noOverflow(page,"navigation routes "+width);
+        console.log("PASS: home/catalogue history and denied admin deep link at "+width);
+      }
       assert.equal(await page.locator(".product-card").count(),3);
       assert.equal(await page.locator(".mobile-dock").isVisible(),width<=760);
       assert.equal(await page.locator(".main-nav [data-team-nav]").isVisible(),false);
@@ -349,11 +422,20 @@ try {
       }
       await page.locator("#catalogue-refinements summary").click();
       await page.locator("#format-filter").selectOption("documents");
-      assert.equal(await page.locator(".product-card").count(),2);
+      await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===2);
       await page.locator("#budget-filter").fill("10000");
       await page.locator("#budget-filter").press("Tab");
-      assert.equal(await page.locator(".product-card").count(),1);
+      await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===1);
       assert.match(await page.locator(".product-card h3").innerText(),/Guide PDF/);
+      assert.match(await page.locator("#catalogue-refinement-note").innerText(),/avant la pagination/);
+      if(width===390||width===1366){
+        await page.locator("#catalogue-reset").click();
+        await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===3);
+        await page.locator("#duration-filter").selectOption("medium");
+        await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===2);
+        await page.locator("#catalogue-sort").selectOption("price-desc");
+        await page.waitForFunction(()=>document.querySelector(".product-card h3")?.textContent.includes("Formation et documents"));
+      }
       await page.locator("#catalogue-reset").click();
       await page.waitForFunction(()=>document.querySelectorAll(".product-card").length===3);
       await page.locator(".card-link").first().click();
@@ -404,9 +486,15 @@ try {
         await focused(page,"member-library");
         await openView(page,"espace",width);
         await visible(page,".wallet-account-card");
+        await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
         await screenshot(page,"espace-"+width);
         await openView(page,"vendeur",width);
         assert.equal(await page.locator('#seller-form button[type="submit"]').isDisabled(),false);
+        await visible(page,"#seller-deposits-list [data-seller-resume]");
+        const filterDeposits=page.locator('input[aria-controls="seller-deposits-list"]');
+        await filterDeposits.fill("zz-aucun-resultat-qa");
+        assert.equal(await page.locator("#seller-deposits-list .seller-deposit-card:visible").count(),0);
+        await filterDeposits.fill("");
         await visible(page,"#seller-deposits-list [data-seller-resume]");
         assert.equal(await page.locator("#seller-deposits-list img").count(),0);
         assert.match(await page.locator("#seller-deposits-list").innerText(),/<img src=x onerror=alert\(1\)>/);

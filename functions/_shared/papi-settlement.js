@@ -15,6 +15,16 @@ function statusForLink(linkStatus) {
   return "blocked";
 }
 
+export class PapiSettlementConflict extends Error {}
+
+export function assertSamePapiSettlement(attempt, { paymentStatus, paymentMethod, paymentReference, fee }) {
+  if (attempt?.status !== "paid" || attempt.payment_status !== "SUCCESS" ||
+      paymentStatus !== "SUCCESS" || attempt.payment_method !== paymentMethod ||
+      attempt.papi_payment_reference !== paymentReference || attempt.provider_fee_mga !== fee) {
+    throw new PapiSettlementConflict("papi_settlement_conflict");
+  }
+}
+
 export async function recordPapiPaymentStatus(env, attempt, data, {
   rawBody,
   paymentReference,
@@ -52,7 +62,18 @@ export async function recordPapiPaymentStatus(env, attempt, data, {
       SELECT status FROM purchases
       WHERE id = ? AND buyer_user_id = ? LIMIT 1
     `).bind(attempt.purchase_id, attempt.buyer_user_id).first();
-    if (current?.status === "paid") return { status: "paid", idempotent: true };
+    if (current?.status === "paid") {
+      // Another request may have settled while we waited for provider read-back.
+      const settled = await env.DB.prepare(`
+        SELECT status, payment_status, payment_method, papi_payment_reference, provider_fee_mga
+        FROM papi_payment_attempts
+        WHERE id = ? AND purchase_id = ? AND buyer_user_id = ? AND is_test_mode = 1
+          AND amount_mga = ? AND notification_token = ?
+      `).bind(attempt.id, attempt.purchase_id, attempt.buyer_user_id,
+        attempt.amount_mga, attempt.notification_token).first();
+      assertSamePapiSettlement(settled, { paymentStatus, paymentMethod, paymentReference, fee });
+      return { status: "paid", idempotent: true };
+    }
     if (!current || current.status !== "pending") throw new Error("papi_purchase_not_pending");
 
     const commission = await prepareCommissionPosting(

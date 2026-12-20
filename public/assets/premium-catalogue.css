@@ -1,0 +1,132 @@
+/* Accueil, navigation and course cards. Public assets only. */
+.topbar {
+  background:#100f10; color:#fff; border-bottom:1px solid #423329;
+  box-shadow:0 3px 15px #13090018;
+}
+.topbar .brand,.topbar .brand-wordmark {color:#fff}
+.topbar .brand-light {color:#ff973e}
+.topbar .main-nav {background:#191819;border-color:#363435}
+.topbar .main-nav .nav-link:not(.active) {color:#eee}
+.topbar .main-nav .nav-link:not(.active):hover {background:#373230;color:#fff}
+.topbar .main-nav .nav-link.active {background:#ff861e;color:#180d04}
+.topbar :is(.launcher-toggle,.mobile-menu-toggle,#auth-status) {
+  background:#252221;color:#fff;border-color:#56504b
+}
+.topbar .mobile-menu-toggle span:not(.sr-only){background:#fff}
+.topbar .launcher-toggle svg {color:#ffa34e}
+.topbar :focus-visible,#accueil :focus-visible {outline:3px solid #ffc072;outline-offset:3px}
+#auth-entry:not([hidden]) {padding:10px 18px; margin-top:12px;gap:12px}
+#auth-entry .auth-entry-copy {max-width:450px}
+#auth-entry h2 {font-size:15px}
+#auth-entry p {font-size:12px;line-height:1.45}
+#accueil.hero {
+  grid-template-columns:minmax(0,46fr) minmax(0,54fr);
+  min-height:0; padding:clamp(24px,3.1vw,54px);
+  background:radial-gradient(ellipse at 42% 112%,#572906 0,transparent 46%),#0d0c0c;
+  border-radius:24px; margin-top:16px; gap:clamp(16px,2.8vw,48px)
+}
+#accueil .hero-copy {grid-area:1/1;align-self:center}
+#accueil h1 {font-size:clamp(34px,3.55vw,62px);line-height:1.07;letter-spacing:-.042em;margin-bottom:16px;font-weight:800}
+#accueil h1 em {color:#ff902d}
+#accueil .eyebrow {margin-bottom:16px;letter-spacing:.08em}
+#accueil .hero-text {max-width:48ch;font-size:clamp(14px,1.14vw,17px);line-height:1.55}
+#accueil .hero-actions {margin-top:20px;gap:10px}
+#accueil .hero-actions .btn {min-height:46px;padding:12px 18px;font-size:14px;box-shadow:none}
+#accueil .hero-note {margin-top:18px}
+#accueil .hero-note p {font-size:12px;line-height:1.5}
+#accueil .home-wallpaper,#accueil .home-wallpaper-shade,#accueil .home-wallpaper-controls {
+  grid-area:1/2;position:relative;inset:auto
+}
+#accueil .home-wallpaper,#accueil .home-wallpaper-shade {
+  align-self:stretch;justify-self:stretch;border-radius:18px;min-height:310px
+}
+#accueil .home-wallpaper {box-shadow:0 0 0 1px #e69a514d,0 12px 36px #0007}
+#accueil .home-wallpaper-image {object-position:18% 38%}
+#accueil .home-wallpaper-shade {background:linear-gradient(0deg,#000b,transparent 34%)}
+#accueil .home-wallpaper-controls:not([hidden]) {
+  width:calc(100% - 24px);margin:12px;display:flex;align-items:center;
+  flex-wrap:wrap;justify-content:space-between;gap:5px;padding:6px 9px;
+  background:#110f0feb;border:1px solid #ffffff36;border-radius:14px
+}
+#accueil .home-wallpaper-actions {display:flex;gap:4px}
+#accueil .home-wallpaper-actions button {min-width:44px;padding:6px 9px}
+#accueil .home-wallpaper-choice {display:grid;gap:3px;font-size:11px;color:#fff}
+#accueil .home-wallpaper-choice select {max-width:155px;font-size:12px;padding:5px}
+.home-wallpaper-kicker {display:none}
+#view-catalogue .format-ribbon {border:1px solid var(--an-border);border-radius:18px;background:var(--an-card);margin-top:16px;padding:20px;box-shadow:0 6px 24px #170e0109}
+.format-ribbon .format-icon {color:var(--an-primary)}
+.home-categories {padding-top:32px}
+.home-category-grid button {min-height:88px;grid-template-columns:auto 1fr;align-content:center;column-gap:12px;row-gap:4px}
+.home-category-grid button>span {grid-row:1/3;align-self:center;color:var(--tile);background:var(--tint);width:44px;height:44px}
+.home-category-grid button:nth-child(1){--tile:#bc4606;--tint:#ffecdf}
+.home-category-grid button:nth-child(2){--tile:#175bc0;--tint:#e3f0ff}
+.home-category-grid button:nth-child(3){--tile:#b52959;--tint:#ffe6ef}
+.home-category-grid button:nth-child(4){--tile:#067049;--tint:#dcf8ec}
+.home-category-grid button:hover {box-shadow:0 6px 20px #d5681019;border-color:#ed841e}
+#catalogue-content {scroll-margin-top:100px}
+#catalogue-content .section-heading h2 {letter-spacing:-.04em}
+#product-grid .product-card {--art:url("/assets/course-art/books.svg");border-radius:17px}
+#product-grid [data-art="video"] {--art:url("/assets/course-art/video.svg")}
+#product-grid [data-art="development"] {--art:url("/assets/course-art/development.svg")}
+#product-grid [data-art="design"] {--art:url("/assets/course-art/design.svg")}
+#product-grid [data-art="digital"] {--art:url("/assets/course-art/digital.svg")}
+#product-grid [data-art="business"] {--art:url("/assets/course-art/business.svg")}
+#product-grid .product-cover {background:#18171c;align-items:flex-start;justify-content:flex-start;padding:13px}
+#product-grid .product-cover::before {content:"";display:block;position:absolute;inset:0;width:100%;height:100%;border-radius:0;transform:none;opacity:1;filter:none;background:var(--art) center/cover no-repeat;z-index:0}
+#product-grid .product-cover::after,#product-grid .cover-icon {display:none}
+#product-grid .cover-category {z-index:3;background:#161313;color:white;padding:7px 10px;border-radius:7px;letter-spacing:.05em;font-size:11px}
+#product-grid .card-body {padding:17px}
+#product-grid .card-link {min-height:44px}
+#product-grid .price {color:var(--an-primary)}
+#product-grid .product-card:focus-within {outline:2px solid var(--an-primary);outline-offset:3px}
+@media(min-width:1100px) {
+  #product-grid[data-layout="grid"] {grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+  #product-grid .product-cover {min-height:155px;aspect-ratio:2}
+  #product-grid[data-layout="list"] .product-cover {aspect-ratio:auto}
+}
+@media(max-width:1080px) {
+  .home-category-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #accueil .home-wallpaper-status {display:none}
+}
+@media(max-width:850px) {
+  #accueil.hero {grid-template-columns:minmax(0,1fr);gap:18px;padding:clamp(16px,4vw,30px)}
+  #accueil .home-wallpaper,#accueil .home-wallpaper-shade,#accueil .home-wallpaper-controls {grid-area:2/1}
+  #accueil .home-wallpaper,#accueil .home-wallpaper-shade {min-height:clamp(200px,55vw,340px)}
+  #accueil .home-wallpaper-controls:not([hidden]) {padding:4px;margin:6px;width:calc(100% - 12px)}
+  #accueil .home-wallpaper-choice {font-size:0;gap:0;min-width:0;flex:1}
+  #accueil .home-wallpaper-choice select {width:100%;max-width:none}
+  #accueil h1 {font-size:clamp(27px,7.25vw,44px)}
+  #accueil .hero-note {display:none}
+  #accueil .hero-actions .btn {flex:1 1 auto;padding:10px;font-size:13px}
+  #auth-entry:not([hidden]) {padding:12px}
+  #auth-entry .auth-entry-icon {display:none}
+  #auth-entry .auth-entry-controls {gap:8px}
+  #view-catalogue .format-ribbon {padding:16px;gap:18px 10px}
+}
+@media(max-width:560px){
+  .home-category-grid button {display:flex;flex-direction:column;align-items:flex-start;min-height:0;padding:13px}
+  .home-category-grid button>span {align-self:flex-start;width:34px;height:34px}
+  .home-category-grid strong {font-size:14px}
+  #accueil .home-wallpaper-actions button {font-size:12px;padding:4px}
+}
+
+/* Le catalogue a son propre écran, en conservant la recherche et les filtres. */
+html[data-page="catalogue-content"] #view-catalogue > :is(#accueil,.format-ribbon,.home-categories,.learning-path,.bottom-cta){display:none}
+html[data-page="catalogue-content"] #catalogue-content {margin-top:20px;padding-top:0}
+html[data-page="catalogue-content"] #catalogue-content .section-heading {
+  padding:clamp(18px,3vw,42px);border-radius:22px;color:white;background:#151313;
+  box-shadow:inset 5px 0 #ff851f;align-items:center
+}
+html[data-page="catalogue-content"] #catalogue-content .section-heading h2 {color:white}
+html[data-page="catalogue-content"] #catalogue-content .section-subtitle {color:#dedbd9}
+html[data-page="catalogue-content"] #catalogue-content .eyebrow {color:#ffab60}
+@media(min-width:1100px){
+  html[data-page="catalogue-content"] #catalogue-content:has(#catalogue-refinements[open]){
+    display:grid;grid-template-columns:225px minmax(0,1fr);column-gap:22px;align-items:start
+  }
+  html[data-page="catalogue-content"] #catalogue-content > :is(.section-heading,.filter-row){grid-column:1/-1}
+  html[data-page="catalogue-content"] #catalogue-refinements[open]{grid-column:1;grid-row:3/6;margin-top:12px}
+  html[data-page="catalogue-content"] #catalogue-refinements .refinement-fields{display:flex;flex-direction:column;width:100%;align-items:stretch}
+  html[data-page="catalogue-content"] #catalogue-refinements .refinement-fields label{width:100%;grid-template-columns:minmax(0,1fr)}
+  html[data-page="catalogue-content"] #catalogue-content:has(details[open]) #product-grid:not([data-layout="list"]){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
