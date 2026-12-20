@@ -1184,21 +1184,27 @@ async function renderCandidateSpace() {
   document.querySelector("#referral-link").textContent=member.referralCode
     ? buildReferralUrl(location.origin,member.referralCode)
     : "Disponible après configuration du compte";
+  const request=Symbol();
+  renderCandidateSpace.latest=request;
   count.textContent="—";
-  list.innerHTML='<div class="empty-state">Connectez-vous pour consulter votre bibliothèque.</div>';
-  activity.innerHTML='<div class="activity-item"><strong>Authentification Google</strong><span>En attente</span></div>';
-  if(!currentUser||!idToken)return;
+  if(!currentUser||!idToken){
+    list.innerHTML='<div class="empty-state">Connectez-vous pour consulter votre bibliothèque.</div>';
+    activity.innerHTML='<div class="activity-item"><strong>Authentification Google</strong><span>En attente</span></div>';
+    return;
+  }
+  list.innerHTML='<div class="empty-state" role="status">Chargement de vos achats confirmés…</div>';
   const owner=currentUser.id,token=idToken;
+  const stale=()=>renderCandidateSpace.latest!==request||currentUser?.id!==owner||idToken!==token;
   activity.innerHTML='<div class="activity-item"><strong>Authentification Google</strong><span>Connecté · mode validation</span></div>';
   try{
     const {items}=await api("/api/me/purchases");
-    if(currentUser?.id!==owner||idToken!==token)return;
+    if(stale())return;
     if(!Array.isArray(items))throw Error("Bibliothèque indisponible.");
     count.textContent=String(items.length);
     list.innerHTML=items.length?items.map(item=>'<article class="purchased-item"><h3>'+escapeHtml(item.title||"Contenu")+'</h3><p>Accès aux fichiers non activé dans cet environnement.</p></article>').join("")
       :'<div class="empty-state">Aucun achat payé dans cet environnement de validation. Les paiements sont désactivés.</div>';
   }catch{
-    if(currentUser?.id!==owner||idToken!==token)return;
+    if(stale())return;
     list.innerHTML='<div class="empty-state">Bibliothèque momentanément indisponible.</div>';
   }
 }
