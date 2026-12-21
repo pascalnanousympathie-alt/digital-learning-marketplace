@@ -5,6 +5,8 @@ import {
   hasAnyRole
 } from "../../_shared/rbac.js";
 import { readBoundedJson } from "../../_shared/http.js";
+import { withCoverSchema } from "../../_shared/product-cover.js";
+import { planAdmission, readSellerPlan } from "../../_shared/seller-plan.js";
 
 const REVIEW_ROLES = ["moderator", "admin"];
 
@@ -38,11 +40,12 @@ export async function onRequestGet({ request, env }) {
     }
 
     const placeholders = products.map(() => "?").join(",");
-    const mediaResult = await env.DB.prepare(`
+    const mediaResult = await withCoverSchema(hasSchema=>env.DB.prepare(`
       SELECT m.product_id AS productId, m.id, m.media_type AS mediaType,
         m.original_filename AS filename, m.mime_type AS mimeType,
         m.byte_size AS byteSize, m.duration_seconds AS durationSeconds,
         m.review_status AS reviewStatus,
+        ${hasSchema?"m.is_cover AS cover,":""}
         i.status AS scanStatus, i.scanned_at AS scannedAt,
         i.scanner_name AS scannerName, i.scan_complete AS scanComplete,
         i.bytes_scanned AS bytesScanned,
@@ -58,7 +61,7 @@ export async function onRequestGet({ request, env }) {
       )
       WHERE m.product_id IN (${placeholders})
       ORDER BY m.created_at ASC
-    `).bind(...products.map((product) => product.id)).all();
+    `).bind(...products.map((product) => product.id)).all());
 
     const mediaByProduct = new Map();
     for (const media of mediaResult.results || []) {
@@ -117,9 +120,17 @@ export async function onRequestPost({ request, env }) {
   if (decision === "approved") {
     let uninspectedMedia;
     try {
-      uninspectedMedia = await env.DB.prepare(`
+      const plan=await planAdmission(env.DB,productId,"");
+      if(Number(plan?.count||0)>0){
+        const items=await readSellerPlan(env.DB,productId);
+        if(items.length!==Number(plan.count)||items.some(item=>item.state!=="recorded")){
+          return Response.json({error:"Approbation bloquée : tous les fichiers du lot doivent être enregistrés."},{status:409,headers:{"Cache-Control":"no-store"}});
+        }
+      }
+      uninspectedMedia = await withCoverSchema(hasSchema=>env.DB.prepare(`
         SELECT
-          (SELECT COUNT(*) FROM media_assets WHERE product_id = ?) AS media_count,
+          (SELECT COUNT(*) FROM media_assets WHERE product_id = ?${hasSchema?" AND is_cover=0":""}) AS media_count,
+          ${hasSchema?"EXISTS (SELECT 1 FROM media_multipart_uploads WHERE product_id = ? AND is_cover=1) AS unfinished_cover,":""}
           (
             SELECT m.id
             FROM media_assets m
@@ -148,7 +159,7 @@ export async function onRequestPost({ request, env }) {
               )
             LIMIT 1
           ) AS uninspected_media_id
-      `).bind(productId, productId).first();
+      `).bind(productId, ...(hasSchema?[productId]:[]), productId).first());
     } catch {
       return Response.json({ error: "Vérification de sécurité des fichiers indisponible." }, {
         status: 503,
@@ -160,6 +171,9 @@ export async function onRequestPost({ request, env }) {
         status: 409,
         headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
       });
+    }
+    if (uninspectedMedia?.unfinished_cover) {
+      return Response.json({error:"Approbation bloquée : le transfert de la couverture n’est pas terminé."},{status:409,headers:{"Cache-Control":"no-store"}});
     }
     if (uninspectedMedia?.uninspected_media_id) {
       return Response.json({ error: "Approbation bloquée : chaque fichier doit d'abord réussir l'inspection de sécurité." }, {

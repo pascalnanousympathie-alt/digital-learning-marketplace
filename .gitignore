@@ -7,3 +7,9 @@ dist/
 .dev.vars
 *.log
 .DS_Store
+.dev.vars.*
+ui-qa-artifacts/
+
+# Generated dedicated Pages build inputs; never commit copies.
+/candidate-hosting/functions/
+/candidate-hosting/config/

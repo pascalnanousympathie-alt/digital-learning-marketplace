@@ -1,3 +1,4 @@
+import { candidateAuthMode, candidateConfigSafe, CANDIDATE_ORIGIN } from "./candidate-workspace-mode.js";
 import {
   AuthConfigurationError,
   AuthProviderUnavailableError,
@@ -16,6 +17,12 @@ export async function authenticateRequest(request, env, { requireTurnstile = fal
     throw new AuthConfigurationError("Authentication services are not configured.");
   }
 
+  const candidate=candidateAuthMode(env);
+  if (candidate && (!candidateConfigSafe(env) || new URL(request.url).origin!==CANDIDATE_ORIGIN)) {
+    throw new AuthConfigurationError("Candidate authentication is not configured.");
+  }
+  const candidateEnrollment=candidate && requireTurnstile && turnstileAction==="login" &&
+    request.method==="GET" && new URL(request.url).pathname==="/api/me";
   const authorization = request.headers.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+(\S+)$/i);
   if (!match) {
@@ -32,11 +39,15 @@ export async function authenticateRequest(request, env, { requireTurnstile = fal
   const displayName = (identity.name || identity.email || "Member").trim().slice(0, 80);
 
   // Create only a member account. Existing database roles are never taken from the token.
-  await env.DB.prepare(`
-    INSERT INTO users (id, auth_subject, display_name)
-    VALUES (?, ?, ?)
-    ON CONFLICT(auth_subject) DO NOTHING
-  `).bind(crypto.randomUUID(), identity.sub, displayName).run();
+  // In the isolated candidate, only the challenged /api/me login may
+  // enroll an account. A direct call to a private endpoint cannot register.
+  if (!candidate || candidateEnrollment) {
+    await env.DB.prepare(`
+      INSERT INTO users (id, auth_subject, display_name)
+      VALUES (?, ?, ?)
+      ON CONFLICT(auth_subject) DO NOTHING
+    `).bind(crypto.randomUUID(), identity.sub, displayName).run();
+  }
 
   const user = await env.DB.prepare(`
     SELECT id, display_name AS displayName, role, kyc_status AS kycStatus
@@ -46,6 +57,7 @@ export async function authenticateRequest(request, env, { requireTurnstile = fal
   `).bind(identity.sub).first();
 
   if (!user) {
+    if (candidate) throw new AuthTokenError("Candidate login required.");
     throw new Error("Authenticated user could not be loaded.");
   }
   return user;

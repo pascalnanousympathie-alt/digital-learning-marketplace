@@ -1,3 +1,16 @@
+import { PRIVATE_MEDIA_SCAN_POLICY } from "../../../config/private-media-scan-policy.js";
+
+// Recheck both writes inside the D1 batch. Consent may change after the
+// initial lookup, even for an authentic, unexpired scanner response.
+const activeConsent = `EXISTS (
+  SELECT 1 FROM media_scan_consents c
+  JOIN media_assets a ON a.id = c.media_id
+  JOIN products p ON p.id = a.product_id AND p.owner_user_id = c.seller_user_id
+  WHERE c.media_id = ? AND c.revoked_at IS NULL
+    AND c.notice_version = ? AND c.consent_version = ?
+    AND c.notice_text_sha256 = ? AND c.consent_text_sha256 = ?
+)`;
+
 const MAX_CALLBACK_BYTES = 8192;
 const MAX_MEDIA_DURATION_SECONDS = 31_536_000;
 const MEDIA_TYPES = new Set(["video", "pdf", "document", "ebook"]);
@@ -201,7 +214,7 @@ async function handleFailureCallback(payload, env) {
   return json({ ok: true, mediaId, status: "failed", errorCode, failedAt });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, policy = PRIVATE_MEDIA_SCAN_POLICY }) {
   if (!env?.DB || typeof env.DB.prepare !== "function") {
     return json({ error: "Base de données indisponible." }, 503);
   }
@@ -266,8 +279,13 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Callback expiré." }, 409);
   }
 
-  let job;
+  let job, evidence;
   try {
+    const { privacyNotice, sellerConsent } = policy.records;
+    const encoder = new TextEncoder();
+    evidence = [mediaId, privacyNotice.version, sellerConsent.version,
+      await sha256Hex(encoder.encode(privacyNotice.draftFr)),
+      await sha256Hex(encoder.encode(sellerConsent.draftFr))];
     job = await env.DB.prepare(`
       SELECT j.id, j.inspection_id, j.media_id, j.object_key, j.object_size,
              j.nonce_sha256, j.lease_token_sha256, j.expires_at, j.status,
@@ -276,9 +294,9 @@ export async function onRequestPost({ request, env }) {
       FROM media_scan_jobs j
       JOIN media_assets m ON m.id = j.media_id
       JOIN media_inspections i ON i.id = j.inspection_id AND i.media_id = m.id
-      WHERE j.id = ?
+      WHERE j.id = ? AND ${activeConsent}
       LIMIT 1
-    `).bind(jobId).first();
+    `).bind(jobId, ...evidence).first();
   } catch {
     return json({ error: "État du scan indisponible." }, 503);
   }
@@ -320,6 +338,7 @@ export async function onRequestPost({ request, env }) {
       UPDATE media_assets
       SET media_type = ?, duration_seconds = ?
       WHERE id = ? AND review_status = 'pending'
+        AND ${activeConsent}
         AND EXISTS (
           SELECT 1 FROM media_scan_jobs
           WHERE id = ? AND media_id = ? AND status IN ('pending','running')
@@ -327,7 +346,7 @@ export async function onRequestPost({ request, env }) {
             AND nonce_sha256 = ? AND lease_token_sha256 = ? AND expires_at = ?
         )
     `).bind(
-      storedMediaType, storedDuration, mediaId, jobId, mediaId,
+      storedMediaType, storedDuration, mediaId, ...evidence, jobId, mediaId,
       nonceDigest, leaseDigest, expiresAt
     );
     const jobUpdate = env.DB.prepare(`
@@ -340,6 +359,7 @@ export async function onRequestPost({ request, env }) {
         AND callback_received_at IS NULL
         AND nonce_sha256 = ? AND lease_token_sha256 = ?
         AND expires_at = ? AND julianday(expires_at) > julianday(?)
+        AND ${activeConsent}
         AND EXISTS (
           SELECT 1 FROM media_assets
           WHERE id = ? AND review_status = 'pending'
@@ -348,7 +368,7 @@ export async function onRequestPost({ request, env }) {
     `).bind(
       status, scannerName, scannerVersion, signatureDatabaseVersion, sha256,
       bytesScanned, receivedAt, receivedAt, jobId, nonceDigest, leaseDigest,
-      expiresAt, receivedAt, mediaId, storedMediaType, storedDuration
+      expiresAt, receivedAt, ...evidence, mediaId, storedMediaType, storedDuration
     );
     const results = await env.DB.batch([mediaUpdate, jobUpdate]);
     if (Number(results?.[0]?.meta?.changes || 0) !== 1) {

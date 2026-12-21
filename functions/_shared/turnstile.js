@@ -1,3 +1,4 @@
+import { candidateAuthMode } from "./candidate-workspace-mode.js";
 export class TurnstileConfigurationError extends Error {}
 export class TurnstileTokenError extends Error {}
 export class TurnstileProviderError extends Error {}
@@ -43,9 +44,12 @@ export async function verifyTurnstile(request, env, { expectedAction, fetchImpl 
   try { requestHostname = new URL(request.url).hostname; }
   catch { throw new TurnstileTokenError("Turnstile hostname is invalid."); }
 
+  const hostnameMatches = candidateAuthMode(env)
+    ? hostname => typeof allowed==="string" && !!allowed && hostname===allowed
+    : hostname => allowedHostname(hostname, allowed);
   if (result?.success !== true
-    || !allowedHostname(requestHostname, allowed)
-    || !allowedHostname(result.hostname, allowed)
+    || !hostnameMatches(requestHostname)
+    || !hostnameMatches(result.hostname)
     || (expectedAction && result.action !== expectedAction)) {
     throw new TurnstileTokenError("Turnstile verification failed.");
   }

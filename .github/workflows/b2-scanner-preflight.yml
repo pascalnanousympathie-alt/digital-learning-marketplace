@@ -1,0 +1,44 @@
+name: B2 Scanner Scope Preflight (Preview)
+
+on:
+  push:
+    branches:
+      - fix/ops-agent-current-preview-origin-20261210
+    paths:
+      - .github/workflows/b2-scanner-preflight.yml
+      - scripts/verify-b2-scanner-scope.mjs
+      - scripts/private-media-scan-lib.mjs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: b2-scanner-scope-preflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-scope:
+    # Internal Preview branch only; never execute on a pull_request or fork event.
+    if: github.repository == 'pascalnanousympathie-alt/digital-learning-marketplace' && github.ref == 'refs/heads/fix/ops-agent-current-preview-origin-20261210' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout reviewed Preview code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Authorization metadata only. No object lists/downloads, scan claim or callback.
+      # This preflight does not activate any private-media governance gate.
+      - name: Verify dedicated B2 scanner scope
+        env:
+          B2_READONLY_KEY_ID: ${{ secrets.B2_READONLY_KEY_ID }}
+          B2_READONLY_APPLICATION_KEY: ${{ secrets.B2_READONLY_APPLICATION_KEY }}
+        run: node scripts/verify-b2-scanner-scope.mjs

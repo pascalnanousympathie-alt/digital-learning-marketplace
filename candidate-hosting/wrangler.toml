@@ -1,0 +1,33 @@
+# Dedicated hosting project. No production bindings or inherited secrets.
+# Build only from the reviewed candidate branch; never from the legacy root.
+name = "academie-numerique-candidate"
+compatibility_date = "2026-12-02"
+pages_build_output_dir = "./dist"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "digital-learning-marketplace-candidate"
+database_id = "d2f844d4-d5dd-46d0-a985-d0d31efeeb13"
+
+[env.preview.vars]
+ACADEMIE_RUNTIME_MODE = "candidate-storage-v3"
+SELLER_WORKSPACE_ENABLED = "true"
+VERIFIED_MULTIPART_RESUME_ENABLED = "false"
+PRODUCT_COVERS_ENABLED = "false"
+SELLER_SUBMISSION_PLAN_ENABLED = "false"
+PRIVATE_MEDIA_SCAN_ENABLED = "false"
+PAPI_SANDBOX_ONLY = "false"
+BSC_CHECKOUT_ENABLED = "false"
+BSC_LIVE_PAYMENTS_APPROVED = "false"
+TURNSTILE_ALLOWED_HOSTNAME = "fix-ops-agent-current-previe.academie-numerique-candidate.pages.dev"
+NODE_VERSION = "24"
+GOOGLE_CLIENT_ID = "831223867098-u9m69cvhr3cuc3ecpie6o53n034ks5qm.apps.googleusercontent.com"
+TURNSTILE_SITE_KEY = "0x4AAAAAAGsKBuJFlV-hr3Fb"
+# TURNSTILE_SECRET_KEY is installed directly in Pages secret store.
+# Public OAuth client ID only. Never copy the downloaded JSON or its secret.
+# Candidate v3 qualifies storage bindings only. Keep all object routes closed.
+# B2_KEY_ID and B2_APPLICATION_KEY belong only in Pages Preview secret store.
+# No media, scanner, payment or production activation.
+
+B2_BUCKET = "academie-numerique-candidate-20261212"
+B2_S3_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"

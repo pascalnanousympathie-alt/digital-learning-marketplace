@@ -1,3 +1,301 @@
+## 14 décembre 2026 — Coffre ANQA et suivi multipart
+
+Sur Vanessa, ~/.local/bin/anqa-setup appelle anqa-check dans un terminal interactif et propose agent-lea set uniquement si le coffre signale explicitement une entrée dédiée manquante. Les valeurs doivent être disponibles localement avant la saisie. Ne jamais transmettre ces valeurs dans une conversation. Le GET final ne prouve pas la signature webhook.
+
+Avant un nouvel essai B2, vérifier les sessions multipart inachevées du bucket Candidate via une interface opérateur autorisée. Ne pas élargir les droits de la clé. La tentative du 14 décembre vers 06 h 50 à Madagascar ne conserve pas les identifiants de reprise. Ne pas annuler de session sur la seule base de son horaire. Prévoir la conservation privée des identifiants de reprise avant un prochain PUT.
+
+## 14 décembre 2026 — Vérification du schéma restauré
+
+Avant les fixtures v4, exécuter le contrôle de restauration isolée sur un export autorisé et son empreinte. Comparaison stricte du SQL applicatif, y compris les triggers et index. Examiner les différences de format de l’export en cas de refus. La table système d1_migrations reste contrôlée par la liste ordonnée des migrations. Pour ANQA, utiliser les entrées dédiées du coffre local déverrouillé et le GET de contrôle. Ne pas renouveler la clé sur la seule base de l’expiration de la session de transfert.
+
+## 13 décembre 2026 — Reprise ANQA après lecture authentifiée
+
+Le reçu manuel est lisible avec la clé de remplacement. Conserver le contrôle strict du lien standard, y compris le chemin minuscule observé. Ne pas rejouer le paiement manuel. Confirmer séparément la conservation sécurisée, le secret de signature et la réception du webhook sur une commande API synthétique dédiée avant de conclure. Ne rien ajouter au profil v3.
+
+## 13 décembre 2026 — Contrôles avant création des fixtures
+
+Sur le terminal autorisé, vérifier le compte Wrangler et la cible D1 Candidate. Exporter hors dépôt dans un nouveau répertoire privé avec umask 077 selon https://developers.cloudflare.com/d1/best-practices/import-export-data/. Conserver le fichier SQL en 0600 et son SHA-256 séparément, sans exposer de lien signé.
+
+À la racine du dépôt, uniquement pour un export de confiance, exécuter python3 scripts/verify-candidate-restore.py "$EXPORT_SQL" "$SHA256_ATTENDU". Le vérificateur contrôle la somme, restaure dans une copie temporaire privée puis rouvre la copie en lecture seule. Il vérifie intégrité, FK, inventaire des objets, migrations et effectifs avant v4. Si les données évoluent, revoir la référence sans modifier la source. Le rapprochement B2 reste séparé.
+
+Pour ANQA, vérifier le GET sur le reçu manuel avant toute création API. La signature du callback exige une commande API distincte.
+
+## 13 décembre 2026 — Reprise v4 après qualification du code
+
+Sur Vanessa, vérifier le HEAD du PR et les changements locaux avant toute écriture. Tests ciblés: node --test tests/candidate-workspace-auth.test.mjs tests/candidate-storage-mode.test.mjs tests/papi-shared.test.mjs (28/28 sur le patch). Lecture privée uniquement pour le produit intitulé Candidate media QA fixture (synthetic only), le compte UUID autorisé, qa.pdf (16 Mio maximum) ou qa.png (couverture, 5 Mio maximum), consentement valide, statut pending. Après upload vérifié, GET /api/products/{id}/media?downloadMediaId={mediaId}; comparer le SHA-256 avec le fichier synthétique local. Aucun accès de ce type sur v3, Papi ou Preview historique.
+
+Avant Papi, exécuter scripts/verify-anqa-credentials.mjs via Agent Lea dans le terminal local déverrouillé avec mappings des deux entrées ANQA existantes (ne pas deviner leurs noms, ne pas réutiliser celles de Nanou Browser). La preuve GET historique ne crée aucune commande et ne prouve pas la signature du webhook. Si elle échoue, aucun POST fournisseur. Conserver le contrôle de callback signé et frais sur une commande API distincte. Ne pas activer les deux profils simultanément.
+
+Préflight D1 distant: intégrité OK, 24 migrations, bookmark disponible. Ne pas confondre avec export/restauration. Préparer restauration sur copie isolée; ne jamais restaurer la base active en place. Aucune modification des ressources historiques ni activation scanner tant que les gates de gouvernance restent incomplets.
+
+## 13 décembre 2026 — Rapprochement Papi et contrôle des couvertures
+
+Exécuter node --test tests/candidate*.mjs tests/papi*.mjs. Vérifier le rejet sans consentement, du mauvais type, des fichiers de plus de 5 Mio et du doublon. Pour une commande API ANQA distincte, rapprocher la référence marchand de la commande, les frais boutique et le montant reçu. Contrôler que le rejeu ne duplique aucune écriture. Ne jamais associer le lien manuel ANQA-20261213-01 à une commande Candidate.
+
+## 13 décembre 2026 — Qualification des API v4 hors production
+
+Conserver la configuration v3 comme référence de retour. Ces profils API exigent les contrôles v3 et deux UUID v4 dédiés aux tests, CANDIDATE_QA_USER_ID et CANDIDATE_QA_PRODUCT_ID. Ne pas copier un vendeur ou un produit de la Preview historique. Les écrans de dépôt restent fermés.
+
+- candidate-media-qa-v4 concerne un produit de test privé en attente détenu par le compte de test. Activer uniquement la reprise vérifiée et les couvertures en plus du socle v3. Créer avec protocol=verified-v1. Vérifier le manifeste, le consentement et le statut pending. Aucun accès scan, publication ou paiement.
+- candidate-papi-sandbox-v4 concerne un acheteur de test et un produit synthétique distinct approuvé. Vérifier la boutique ANQA en Sandbox avant tout appel, isoler les secrets de cette boutique et conserver les routes média fermées. Contrôler le reçu, le callback et les écritures. Le statut local du checkout ne vaut pas reçu du prestataire.
+
+Avant tout déploiement, vérifier la cible D1, les identifiants des fixtures, les bindings, le profil et le retour arrière. Ne pas ajouter les secrets Papi au profil v3. Relancer les tests candidate-storage-mode et candidate-workspace-auth puis la QA du Worker compilé.
+
+## 13 décembre 2026 — Contrôle du consentement jusqu’à l’attestation
+
+Exécuter les tests media-scan-claim, media-scan-claim.sqlite, media-scan-callback et marketplace-lifecycle.sqlite sur données synthétiques. Si le consentement est retiré, vérifier que le job ne reçoit aucun verdict, que l’inspection reste en attente et que la modération reste bloquée. Ne pas réactiver un consentement révoqué.
+
+Les conditions GitHub Actions limitent les traitements sans lien avec le développement du logiciel (https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features). Réserver les runners hébergés aux fixtures de test en l’absence de justification contractuelle. Avant tout traitement opérationnel, documenter le processeur, le transfert, les durées et les garanties de suppression. Si les textes changent, recueillir une preuve individuelle correspondant aux nouvelles versions et empreintes.
+
+## 13 décembre 2026 — Reprise des tests Papi
+
+La boutique de test existe déjà. Ne pas réutiliser de clé d’un autre projet. Le contrat fournisseur candidate-papi-sandbox-v4 exige le code ANQA, MVOLA, l’origine exacte et une relecture Sandbox. Le middleware refuse toujours ce mode en l’absence de profil approuvé. Ne pas ajouter les secrets Papi au profil v3. Prévoir une qualification isolée avec données synthétiques, contrôle des routes et retour arrière avant activation.
+
+Vérifier séparément la notification signée, les frais, le rejeu, les droits et les réversions. Une capture du checkout hébergé seul ne valide pas le parcours intégré. Pour le scanner, conserver la séparation entre préflight hors ligne, contrôle de portée B2 et traitement de fichiers autorisé.
+
+## 13 décembre 2026 — reprise après activation v3
+
+Le déploiement de référence est 0a1f5fa4-ecff-4f63-85f5-196c11dcb3f4, source 1678ec0. Les commits de documentation ne nécessitent pas de nouveau déploiement. Ne pas relancer l'installateur B2 sur v3. Vérifier le déploiement portant l'alias et ses bindings, pas uniquement la dernière entrée en file. Les credentials restent dans Pages Preview et sur le terminal autorisé. Ne pas réutiliser le token temporaire ni le recopier dans les journaux.
+
+Conserver la séparation avec la Preview historique et le PDF privé. Avant tout accès applicatif aux objets, prévoir une phase distincte avec autorisation par propriétaire, contrôle des routes, tests de reprise, refus anonyme, limitation de taille, empreintes et nettoyage par version. Un GET 403 ne confirme jamais à lui seul une suppression. La connexion Google réelle après déploiement et la connexion marchand Papi restent à effectuer par le titulaire. Confirmer l'environnement Sandbox avant tout appel de test. Ne pas activer le scanner réel avant validation du processeur, de la conservation, des transferts et du consentement individuel.
+
+---
+
+## 13 décembre 2026 — préflight v2 confirmé, profil v3 préparé
+
+Vérifier le SHA exact, CI et QA compilée. Après validation, contrôler à nouveau --check puis exécuter une seule fois --apply depuis le terminal autorisé. Relire Pages Preview, types secret_text B2 et Turnstile, D1 et production inchangées avant le déploiement manuel de la branche Candidate. Si résultat incertain, relire sans répéter le PATCH. Après déploiement contrôler alias, SHA, health, config, identité et refus des routes fermées. Le témoin v2 de restauration est conservé séparément. Ne pas appliquer le profil v2 seul sur des bindings v3.
+
+## 13 décembre 2026 — reprise Candidate après contrôle runtime
+
+1. Vérifier le nouveau SHA et la CI. Ne pas confondre les entrées Pages queued/idle avec la version portant l'alias (7ff72a55 lors du contrôle). Conserver le profil actif v2.
+2. Vanessa, terminal protégé uniquement. Fournir localement le token Pages Edit du seul compte, durée 24 h, et les variables B2 existantes. Agent Lea exige une entrée et un déverrouillage local. Relancer --check (dernier résultat CLOUDFLARE_CREDENTIALS_UNAVAILABLE). Un GET réussi ne prouve pas le droit d'écriture. Vérifier séparément les droits et la durée.
+3. Après revue et CI, promouvoir le profil v3, adapter le test qui prend actuellement le profil actif comme témoin négatif v2, puis appliquer et relire avant déploiement Preview contrôlé. Ne jamais relancer aveuglément un PATCH incertain. V3 qualifie les bindings uniquement. Prévoir une phase séparée pour les routes média, le multipart et les couvertures, avec RBAC et tests synthétiques.
+4. Les tests de récupération SQLite sont locaux. Exiger une restauration isolée avant lancement. Papi marchand sandbox et gouvernance du scanner restent indépendants. Ne transférer aucun PDF privé.
+
+---
+
+## Reprise prioritaire — installation B2 Candidate v3
+
+La cle dediee existe et le verificateur officiel a confirme sa portee reelle, sans objet accede. Checkout exact c4f716c8: 24/24 tests; nouvel installateur securise 8/8. Preflight reel: CLOUDFLARE_CREDENTIALS_UNAVAILABLE sur Vanessa. Ne pas recreer la cle. Utiliser une authentification Cloudflare autorisee localement, --check puis profil v3 approuve et --apply; conserver le mode deploye v2 jusqu'a la release controlee. Aucun secret en chat/Git/CI. Papi marchand et gouvernance scanner restent independants. Google inscription D1 deja validee. [Details](docs/CANDIDATE_STORAGE_QUALIFICATION_FR.md).
+
+---
+
+## Reprise prioritaire — feedback login v2 livré
+
+[Preuves](docs/CANDIDATE_STORAGE_QUALIFICATION_FR.md). Source 7ff72a5, CI 7/7, 564/564, auth bundle 4/4, Worker 24/24, artifact 16618171809, Preview 35dd62ee success et smoke 14/14. D1 toujours 0 membre hors système après déclaration login; feedback persistant publié, opérateur doit vérifier CONNECTÉ sur alias exact. B2 candidate privée 0 clé, scope verifier/v3 préparés non activés. Canal secret et scope réel avant v3; aucun upload lourd, scan, paiement ou production. Anciennes ressources intactes.
+
+---
+
+## Reprise prioritaire — feedback login et qualification stockage
+
+[Preuves](docs/CANDIDATE_STORAGE_QUALIFICATION_FR.md). D1 candidate toujours uniquement système après déclaration de login; Opera candidate NON CONNECTÉ. Diagnostic UI persistant ajouté; ne pas fabriquer compte/role. B2 candidate privée, 0 clé, token Cloudflare local absent, vérificateur scope et mode v3 préparés non actifs; profil reste v2. 67/67 ciblés, CI à relire. Déployer correction UI v2 uniquement après CI; installer future clé par canal sécurisé et vérifier scope avant v3. Aucun accès objet, upload lourd, scan, paiement ou production.
+
+---
+
+## Reprise prioritaire — OAuth v2 livrée, login réel à vérifier
+
+[Preuves](docs/CANDIDATE_OAUTH_ACTIVATION_FR.md). Ne pas recréer OAuth/Turnstile/Pages/D1/B2. 972c8ea CI 7/7, 551/551, auth bundle 3/3, Worker 24/24, artifact 16617650390; déploiement Preview be6b3056 success, smoke 20/20. Config v2 et workspace activés; utilisateur doit effectuer login Google/challenge sur alias exact, vérifier compte sans attribution de rôle ou achat artificiel. B2 phase médias et canal sécurisé, scanner gouvernance, Papi sandbox restent indépendants. Autos fermés, ancien stable/production inchangés. Aucun upload lourd ni paiement réel.
+
+---
+
+## Reprise prioritaire — OAuth fourni, release v2 à vérifier
+
+[Preuves](docs/CANDIDATE_OAUTH_ACTIVATION_FR.md). JSON utilisateur client Web dédié et origine exacte vérifiés sans secret. Profil v2 préparé, 79/79 + 28/28 locaux. QA fa5bbac 48974414437 failure readiness (reload et modules npm/SQL), harness corrigé à vérifier, auth bundle test ajouté. Relire CI; si vert, alignement config candidate seule, secret Turnstile préservé, déploiement Preview exact et smoke puis login utilisateur. Pas de recréation D1/B2, upload lourd, scan/paiement/production.
+
+---
+
+## Reprise prioritaire — OAuth opérateur et transport B2 durci
+
+[Preuves](docs/CANDIDATE_B2_TRANSPORT_FR.md). 65f0161 CI 7/7, 544/544, Worker 24/24, artifact 16614233221. Google projet academie-numerique-2026 identifié; actions Clients explicitement bloquées, ne pas contourner. Client Web dédié/origine exacte et ID public à obtenir par opérateur. B2 candidate privée existante 0 clé, transport durci et health exact, 101/101 puis 27/27 ciblés. Relire nouveau CI. Ne pas recréer ressources, installer B2 en v1/v2, exposer secrets, scanner/payer/upload lourd ou déployer production.
+
+---
+
+## Reprise prioritaire — auth candidate et Turnstile déjà installé
+
+[Preuves](docs/CANDIDATE_AUTHENTICATION_FR.md). NE PAS recréer widget Pages/D1/B2. Turnstile candidate créé et secret installé dans configuration Preview; déploiement v1 actuel intact. Nouveau mode v2 non activé, 72/72 ciblés. Google Console Opera inaccessible (timeouts); client Web dédié et origine exacte à vérifier, ID public uniquement. Ne pas redéployer profil v1 avec credentials. Après validation Google, préparer profil v2 exact et CI, smoke puis login utilisateur. B2/scan/Papi restent fermés, pas d'upload lourd/production.
+
+---
+
+## Reprise prioritaire — candidate isolée lecture seule livrée
+
+[Preuves](docs/DEDICATED_CANDIDATE_HOSTING_FR.md). NE PAS recréer le projet Pages candidate/D1/B2. Source bf68867, CI 6/6, 541/541, Worker 24/24, artifact 16613901598; deployment Preview 35aa692a success, alias exact, smoke 13/13. Ancien stable/production/D1 inchangés. Auth et stockage non configurés: préparer OAuth origine exacte, Turnstile dédiée et garde workspace authentifiée, puis clé B2 via canal sécurisé. Autos désactivés; aucun scan réel, paiement ou upload lourd.
+
+---
+
+## Reprise prioritaire — hébergement candidate dédié
+
+Voir [preuves](docs/DEDICATED_CANDIDATE_HOSTING_FR.md). Nouveau projet Pages academie-numerique-candidate existe, même repo, Preview DB candidate 24 migrations, autos désactivés. NE PAS recréer. Profil lecture seule anonyme, staging exact Git, 27/27 ciblés. Relire CI/staging, déployer une seule Preview autorisée, vérifier bindings/alias et requêtes légères; auth et B2 restent désactivés, anciennes ressources intactes. Pas de scan, paiement, upload lourd ou production.
+
+---
+
+## Reprise prioritaire — garde et liaison candidate
+
+Voir [contrat](docs/CANDIDATE_WORKSPACE_MODE_FR.md). Ressources D1/B2 déjà créées, NE PAS recréer. Wrangler Android en cache incompatible workerd; GitHub auth OK, aucun token Cloudflare; permission_groups compte 403. Ne pas réessayer à l'identique ni extraire secrets. Profil inactif et middleware mode texte strict, 34/34 ciblés. Relire CI. Pages Preview partagé, anciennes clés/services présents; aucune bascule avant isolation/installation sécurisée. Aucune suppression des secrets, upload lourd, scan réel, paiement, production.
+
+---
+
+## Reprise prioritaire — ressources candidate existantes
+
+Voir [preuves](docs/CANDIDATE_RESOURCE_PROVISIONING_FR.md). Autorisation reçue, e53c2ca CI 6/6, artifact 16612945905. NE PAS recréer D1 candidate d2f844d4-d5dd-46d0-a985-d0d31efeeb13 ni bucket privé academie-numerique-candidate-20261212; schéma distant candidate 24/24 et FK PASS, ressources historiques intactes. Liaison runtime/credentials encore à faire: config actuelle historique, aucun canal sécurisé B2->Pages établi sur Vanessa, pas de clé candidate créée. Préparer configuration et origines strictes, installation sécurisée des secrets, preuve d'isolement effective; aucune copie de données privées, activation scan/paiement, déploiement production ou upload lourd.
+
+---
+
+## Reprise prioritaire — package backend et isolation des ressources
+
+Voir [preuve et architecture proposée](docs/BACKEND_RELEASE_AND_ISOLATION_FR.md). CI b922e5e 5/5; partage D1 des trois deployments confirmé, une base dans le compte. Nouveau workflow de revue (sans déploiement) et 10/10 tests ciblés. Relire le nouveau CI et archive. Isolation D1/B2 et jobs à préparer sans créer de service ni modifier permissions sans autorisation; scanner/Papi origines spécifiques, migrations et gates opérationnels inchangés. Ne pas promouvoir par l'ancien workflow UI-only, ne pas supprimer les anciens deployments ni uploader de fichiers lourds.
+
+---
+
+## Reprise prioritaire — récupération et activation D1 vendeur
+
+Voir PROJECT_STATUS et [procédure](docs/SELLER_D1_UPGRADE_AND_RECOVERY_FR.md). Candidat e3f4ccf : CI 7/7, suite 525/525, Worker 24/24. Répétition SQLite 0020→0024 et restauration exacte PASS. D1 distante non migrée, bookmark disponible. BLOCKED sur preuve d'isolement/alignement des anciens écrivains et autorisation; l'alias stable et l'ancien candidat restent accessibles. Ne pas confondre sauvegarde locale et Time Travel distant, ni restaurer D1 sans traiter les opérations B2/financières après bookmark. Pas de test lourd, mutation, merge ou déploiement manuel. Continuer les travaux indépendants sur fixtures, scanner gouvernance et Papi sandbox selon leurs gates.
+
+---
+
+## Reprise prioritaire — espace vendeur et QA compilée
+
+Voir PROJECT_STATUS et [preuves](docs/SELLER_WORKSPACE_AND_CANDIDATE_QA_FR.md). 37/37 tests ciblés, 24 migrations/invariants/build PASS; QA compilée candidate distincte du workflow UI-only, verdict CI à relire. D1 Preview en lecture seule: schéma 0021–0024 absent, catalogue approuvé vide. Pas de migration/flag distant ni promotion. Aligner écrivains, sauvegarde/restauration, activation autorisée et gates scanner/Papi. Pas d'upload lourd, scan réel ni service payant.
+
+---
+
+## Reprise prioritaire — lot vendeur planned-v1
+
+Consulter PROJECT_STATUS et [contrat](docs/SELLER_SUBMISSION_PLAN_FR.md). Suite 515/515 locale, 23 migrations/invariants/build PASS. Lot immuable enregistré avant transfert, identité des octets liée à la première admission, refus publication partielle et réallocation non réconciliée. Pas de migration/flag distant. Ne pas promouvoir via la procédure UI-only. [Qualification grands fichiers](docs/LARGE_FILE_SCANNER_QUALIFICATION_FR.md): capacité ClamAV toujours bloquante; aucun achat/activation de provider. Continuer brouillons avant soumission, notifications et QA Worker compilé; préserver gates et budget. Smoke stable curl 6/6; Python 403 non diagnostiqué, ne pas modifier WAF.
+
+---
+
+## Reprise prioritaire — couverture et capacité des contenus
+
+Voir [preuves et limites](docs/PRODUCT_COVER_AND_UPLOAD_CAPACITY_FR.md). Couverture facultative distincte du contenu vendu, correction MIME EPUB/MOBI; suite locale 510/510, 22 migrations/invariants/build PASS. Migrations 0021/0022 et flags non activés à distance; aligner tous les écrivains, vérifier Worker compilé et QA avant activation. Demande de suppression plafond de taille enregistrée; BLOCKED sur capacité de scan complet au-delà de 2 Gio, ne pas supprimer les gates ou marquer clean des blocs séparés. Poursuivre qualification scanner et chantiers vendeurs indépendants; aucune répétition ClamAV lourd/SSH sans diagnostic, aucun paiement ou déploiement réel.
+
+---
+
+## Reprise prioritaire — multipart verified-v1
+
+Voir [preuves et contrat](docs/VERIFIED_MULTIPART_RESUME_FR.md) et PROJECT_STATUS. Tests locaux 504/504, 21 migrations/invariants/build PASS. Migration 0021 et flag non activés. Le probe de colonne ne certifie pas la migration; tous les écrivains D1/B2 doivent être alignés avant ouverture, pas de promotion UI-only. Suite indépendante: persistance du lot de fichiers non commencés et ajout contrôlé au dépôt partiellement rempli, notifications vendeur. Ne pas répéter ClamAV lourd/SSH sans diagnostic. Pas de scan réel/paiement/production.
+
+---
+
+## Reprise prioritaire — correctif FIN-02
+
+Consulter [preuves Papi](docs/PAPI_REVERSAL_QA_FR.md) et le checkpoint en tête de PROJECT_STATUS. Régression après refund/chargeback reproduite puis 22/22 tests ciblés locaux et 494/494 en suite générale; migrations/invariants/build PASS. Remise préautorisée en SQLite: comptabilisation et réversion validées, mais pas de politique promotionnelle ni de checkout fournisseur réel. Ne pas réexécuter le test lourd ClamAV ou SSH sans diagnostic nouveau. Poursuivre les chantiers indépendants, notamment reprise vendeur persistante avec identité des octets et réconciliation, puis revue Worker compilé avant promotion stable distincte. Aucune activation de paiement, scanner, retrait ou publication réelle.
+
+---
+
+## Reprise prioritaire — parcours vendeur résilient
+
+Source applicative candidate `25e3fe08555f04706b7f457798d5c619e52081bd`. [Linux CI 48949505199](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48949505199) : **490/490**, 0 échec/skipped, migrations/invariants financiers, syntaxe et build success. [Browser QA 48949505229](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48949505229) : **9/9** largeurs, 320–2560 px, trois thèmes, espaces membre/vendeur, six scènes et rotation réelle, captures synthétiques artifact 16606012813. [Preview candidate](https://47b539b0.academie-numerique-preview.pages.dev/) deployment 47b539b0-5477-4341-a927-47ff943dc785, commit exact, deploy success relu par API Cloudflare. Smoke GET via Desktop Commander autorisé : **8/8**, accueil Mes dépôts, app.js v4/clientMediaId, health/config/catalogue 200, me/seller-deposits/moderation protégés 401. Vérification HTTP publique uniquement, aucun login ni dépôt réel.
+
+Consulter le checkpoint en tête de [PROJECT_STATUS.md](PROJECT_STATUS.md) et [preuves vendeur](docs/SELLER_DEPOSITS_FR.md). Ne pas répéter les tests déjà réussis sans changement ou nouveau diagnostic. La reprise inter-appareil ou après fermeture avec des blocs déjà transférés reste ouverte : vérifier identité des octets et références côté serveur avant une reprise, sans assimiler nom/taille à une empreinte. Si l'identifiant B2 initial n'a jamais été reçu, réconciliation nécessaire. Pas de nouvel essai lourd ClamAV Android. Scanner synthétique GitHub Actions déjà validé; SEC-01/03 gouvernance et consentement réel inchangés. Papi réel sandbox, remises/réconciliation fournisseur, multi-devises/external signing, conformité retraits, notifications durables, statistiques vendeur et lancement restent à traiter selon leurs gates. CS-04 SSH existant bloqué au dernier contrôle; pas de nouvelle tentative SSH sans preuve nouvelle. Continuer les chantiers indépendants sur fixtures. Stable non promu, main inchangée, pas de production, de traitement réel du média pilote ni de paiement live.
+
+---
+
+## Reprise prioritaire — intégration et correctif retrait
+
+Consulter le checkpoint en tête de [PROJECT_STATUS.md](PROJECT_STATUS.md) : source 6e0fb9b192d328e02d35dda8774142bb7408d16e, Linux 483/483; [preuves marketplace/finance/scanner](docs/MARKETPLACE_LIFECYCLE_QA_FR.md). Le seul changement runtime de cette session concerne l'audit atomique de revue retrait. Preview candidate vérifiée, stable conservée. Codespace unique Shutdown; pas de répétition SSH/rebuild sans diagnostic nouveau. Scanner réel non autorisé, travaux indépendants validés sur fixtures.
+
+---
+
+## Checkpoint prioritaire — Preview stable livrée, 12 décembre 2026, 08:20 Madagascar
+
+- **[Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/)** : deployment `e14967a3-055e-4979-b509-a64b4a2c67bf`, source applicative `0aaad13d622370d520158bbfcec53625a5c44743`, branche de déploiement Preview `scan-mainline-preview`, étape deploy success à 08:20:47 Madagascar. Main et le ref Git stable historique ne sont pas déplacés. Production `da1f1528-f708-46ba-a963-1b88ab4c613f` inchangée, production_auto=false.
+- Smoke stable exécuté via Desktop Commander : **24/24**. 18 assets publics conformes aux sources (HTML après retrait de l'unique enveloppe Analytics injectée de 214 octets), six WebP hashes/MIME conformes; health D1/B2/Turnstile configured, catalogue public 200 vide, membre/wallet/Admin anonymes 401, paiements disabled. Le manifeste 18 assets et les bindings retournés correspondent au déploiement Preview automatique vérifié. Pas de nouveau login réel.
+- La cause de non-reproductibilité (un commentaire de chemin temporaire Wrangler) est traitée; la comparaison canonique reste identique sur trois builds. Le Worker brut réellement livré est un **nouveau rebuild validé**, SHA256 8e8a2de525663da3a6f0335853662c6dc9ed979927d1b5a63cb5c74d13045691, 332849 octets. L'ancien fichier historique de 357911 octets n'a pas été retrouvé; aucune prétention d'identité binaire historique. Revue fondée sur diff source complet, égalité canonique, bindings et nouveaux tests runtime. [Linux CI 48935277725](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48935277725) 482/482; [Release QA 48935277727](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48935277727) : 19/19 fichiers statiques, **17/17 requêtes Worker compilé / D1 local avec toutes les migrations**, artifact 16599877702. Tests exclusivement synthétiques, aucune mutation de données réelles.
+- Browser QA 48934266088 : 9/9 largeurs, les six scènes réellement décodées à 390 et 1366 px, boucles et rotation réelle 8 s après reprise, artifact 16599895690. [Smoke navigateur stable 48935870304](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48935870304) completed/success sur b2acc56f0d5bf3cc48db80587f017c626ee7b833 : 6/6 scènes à 390 et 1366 px, boucles, fermeture, rotation réelle, deux captures scène 06 (artifact 16600021004). GET/HEAD exclusivement, tiers bloqués, sans login ni mutation. Linux CI 48935870259 success. Pas de test Google réel, Safari/Firefox ou téléphone physique.
+- Codespaces : instance unique, budget 0 USD/Usage blocked précédemment confirmé, devcontainer SSH validé en CI. Rebuild ordinaire demandé avec metadata clean; Available ensuite, mais SSH réel a encore échoué `failed to start SSH server`. Logs de création indisponibles; la configuration du worktree réellement utilisée reste à vérifier. Stop ciblé exécuté et état Shutdown relu. Pas de deuxième instance ni de nouvelle relance à l'identique. [Runbook Codespaces](docs/CODESPACES_RUNBOOK_FR.md) : reprendre via terminal VS Code Web, inspecter worktree, fetch/switch détaché uniquement si clean, vérifier Dockerfile et rebuild; ne pas écraser les changements.
+- Scanner : GitHub Actions clean/EICAR déjà validé (48780839319 attempt 2), aucun retour à Android lourd. Gates contractuels et protection des données/consentement toujours requis pour traitement réel; aucun transfert de média vendeur, scan réel ou publication. Continuer les intégrations marketplace/finance synthétiques. [Plan directeur](docs/PLAN_DIRECTEUR_FR.md) · [Runbook release](docs/PREVIEW_RELEASE_RUNBOOK_FR.md). Aucune modification de paiement, retrait, Production, secrets ou RBAC.
+
+---
+
+## Priorité de reprise — Codespaces et continuité, 12 décembre 2026
+
+- [Plan directeur consolidé](docs/PLAN_DIRECTEUR_FR.md) et [runbook Codespaces](docs/CODESPACES_RUNBOOK_FR.md) : références de séquence. PR #170 draft, code avant ce correctif `b7a0d35d72efd12d769b7545c688a31416ccee5e`. Main inchangée. Connexion Desktop Commander choisie par le propriétaire confirmée, GitHub CLI authentifié, aucun Codespace au contrôle. Machine 2 CPU/8 Gio/32 Gio disponible; facturation API 404 (scope user manquant), solde et plafond de dépenses non vérifiés. Ne pas créer de Codespace payant ni élargir les permissions.
+- Devcontainer Node 24/Python/SQLite créé dans `b7a0d35d72efd12d769b7545c688a31416ccee5e`. Construction Docker réussie et runtime non-root hors réseau vérifié dans le [run 48932036530](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48932036530) (Node 24.22.3, SQLite 3.40.1). Un test a échoué à cause d'une expression régulière sans mode multilignes, alors que le Dockerfile et le runtime étaient corrects. Ce correctif vérifie la liste exacte des directives USER root puis node. Attendre les résultats du nouveau CI avant d'annoncer PASS.
+- Dernières preuves applicatives complètes : 471/471 Linux CI et 9/9 Browser QA sur `060b4829`. Le Preview du launcher est déployé, mais smoke complet et synchronisation stable restent à vérifier; la branche développement était 166 commits ahead et 16 behind par rapport au ref Git stable lors de la comparaison précédente. Ne pas confondre ref stable Git et SHA du déploiement direct stable.
+- GitHub Actions reste la cible des tests ClamAV; succès synthétique 48780839319 attempt 2. Aucun retour à un scanner lourd sur téléphone. Le média pilote privé est déjà uploadé; scan réel encore soumis aux validations de gouvernance et d'usage du processeur. Codespaces est un environnement de développement, pas un serveur opérationnel.
+- Réduction des métadonnées privées dans les documents publics courants; les preuves détaillées restent dans le registre privé. Cette correction n'efface pas les commits antérieurs ni d'éventuelles copies. Pas de réécriture d'historique. Le champ Instructions du Project ChatGPT doit toujours être sauvegardé/relu séparément.
+
+---
+
+## Checkpoint vérifié — launcher personnalisé, 12 décembre 2026
+
+- Code applicatif `060b4829d85669fd4b4f79ca8b9abeb55c7818ec`, PR #170 draft/non fusionnée; main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` inchangée au contrôle. Les anciens checkpoints UI décrivent l'historique et ne remplacent pas cette preuve.
+- Six illustrations décoratives WebP 1439 × 810, 492 930 octets au total, cinq révisées selon les références du propriétaire. Les originaux ne sont pas ajoutés au dépôt. Rotation 8 secondes, précédent/suivant, pause/reprise, suspension onglet masqué/dialogue fermé, démarrage en pause pour reduced-motion ou économie de données.
+- [Linux CI 48927189036](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48927189036) : **471/471 tests, 0 échec, 0 skipped**, vérifications SQLite/ledger, syntaxe et build success; les cinq tests launcher nouveaux sont inclus. [Browser QA 48927188917](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48927188917) : **9/9 largeurs Chromium** (320/360/390/430/768/1024/1366/1920/2560), fixtures synthétiques; vérification des contrôles d'images, contraste ciblé et navigation. [Operations Agent CI 48927193485](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48927193485) : success, bundle sans déploiement.
+- [Preview exacte du launcher](https://f07b7752.academie-numerique-preview.pages.dev/) : Cloudflare a confirmé le déploiement `f07b7752-e4d5-4979-89ec-1a72902239be`, source `060b4829d85669fd4b4f79ca8b9abeb55c7818ec`, cinq étapes success, terminé le 12 décembre à 06:49:07 Madagascar. Ne pas confondre avec un smoke navigateur réel ou la validation Google sur cette origine.
+- Alias stable `scan-mainline-preview.academie-numerique-preview.pages.dev` : dernière preuve Cloudflare `07f5d751-7969-4bbf-8e5d-f4b3ffc2080e` / `c93f00b2`. Le ref Git `scan-mainline-preview` est divergé (branche développement 166 commits ahead et 16 behind par rapport au ref stable selon la comparaison GitHub du 12 décembre); ne pas forcer son déplacement. Préserver les différences de configuration Preview/OAuth, vérifier le diff réel et effectuer un déploiement stable distinct uniquement après contrôles. Aucun nouveau smoke HTTP complet attesté.
+- Scanner : upload pilote privé confirmé; aucun verdict réel ni publication. GitHub Actions a validé le moteur sur fixtures; ne pas relancer de scan lourd sur le téléphone. La connexion de contrôle Desktop Commander a été confirmée depuis ce checkpoint. Les autorisations du processeur et la gouvernance restent à résoudre; Codespaces et Actions sont réservés au développement/test.
+- Aucun changement de secrets, de politique approuvée, de paiement, de retrait, de main ou de Production. Le fichier CHATGPT_PROJECT_INSTRUCTIONS.md est une source Git, pas une preuve de sauvegarde dans les paramètres ChatGPT Project.
+
+---
+
+## Reprise prioritaire — 12 décembre 2026
+
+## CHECKPOINT PRIORITAIRE — 12 Desambra 2026, média pilote privé sy UI tena voasedra
+
+**Ity checkpoint ity no ambony indrindra amin'ny snapshots 2–11 Desambra ato ambany.** Aza averina ho sakana ankehitriny ny hoe tsy misy auth/RBAC, D1/B2, Google login, upload privé na ClamAV self-test raha tsy misy porofo vaovao; esory amin'ny tatitra ireo filazana lany daty. Tsy midika anefa izany fa voa-scan na public ilay PDF.
+
+- **Repo tena izy:** `pascalnanousympathie-alt/digital-learning-marketplace`, **public** nanomboka 11 Desambra (tsy private intsony). Source branch `fix/ops-agent-current-preview-origin-20261210`, PR #170 **draft/open/unmerged**, HEAD voamarina talohan'ity checkpoint ity `d6d03b2968104347c15c47163705f8723bff0e2e`; `main` `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` (jereo HEAD indray isaky ny session). Checkout Termux hafa `~/learning-marketplace` dia **`work/commission-ledger-bsc` / `1863d565e0a59273df1bff0d5e1e2e7ae3ab00e8`, clean tamin'ny 12 Desambra; **aza ovaina na afangaro amin'ny PR #170**. Natao ny clone mitokana `~/.cache/academie-qa-20261212-pr170` ho an'ny review.
+- **UI stable 11/12:** orange-or chromé `#FFB323`, fond sombre `#000000`, cartes `#080808`, mini-switch soleil/lune 42×22 ao anaty cible 44×44, Automatique ao amin'ny Espaces → Apparence. Code app `c93f00b2`; stable Preview `https://scan-mainline-preview.academie-numerique-preview.pages.dev/`, deployment `07f5d751-7969-4bbf-8e5d-f4b3ffc2080e`. CI [48853202545](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48853202545) **466/466**, QA [48853202562](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48853202562) **9/9 largeurs**; pas de nouveau blocage billing. Contraste ciblé ≥4,5:1, pas un audit WCAG complet.
+- **UPLOAD PRIVÉ RÉEL RÉUSSI — 12 décembre :** connexion Admin et consentement réalisés; persistance D1 du produit/média, preuve par fichier et lecture Admin confirmées. Hash du fichier source et staging concordants; hash intégral de l'objet B2 non encore vérifié. Les identifiants, nom, titre, taille, prix et preuves détaillées restent dans le dossier privé.
+- **Security re-check 12 décembre 05:47 :** catalogue public HTTP 200 vide; accès anonyme Admin au média HTTP 401; health HTTP 200, D1/B2/Turnstile configurés et paiements disabled. Produit et média pending, privés; aucun scan réel, aucune publication.
+- **Scanner readiness authentifiée 12 Desambra 05:46:30:** `/api/internal/media-scan-readiness` = **200**, `ready:false`; 25 checks dont **12 vrais / 13 blockers**. B2 bucket `academie-numerique-private`, préfixe `products/`, permission `readFiles` exactement: checks vrais; consentement par média implémenté. Notice/consent `draft-2`, privacyNoticePublished=false, policy et approval records draft/pending, processorReview/ownerApproval non approuvés, scannerEnabled=false. Les secrets sont déclarés en `secret_text`, mais leur valeur runtime n'est pas prouvée par les metadata. **Ne jamais les lire ou exposer.**
+- **ClamAV synthétique GitHub Actions validé** le 11 Desambra, [run 48780839319, attempt 2](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48780839319), clean et EICAR. C'est **un test synthétique**, pas l'analyse de média pilote privé. Le workflow privé `.github/workflows/private-media-scan.yml` a un `if` sur `main`, des vars/consents et processor gates; GitHub Actions doit rester réservé au CI/dev/test tant qu'aucune permission contractuelle explicite d'usage marketplace n'est établie. **Ne pas contourner les gates**; étudier un processeur de scan approprié plutôt que déclarer success un transfert non autorisé.
+- **Séparation nette des états:** Upload privé = VITA; scan réel = NON FAIT; modération/publication = NON FAIT; paiements/retraits/crypto live = DISABLED. Consentement à l'upload ne remplace pas approbation des conditions de traitement international. Ne pas créer de référence d'approbation fictive. Ne pas merger, publier, déployer production, changer des secrets, payer ou déplacer de l'argent sans autorisation explicite.
+- **Traçabilité durable :** preuves détaillées relues dans le registre privé du projet; ne jamais copier les identifiants, noms de fichiers ou chemins de rapports privés vers GitHub public.
+- **NEXT exact:** 1) Ne pas relancer le ClamAV synthétique / billing déjà résolu; 2) établir le processeur de scan autorisé et les records de gouvernance, compléter notice/droits/rétention/base légale; 3) implémenter scan réel ciblé avec consentement courant, isolation et attestation, tests; 4) modération Admin après scan clean, jamais approbation anticipée; 5) persistance catalogue/achats et tests régressifs; 6) garder finance live désactivée.
+- **Mise à jour ChatGPT Project:** le fichier Git `CHATGPT_PROJECT_INSTRUCTIONS.md` n'est pas en soi le champ « Instructions » du Project ChatGPT. Ne jamais affirmer que le champ ChatGPT a changé sans preuve d'une sauvegarde/relecture dans son interface. Si le champ reste inaccessible, signaler `BLOCKED UI` et fournir le texte à synchroniser; continuer les tâches Git indépendantes.
+
+---
+
+## État prioritaire — noir absolu, orange-or chromé et mini-switch, 11 décembre 2026
+
+Code applicatif **`c93f00b289b223d4d4b8c38d77fca5261e6b0181`**, branche `fix/ops-agent-current-preview-origin-20261210`, PR #170 draft/non fusionnée. Fond sombre `#000000`, cartes `#080808`, accent `#FFB323` chromé ; switch soleil/lune de 42 × 22 px dans une cible de 44 × 44 px. Automatique reste accessible par Espaces → Apparence. Aucun nouveau changement de logique runtime pendant cette continuation.
+
+**[Linux CI 48853202545](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48853202545) : 466/466 tests ; [Browser QA 48853202562](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48853202562) : 9/9 largeurs Chromium**, 320/360/390/430/768/1024/1366/1920/2560 px, contrastes ciblés ≥ 4,5:1. Les 20 captures de l'artifact 16558328054 sont synthétiques, sans requête externe ni mutation réelle. Safari/Firefox/téléphone physique et audit WCAG complet non couverts.
+
+**[Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/)** : déploiement `07f5d751-7969-4bbf-8e5d-f4b3ffc2080e`, source c93f00b2, étape deploy success à **22:24:08 Madagascar** ; alias stable confirmé par Cloudflare. **Smoke HTTP à 22:26:57 Madagascar : 9/9 statuts attendus**, health `ok:true`, D1/B2/Turnstile configurés, dispatch `github-actions-queue`, paiements disabled, catalogue vide ; endpoints membre/Admin sans authentification HTTP 401. Quatre assets CSS/JS/manifest identiques aux SHA256 source ; le HTML n'est pas déclaré identique octet pour octet. **Revue publique vérifiée** : noir réel, chrome, dimensions du switch, bascule clavier, focus visible, Auto via Apparence et Escape ; viewport 1363 px sans débordement. [Capture sombre](docs/ui-chrome-20261211/accueil-sombre-stable.jpg) · [capture claire](docs/ui-chrome-20261211/accueil-clair-stable.jpg). Aucun nouveau blocker de livraison CSS. 49 backend/config et bundle Worker conservés identiques. Main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` inchangée, Production automatique désactivée ; aucun merge, paiement, secret ou nouveau login réel.
+
+[Checkpoint complet et preuves](PROJECT_STATUS.md) · [Runbook UI](docs/ADAPTIVE_UI_RUNBOOK_FR.md). Les anciens états UI et blockers ci-dessous sont historiques ; les deux runs actuels réussis ne justifient aucune relance ni réouverture d'un problème billing résolu.
+
+[Rapport technique et mesures](docs/ui-chrome-20261211/verification.json).
+
+---
+
+## État prioritaire — UI adaptative appliquée le 11 décembre 2026
+
+Code `f70b267f68fdbb779af1128f2dc0618cf3429225` appliqué au [Preview stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/) : déploiement `f3668679-f0b0-447a-9f65-5eb14ca54353`, deploy success à 19:41:55 Madagascar. Health à 19:43:01 : D1/B2/Turnstile configured, paiements disabled, scanner dispatch GitHub Actions.
+
+Thèmes auto/clair/sombre, launcher étendu, profil, navigation mobile, filtres sur contenus chargés, fiche produit et progression des transferts. CI exacte : **466/466 tests** et **9/9 largeurs Chromium** avec fixtures isolées. Pas de nouveau login réel ni transfert privé pendant ce chantier UI. [Runbook UI](docs/ADAPTIVE_UI_RUNBOOK_FR.md), [checkpoint et preuves](PROJECT_STATUS.md).
+
+La branche source reste `fix/ops-agent-current-preview-origin-20261210`, PR#170 draft/non fusionnée; main fbc4f4c inchangée. Les anciens blockers Google/Turnstile/billing dans l’historique ci-dessous sont supersédés par PROJECT_STATUS, pas des résultats courants. Scanner sur GitHub Actions; ne pas relancer le scanner lourd Termux. Catalogue public encore vide, gates de scan privé et paiements inchangés.
+
+---
+
+## Reprise prioritaire — GitHub public, 11 décembre 2026, après 16:28 Madagascar
+
+- Décision utilisateur appliquée: dépôt **public**, confirmé API et accès anonyme 200 à 16:27:48. Ne pas redemander la visibilité ni proposer un abonnement pour résoudre le refus précédent.
+- **Scanner de test sur GitHub Actions, pas sur Termux.** Le vrai clean/EICAR ClamAV 1.5.5 / base 28208 a réussi à 16:28:33, [run 48780839319](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48780839319), tentative 2, job150008252347, neuf étapes SUCCESS. Source9d81c2ed...; workflow/selftest/lib comparés identiques à25715f2.... Une seule relance, aucun média réel/B2/callback.
+- Utiliser [docs/GITHUB_SCANNER_RUNBOOK_FR.md](docs/GITHUB_SCANNER_RUNBOOK_FR.md). Conserver les anciens diagnostics Termux comme historique uniquement; pas de nouveau scan lourd ni d'activation de daemon local. Le manque de RAM du téléphone n'est plus un blocker de cette voie.
+- Google: demande de login sécurisée ChatGPT présentée/soumise, puis erreur de site « Something went wrong ». Ne pas réessayer automatiquement ce même échec. Reprise humaine sur l'onglet Google existant; après login, ne pas recharger l'app et vérifier les sections Admin au moyen de la navigation UI. Tests source Auth/Admin49/49PASS, aucune preuve E2E authentifiée nouvelle.
+- Les gates de scan réel restent false/draft; succès synthétique distinct de la revue de processeur et du consentement. Main/Production et médias réels inchangés. Les preuves historiques ci-dessous restent valables à leurs dates, mais les anciens refus CI et budgets téléphone ne doivent pas être réintroduits comme blockers actuels sans preuve nouvelle.
+
+## Reprise prioritaire — 11 décembre 2026, PR #170
+
+Ce checkpoint prévaut sur les états historiques ci-dessous. Application déployée `87365b30b12c801cfbc0d7c076d6b6f69339180f`, branche `fix/ops-agent-current-preview-origin-20261210`, PR draft/non fusionnée; main `fbc4f4c636b1e325186c299e53b2c95fbe7c4567` inchangée. Autorisations techniques données; identité publique fournie: [responsable identifié dans la notice dédiée], [contact conservé dans la notice dédiée], [adresse du responsable conservée dans la notice dédiée]. Ne pas redemander ces faits ni les credentials résolus.
+
+- **Runtime final:** Pages `6836934e-182b-4658-8de9-5c90aa2e473c`, SUCCESS **15:49:55 Madagascar**, [alias stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev). À **15:51:57**, readiness authentifiée **200 JSON, 25 checks / 13 blockers / ready=false**, quatre B2 vrais, versions **draft-2** exactes, contrôle par fichier true, scanner false. App.js 200/94051 octets, blob `9f7b8d000e36373f5d1a80f4eee244dbaa5a295b`; deux GET HTTP + un GET GitHub, zéro mutation, rapport `final-v6-6836934e.json` relu.
+- **Versions/config:** notice et consentement draft-2 contiennent les coordonnées fournies; UI/serveur/Wrangler alignés et testés. Manifest format numérique reste 1, records draft/pending. Les seize variables Preview sont versionnées dans `env.preview.vars`; les huit faits ajoutés sont relus dans le déploiement. Suivre la [source de vérité Wrangler](https://developers.cloudflare.com/pages/functions/wrangler-configuration/), garder les secrets chiffrés hors source. Le V5 **15:37:12** était réellement **draft-1**, 25/13: conserver cette preuve historique; ne pas réutiliser les anciens 19/21 blockers comme résultat courant.
+- **Validation:** suite locale intégrée **450/450 PASS**, préflight **20/20**, build applicatif PASS. Derniers fichiers préflight/docs n'altèrent aucun des 60 fichiers runtime vérifiés; pas de redéploiement Pages pour ce correctif local. Schéma D1 déjà compatible, aucune migration/donnée réelle à modifier.
+- **CI actuelle:** run [48785852949](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48785852949), check `149985898656`, annotation relue sur head applicatif actuel: refus avant toute step pour paiements du compte ou limite de dépenses. Cause précise non distinguée, API d'usage HTTP 404. Pas de rerun identique ni modification de facturation; aucun verdict ClamAV Linux nouveau.
+- **Worker résolu:** `academie-numerique-ops-agent-preview`, déploiement `c416c00d855b4125a7165860bd0955e5`, code relu exact, origine canonical stricte. Namespace SQLite `12c3d644d45141d88ef589d8fb68a5d7`/migration v1 et settings conservés; workers.dev/Preview URLs false, cron/domaine custom zéro. Aucun nouveau Worker/namespace nécessaire; E2E Admin reste distinct.
+- **Accès/B2 résolus:** status secret Cloudflare Preview/GitHub aligné; runner/callback/uploader restreint configurés. Scope scanner réel vérifié **15:15:18 Madagascar**: readFiles seul, bucket `academie-numerique-private`, préfixe `products/`; variables GitHub conformes. Ne pas refaire/créer ces clés. Dernière queue agrégée lue sur V4: six compteurs zéro, lecture historique distincte du GET readiness V6.
+- **Préflight local prêt et diagnostiqué:** script `scripts/private-media-scan-local-preflight.mjs`, [runbook dédié](docs/LOCAL_SCANNER_RUNBOOK_FR.md), blob testé `2f7a54a108bed0372633472dbd4e929b81446a50`. Le faux rejet Android a été corrigé; vrai diagnostic final **15:55:33**: Android / Node 26.4.0 accepté, 22,134 s, exit 1 attendu, stderr vide, ClamAV 1.5.5 / DB 28208 fraîche, FFprobe 8.1.2, permissions/cleanup vérifiés, zéro canary restant. Rapport mode 0600 `local-preflight-android-fix-report.json` relu. MemAvailable ~870 MiB, SwapFree ~19,75 MiB, temporaire ~5,07 GiB: budgets conservateurs **du projet** de 4 GiB / 6 GiB non satisfaits. Neuf blockers locaux, `engineVerdict=unverified`, `scannerReady=false`. Aucun réseau/secret/B2/claim/scan; pas de polling/daemon/run-once ni nouvel essai lourd. Ne pas déclarer le téléphone scanner opérationnel ni OOM; les anciennes mesures ~838 MiB / ~465 MiB sont historiques.
+- **Google/Admin:** dernière lecture NON CONNECTÉ, bouton Google normal; handoff humain initial préservé. Login humain puis session serveur/Admin à vérifier sans demander/saisir password ou OTP. Garder Turnstile et RBAC.
+- **Récurrence inactive:** `.github/workflows/operations-agent.yml` et `scripts/operations-agent.mjs` absents de main. Aucun cron GitHub opérationnel revendiqué; intégration distincte et prérequis nécessaires.
+- **Chemins sécurisés, noms uniquement:** Termux `~/.config/academie-numerique/`: `b2-preview-uploader.env` (uploader restreint), `b2-readonly-scan.env` (scanner vérifié), `scanner-shared-secrets.env` (runner/callback), `media-scan-status-secret` (status aligné). L'ancien `b2-preview.env` est non restreint; ne pas l'utiliser ni afficher de valeurs. Le préflight local ne charge aucun de ces fichiers.
+- Conserver scanner false et records draft/pending; finaliser rétention/base juridique/procédures des droits/retrait et revue du processeur. Contrôle technique par fichier déjà `true`; ce fait ne remplace aucune validation documentaire. Scans GitHub limités aux fixtures synthétiques. Aucun média réel, claim/callback, merge, Production, paiement, wallet, retrait ou suppression. Voir [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
 ## Scanner checkpoint — 10 décembre 2026, Preview HTTP re-testé
 
 - Preview scanner : `https://scan-mainline-preview.academie-numerique-preview.pages.dev`, deployment `d800c56c-06f3-49ae-ab94-60af8111828e`, commit `c285b7765018935ad6220ce13f359746392c1c5e`, Deploy SUCCESS.
@@ -393,3 +691,99 @@ Ce registre prévaut sur les anciennes étapes historiques lorsqu'elles décrive
 - **Confidentialité:** aucun média privé transféré, aucun B2 objet lu, aucun secret lu, aucun D1 write, aucun vrai scan ni attestation créée.
 
 Avant toute nouvelle action scanner, relire ce registre et le code du poller/claim; vérifier les Actions Secrets et repository variable par métadonnées sans lire ny mamoaka ny valeurs. Ne jamais demander un scanner host.
+
+## Operations Agent target alignment — 10 décembre 2026 (PR #170)
+
+- The current scanner Preview origin is https://scan-mainline-preview.academie-numerique-preview.pages.dev (deployment d800c56c-06f3-49ae-ab94-60af8111828e).
+- The Operations Agent source/config had remained pinned to the retired feat-github-actions-private alias. PR #170 updates ops-agent/src/readiness-audit.js, ops-agent/wrangler.toml, ops-agent/README.md, ops-agent/tests/readiness-audit.test.js and ops-agent/scripts/verify-config.py to the current scanner Preview origin.
+- Regression coverage explicitly rejects the retired alias without network access.
+- CI at branch HEAD d75ffec7ec6ee2eb53b091303d082c90352801de: Linux CI 372/372 PASS + build PASS; Operations Agent CI 6/6 PASS, Preview-only config PASS, Wrangler dry-run PASS. PR #170 remains Draft/unmerged; no Worker deploy has been performed.
+- GitHub Actions audit run 48570992009 confirms runner/callback secrets are present but the three dedicated B2 read-only scanner secrets are missing. B2 scope was not checked. Do not use the general B2 upload credentials for scanning.
+- Until PR #170 is reviewed/merged and the Worker Preview deployment is deliberately updated, treat the deployed Operations Agent target as unchanged. Do not enable PRIVATE_MEDIA_SCAN_ENABLED, create a scan job or transfer private seller media until the B2 read-only key, privacy notice/terms, seller consent, processor review and owner approval are satisfied.
+
+## 2026-12-10 — Autonomous Operations Agent phase 2 (PR #170)
+
+- Added deterministic scheduled operations cycle `scripts/operations-agent.mjs` and `.github/workflows/operations-agent.yml` (twice daily on main, plus manual dispatch). It runs the regression suite and build, then checks only the canonical Preview health/config/catalogue endpoints.
+- Added authenticated aggregate queue endpoint `GET /api/internal/media-scan-status`; it exposes counts only and requires a dedicated `MEDIA_SCAN_STATUS_SECRET` plus the existing Preview-only `OPERATIONS_AGENT` Service Binding.
+- Added narrowly scoped idempotent recovery `POST /api/internal/media-scan-status`: it expires only pending/running jobs whose lease has expired, clears corresponding expired inspection leases, and writes audit rows. It cannot read/download media, change review status, publish products or create retries.
+- The Agent dispatches the existing private scanner workflow only when a pending job exists, no scanner run is already queued/in progress, all dedicated scanner secrets exist, and all six governance variables are true: `PRIVATE_MEDIA_SCAN_ENABLED`, `PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED`, `PRIVATE_MEDIA_SCAN_CONSENT_APPROVED`, `PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED`, `PRIVATE_MEDIA_SCAN_OWNER_APPROVED`, `PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED`. The workflow and claim script independently enforce the same gates; the central policy API and exact B2 read-only scope are checked first.
+- Dedicated `MEDIA_SCAN_STATUS_SECRET` still needs to be configured separately in Cloudflare Pages Preview and GitHub Actions. It must not reuse runner/callback secrets.
+- Current scanner activation remains blocked: dedicated B2 read-only key/secrets are absent; privacy notice/seller consent and hosted-runner processor review/owner approval are not verified. Do not set the three gates to true until those prerequisites are actually complete.
+- The Agent does not handle OAuth consent, bypass CAPTCHA/Turnstile, retrieve passwords/OTPs, control arbitrary browser sessions, access Production, make payments or publish content.
+- No deployment, merge, B2 object read, private-media transfer, payment, wallet or Production change was performed.
+
+### Verification at PR #170 code head 03193df9f1d3ec1136666c36109f755ae0050355
+- Linux CI run 48592702221: **386/386 PASS**, build PASS.
+- Operations Agent CI run 48592702289: **6/6 PASS**, Preview-only config PASS, Wrangler dry-run PASS (8.07 KiB / 2.55 KiB gzip).
+- PR #170 is still Draft/open/unmerged; no Worker deploy was performed. The new scheduled operations workflow will not run until the PR is merged to main and the dedicated status secret is set in Pages Preview and GitHub Actions.
+- Scanner remains fail-closed pending dedicated B2 read-only credentials and documented consent/processor/owner approvals.
+
+- Added HTTP E2E smoke coverage to the scheduled Agent: `GET /` must return HTML 200; anonymous `GET /api/me` and `GET /api/admin/moderation` must return 401. This checks the public entry point and anonymous RBAC boundary, not an authenticated browser session. Full logged-in Admin E2E remains blocked on the owner-controlled Google OAuth origin/consent and real Turnstile challenge.
+
+
+## 2026-12-10 — Operations Agent CLI exit-code invariant (PR #170)
+
+- A direct Agent run is successful only when the returned report has `status === "ok"`. `blocked` and `degraded` reports must set process exit code 1 so GitHub Actions cannot mark an incomplete cycle green.
+- Regression test: invoke `scripts/operations-agent.mjs` with a deliberately non-allowlisted Preview origin; assert blocked report, exit 1, and no network call.
+- Verified HEAD `41d6e9cad3f450bf30e6e324d505a7f21954e346`; CI run `48610913070`: 387/387 tests PASS, SQLite invariants PASS, JS syntax PASS, build PASS.
+- Preview Pages deployment `4db6037c-20cc-4bc3-a84e-011570af2f8e` completed successfully for the same HEAD. It is not a Worker or Production deployment.
+- Do not remove or weaken the status-secret, dedicated B2 read-only key, or privacy/consent/processor/owner gates to make the workflow green. Missing prerequisites must remain an explicit blocked state.
+- Keep notification feature work separate from PR #170; Social Network Service remains deferred.
+
+
+## 10 Dec 2026 — per-file seller consent and legal gate update
+
+- Per-file consent is now implemented in the upload flow and D1 migration `0020_media_scan_per_file_consent.sql`; scan-job creation requires an active consent record. CI still needs to confirm the latest checkpoint.
+- The privacy notice and consent are now detailed French drafts, not published legal documents. The processor review dossier identifies GitHub-hosted runners, DPA applicability, logs retention and cross-border transfer questions under Madagascar Law 2014-038 Art. 20.
+- Claim API and runner claim script fail closed unless the central policy and all six approvals are formally approved.
+- Do not mark processor review, owner approval, B2 scope or privacy notice as complete without actual evidence. Do not transfer seller media to GitHub Actions until the international-transfer and legal basis review is completed.
+
+
+## GitHub Actions production-use restriction — 10 Dec 2026
+
+GitHub's public Additional Product Terms state that Actions may only be used to develop and test applications. Therefore GitHub Actions is not approved as a production scanner for real seller-uploaded files unless GitHub gives written authorization. The central manifest still records `processorReview.status = "pending"`; the operational decision for real seller-media scanning is BLOCKED. Do not enable the scanner for seller files based solely on technical gates or consent; choose a permitted production processor or obtain written vendor authorization first.
+
+
+## 2026-12-10 — credential synchronization and current PR #170 state
+
+- Current PR head `13c067df08b5c48c105d46deabfe09ed4212e9b7`; Linux CI run `48629894610` and Operations Agent CI run `48629894633` both completed SUCCESS. PR remains Draft/open/unmerged.
+- The canonical Pages Preview readiness endpoint accepted the local status secret (HTTP 200). That same local value was written to GitHub Actions secret `MEDIA_SCAN_STATUS_SECRET`; GitHub secret metadata confirms the name exists. Never read back or print secret values.
+- GitHub Actions secret metadata lists the status, runner, callback and three B2 read-only secret names. This is metadata only; it is not proof that B2 credentials authorize the exact scope, and it is not legal approval.
+- Pages Preview metadata lists status, runner and callback secret names as `secret_text`. The status secret is not bound to the Operations Agent Worker; it belongs in Pages Preview.
+- Preview Worker configuration is aligned to `AGENT_MODE=preview`, canonical scanner Preview origin and the existing `OPERATIONS_AGENT` Durable Object. No Production Worker was changed.
+- Do not enable `PRIVATE_MEDIA_SCAN_ENABLED` or any of the six governance gates. No job, B2 object read, real scan, callback or seller-media transfer has occurred.
+- GitHub Actions Additional Product Terms limit Actions to development/testing. Do not use GitHub-hosted runners to process real seller uploads as a production service without written GitHub authorization; choose an approved alternative processor if authorization is unavailable.
+- Legal/privacy and owner approvals remain BLOCKED. Continue independent engineering/documentation work without claiming readiness for real-media scanning.
+- Android local checkout remains clean on the separate `work/commission-ledger-bsc` branch; do not mix it into PR #170.
+
+## Checkpoint d'exécution — 10 décembre 2026 — PR #170, HEAD `0028fb56b3c4103a3b124921394bef7b32c41821`
+
+- Code HEAD PR #170: `0028fb56b3c4103a3b124921394bef7b32c41821`; PR OPEN/DRAFT/non fusionnée. `main`: `fbc4f4c636b1e325186c299e53b2c95fbe7c4567`.
+- CI: Linux `48636104386` (**398/398 PASS**, build et invariants PASS); Operations Agent `48636104262` (**6/6 PASS**, Preview-only config et Wrangler dry-run PASS).
+- Pages Preview correspondant à ce HEAD: `https://bf871d81.academie-numerique-preview.pages.dev`, déploiement `bf871d81-9d4a-4008-a267-9701e0e55138`, cinq étapes SUCCESS.
+- Smoke navigateur/User-Agent: health/config/products/home = HTTP 200; Admin non authentifié = 401; readiness non authentifiée = 401. Ces deux 401 sont les refus attendus, pas une validation d'authentification réelle.
+- Cloudflare indique `production_deployments_enabled=false`; aucun Production deployment.
+- Termux Android ARM64: `b2 bucket list --json` PASS; bucket `academie-numerique-private` unique et `allPrivate`. Ceci confirme que le contexte B2 CLI peut lister le bucket, sans prouver le type exact du credential et sans lire d'objet.
+- ClamAV `clamscan` 1.5.5 installé; la détection EICAR de cette session n'a pas produit de résultat final vérifiable.
+- Pages Preview contient les noms status/runner/callback secrets et des noms B2 génériques, mais aucune variable de scope scanner ni approval flag n'est configurée. Le scope requis reste bucket unique `academie-numerique-private`, préfixe `products/`, `readFiles` uniquement; la vérification manuelle est false/absente.
+- Le texte PR mentionne les six noms de GitHub Actions secrets; ne jamais en déduire que leur valeur est valide ou que le scope B2 est prouvé.
+- Notice de confidentialité et consentement vendeur encore en brouillon; revue processeur, transfert international/Loi malagasy 2014-038 Art. 20/CMIL et approbation du propriétaire en attente.
+- GitHub Actions est contractuellement réservé au développement et aux tests (Terms for Additional Products and Features, version effective 27 août 2026). Pas de traitement de vrais fichiers vendeurs sur GitHub-hosted runner sans autorisation écrite GitHub; retenir un processeur autorisé pour l'usage réel.
+- **BLOCKED**: aucun dispatch scanner, lecture d'objet B2, téléchargement ou transfert de média vendeur. Ne pas activer les six gates. Le Master Key reste dans Termux; ne pas le transférer vers GitHub/Cloudflare et ne pas créer un autre key sans instruction distincte.
+- Piste technique hors du périmètre déjà implémenté: étudier un runner local Termux utilisant le credential existant, après sécurisation du polling/callback et validation juridique/consentement. Ce runner n'est pas présent ni testé aujourd'hui.
+- Aucun merge, Production, paiement, mouvement wallet, retrait, payout, purge ou mutation de média.
+
+
+
+## Reprise — 11 décembre 2026: OAuth stable et scanner local
+
+- L'origine stable `https://scan-mainline-preview.academie-numerique-preview.pages.dev` atteint le formulaire Google. Reprendre le login/consent par handoff sécurisé puis vérifier visuellement la session et l'accès Admin. Ne pas demander de secrets dans le chat.
+- Attention au stable ancien: `/api/internal/media-scan-readiness` y retourne actuellement du HTML 200, pas l'API. Toute preuve doit inclure Content-Type et JSON attendu. Le code PR refuse déjà les réponses HTML; préserver ce contrôle.
+- Avant un éventuel upload manuel Preview du code PR vers l'alias stable, restaurer/vérifier les bindings B2/runner manquants dans les nouveaux déploiements depuis leur source sécurisée existante. Les GET Cloudflare renvoient des secrets masqués vides: ne jamais les réécrire. Ne pas fusionner/force-push les branches divergentes pour changer un alias.
+- Configuration locale vérifiée: `CLAMAV_DATABASE_DIRECTORY=/data/data/com.termux/files/usr/var/lib/clamav`. Le self-test peut être lancé par `node scripts/local-scanner-selftest.mjs` avec cette variable; il n'utilise que ses fixtures temporaires, sans réseau/B2/claim/callback. Les deux verdicts réels et une base récente sont obligatoires avant de déclarer le scanner disponible.
+- Dernier essai réel: signatures 28208 actualisées, mais scan synthétique interrompu au délai de 180 s sans verdict. Ne pas répéter le même test lourd sans nouveau diagnostic; ne pas désactiver les contrôles antivirus pour obtenir un PASS.
+- Le workflow B2 preflight n'autorise que l'API `b2_authorize_account`, sans fichiers. Lire son vrai résultat après push. Ses credentials dédiés ne sont pas les credentials uploader ou le Master local. Un résultat valide ne publie pas une notice et n'active aucun des six gates.
+- Continuer à préserver les six gates, la consent evidence par fichier, les secrets et les opérations Production. Aucune modification des autres projets.
+
+- Scope scanner vérifié réellement pendant cette session depuis `~/.config/academie-numerique/b2-readonly-scan.env`: readFiles seulement, bucket et prefix exacts. Ne plus le décrire comme absent. Le preflight Actions vérifiera séparément la copie des secrets GitHub.
+- Ne pas restaurer B2 uploader depuis `b2-preview.env`: scope réel non restreint. Autorisation spécifique de nouvelle clé uploader et de transfert des deux HMAC vers Preview en attente dans le chat après rejet auto-review; aucune copie confirmée. Reprendre seulement après réponse explicite couvrant ces actions.

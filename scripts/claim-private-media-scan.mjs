@@ -1,5 +1,6 @@
 import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { PRIVATE_MEDIA_SCAN_POLICY } from "../config/private-media-scan-policy.js";
 import {
   assertValidScanClaim,
   validatePrivateScanPrerequisites
@@ -18,6 +19,51 @@ function requiredEnv(name, minLength = 1) {
 }
 
 async function main() {
+  const records = PRIVATE_MEDIA_SCAN_POLICY.records;
+  if (PRIVATE_MEDIA_SCAN_POLICY.status !== "approved" ||
+      records.privacyNotice.status !== "approved" ||
+      records.sellerConsent.status !== "approved" ||
+      records.processorReview.status !== "approved" ||
+      records.ownerApproval.status !== "approved") {
+    throw new Error("The central privacy and processor policy has not been formally approved.");
+  }
+
+  const requiredApprovals = [
+    "PRIVATE_MEDIA_SCAN_ENABLED",
+    "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED",
+    "PRIVATE_MEDIA_SCAN_CONSENT_APPROVED",
+    "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED",
+    "PRIVATE_MEDIA_SCAN_OWNER_APPROVED",
+    "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED"
+  ];
+  if (requiredApprovals.some(name => process.env[name] !== "true")) {
+    throw new Error("Private media scanning is not enabled by all required governance approvals.");
+  }
+
+  const target = PRIVATE_MEDIA_SCAN_POLICY.target;
+  if (process.env.B2_READONLY_BUCKET_NAME !== target.bucket ||
+      process.env.PRIVATE_MEDIA_SCAN_B2_PREFIX !== target.prefix ||
+      process.env.PRIVATE_MEDIA_SCAN_B2_PERMISSIONS !== target.permissions[0] ||
+      process.env.PRIVATE_MEDIA_SCAN_B2_READONLY_SCOPE_VERIFIED !== "true") {
+    throw new Error("The dedicated B2 scanner key scope is not verified against the central policy.");
+  }
+
+  const requiredEvidence = [
+    "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION",
+    "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION",
+    "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF",
+    "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID",
+    "PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID"
+  ];
+  for (const name of requiredEvidence) requiredEnv(name, 1);
+  if (process.env[records.privacyNotice.versionVariable] !== records.privacyNotice.version ||
+      process.env[records.sellerConsent.versionVariable] !== records.sellerConsent.version) {
+    throw new Error("The scanner governance versions do not match the current policy.");
+  }
+  if (PRIVATE_MEDIA_SCAN_POLICY.records.sellerConsent.perJobEnforcementImplemented !== true) {
+    throw new Error("Per-file seller consent enforcement is not implemented.");
+  }
+
   validatePrivateScanPrerequisites(process.env);
   const runnerSecret = requiredEnv("MEDIA_SCAN_RUNNER_SECRET", 32);
   const runnerTemp = requiredEnv("RUNNER_TEMP", 1);

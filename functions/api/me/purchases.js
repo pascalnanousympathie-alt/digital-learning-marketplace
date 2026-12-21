@@ -1,21 +1,22 @@
 import { authenticateRequest, authErrorResponse } from "../../_shared/rbac.js";
+import { withCoverSchema } from "../../_shared/product-cover.js";
 
 export async function onRequestGet({ request, env }) {
   let user;
   try { user = await authenticateRequest(request, env); }
   catch (error) { return authErrorResponse(error); }
   try {
-    const result = await env.DB.prepare(`
+    const result = await withCoverSchema(hasSchema=>env.DB.prepare(`
       SELECT p.id AS purchaseId, p.product_id AS productId, p.paid_at AS paidAt,
         pr.title, pr.description, pr.category, pr.owner_user_id AS sellerId,
         m.id AS mediaId, m.media_type AS mediaType, m.original_filename AS filename,
         m.mime_type AS mimeType, m.byte_size AS byteSize
       FROM purchases p
       JOIN products pr ON pr.id = p.product_id AND pr.status = 'approved'
-      LEFT JOIN media_assets m ON m.product_id = pr.id AND m.review_status = 'approved'
+      LEFT JOIN media_assets m ON m.product_id = pr.id AND m.review_status = 'approved' ${hasSchema?"AND m.is_cover=0":""}
       WHERE p.buyer_user_id = ? AND p.status = 'paid'
       ORDER BY p.paid_at DESC, p.created_at DESC, m.created_at ASC
-    `).bind(user.id).all();
+    `).bind(user.id).all());
     const purchases = new Map();
     for (const row of result.results || []) {
       let item = purchases.get(row.purchaseId);

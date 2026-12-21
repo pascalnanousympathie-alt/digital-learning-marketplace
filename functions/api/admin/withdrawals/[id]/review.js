@@ -41,33 +41,42 @@ export async function onRequestPost({ request, env, params }) {
   const status = body.action === "reject" ? "rejected" : "compliance_hold";
   const reason = body.reason.trim();
   const now = new Date().toISOString();
+  const auditId = crypto.randomUUID();
   try {
+    // In the same atomic batch, record only a still-reviewable request, then
+    // bind the state transition to this exact audit event. A stale replay
+    // cannot append another rejection audit merely by matching the final state.
     const results = await env.DB.batch([
-      env.DB.prepare(`
-        UPDATE withdrawal_requests
-        SET status = ?, risk_reason = ?
-        WHERE id = ? AND status IN ('pending','compliance_hold')
-      `).bind(status, reason, requestId),
       env.DB.prepare(`
         INSERT INTO audit_log
           (id, actor_user_id, action, resource_type, resource_id, metadata_json)
         SELECT ?, ?, ?, 'withdrawal_request', ?, ?
         WHERE EXISTS (
           SELECT 1 FROM withdrawal_requests
-          WHERE id = ? AND status = ? AND risk_reason = ?
+          WHERE id = ? AND status IN ('pending','compliance_hold')
         )
       `).bind(
-        crypto.randomUUID(), admin.id,
+        auditId, admin.id,
         body.action === "reject" ? "withdrawal_rejected" : "withdrawal_held",
         requestId,
         JSON.stringify({ action: body.action, reason, reviewedAt: now }),
-        requestId, status, reason
-      )
+        requestId
+      ),
+      env.DB.prepare(`
+        UPDATE withdrawal_requests
+        SET status = ?, risk_reason = ?
+        WHERE id = ? AND status IN ('pending','compliance_hold')
+          AND EXISTS (
+            SELECT 1 FROM audit_log
+            WHERE id = ? AND resource_type = 'withdrawal_request'
+              AND resource_id = ?
+          )
+      `).bind(status, reason, requestId, auditId, requestId)
     ]);
-    if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
+    if (Number(results?.[1]?.meta?.changes || 0) !== 1) {
       return json({ error: "Demande introuvable ou déjà traitée." }, 409);
     }
-    if (Number(results?.[1]?.meta?.changes || 0) !== 1) {
+    if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
       return json({ error: "Journal d'audit non enregistré; vérifiez la demande avant toute autre action." }, 503);
     }
     return json({ id: requestId, status, payout: "disabled" });

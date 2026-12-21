@@ -5,11 +5,21 @@ import {
   buildScanFailureCallbackPayload,
   assertValidScanClaim,
   buildB2DownloadUrl,
+  clamAvDatabaseArgs,
   interpretClamAvResult,
   parseClamAvVersion,
   signMediaScanCallback,
   validatePrivateScanPrerequisites
 } from "../scripts/private-media-scan-lib.mjs";
+
+test("ClamAV database configuration preserves defaults and rejects invalid paths", () => {
+  assert.deepEqual(clamAvDatabaseArgs({}), []);
+  assert.deepEqual(clamAvDatabaseArgs({ CLAMAV_DATABASE_DIRECTORY: "/var/lib/clamav" }),
+    ["--database=/var/lib/clamav"]);
+  for (const directory of ["", "relative/path", "--help", "/var/lib\n/clamav", "/var/lib\0/clamav", null, 42]) {
+    assert.throws(() => clamAvDatabaseArgs({ CLAMAV_DATABASE_DIRECTORY: directory }), /absolute local path/);
+  }
+});
 
 const jobId = "33333333-3333-4333-8333-333333333333";
 const mediaId = "22222222-2222-4222-8222-222222222222";

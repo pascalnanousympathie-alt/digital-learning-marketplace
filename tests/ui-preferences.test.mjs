@@ -25,8 +25,12 @@ test("responsive navigation exposes an accessible mobile menu",()=>{
   assert.doesNotMatch(css,/#google-signin \{max-width:(?:92|112)px;overflow:hidden\}/);
   assert.match(css,/\.top-actions #turnstile-login \{display:block/);
 });
-test("theme switcher persists only a light or dark UI preference",()=>{
-  assert.match(html,/id="theme-toggle"/);
+test("theme switcher persists only a light, dark or automatic UI preference",()=>{
+  assert.match(html,/id="theme-toggle"[^>]*role="switch"[^>]*aria-checked="false"/);
+  assert.match(html,/class="theme-switch-sun"/);
+  assert.match(html,/class="theme-switch-moon"/);
+  assert.match(css,/--an-gold-gloss:linear-gradient/);
+  assert.match(css,/--an-page:#000000/);
   assert.match(js,/localStorage\.getItem\("an-theme"\)/);
   assert.match(js,/localStorage\.setItem\("an-theme",selected\)/);
   assert.match(css,/html\[data-theme="dark"\]/);
@@ -49,7 +53,7 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
     const listeners={};
     const classes=new Set();
     return {
-      attributes,listeners,innerHTML:"",
+      attributes,listeners,innerHTML:"",focusCount:0,
       classList:{
         add:name=>classes.add(name),
         remove:name=>classes.delete(name),
@@ -62,32 +66,39 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
       },
       setAttribute(name,value){attributes[name]=String(value)},
       getAttribute(name){return attributes[name]??null},
+      focus(){this.focusCount+=1},
       addEventListener(name,callback){listeners[name]=callback},
       dispatch(name,event={}){listeners[name]?.(event)}
     };
   };
   const root={dataset:{}};
-  const themeButton=makeElement({"aria-pressed":"false"});
+  const themeButton=makeElement({"aria-checked":"false"});
+  const preferences=makeElement();
+  const choices=["auto","light","dark"].map(mode=>Object.assign(makeElement(),{dataset:{themeChoice:mode}}));
   const menuButton=makeElement({"aria-expanded":"false"});
   const navigation=makeElement();
   const meta=makeElement();
   const documentListeners={};
   const windowListeners={};
+  const systemTheme={matches:false,addEventListener(name,fn){this[name]=fn;}};
   const store=new Map([["an-theme","dark"]]);
   const sandbox={
     document:{
       documentElement:root,
       querySelector(selector){
         if(selector==="#theme-toggle") return themeButton;
+        if(selector==="#preferences-dialog") return preferences;
         if(selector==="#mobile-menu-toggle") return menuButton;
         if(selector==="#main-navigation") return navigation;
         if(selector==='meta[name="theme-color"]') return meta;
         return null;
       },
+      querySelectorAll(selector){return selector==="[data-theme-choice]"?choices:[]},
       addEventListener(name,callback){documentListeners[name]=callback}
     },
     window:{
       innerWidth:390,
+      matchMedia:()=>systemTheme,
       addEventListener(name,callback){windowListeners[name]=callback}
     },
     localStorage:{
@@ -98,11 +109,35 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
   new Script(js,{filename:"ui-enhancements.js"}).runInNewContext(sandbox);
 
   assert.equal(root.dataset.theme,"dark");
-  assert.equal(themeButton.getAttribute("aria-pressed"),"true");
-  assert.equal(meta.getAttribute("content"),"#0c142b");
+  assert.equal(themeButton.getAttribute("aria-checked"),"true");
+  assert.equal(meta.getAttribute("content"),"#000000");
   themeButton.dispatch("click");
   assert.equal(root.dataset.theme,"light");
+  assert.equal(themeButton.getAttribute("aria-checked"),"false");
   assert.equal(store.get("an-theme"),"light");
+  assert.equal(meta.getAttribute("content"),"#fafafa");
+  themeButton.dispatch("click");
+  assert.equal(root.dataset.themeMode,"dark");
+  assert.equal(store.get("an-theme"),"dark");
+  assert.equal(themeButton.getAttribute("aria-checked"),"true");
+  preferences.dispatch("click",{target:{closest:selector=>selector==="[data-theme-choice]"?choices[0]:null}});
+  assert.equal(root.dataset.themeMode,"auto");
+  assert.equal(store.get("an-theme"),"auto");
+  assert.equal(choices[0].getAttribute("aria-pressed"),"true");
+  assert.equal(root.dataset.theme,"light");
+  systemTheme.matches=true;
+  systemTheme.change();
+  assert.equal(root.dataset.theme,"dark");
+  assert.equal(themeButton.getAttribute("aria-checked"),"true");
+  assert.equal(store.get("an-theme"),"auto");
+  themeButton.dispatch("click");
+  assert.equal(root.dataset.themeMode,"light");
+  assert.equal(themeButton.getAttribute("aria-checked"),"false");
+  systemTheme.matches=false;
+  systemTheme.change();
+  systemTheme.matches=true;
+  systemTheme.change();
+  assert.equal(root.dataset.theme,"light");
 
   menuButton.dispatch("click");
   assert.equal(menuButton.getAttribute("aria-expanded"),"true");
@@ -110,11 +145,13 @@ test("theme and mobile navigation controls behave correctly when executed",()=>{
   documentListeners.keydown({key:"Escape"});
   assert.equal(menuButton.getAttribute("aria-expanded"),"false");
   assert.equal(navigation.classList.contains("is-open"),false);
+  assert.equal(menuButton.focusCount,1,"Escape restores focus to the menu trigger");
 
   menuButton.dispatch("click");
   documentListeners.click({target:{closest:()=>false}});
   assert.equal(menuButton.getAttribute("aria-expanded"),"false");
   assert.equal(navigation.classList.contains("is-open"),false);
+  assert.equal(menuButton.focusCount,1,"outside clicks must keep their own focus target");
 
   menuButton.dispatch("click");
   sandbox.window.innerWidth=950;

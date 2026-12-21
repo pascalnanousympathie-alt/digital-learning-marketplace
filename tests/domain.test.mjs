@@ -137,3 +137,24 @@ test("encodes ERC-20 transfer calldata and rejects unsafe values", () => {
   assert.throws(() => encodeErc20TransferData("0xinvalid", "1"), TypeError);
   assert.throws(() => encodeErc20TransferData("0x1111111111111111111111111111111111111111", "0"), TypeError);
 });
+
+import {validateSellerFileSelection,sellerDepositLabel,SELLER_MAX_FILES,SELLER_MAX_FILE_BYTES} from "../public/assets/domain.js";
+import {MAX_SCANNABLE_MEDIA_BYTES} from "../functions/_shared/media-limits.js";
+test("seller preflight rejects oversize, empty, duplicate and excess files before submission",()=>{
+  assert.equal(SELLER_MAX_FILE_BYTES,MAX_SCANNABLE_MEDIA_BYTES);
+  assert.equal(SELLER_MAX_FILES,30);
+  const f={name:"fixture.pdf",size:8,lastModified:1,type:"application/pdf"};
+  validateSellerFileSelection([]);validateSellerFileSelection([{...f,size:SELLER_MAX_FILE_BYTES}]);
+  assert.throws(()=>validateSellerFileSelection([{...f,size:0}]),/vides/);
+  assert.throws(()=>validateSellerFileSelection([{...f,size:SELLER_MAX_FILE_BYTES+1}]),/2 Gio/);
+  assert.throws(()=>validateSellerFileSelection([f,{...f}]),/plusieurs fois/);
+  assert.throws(()=>validateSellerFileSelection(Array.from({length:31},(_,i)=>({...f,name:String(i)}))),/30 fichiers/);
+});
+test("seller status never treats a clean scan as publication",()=>{
+  assert.equal(sellerDepositLabel({status:"pending",fileCount:1,cleanCount:1}),"En attente de modération");
+  assert.equal(sellerDepositLabel({status:"pending",canCompleteEmpty:true,unfinishedTransfers:1}),"Transfert à vérifier");
+  assert.equal(sellerDepositLabel({status:"pending",issueCount:1}),"Contrôle à revoir");
+  assert.equal(sellerDepositLabel({status:"pending",canCompleteEmpty:true}),"Dépôt à compléter");
+  assert.equal(sellerDepositLabel({status:"approved"}),"Publié");
+  assert.equal(sellerDepositLabel({status:"rejected"}),"Refusé");
+});

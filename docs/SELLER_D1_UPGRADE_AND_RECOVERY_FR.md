@@ -1,0 +1,38 @@
+# Migration vendeur 0021–0024 et récupération — 12 décembre 2026
+
+## Preuves du candidat avant activation
+
+Source applicative e3f4ccf5c742faa91bffb4bd745816a88b9908be, PR #170 draft. Sept workflows completed/success sur push et pull_request. Linux PR [48962249082](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48962249082), logs 525/525, 0 échec/skipped/cancelled; Browser PR [48962249084](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48962249084); Operations [48962249149](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48962249149); Devcontainer [48962249075](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48962249075). QA compilée [48962245161](https://github.com/pascalnanousympathie-alt/digital-learning-marketplace/actions/runs/48962245161): 24/24 requêtes synthétiques locales, toutes les migrations, Worker SHA-256 31eb9ae5af10fc65dab31a3258d624c0cbd65df122c7407b7770611eec004a58. Cette preuve ne certifie pas le bundle distant ni un parcours authentifié réel.
+
+Preview candidate [e6845e88](https://e6845e88.academie-numerique-preview.pages.dev/): déploiement success confirmé par API, commit exact. Ancien candidat [cc80904c](https://cc80904c.academie-numerique-preview.pages.dev/) et [stable](https://scan-mainline-preview.academie-numerique-preview.pages.dev/) encore accessibles. Six GET config/health via curl, HTTP 200. D1/B2 configured et payments disabled sur les trois. Les quatre nouveaux flags sont false sur le dernier candidat; absents ou false sur les précédents. Production auto=false, binding D1 Production absent, aucune promotion.
+
+## Préflight D1 distant en lecture seule
+
+Base digital-learning-marketplace-preview, version de stockage production (ne désigne pas l'environnement Production du projet), 544768 octets et 27 tables selon API. Journal d1_migrations: exactement 0001–0020. Deux produits (1 pending, 1 rejected), aucun approved, aucune ligne multipart, aucun job scan, aucun achat; foreign_key_check: zéro violation. Six requêtes réussies, zéro ligne écrite. Le bookmark Time Travel courant est accessible par API GET; sa valeur complète n'est pas copiée dans Git. Ne pas réutiliser ce constat comme un bookmark de mise en service. Refaire les contrôles immédiatement avant une opération autorisée. Les agrégats ne constituent pas un export de données ni un inventaire des objets B2.
+
+## Répétition SQLite autonome
+
+Exécuter depuis la racine du repo :
+
+    python3 scripts/rehearse-seller-d1-upgrade.py
+
+Aucun argument, réseau, secret, provider, fichier vendeur ou téléchargement. Répertoire temporaire isolé; création du schéma 0001–0020, journal synthétique, fixtures comprenant produits/médias, transfert legacy, consentement, inspection/job, achat pending, compte wallet et événement de modération. Backup SQLite vers un fichier distinct, migration 0021–0024, comparaison exacte des anciennes lignes/colonnes (26 tables applicatives, 19 lignes synthétiques), contrôle defaults, refus de conversion rétroactive en couverture/identité vérifiée, integrity_check et foreign_key_check. Restauration dans un autre fichier neuf, comparaison SHA-256 du schéma, des données et du journal d'origine; nouvelle migration identique à la première. Vérifie que la base candidate n'a pas été modifiée par la restauration. Nettoyage des seules fixtures temporaires.
+
+Résultat local: 5 contrôles PASS, exit 0, backupRestored=true, reupgradeMatches=true, remoteWrites=0, uploads=0. La comparaison est interne à chaque exécution (les timestamps de création des fixtures peuvent changer entre exécutions). Le script est volontairement borné à la séquence revue 0001–0024; une nouvelle migration requiert une revue et une nouvelle cible. Ce n'est ni une restauration distante, ni un test de Time Travel réel, ni une preuve de compatibilité de tous les anciens Workers.
+
+## Blocage concret: anciennes origines et écrivains
+
+L'API Pages rapporte 1432 déploiements Preview historiques, pas 1432 origines actives certifiées. Ne pas les supprimer, ni tous les parcourir à l'aveugle. Les deux origines anciennes testées répondent encore avec stockage et DB configurés; cela ne prouve pas leur droit d'écriture actuel, mais leur isolation n'est pas établie. La source stable 0aaad13d joint media_assets approuvés sans distinguer is_cover (products.js); son handler multipart appelle uploadPart avant l'UPDATE D1 des reçus sans manifeste vérifié. Un refus SQL après une opération B2 n'annule pas cette opération. Les triggers des nouvelles migrations ne suffisent donc pas à garantir la cohérence entre versions.
+
+Gate: aligner OU rendre inaccessibles aux écritures tous les anciens runtimes qui partagent D1/B2, y compris URLs de déploiement historiques, aliases, routes et jobs scanner/cleanup. Ne pas assimiler la seule mise à jour d'un alias ou d'une variable à cet isolement. Vérifier les bindings et l'accès aux anciennes URLs sans divulguer les secrets. Une isolation dédiée du candidat dans le projet existant peut être étudiée; ne créer ni nouvelle base/service ni changement de sécurité sans autorisation et vérification quota/coût. Aucune nouvelle mutation distante n'a été effectuée.
+
+## Séquence d'activation proposée — NON EXÉCUTÉE
+
+1. Identifier le SHA applicatif testé et revue complète de la release backend, artefact exact hashé, bindings et configuration existants. Ne pas réutiliser le workflow de promotion UI-only en contournant ses assertions.
+2. Confirmer explicitement la fenêtre Preview, le périmètre exact D1/B2, l'autorisation de maintenance, le gel des écrivains et les tests négatifs des anciennes origines. Refaire les agrégats, journal, intégrité, inventaire des opérations en vol; arrêter si l'état n'est plus celui attendu.
+3. Enregistrer dans un emplacement opérateur protégé le bookmark frais Time Travel, son timestamp et le déploiement à restaurer. Vérifier sa disponibilité et sa rétention applicable. Time Travel couvre D1 seulement, pas les objets B2 ni les transactions externes. Voir documentation Cloudflare D1 Time Travel: https://developers.cloudflare.com/d1/reference/time-travel/. Une restauration réelle remplace l'état D1; elle n'est pas autorisée ici.
+4. Sous gel confirmé, appliquer uniquement les quatre migrations revues, dans l'ordre, sur la bonne base Preview. Relire le journal après chaque migration, schéma, defaults, foreign keys, compteurs et invariants. Aucun flag actif pendant cette étape. Interrompre au premier échec; ne pas réappliquer une migration sans diagnostic.
+5. Valider le runtime compatible et les routes en lecture seule, puis tester les parcours authentifiés autorisés sur fixtures dédiées sans fichiers lourds ni scan réel. N'ouvrir que les fonctionnalités validées, avec preuve de l'état du flag et du schéma: verified multipart, couverture dépendant de verified multipart, lot dépendant de verified multipart, espace vendeur. Maintenir les gates scanner, paiements et retraits.
+6. Réouvrir les écrivains seulement après validation et décision explicite. En cas d'échec, arrêter les nouvelles écritures et préserver les preuves. Revenir au code/flags compatibles si possible, sans restaurer les données par défaut. Ne restaurer D1 qu'après autorisation, preuve d'absence d'opérations post-bookmark à perdre et plan de réconciliation B2/finances. Ne pas relancer automatiquement un upload ou une opération financière.
+
+État: répétition locale réussie; migration Preview et activation BLOCKED sur isolement/alignement des écrivains, revue de release et autorisation. Aucun restore distant, scan réel, paiement, budget, merge ou déploiement manuel.
