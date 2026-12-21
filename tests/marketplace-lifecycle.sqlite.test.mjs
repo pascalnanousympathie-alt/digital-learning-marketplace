@@ -215,6 +215,10 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     };
     for (const flag of policy.approvals) scanEnv[flag] = "true";
     const owner = sql.prepare("SELECT owner_user_id FROM products WHERE id=?").get(media.productId).owner_user_id;
+    if(consentMode==="withdraw-running"){
+      sql.prepare("INSERT INTO media_consent_policy VALUES (1,?,?,?,?)")
+        .run(notice.version,consent.version,await sha256Hex(notice.draftFr),await sha256Hex(consent.draftFr));
+    }
     const consentId = randomUUID(), jobId = randomUUID(), expiresAt = new Date(Date.now()+300000).toISOString();
     const nonce = await deriveMediaScanToken(runnerSecret,"nonce",jobId);
     const leaseToken = await deriveMediaScanToken(runnerSecret,"lease",jobId);
@@ -285,6 +289,20 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     }
     assert.equal(job().status,"running");assert.equal(job().callback_received_at,null);
     assert.equal(inspection().status,"pending");
+    if(consentMode==="withdraw-running"){
+      sql.prepare("INSERT INTO media_consent_decisions(request_id,media_id,actor,prior_id,prior_revoked_at,decision) VALUES (?,?,?,?,NULL,'withdraw')")
+        .run(randomUUID(),media.id,owner,consentId);
+      assert.equal(job().status,"expired");
+      assert.equal(inspection().lease_token,null);
+      assert.equal(inspection().lease_until,null);
+      await finish(payload,409);
+      assert.equal(job().callback_received_at,null);
+      assert.equal(inspection().sha256,null);
+      assert.equal(inspection().status,"pending");
+      assert.equal(auditCount("media_content_inspected_clean"),0);
+      console.log("PASS withdrawal after claim expires job, clears lease and rejects late signed callback");
+      return;
+    }
     if (consentMode === "revoked-after-claim" || consentMode === "revoked-before-write") {
       const revoke = () => sql.prepare("UPDATE media_scan_consents SET revoked_at=? WHERE id=?").run(new Date().toISOString(), consentId);
       const batch = adapter.batch;
@@ -822,6 +840,13 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
         }
       } finally { recovered.close(); }
     } finally { rmSync(directory, {recursive:true,force:true}); }
+    // End of disposable SQLite run only. Exercise the proposed schema with the
+    // actual claim, callback and moderation handlers, without a remote runner.
+    sql.exec(readFileSync(new URL("../docs/proposals/consent-renewal.sql",import.meta.url),"utf8"));
+    const pending=(await makeProduct(actor.admin,"Synthetic withdrawal after claim",5000)).product;
+    await attestSyntheticFixture(attachFixture(pending.id,"pdf"),{consentMode:"withdraw-running"});
+    await approve(actor.admin,pending.id,409);
+    assert.equal(sql.prepare("PRAGMA foreign_key_check").all().length,0);
     console.log("PASS lifecycle: all 3 allocations, 3 provider fixtures, 3 refunds + 1 chargeback (one seeded discount), entitlement revoked; no real provider or storage");
   } finally {
     globalThis.fetch = originalFetch;

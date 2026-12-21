@@ -1,4 +1,4 @@
-// Explicit, single-use CLI. No fallback host, alternate policy, retries or polling.
+// Explicit, single-use CLI. No fallback host, alternate policy, retries or queue polling.
 import { lstat, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,34 @@ import { PREVIEW_CALLBACK_URL, readBoundedScanClaim, validatePrivateScanPrerequi
 
 const claimUrl = new URL("/api/internal/media-scan-claim", PREVIEW_CALLBACK_URL).href;
 
-async function runOnce() {
+async function scanWithLease(claim, env, parent) {
+  const stop = new AbortController();
+  const signal = AbortSignal.any([parent, stop.signal]);
+  let timer;
+  async function probe() {
+    const response = await fetch(claimUrl, {
+      method: "POST", redirect: "error", cache: "no-store",
+      headers: { Authorization: "Bearer " + env.MEDIA_SCAN_RUNNER_SECRET, "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId: claim.jobId, checkLease: claim.leaseToken }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(4000)])
+    });
+    if (response.status !== 204 || response.redirected) {
+      await response.body?.cancel();
+      throw Error();
+    }
+    signal.throwIfAborted();
+    timer = setTimeout(() => probe().catch(() => stop.abort()), 2000);
+  }
+  try {
+    await probe();
+    return await runPrivateMediaScan({ signal, env });
+  } finally {
+    clearTimeout(timer);
+    stop.abort();
+  }
+}
+
+async function runOnce(signal) {
   const env = process.env;
   if (policy.status !== "approved" || policy.environment !== "preview" ||
       policy.records.processorReview.executionBackend !== "local-controlled-host" ||
@@ -30,11 +57,13 @@ async function runOnce() {
       report.checks.localRunOnceImplemented !== true || report.checks.fullEngineVerdictVerified !== true ||
       report.checks.b2ScopeDeclared !== true || report.checks.policyRecordsApproved !== true) throw Error();
 
+  signal.throwIfAborted();
   await verifyScannerB2Scope(env);
+  signal.throwIfAborted();
   const directory = await mkdtemp(join(root, "academie-once-"));
   try {
     const response = await fetch(claimUrl, {
-      method: "POST", redirect: "error", signal: AbortSignal.timeout(15000), body: "{}",
+      method: "POST", redirect: "error", signal: AbortSignal.any([signal,AbortSignal.timeout(15000)]), body: "{}",
       headers: { Authorization: "Bearer " + env.MEDIA_SCAN_RUNNER_SECRET,
         "Content-Type": "application/json", Accept: "application/json" }
     });
@@ -46,7 +75,7 @@ async function runOnce() {
     const path = join(directory, "claim.json");
     await writeFile(path, JSON.stringify(claim), { mode: 0o600, flag: "wx" });
     // The shared runner owns callback delivery. Never issue a second verdict on timeout.
-    const result = await runPrivateMediaScan({ env: { ...env, SCAN_CLAIM_PATH: path } });
+    const result = await scanWithLease(claim, { ...env, SCAN_CLAIM_PATH: path }, signal);
     if (result.status !== "clean" && result.status !== "infected") throw Error();
     return "ATTESTATION_ACCEPTED";
   } finally {
@@ -59,10 +88,17 @@ if (import.meta.main) {
     console.error("Usage: node scripts/local-private-scan-once.mjs --run-once");
     process.exitCode = 2;
   } else {
-    try { console.log(await runOnce()); }
+    const controller=new AbortController();
+    const stop=()=>controller.abort();
+    process.on("SIGTERM",stop);
+    process.on("SIGINT",stop);
+    try { console.log(await runOnce(controller.signal)); }
     catch {
       console.error("BLOCKED: Local private scan not confirmed. Check lease before any further action.");
       process.exitCode = 1;
+    } finally {
+      process.off("SIGTERM",stop);
+      process.off("SIGINT",stop);
     }
   }
 }

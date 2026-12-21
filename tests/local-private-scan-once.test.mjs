@@ -15,6 +15,7 @@ const productId = "11111111-1111-4111-8111-111111111111";
 const mediaId = "22222222-2222-4222-8222-222222222222";
 const objectKey = "products/"+productId+"/"+mediaId;
 const base = "https://scan-mainline-preview.academie-numerique-preview.pages.dev/api/internal/media-scan-";
+let checking=false;
 globalThis.fetch = async (url,init) => {
   if(init.redirect !== "error" || !init.signal) throw Error("invalid network options");
   if(url==="https://api.backblazeb2.com/b2api/v4/b2_authorize_account" && init.method==="GET") {
@@ -26,6 +27,11 @@ globalThis.fetch = async (url,init) => {
       }}}});
   }
   if(url===base+"claim" && init.method==="POST") {
+    if (JSON.parse(init.body).checkLease) {
+      log("probe");
+      if(mode==="offline") throw Error();
+      return new Response(null,{status:mode==="revoked" || (mode==="during" && checking) ? 409 : 204});
+    }
     log("claim");
     if(mode==="empty")return new Response(null,{status:404});
     if(mode==="lost")throw Error(process.env.MEDIA_SCAN_RUNNER_SECRET);
@@ -36,6 +42,15 @@ globalThis.fetch = async (url,init) => {
   }
   if(url==="https://f001.backblazeb2.com/file/"+process.env.B2_READONLY_BUCKET_NAME+"/"+objectKey) {
     log("download");
+    checking=true;
+    if(mode==="stop" || mode==="during"){
+      // Terminate only this disposable CLI fixture during a pending B2 read.
+      return new Promise((_,reject)=>{
+        const pending=setTimeout(()=>reject(Error()),3000);
+        init.signal.addEventListener("abort",()=>{clearTimeout(pending);log("cancelled");reject(Error());},{once:true});
+        if(mode==="stop") setImmediate(()=>process.kill(process.pid,"SIGTERM"));
+      });
+    }
     return new Response("data");
   }
   if(url===base+"callback" && init.method==="POST") {
@@ -117,8 +132,11 @@ for(const [mode, code, calls] of [
   ["github",1,""],["invalid",2,""],["draft",1,""],["mismatch",1,""],["disabled",1,""],["engine",1,""],
   ["broad",1,"scope"],["bad",1,"scope claim"],["redirect",1,"scope claim"],
   ["lost",1,"scope claim"],["empty",0,"scope claim"],
-  ["success",0,"scope claim scope download callback-clean"],
-  ["timeout",1,"scope claim scope download callback-clean"]
+  ["revoked",1,"scope claim probe"],["offline",1,"scope claim probe"],
+  ["during",1,"scope claim probe scope download probe cancelled"],
+  ["stop",1,"scope claim probe scope download cancelled"],
+  ["success",0,"scope claim probe scope download callback-clean"],
+  ["timeout",1,"scope claim probe scope download callback-clean"]
 ]) test("single private scan (synthetic) "+mode,{skip:process.platform!=="linux"},async()=>{
   assert.deepEqual(await fixture(mode),[code,calls]);
 });
