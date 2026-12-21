@@ -405,6 +405,7 @@ test("Candidate cover requires consent, valid type, verified resume and a single
 
 test("Candidate ANQA verifies scope, checkout, signed callback, duplicate and status on SQLite",()=>fixture(async f=>{
   seedQA(f);
+  f.sql.prepare("UPDATE products SET price_mga=1000 WHERE id=?").run(qaScope.CANDIDATE_QA_PRODUCT_ID);
   const extra={"Idempotency-Key":"candidate-sandbox-test-001"};
   const path="/api/papi/checkout";
   const body={productId:qaScope.CANDIDATE_QA_PRODUCT_ID,provider:"MVOLA"};
@@ -415,7 +416,7 @@ test("Candidate ANQA verifies scope, checkout, signed callback, duplicate and st
   assert.equal(f.count("purchases"),0);
   const authFetch=globalThis.fetch;
   const paymentLink="https://payment-form.papi.mg/ANQA/payments/test";
-  const data={amount:10000,currency:"MGA",notificationToken:"synthetic-notification-token",paymentLink,
+  const data={amount:1000,currency:"MGA",notificationToken:"synthetic-notification-token",paymentLink,
     isTestMode:true,linkStatus:"ACTIVE",paymentStatus:null,paymentMethod:"MVOLA",linkExpirationDateTime:Date.now()+3600000};
   let created=0;
   globalThis.fetch=async(url,options)=>{
@@ -429,6 +430,7 @@ test("Candidate ANQA verifies scope, checkout, signed callback, duplicate and st
     if(options.method==="POST"){
       const payload=JSON.parse(options.body);
       assert.equal(payload.notificationUrl,CANDIDATE_ORIGIN+"/api/webhooks/papi");
+      assert.equal(payload.amount,1000);
       assert.equal(payload.clientName,"Test ANQA");
       assert.equal(payload.description,"Simulation ANQA");
       created++;
@@ -437,12 +439,21 @@ test("Candidate ANQA verifies scope, checkout, signed callback, duplicate and st
     }
     return Response.json({data});
   };
+  for (const price of [300,10000]) {
+    f.sql.prepare("UPDATE products SET price_mga=? WHERE id=?").run(price,body.productId);
+    await f.call(checkout,path,409,{body,extra});
+  }
+  assert.equal(created,0);
+  assert.equal(f.count("purchases"),0);
+  f.sql.prepare("UPDATE products SET price_mga=1000 WHERE id=?").run(body.productId);
   const order=await f.call(checkout,path,201,{body,extra});
   assert.equal(order.paymentLink,paymentLink);
   assert.equal((await f.call(checkout,path,200,{body,extra})).reused,true);
+  await f.call(checkout,path,409,{body,extra:{"Idempotency-Key":"different-anqa-key"}});
+  assert.equal(f.count("purchases"),1);
   assert.equal(created,1);
   Object.assign(data,{paymentStatus:"SUCCESS",linkStatus:"PAID",papiPaymentReference:"anqa-fixture-001"});
-  const event={paymentStatus:"SUCCESS",paymentMethod:"MVOLA",amount:10000,fee:380,currency:"MGA",
+  const event={paymentStatus:"SUCCESS",paymentMethod:"MVOLA",amount:1000,fee:38,currency:"MGA",
     merchantPaymentReference:data.merchantPaymentReference,paymentReference:data.papiPaymentReference,
     notificationToken:data.notificationToken};
   const timestamp=Math.floor(Date.now()/1000);
@@ -456,11 +467,11 @@ test("Candidate ANQA verifies scope, checkout, signed callback, duplicate and st
   await f.call(status,query,404,{auth:token("fixture-other")});
   assert.equal(f.count("purchases"),1);
   const receipt=f.sql.prepare("SELECT net_paid_mga, provider_fee_mga FROM purchases WHERE id=?").get(order.purchaseId);
-  assert.equal(receipt.provider_fee_mga,380);
-  assert.equal(receipt.net_paid_mga-receipt.provider_fee_mga,9620);
+  assert.equal(receipt.provider_fee_mga,38);
+  assert.equal(receipt.net_paid_mga-receipt.provider_fee_mga,962);
   assert.equal(f.count("commission_ledger"),1);
   const entries=f.sql.prepare("SELECT direction, amount_minor FROM wallet_ledger_entries ORDER BY direction").all();
-  assert.deepEqual(entries.map(row=>[row.direction,row.amount_minor]),[["credit",10000],["debit",10000]]);
+  assert.deepEqual(entries.map(row=>[row.direction,row.amount_minor]),[["credit",1000],["debit",1000]]);
 },{...qaScope,ACADEMIE_RUNTIME_MODE:"candidate-papi-sandbox-v4",PAPI_SANDBOX_ONLY:"true",
   PAPI_SANDBOX_SHOP_CODE:"ANQA",PAPI_SANDBOX_API_KEY:"synthetic-sandbox-key",PAPI_SANDBOX_SIGNING_SECRET:"pwhsec_"+"a".repeat(64)}));
 
@@ -478,3 +489,31 @@ test("repeat Candidate login with provisioned referral uses only reads after Tur
   assert.equal(f.challenges(),2);
   assert.equal(mutations,0);
 }));
+
+test("ANQA never repeats a provider POST after lost response, even under a new key",()=>fixture(async f=>{
+  seedQA(f);
+  f.sql.prepare("UPDATE products SET price_mga=1000 WHERE id=?").run(qaScope.CANDIDATE_QA_PRODUCT_ID);
+  const path="/api/papi/checkout";
+  const body={productId:qaScope.CANDIDATE_QA_PRODUCT_ID,provider:"MVOLA"};
+  const extra={"Idempotency-Key":"anqa-once-01"};
+  const authFetch=globalThis.fetch;
+  let sent=0;
+  globalThis.fetch=async(url,options)=>{
+    if(!String(url).startsWith("https://app.papi.mg/engine/api/payment-links"))return authFetch(url,options);
+    if(options.method==="GET")return Response.json({data:{merchantPaymentReference:"ANQA-20261213-01",
+      isTestMode:true,paymentLink:"https://payment-form.papi.mg/ANQA/payments/canary",amount:10000,
+      currency:"MGA",linkStatus:"PAID",paymentStatus:"SUCCESS",paymentMethod:"MVOLA"}});
+    sent++;
+    throw Error("simulated lost response");
+  };
+  await f.call(checkout,path,503,{body,extra});
+  assert.equal(sent,1);
+  await f.call(checkout,path,409,{body,extra});
+  await f.call(checkout,path,409,{body,extra:{"Idempotency-Key":"anqa-once-02"}});
+  const {id}=f.sql.prepare("SELECT id FROM purchases").get();
+  await f.call(checkout,path,409,{body:{purchaseId:id},extra});
+  assert.equal(sent,1);
+  assert.equal(f.count("purchases"),1);
+  assert.equal(f.count("papi_payment_attempts"),1);
+},{...qaScope,ACADEMIE_RUNTIME_MODE:"candidate-papi-sandbox-v4",PAPI_SANDBOX_ONLY:"true",
+  PAPI_SANDBOX_SHOP_CODE:"ANQA",PAPI_SANDBOX_API_KEY:"synthetic-sandbox-key",PAPI_SANDBOX_SIGNING_SECRET:"pwhsec_"+"a".repeat(64)}));

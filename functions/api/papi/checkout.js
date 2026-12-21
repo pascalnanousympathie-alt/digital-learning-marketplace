@@ -13,6 +13,7 @@ import {
 import { recordPapiPaymentStatus } from "../../_shared/papi-settlement.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ANQA_QA_AMOUNT = 1000;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{8,128}$/;
 
 function json(data, status = 200) {
@@ -49,8 +50,16 @@ async function markAttemptBlocked(DB, attempt, code) {
   `).bind(code, new Date().toISOString(), attempt.id).run();
 }
 
-async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl) {
+function reconciliationRequired() {
+  return json({error:"Simulation déjà initiée. Rapprochement requis avant toute nouvelle action."},409);
+}
+
+async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl, freshAttemptId = null) {
   if (!allowedSandboxAttempt(env, attempt)) return json({ error: "Commande indisponible." }, 404);
+  if (env.ACADEMIE_RUNTIME_MODE === ANQA_MODE &&
+      (attempt.amount_mga !== ANQA_QA_AMOUNT || attempt.netPaidMGA !== ANQA_QA_AMOUNT)) {
+    return reconciliationRequired();
+  }
   // Provider success is historical; the current purchase controls entitlement.
   if (["refunded", "chargeback"].includes(attempt.purchaseStatus)) {
     return json({ status: attempt.purchaseStatus, purchaseId: attempt.purchase_id, error: "Cet achat a été annulé après remboursement ou contestation. Le contenu reste verrouillé." }, 409);
@@ -115,6 +124,12 @@ async function resumeAttempt(env, attempt, requestedProvider, publicBaseUrl) {
     }
   }
 
+  // Only the invocation that committed this new attempt may contact ANQA by POST.
+  // A lost response, expired link or concurrent resume requires reconciliation.
+  if (env.ACADEMIE_RUNTIME_MODE === ANQA_MODE &&
+      (!freshAttemptId || attempt.id !== freshAttemptId || attempt.status !== "initiating")) {
+    return reconciliationRequired();
+  }
   const created = await createPapiPaymentLink(env, {
     amount: Number(attempt.amount_mga),
     reference: attempt.merchant_reference,
@@ -273,6 +288,9 @@ export async function onRequestPost({ request, env }) {
     }
 
     const amountMGA = Number(product.priceMga);
+    if (anqa && (amountMGA !== ANQA_QA_AMOUNT || product.ownerRole !== "admin")) {
+      return json({error:"Formation de test hors périmètre."},409);
+    }
     if (!Number.isSafeInteger(amountMGA) || amountMGA < 300) {
       return json({ error: "Le montant doit être un nombre entier MGA supérieur ou égal à 300." }, 409);
     }
@@ -293,8 +311,20 @@ export async function onRequestPost({ request, env }) {
     const merchantReference = "AN-" + purchaseId;
     const description = ("Académie Numérique — " + String(product.title || "Contenu numérique")).slice(0, 255);
     const now = new Date().toISOString();
+    // D1 serializes this conditional insert in the batch. The attempt FK
+    // aborts the whole batch if another key already reserved the fixture.
     const statements = [
-      env.DB.prepare(`
+      anqa ? env.DB.prepare(`
+        INSERT INTO purchases
+          (id, buyer_user_id, product_id, gross_amount_mga,
+           discount_amount_mga, net_paid_mga, provider_fee_mga, status)
+        SELECT ?, ?, id, price_mga, 0, price_mga, 0, 'pending'
+        FROM products WHERE id = ? AND status = 'approved' AND price_mga = ?
+          AND owner_user_id = ? AND currency = 'MGA'
+          AND EXISTS (SELECT 1 FROM users WHERE id = products.owner_user_id AND role = 'admin')
+          AND NOT EXISTS (SELECT 1 FROM purchases WHERE product_id = ?)
+      `).bind(purchaseId,user.id,product.id,amountMGA,product.ownerId,product.id)
+      : env.DB.prepare(`
         INSERT INTO purchases
           (id, buyer_user_id, product_id, gross_amount_mga,
            discount_amount_mga, net_paid_mga, provider_fee_mga, status)
@@ -331,6 +361,9 @@ export async function onRequestPost({ request, env }) {
       await env.DB.batch(statements);
     } catch {
       const raced = await findAttempt(env.DB, user.id, key);
+      if (anqa && !raced && await env.DB.prepare(
+        "SELECT 1 FROM purchases WHERE product_id = ? LIMIT 1"
+      ).bind(product.id).first()) return reconciliationRequired();
       if (!raced) return json({ error: "Création du checkout Papi indisponible." }, 503);
       if (raced.productId !== body.productId || raced.provider !== provider) {
         return json({ error: "Cette clé d'idempotence est déjà liée à un autre produit ou moyen de paiement." }, 409);
@@ -340,7 +373,7 @@ export async function onRequestPost({ request, env }) {
 
     attempt = await findAttempt(env.DB, user.id, key);
     if (!attempt || attempt.id !== attemptId) return json({ error: "Checkout Papi non enregistré." }, 503);
-    return await resumeAttempt(env, attempt, provider, new URL(request.url).origin);
+    return await resumeAttempt(env, attempt, provider, new URL(request.url).origin, attemptId);
   } catch {
     return json({ error: "Le checkout Papi sandbox est momentanément indisponible. Aucun contenu n'a été débloqué." }, 503);
   }
