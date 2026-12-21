@@ -50,7 +50,7 @@ async function harness(meResponse = async () => response(200, { user })) {
   const context = vm.createContext({
     document, window: { turnstile, google, localStorage: storage, sessionStorage: storage },
     google, localStorage: storage, sessionStorage: storage,
-    location: { search: "" }, URLSearchParams, Map, Set, setTimeout,
+    location: { search: "", reload() { notices.push("reload"); } }, URLSearchParams, Map, Set, setTimeout,
     notify: message => notices.push(message), renderEligibility() {}, renderSpace() {},
     fetch: async (path, options = {}) => {
       if (path === "/api/config") return response(200, {
@@ -64,6 +64,8 @@ async function harness(meResponse = async () => response(200, { user })) {
   vm.runInContext(authSource, context);
   await vm.runInContext("initializeGoogleSignIn()", context);
   return {
+    logout: () => vm.runInContext("endPageSession()", context),
+    privateRead: () => vm.runInContext('api("/api/me")', context),
     calls, notices, storageAccess, teamNav, adminNav,
     google: value => googleCallback({ credential: value }),
     challenge: token => loginWidget.callback(token),
@@ -208,3 +210,50 @@ test("login errors have persistent safe messages and invalid successful response
     assert.equal(h.state().hasIdentity,false);
   }
 });
+
+for (const mode of ["logout", "401", "403"]) {
+  test("Page session handling " + mode, async () => {
+    const h = await harness(async n => n === 1 ? response(200,{user}) : response(Number(mode),{}));
+    await h.challenge("challenge");
+    await h.google(credential);
+    assert.equal(h.state().signedIn,true);
+    if (mode === "logout") h.logout();
+    else await assert.rejects(h.privateRead(), error => String(error.status) === mode);
+    assert.equal(h.state().signedIn, mode === "403");
+    assert.equal(h.state().hasIdentity, mode === "403");
+    assert.equal(h.notices.includes("reload"), mode !== "403");
+    assert.deepEqual(h.storageAccess, []);
+  });
+}
+
+const privateMediaSource = authSource + "\n" +
+  app.slice(app.indexOf("async function fetchPrivateMedia"),app.indexOf("// Read at most one 8 MiB")) +
+  app.slice(app.indexOf("let activePreviewUrl ="),app.indexOf('document.querySelector("#withdrawal-request-form").addEventListener'));
+for (const action of [
+  'multipartRequest("product","GET")',
+  'readSellerMediaReceipt("product","media",{size:1})',
+  'previewModerationMedia(button)',
+  'downloadModerationMedia(button)',
+  'openPurchasedMedia(button,true)'
+]) {
+  for (const status of [401,403]) test("private media session "+status+" "+action, async()=>{
+    let reloads=0, requests=0;
+    const context=vm.createContext({
+      location:{search:"",reload(){reloads++;}}, URLSearchParams, Blob, notify(){},
+      button:{dataset:{purchase:"purchase",media:"media",mediaId:"media",mediaType:"application/pdf"}},
+      fetch:async (path,options)=>{
+        requests++;
+        assert.match(path,/^\/api\//);
+        assert.equal(options.headers.Authorization,"Bearer synthetic");
+        return response(status,{error:"denied"});
+      }
+    });
+    vm.runInContext(privateMediaSource+'\ncurrentUser={id:"member"}; idToken="synthetic";',context);
+    const call=vm.runInContext(action,context);
+    if (/^(multipart|readSeller)/.test(action)) await assert.rejects(call,/denied/);
+    else await call;
+    assert.equal(requests,1);
+    assert.equal(reloads,status===401?1:0);
+    assert.equal(vm.runInContext("Boolean(currentUser && idToken)",context),status===403);
+  });
+}

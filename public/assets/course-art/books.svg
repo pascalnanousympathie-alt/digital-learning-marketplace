@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" fill="none">
+<defs>
+  <radialGradient id="sky" cx=".56" cy=".46" r=".61"><stop stop-color="#a56afa"/><stop offset=".45" stop-color="#5141a5"/><stop offset="1" stop-color="#131331"/></radialGradient>
+  <linearGradient id="metal" x2=".93" y2=".42"><stop stop-color="#a56afa"/><stop offset=".4" stop-color="#fffbe7"/><stop offset=".68" stop-color="#ffce82"/><stop offset="1" stop-color="#a56afa"/></linearGradient>
+  <linearGradient id="body" x2=".32" y2=".95"><stop stop-color="#a56afa"/><stop offset=".38" stop-color="#5141a5"/><stop offset="1" stop-color="#131331"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#fff"/><stop offset=".22" stop-color="#ffce82" stop-opacity=".75"/><stop offset="1" stop-color="#a56afa" stop-opacity="0"/></radialGradient>
+  <radialGradient id="shade"><stop/><stop offset="1" stop-opacity="0"/></radialGradient>
+
+</defs>
+<path fill="url(#sky)" d="M0 0H640V360H0Z"/>
+<path d="M-60 285 550-62H630L-60 302ZM-50 240 352-6H395L-50 249ZM720 89 72 387H313L720 95Z" fill="#ffce82" opacity=".065"/>
+<path d="M0 299h1M472 148h2M180 239h2M37 277h1M395 45h2M130 23h1M570 25h2M318 184h1M1 293h1M324 264h2M537 111h2M204 303h2M365 257h1M157 148h1M488 171h1M393 147h1M523 220h1M303 196h1M444 47h1M440 227h1M207 281h2M20 242h2M140 79h1M455 174h2M137 48h1M169 194h1M191 27h1M261 137h1M7 89h2M8 293h2M141 270h2M453 244h2M320 178h1M513 276h1M87 70h2M13 6h1M406 111h2M61 144h1M551 193h1M231 12h2M179 304h1M448 137h1M223 256h1M574 221h1" stroke="#fff" opacity=".42" stroke-width="1.5" stroke-linecap="round"/>
+<g opacity=".08" fill="#ffce82"><circle cx="423" cy="48" r="6"/><circle cx="118" cy="107" r="22"/><circle cx="314" cy="136" r="38"/><circle cx="291" cy="246" r="30"/><circle cx="433" cy="244" r="13"/><circle cx="385" cy="148" r="4"/></g>
+<ellipse cx="320" cy="293" rx="250" ry="41" fill="url(#shade)"/>
+<path d="M64 144Q331-83 571 162T83 225" stroke="#ffce82" stroke-width="1.5" opacity=".5"/>
+<circle cx="414" cy="55" r="22" fill="url(#metal)"/>
+<path d="M320 296Q240 247 130 262L104 162Q240 134 320 184Z" fill="#131331" stroke="#ffce82" stroke-width="5"/>
+<path d="M320 285Q245 235 140 250L116 145Q246 129 320 193Z" fill="url(#metal)"/>
+<path d="M320 280Q230 231 137 240M320 272Q236 218 133 228M320 260Q244 210 131 220" stroke="#5141a5" opacity=".5" stroke-width="2"/>
+<path d="M320 269Q213 213 148 202L130 89Q266 114 320 191Z" fill="#ffce82"/>
+<path d="M320 264Q248 204 173 191L163 69Q251 93 320 192Z" fill="#fff8db"/>
+<path d="M320 266Q273 209 221 172L215 53Q289 112 320 190Z" fill="url(#metal)"/>
+<path d="M320 281Q239 196 157 218L123 121Q222 105 320 181Z" fill="url(#metal)" stroke="#fff8db" stroke-width="2"/>
+<path d="M148 147Q207 138 293 190M153 161Q211 152 294 204M160 177Q219 167 290 217M164 190Q217 183 248 201" stroke="#5141a5" stroke-width="4" opacity=".7"/>
+<g transform="translate(640 0) scale(-1 1)"><path d="M320 296Q240 247 130 262L104 162Q240 134 320 184Z" fill="#131331" stroke="#ffce82" stroke-width="5"/>
+<path d="M320 285Q245 235 140 250L116 145Q246 129 320 193Z" fill="url(#metal)"/>
+<path d="M320 280Q230 231 137 240M320 272Q236 218 133 228M320 260Q244 210 131 220" stroke="#5141a5" opacity=".5" stroke-width="2"/>
+<path d="M320 269Q213 213 148 202L130 89Q266 114 320 191Z" fill="#ffce82"/>
+<path d="M320 264Q248 204 173 191L163 69Q251 93 320 192Z" fill="#fff8db"/>
+<path d="M320 266Q273 209 221 172L215 53Q289 112 320 190Z" fill="url(#metal)"/>
+<path d="M320 281Q239 196 157 218L123 121Q222 105 320 181Z" fill="url(#metal)" stroke="#fff8db" stroke-width="2"/>
+<path d="M148 147Q207 138 293 190M153 161Q211 152 294 204M160 177Q219 167 290 217M164 190Q217 183 248 201" stroke="#5141a5" stroke-width="4" opacity=".7"/></g>
+<path d="M320 186V275" stroke="#5141a5" opacity=".45" stroke-width="4"/>
+<ellipse cx="320" cy="147" rx="85" ry="116" fill="url(#light)"/>
+<path d="m320 51 8 27 22 7-22 8-8 27-8-27-22-8 22-7Zm-118-19 4 12 10 3-10 4-4 12-4-12-10-4 10-3Zm279 55 6 17 14 5-14 5-6 17-6-17-14-5 14-5Z" fill="#fff8db"/>
+</svg>

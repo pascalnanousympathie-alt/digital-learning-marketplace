@@ -18,10 +18,10 @@ const mediaId="11111111-1111-4111-8111-111111111111",productId="fixture-product"
 const state={mediaId,uploadId,totalSize:file.size,partSize,partCount:2,uploadedParts:[1],verifiedResume:true};
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});
 
-function harness({selectedFile=file, override={}, changeSession=false, newUpload=false}={}){
+function harness({selectedFile=file, override={}, changeSession=false, newUpload=false, partFailure=null, receiptOverride={}, receiptFailure=false, receiptChangesSession=false}={}){
   const calls=[],progress=[],hashProgress=[];
-  let session=true;
-  const context=vm.createContext({
+  let session=true, lostPart=false;
+  const context=vm.createContext({currentUser:null,
     Blob,crypto:webcrypto,selectedFile,mediaId,productId,
     authHeaders:()=>({Authorization:"Bearer synthetic"}),
     assertSession:()=>{if(!session)throw new Error("Compte changé");},
@@ -34,6 +34,11 @@ function harness({selectedFile=file, override={}, changeSession=false, newUpload
         assert.match(path,/protocol=verified-v1$/);
         assert.equal(body.mediaId,mediaId);
         if(JSON.stringify(body.partHashes)!==JSON.stringify(hashes))return response({error:"Fichier différent"},409);
+        if(lostPart){
+          if(receiptChangesSession)session=false;
+          if(receiptFailure)throw new TypeError("still offline");
+          return response({...state,uploadedParts:[1,2],...receiptOverride});
+        }
         if(changeSession)session=false;
         return response({...state,...override});
       }
@@ -49,6 +54,12 @@ function harness({selectedFile=file, override={}, changeSession=false, newUpload
       if(options.method==="PUT"){
         const n=Number(new URL("https://test.invalid"+path).searchParams.get("partNumber"));
         assert.equal(digest(Buffer.from(await body.arrayBuffer())),hashes[n-1]);
+        if(partFailure!==null&&n===2){
+          lostPart=true;
+          if(partFailure==="network")throw new TypeError("connection lost");
+          if(partFailure==="bad-receipt")return response({partNumber:1,etag:"wrong"});
+          return response({error:"uncertain part"},partFailure);
+        }
         return response({partNumber:n,etag:"fixture-etag"});
       }
       if(body?.action==="complete")return response({media:{id:mediaId,productId,byteSize:file.size,reviewStatus:"pending"}},201);
@@ -99,12 +110,60 @@ test("new verified upload submits the complete manifest with consent before any 
   assert.equal(h.calls[4].body.action,"complete");
 });
 
+
+test("uncertain PUT response continues only after a read-only verified receipt, without another PUT",async()=>{
+  for(const partFailure of ["network",503,"bad-receipt"]){
+    const h=harness({partFailure});
+    const result=await vm.runInContext(resumeScript,h.context);
+    assert.equal(result.media.id,mediaId);
+    assert.deepEqual(h.calls.map(x=>x.method),["POST","PUT","POST","POST"]);
+    assert.equal(h.calls[2].body.action,"resume");
+    assert.equal(h.calls[2].body.mediaId,mediaId);
+    assert.deepEqual(h.calls[2].body.partHashes,hashes);
+    assert.equal(h.calls[3].body.action,"complete");
+    assert.deepEqual(h.progress,[[partSize,file.size],[file.size,file.size]]);
+  }
+});
+test("uncertain part stays resumable when receipt is unavailable or mismatched; no second write",async()=>{
+  for(const options of [
+    {receiptOverride:{uploadedParts:[1]}},
+    {receiptOverride:{uploadedParts:[2]}},
+    {receiptOverride:{uploadedParts:[1,2,2]}},
+    {receiptOverride:{uploadedParts:[1,2,3]}},
+    {receiptOverride:{mediaId:"wrong"}},
+    {receiptOverride:{uploadId:"wrong"}},
+    {receiptOverride:{totalSize:file.size+1}},
+    {receiptOverride:{partSize:partSize+1}},
+    {receiptOverride:{partCount:3}},
+    {receiptOverride:{cover:true}},
+    {receiptOverride:{verifiedResume:false}},
+    {receiptFailure:true},
+    {receiptChangesSession:true}
+  ]){
+    const h=harness({partFailure:"network",...options});
+    await assert.rejects(vm.runInContext(resumeScript,h.context),error=>{
+      assert.equal(error.message,"connection lost");
+      assert.equal(error.mediaId,mediaId);assert.equal(error.uploadId,uploadId);return true;
+    });
+    assert.deepEqual(h.calls.map(x=>x.method),["POST","PUT","POST"]);
+    assert.equal(h.calls[2].body.action,"resume");
+    assert.deepEqual(h.progress,[[partSize,file.size]]);
+  }
+});
+test("definitive hash or authorization rejection never starts a recovery query or retries a write",async()=>{
+  for(const partFailure of [400,401,403,409,415]){
+    const h=harness({partFailure});
+    await assert.rejects(vm.runInContext(resumeScript,h.context),error=>error.status===partFailure&&error.mediaId===mediaId&&error.uploadId===uploadId);
+    assert.deepEqual(h.calls.map(x=>x.method),["POST","PUT"]);
+  }
+});
+
 test("optional cover is uploaded with explicit verified cover role; mismatched role never sends bytes",async()=>{
   const selectedFile=new File([Buffer.from("synthetic-image-fixture")],"illustration.png",{type:"image/png"});
   const manifest=[digest(Buffer.from(await selectedFile.arrayBuffer()))];
   for(const wrongRole of [false,true]){
     const calls=[];
-    const context=vm.createContext({Blob,crypto:webcrypto,selectedFile,mediaId,productId,authHeaders:()=>({}),
+    const context=vm.createContext({currentUser:null,Blob,crypto:webcrypto,selectedFile,mediaId,productId,authHeaders:()=>({}),
       fetch:async(path,options)=>{
         const body=typeof options.body==="string"?JSON.parse(options.body):options.body;
         calls.push({path,method:options.method,body});

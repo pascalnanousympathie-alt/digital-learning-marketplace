@@ -50,3 +50,23 @@ test("late purchase metadata cannot overwrite a different account presentation",
   finish({items:[{title:"previous private fixture"}]});await pending;
   assert.doesNotMatch(h.nodes.get("#purchased-list").innerHTML,/previous private fixture/);
 });
+test("signed-in Candidate library shows loading instead of asking for sign-in",async()=>{
+  const h=harness();let finish;
+  h.context.api=()=>new Promise(resolve=>{finish=resolve;});
+  const pending=h.run();
+  const list=h.nodes.get("#purchased-list");
+  assert.doesNotMatch(list.innerHTML,/Connectez-vous/);
+  assert.match(list.innerHTML,/Chargement/);
+  finish({items:[]});await pending;
+  assert.match(list.innerHTML,/Aucun achat payé/);
+  h.context.currentUser=null;h.context.idToken=null;await h.run();
+  assert.match(list.innerHTML,/Connectez-vous/);
+});
+test("late Candidate library failure cannot overwrite a newer result for the same member",async()=>{
+  const h=harness();let fail;
+  h.context.api=()=>new Promise((_,reject)=>{fail=reject;});
+  const first=h.run();
+  h.context.api=async()=>({items:[{title:"Cours actuel"}]});
+  await h.run();fail(Error("timeout"));await first;
+  assert.match(h.nodes.get("#purchased-list").innerHTML,/Cours actuel/);
+});

@@ -17,7 +17,7 @@ function harness(status, purchaseId = "fixture-order", responseStatus = 409) {
   const states = new Map([[state.productId, state]]);
   const pending = new Map([[state.purchaseId, { kind: "papi", state }]]);
   const context = vm.createContext({
-    idToken: "fixture-only", papiCheckoutState: state,
+    currentUser: { id: "fixture-member" }, idToken: "fixture-only", papiCheckoutState: state,
     papiCheckoutStatesByProduct: states, pendingCheckoutStatesByPurchase: pending,
     document: { querySelector: selector => selector === "#product-detail-checkout-panel" ? panel : button },
     fetch: async () => new Response(JSON.stringify({ status, purchaseId, error: "Commande annulée" }), { status: responseStatus }),
