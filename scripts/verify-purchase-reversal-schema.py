@@ -564,6 +564,14 @@ moderation_match = re.search(
 if not moderation_match:
     raise AssertionError("could not extract the moderation approval query from the route")
 moderation_gate_template = moderation_match.group(1)
+# The list and POST handlers share this static SQL fragment. Expand only that
+# exact placeholder. Never execute JS or accept unknown nested interpolations.
+predicates = re.findall(r"^const missingInspection = `([^`]+)`;", moderation_source, re.MULTILINE)
+assert len(predicates) == 1 and predicates[0].strip(), "missing or ambiguous inspection predicate"
+assert "${" not in predicates[0], "inspection predicate must be static"
+assert moderation_gate_template.count("${missingInspection}") == 1, "missing inspection check"
+moderation_gate_template = moderation_gate_template.replace("${missingInspection}", predicates[0])
+
 
 def moderation_sql(has_schema: bool) -> str:
     sql = moderation_gate_template

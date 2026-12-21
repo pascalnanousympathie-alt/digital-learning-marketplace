@@ -213,7 +213,7 @@ export async function createPapiPaymentLink(env, {
   if (!data || data.paymentReference !== reference ||
       typeof data.paymentLink !== "string" ||
       typeof data.notificationToken !== "string" || !data.notificationToken ||
-      Number(data.amount) !== amount || data.currency !== "MGA") {
+      data.amount !== amount || data.currency !== "MGA") {
     throw new Error("papi_create_response_invalid");
   }
   let url;
@@ -245,7 +245,7 @@ export async function readPapiPaymentLink(env, merchantReference, fetchImpl = fe
     throw new Error("papi_status_response_invalid");
   }
   if (!data || data.merchantPaymentReference !== merchantReference ||
-      !Number.isSafeInteger(Number(data.amount)) ||
+      !Number.isSafeInteger(data.amount) || data.amount < 300 ||
       data.currency !== "MGA" ||
       typeof data.isTestMode !== "boolean") {
     throw new Error("papi_status_response_invalid");
@@ -258,26 +258,23 @@ export function verifyPapiSignature(rawBody, signatureHeader, secret, nowSeconds
       typeof signatureHeader !== "string" ||
       typeof secret !== "string" ||
       !/^pwhsec_[a-f0-9]{64}$/.test(secret)) return false;
-  const match = /^t=(\d{10}),v1=([a-f0-9]{64})$/.exec(signatureHeader.trim());
+  // Papi sends two v1 values while a signing secret is rotating.
+  const match = /^t=(\d{10}),v1=([a-f0-9]{64})(?:,v1=([a-f0-9]{64}))?$/.exec(signatureHeader.trim());
   if (!match) return false;
   const timestamp = Number(match[1]);
   if (!Number.isSafeInteger(timestamp) || Math.abs(nowSeconds - timestamp) > 300) return false;
-  const supplied = new Uint8Array(32);
-  for (let index = 0; index < supplied.length; index++) {
-    supplied[index] = Number.parseInt(match[2].slice(index * 2, index * 2 + 2), 16);
-  }
   return crypto.subtle.importKey(
-    "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+    "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]
   ).then(async key => {
     const timestampBytes = encoder.encode(match[1] + ".");
     const message = new Uint8Array(timestampBytes.length + rawBody.length);
     message.set(timestampBytes, 0);
     message.set(rawBody, timestampBytes.length);
-    const expected = new Uint8Array(await crypto.subtle.sign("HMAC", key, message));
-    if (expected.length !== supplied.length) return false;
-    let mismatch = 0;
-    for (let index = 0; index < expected.length; index++) mismatch |= expected[index] ^ supplied[index];
-    return mismatch === 0;
+    const checks = match.slice(2).filter(Boolean).map(hex => {
+      const signature = Uint8Array.from(hex.match(/../g), pair => Number.parseInt(pair, 16));
+      return crypto.subtle.verify("HMAC", key, signature, message);
+    });
+    return (await Promise.all(checks)).some(Boolean);
   }).catch(() => false);
 }
 
@@ -292,7 +289,7 @@ export function validatePapiSandboxStatus(data, attempt) {
       data.isTestMode !== true ||
       data.merchantPaymentReference !== attempt.merchant_reference ||
       data.notificationToken !== attempt.notification_token ||
-      Number(data.amount) !== Number(attempt.amount_mga) ||
+      !Number.isSafeInteger(data.amount) || data.amount < 300 || data.amount !== attempt.amount_mga ||
       data.currency !== "MGA" ||
       !["ACTIVE", "PAID", "EXPIRED", "DISABLED"].includes(data.linkStatus) ||
       ![null, "PENDING", "SUCCESS", "FAILED"].includes(data.paymentStatus)) {

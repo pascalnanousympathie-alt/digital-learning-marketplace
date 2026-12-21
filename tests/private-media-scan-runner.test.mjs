@@ -23,7 +23,7 @@ test("clean video FFprobe disables network protocols and verifies duration",asyn
   assert.deepEqual(r,{detectedMediaType:"video",durationSeconds:12});
 });
 
-async function runFixture({callbackMode="ok",scanFails=false,infected=false,scanReply}={}){
+async function runFixture({callbackMode="ok",scanFails=false,infected=false,signal,scanReply}={}){
   const root=await mkdtemp(join(tmpdir(),"academie-scanner-transport-fixture-"));
   const productId="11111111-1111-4111-8111-111111111111",mediaId="22222222-2222-4222-8222-222222222222";
   const data=Buffer.from("synthetic-fixture-only");
@@ -38,7 +38,7 @@ async function runFixture({callbackMode="ok",scanFails=false,infected=false,scan
   const callbacks=[],network=[],native=[];
   let filePath,result,error;
   try{
-    result=await runPrivateMediaScan({env,fetchImpl:async(url,init)=>{
+    result=await runPrivateMediaScan({env,signal,fetchImpl:async(url,init)=>{
       network.push(String(url));
       assert.equal(init.redirect,"error");
       if(url==="https://api.backblazeb2.com/b2api/v4/b2_authorize_account"){
@@ -111,3 +111,14 @@ for(const [name, scanReply] of Object.entries({
     assert.match(r.error.message,/failed closed/);
   });
 }
+
+test("local stop during analysis removes the file and never dispatches a verdict",async()=>{
+  const control=new AbortController();
+  const result=await runFixture({signal:control.signal,scanReply:path=>{
+    control.abort();
+    return {code:0,stdout:path+": OK"};
+  }});
+  assert.match(result.error?.message||"",/failed closed/);
+  assert.deepEqual(result.callbacks,[]);
+  assert.equal(result.network.length,2);
+});

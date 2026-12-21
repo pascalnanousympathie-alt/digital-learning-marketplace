@@ -1,3 +1,4 @@
+import { approvedPolicy } from "../../_shared/media-scan-policy.js";
 import {
   constantTimeEqualText,
   deriveMediaScanToken,
@@ -61,47 +62,6 @@ function hasRunnerAuthorization(request, secret) {
   return constantTimeEqualText(header, `Bearer ${secret}`);
 }
 
-const REQUIRED_APPROVALS = [
-  "PRIVATE_MEDIA_SCAN_ENABLED",
-  "PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_PUBLISHED",
-  "PRIVATE_MEDIA_SCAN_CONSENT_APPROVED",
-  "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED",
-  "PRIVATE_MEDIA_SCAN_OWNER_APPROVED",
-  "PRIVATE_MEDIA_SCAN_SELLER_CONSENT_PER_JOB_ENFORCED"
-];
-
-function present(value) {
-  return typeof value === "string" && value.trim().length > 0 &&
-    !value.includes(String.fromCharCode(10)) &&
-    !value.includes(String.fromCharCode(13)) &&
-    !value.includes(String.fromCharCode(0));
-}
-
-function approvedPolicy(policy, env) {
-  const records = policy?.records;
-  const target = policy?.target;
-  return policy?.status === "approved" &&
-    records?.privacyNotice?.status === "approved" &&
-    records?.sellerConsent?.status === "approved" &&
-    records?.sellerConsent?.perJobEnforcementImplemented === true &&
-    records?.processorReview?.status === "approved" &&
-    records?.ownerApproval?.status === "approved" &&
-    REQUIRED_APPROVALS.every(name => env?.[name] === "true") &&
-    env?.PRIVATE_MEDIA_SCAN_B2_BUCKET_NAME === target?.bucket &&
-    env?.PRIVATE_MEDIA_SCAN_B2_PREFIX === target?.prefix &&
-    env?.PRIVATE_MEDIA_SCAN_B2_PERMISSIONS === "readFiles" &&
-    env?.PRIVATE_MEDIA_SCAN_B2_READONLY_SCOPE_VERIFIED === "true" &&
-    present(records?.privacyNotice?.version) &&
-    env?.PRIVATE_MEDIA_SCAN_PRIVACY_NOTICE_VERSION === records.privacyNotice.version &&
-    present(records?.sellerConsent?.version) &&
-    env?.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_VERSION === records.sellerConsent.version &&
-    typeof records?.privacyNotice?.draftFr === "string" && records.privacyNotice.draftFr.trim().length > 0 &&
-    typeof records?.sellerConsent?.draftFr === "string" && records.sellerConsent.draftFr.trim().length > 0 &&
-    present(env?.PRIVATE_MEDIA_SCAN_SELLER_CONSENT_EVIDENCE_REF) &&
-    present(env?.PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID) &&
-    present(env?.PRIVATE_MEDIA_SCAN_OWNER_APPROVAL_ID);
-}
-
 /**
  * GitHub-hosted runner only: returns one pending job's short-lived scan data.
  * The runner credential and job-specific nonce/lease never enter workflow inputs.
@@ -130,8 +90,13 @@ export async function onRequestPost({ request, env, policy = PRIVATE_MEDIA_SCAN_
   } catch {
     return json({ error: "Requête de réservation invalide." }, 400);
   }
+  const checking = payload && Object.hasOwn(payload, "checkLease");
+  if (checking && (typeof payload.jobId !== "string" || !UUID.test(payload.jobId) ||
+      typeof payload.checkLease !== "string" || !/^[a-f0-9]{64}$/.test(payload.checkLease))) {
+    return json({ error: "Réservation invalide." }, 400);
+  }
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      Object.keys(payload).some(key => key !== "jobId") ||
+      Object.keys(payload).some(key => key !== "jobId" && key !== "checkLease") ||
       (Object.keys(payload).length === 1 &&
         (typeof payload.jobId !== "string" || !UUID.test(payload.jobId)))) {
     return json({ error: "Identifiant de tâche invalide." }, 400);
@@ -146,6 +111,33 @@ export async function onRequestPost({ request, env, policy = PRIVATE_MEDIA_SCAN_
       ...await Promise.all([sha256Hex(notice.draftFr), sha256Hex(consent.draftFr)])];
   } catch {
     return json({ error: "Preuve de consentement de référence indisponible." }, 503);
+  }
+  // A probe can neither take nor extend a lease. Re-evaluate the original consent.
+  if (checking) {
+    try {
+      const expected = await deriveMediaScanToken(runnerSecret, "lease", requestedJobId);
+      if (!constantTimeEqualText(expected, payload.checkLease)) return json({ active: false }, 409);
+      const db = env.DB.withSession?.("first-primary") ?? env.DB;
+      const row = await db.prepare(`
+        SELECT 1 AS active FROM media_scan_jobs j
+        JOIN media_inspections i ON i.id = j.inspection_id AND i.media_id = j.media_id
+        JOIN media_assets m ON m.id = j.media_id
+        JOIN products p ON p.id = m.product_id
+        JOIN media_scan_consents c ON c.media_id = m.id AND c.seller_user_id = p.owner_user_id
+        WHERE j.id = ? AND j.status = 'running' AND j.callback_received_at IS NULL
+          AND j.lease_token_sha256 = ? AND i.lease_token = ? AND i.lease_until = j.expires_at
+          AND julianday(j.expires_at) > julianday('now') AND i.status IN ('pending','error')
+          AND m.review_status = 'pending' AND m.private_object_key = j.object_key
+          AND m.byte_size = j.object_size AND c.revoked_at IS NULL
+          AND c.notice_version = ? AND c.consent_version = ?
+          AND c.notice_text_sha256 = ? AND c.consent_text_sha256 = ?
+      `).bind(requestedJobId, await sha256Hex(expected), expected, ...consentEvidence).first();
+      return row?.active === 1
+        ? new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })
+        : json({ active: false }, 409);
+    } catch {
+      return json({ active: false }, 503);
+    }
   }
   let job;
   try {

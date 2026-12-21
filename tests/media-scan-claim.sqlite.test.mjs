@@ -33,6 +33,8 @@ def insert_consent():
     c.execute("INSERT INTO media_scan_consents (id,media_id,seller_user_id,notice_version,consent_version,notice_text_sha256,consent_text_sha256,accepted_at) VALUES ('consent-1',?,'seller-1',?,?,?,?,?)", [f["mediaId"], consent["notice_version"], consent["consent_version"], consent["notice_text_sha256"], consent["consent_text_sha256"], f["acceptedAt"]])
 insert_consent()
 c.execute("INSERT INTO media_scan_jobs (id,inspection_id,media_id,object_key,object_size,attempt,nonce_sha256,lease_token_sha256,expires_at) VALUES (?,'inspection-1',?,?,8,1,?,?,?)", [f["jobId"], f["mediaId"], f["objectKey"], f["nonceHash"], f["leaseHash"], f["expiresAt"]])
+if f.get("running"):
+    c.execute("UPDATE media_scan_jobs SET status='running'")
 if f.get("revoked"):
     c.execute("UPDATE media_scan_consents SET revoked_at=? WHERE id='consent-1'", [f["revokedAt"]])
 if p["operation"] == "run" and p.get("race"):
@@ -55,7 +57,7 @@ else:
     print(json.dumps({"meta":{"changes":changes},"jobStatus":state}))
 `;
 
-async function setup({ consent = {}, revoked = false, race = null } = {}) {
+async function setup({ running = false, consent = {}, revoked = false, race = null } = {}) {
   const policy = structuredClone(PRIVATE_MEDIA_SCAN_POLICY);
   policy.status = "approved";
   for (const record of Object.values(policy.records)) record.status = "approved";
@@ -71,7 +73,7 @@ async function setup({ consent = {}, revoked = false, race = null } = {}) {
     nonceHash: await sha256Hex(nonce), leaseHash: await sha256Hex(leaseToken),
     acceptedAt: new Date(Date.now() - 60_000).toISOString(),
     revokedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 300_000).toISOString(),
-    revoked,
+    running, revoked,
     consent: {
       notice_version: policy.records.privacyNotice.version,
       consent_version: policy.records.sellerConsent.version,
@@ -115,7 +117,7 @@ async function setup({ consent = {}, revoked = false, race = null } = {}) {
       method: "POST", headers: { Authorization: "Bearer " + secret, "Content-Type": "application/json" }, body: JSON.stringify(body)
     }
   ) });
-  return { state, call };
+  return { state, call, leaseToken };
 }
 
 test("SQLite claim accepts only current versioned consent and exact text hashes", async () => {
@@ -154,5 +156,16 @@ test("SQLite atomic claim rechecks all consent evidence after selection to preve
     const body = await response.json();
     assert.equal(body.nonce, undefined);
     assert.equal(body.leaseToken, undefined);
+  }
+});
+
+test("lease probe requires running job and current consent without writes", async () => {
+  for (const [options, status] of [[{},409],[{running:true},204],[{running:true,revoked:true},409],
+    [{running:true,consent:{notice_version:"old"}},409]]) {
+    const {state,call,leaseToken} = await setup(options);
+    assert.equal((await call({jobId,checkLease:leaseToken})).status,status);
+    assert.equal((await call({jobId,checkLease:"f".repeat(64)})).status,409);
+    assert.equal((await call({checkLease:leaseToken})).status,400);
+    assert.equal(state.updateCalls,0);
   }
 });

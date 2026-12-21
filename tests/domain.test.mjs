@@ -45,10 +45,10 @@ test("seuls les produits approuvés sont publics", () => {
 });
 
 test("l'interface bloque l'approbation des fichiers quand le binding antivirus est absent", () => {
-  assert.equal(canAttemptMediaApproval([], "not-configured"), true);
+  assert.equal(canAttemptMediaApproval([], "not-configured"), false);
   assert.equal(canAttemptMediaApproval([{ id: "media-1" }], "not-configured"), false);
   assert.equal(canAttemptMediaApproval([{ id: "media-1" }], null), false);
-  assert.equal(canAttemptMediaApproval([{ id: "media-1" }], "configured"), true);
+  assert.equal(canAttemptMediaApproval([{ id: "media-1" }], "configured"), false);
   assert.equal(canAttemptMediaApproval(null, "configured"), false);
   assert.equal(canAttemptMediaApproval(undefined, "configured"), false);
 });
@@ -157,4 +157,15 @@ test("seller status never treats a clean scan as publication",()=>{
   assert.equal(sellerDepositLabel({status:"pending",canCompleteEmpty:true}),"Dépôt à compléter");
   assert.equal(sellerDepositLabel({status:"approved"}),"Publié");
   assert.equal(sellerDepositLabel({status:"rejected"}),"Refusé");
+});
+
+test("moderation requires non-cover content and complete inspection evidence for every file",()=>{
+  const ok={id:"pdf",scanStatus:"clean",inspectionVerified:1};
+  const ready=files=>canAttemptMediaApproval(files,"configured");
+  assert.equal(ready([ok]),true);
+  assert.equal(ready([{...ok,cover:1}]),false);
+  assert.equal(ready([]),false);
+  for(const file of [null,{scanStatus:"pending"},{...ok,inspectionVerified:0},
+    {...ok,scanJobStatus:"running"},{...ok,scanStatus:"error"},{...ok,scanJobStatus:"pending"},
+    {cover:1,scanStatus:"infected"}])assert.equal(ready([ok,file]),false);
 });

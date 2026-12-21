@@ -33,10 +33,10 @@ function requiredEnv(env, name, minLength = 1) {
   return value;
 }
 
-async function runCommand(command, args, timeout = COMMAND_TIMEOUT_MS) {
+async function runCommand(command, args, timeout = COMMAND_TIMEOUT_MS, signal) {
   try {
     const result = await execFileAsync(command, args, {
-      timeout,
+      timeout, signal, killSignal: "SIGKILL",
       maxBuffer: 2 * 1024 * 1024,
       windowsHide: true,
       encoding: "utf8",
@@ -172,7 +172,7 @@ async function postCallback(claim, scanResult, callbackSecret, fetchImpl) {
   await sendSignedScanCallback(claim, payload, callbackSecret, fetchImpl);
 }
 
-export async function runPrivateMediaScan({env=process.env, fetchImpl=fetch, run=runCommand}={}) {
+export async function runPrivateMediaScan({env=process.env, fetchImpl:transport=fetch, run:execute=runCommand, signal}={}) {
   const claimPath = requiredEnv(env, "SCAN_CLAIM_PATH", 1);
   let claim;
   try {
@@ -182,6 +182,24 @@ export async function runPrivateMediaScan({env=process.env, fetchImpl=fetch, run
   }
   assertValidScanClaim(claim);
 
+  // Bound every stage to the claim and any stop sent by the local supervisor.
+  const expires = Date.parse(claim.expiresAt);
+  const deadline = AbortSignal.timeout(Math.min(2147483647, Math.max(0, expires-Date.now())));
+  const stop = signal ? AbortSignal.any([signal,deadline]) : deadline;
+  function checkActive(){
+    stop.throwIfAborted();
+    if(Date.now()>=expires)throw Error("Scan claim expired.");
+  }
+  const fetchImpl=(url,options={})=>{
+    checkActive();
+    return transport(url,{...options,signal:options.signal?AbortSignal.any([stop,options.signal]):stop});
+  };
+  const run=async(command,args,timeout)=>{
+    checkActive();
+    const result=await execute(command,args,timeout,stop);
+    checkActive();
+    return result;
+  };
   const callbackSecret = requiredEnv(env, "MEDIA_SCAN_CALLBACK_SECRET", 32);
   let directory;
   let callbackAttempted = false;
@@ -225,7 +243,7 @@ export async function runPrivateMediaScan({env=process.env, fetchImpl=fetch, run
   } catch {
     // Release only for a pre-callback failure. After uncertain dispatch, do not
     // send a contradictory failed verdict; server status/lease expiry decides.
-    if (!callbackAttempted) {
+    if (!callbackAttempted && !stop.aborted && Date.now()<expires) {
       try { await sendSignedScanCallback(claim, buildScanFailureCallbackPayload(claim), callbackSecret, fetchImpl); } catch {}
     }
     throw new Error("Private media scan failed closed.");

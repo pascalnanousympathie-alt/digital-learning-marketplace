@@ -365,3 +365,33 @@ test("invalid merchant reference cannot reach the provider via creation or read-
   },transport), /papi_checkout_fields_invalid/);
   assert.equal(calls,0);
 });
+
+for (const amount of [[12000], "12000", "1.2e4"]) {
+  test("Papi rejects coerced MGA in creation and read-back: " + JSON.stringify(amount), async () => {
+    const data = statusData({ amount, paymentReference: reference });
+    const fetchFixture = async () => Response.json({ data });
+    await assert.rejects(createPapiPaymentLink(env, {
+      amount: 12000, reference, clientName: "Client", description: "Order", provider: "MVOLA", publicBaseUrl
+    }, fetchFixture), /papi_create_response_invalid/);
+    await assert.rejects(readPapiPaymentLink(env, reference, fetchFixture), /papi_status_response_invalid/);
+    assert.equal(validatePapiSandboxStatus(data, {
+      merchant_reference: reference, notification_token: data.notificationToken, amount_mga: 12000
+    }), false);
+  });
+}
+
+test("Papi signing-secret changeover accepts either valid signature and enforces the same replay window", async () => {
+  const timestamp = 1800000000;
+  const body = new TextEncoder().encode('{"amount":12000}');
+  const sign = key => createHmac("sha256", key).update(timestamp + ".").update(body).digest("hex");
+  const other = "pwhsec_" + "c".repeat(64);
+  const header = "t=" + timestamp + ",v1=" + sign(other) + ",v1=" + sign(secret);
+  assert.equal(await verifyPapiSignature(body, header, secret, timestamp), true);
+  assert.equal(await verifyPapiSignature(body, header, other, timestamp), true);
+  assert.equal(await verifyPapiSignature(body, header, secret, timestamp + 301), false);
+  assert.equal(await verifyPapiSignature(body, header, secret, timestamp - 301), false);
+  assert.equal(await verifyPapiSignature(body, header + ",v1=" + sign(secret), secret, timestamp), false);
+  assert.equal(await verifyPapiSignature(body, header + ",t=" + timestamp, secret, timestamp), false);
+  assert.equal(await verifyPapiSignature(body, header, "pwhsec_" + "d".repeat(64), timestamp), false);
+  assert.equal(await verifyPapiSignature(body.slice(1), header, secret, timestamp), false);
+});

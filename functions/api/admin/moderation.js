@@ -1,3 +1,5 @@
+import { approvedPolicy } from "../../_shared/media-scan-policy.js";
+import { PRIVATE_MEDIA_SCAN_POLICY } from "../../../config/private-media-scan-policy.js";
 import {
   authenticateRequest,
   authErrorResponse,
@@ -7,6 +9,28 @@ import {
 import { readBoundedJson } from "../../_shared/http.js";
 import { withCoverSchema } from "../../_shared/product-cover.js";
 import { planAdmission, readSellerPlan } from "../../_shared/seller-plan.js";
+
+// Shared predicate for UI readiness and the mandatory approval check.
+// Only return a boolean-like flag, never the inspection hash or storage key.
+const missingInspection = `i.id IS NULL
+  OR i.status != 'clean'
+  OR i.scanner_name IS NULL
+  OR length(trim(i.scanner_name)) = 0
+  OR i.scanner_version IS NULL
+  OR length(trim(i.scanner_version)) = 0
+  OR i.signature_database_version IS NULL
+  OR length(trim(i.signature_database_version)) = 0
+  OR i.sha256 IS NULL
+  OR length(i.sha256) != 64
+  OR i.sha256 GLOB '*[^0-9a-f]*'
+  OR i.scanned_at IS NULL
+  OR length(trim(i.scanned_at)) = 0
+  OR i.bytes_scanned IS NULL
+  OR i.bytes_scanned <= 0
+  OR i.bytes_scanned != m.byte_size
+  OR i.scan_complete IS NOT 1
+  OR i.limits_exceeded IS NOT 0
+  OR (m.media_type = 'video' AND COALESCE(m.duration_seconds, 0) <= 0)`;
 
 const REVIEW_ROLES = ["moderator", "admin"];
 
@@ -49,6 +73,7 @@ export async function onRequestGet({ request, env }) {
         i.status AS scanStatus, i.scanned_at AS scannedAt,
         i.scanner_name AS scannerName, i.scan_complete AS scanComplete,
         i.bytes_scanned AS bytesScanned,
+        CASE WHEN NOT (${missingInspection}) THEN 1 ELSE 0 END AS inspectionVerified,
         j.status AS scanJobStatus
       FROM media_assets m
       LEFT JOIN media_inspections i ON i.media_id = m.id
@@ -73,7 +98,7 @@ export async function onRequestGet({ request, env }) {
       ...product,
       media: mediaByProduct.get(product.id) || []
     }));
-    return Response.json({ items }, {
+    return Response.json({ items, scanPolicyApproved: approvedPolicy(PRIVATE_MEDIA_SCAN_POLICY, env) }, {
       headers: {
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff"
@@ -137,25 +162,7 @@ export async function onRequestPost({ request, env }) {
             LEFT JOIN media_inspections i ON i.media_id = m.id
             WHERE m.product_id = ?
               AND (
-                i.id IS NULL
-                OR i.status != 'clean'
-                OR i.scanner_name IS NULL
-                OR length(trim(i.scanner_name)) = 0
-                OR i.scanner_version IS NULL
-                OR length(trim(i.scanner_version)) = 0
-                OR i.signature_database_version IS NULL
-                OR length(trim(i.signature_database_version)) = 0
-                OR i.sha256 IS NULL
-                OR length(i.sha256) != 64
-                OR i.sha256 GLOB '*[^0-9a-f]*'
-                OR i.scanned_at IS NULL
-                OR length(trim(i.scanned_at)) = 0
-                OR i.bytes_scanned IS NULL
-                OR i.bytes_scanned <= 0
-                OR i.bytes_scanned != m.byte_size
-                OR i.scan_complete IS NOT 1
-                OR i.limits_exceeded IS NOT 0
-                OR (m.media_type = 'video' AND COALESCE(m.duration_seconds, 0) <= 0)
+                ${missingInspection}
               )
             LIMIT 1
           ) AS uninspected_media_id
