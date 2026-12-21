@@ -51,7 +51,11 @@ function makeDB({ purchaseStatus = "pending" } = {}) {
             amount_mga: 12000,
             notification_token: notificationToken,
             is_test_mode: 1,
-            status: state.attemptStatus
+            status: state.attemptStatus,
+            ...(state.attemptStatus === "paid" ? {
+              payment_status: "SUCCESS", payment_method: "MVOLA",
+              papi_payment_reference: paymentReference, provider_fee_mga: 500
+            } : {})
           };
           if (sql.includes("SELECT status FROM purchases")) return { status: state.purchaseStatus };
           if (sql.includes("FROM purchases p")) return {
@@ -239,3 +243,57 @@ test("Papi rejects a signed fee inconsistent with provider read-back before post
     assert.equal(db.state.statements.length, 0);
   }
 });
+
+
+test("a signed callback conflicting with an already settled payment is not a duplicate", async () => {
+  for (const mismatch of [
+    { paymentReference: "papi-payment-ref-0002" },
+    { fee: 501 },
+    { paymentStatus: "PENDING" },
+    { paymentStatus: "FAILED" }
+  ]) {
+    const db = makeDB({ purchaseStatus: "paid" });
+    db.state.attemptStatus = "paid";
+    const { response, calls } = await invoke({
+      db, payload: callback({ paymentStatus: "SUCCESS", ...mismatch })
+    });
+    assert.equal(response.status, 409);
+    assert.equal(calls.length, 0);
+    assert.equal(db.state.batches.length, 0);
+  }
+});
+
+test("a competing settlement must match the signed reference and fee before acknowledgement", async () => {
+  for (const fee of [500, 501]) {
+    const db = makeDB({ purchaseStatus: "paid" });
+    const original = db.prepare.bind(db);
+    db.prepare = sql => {
+      const statement = original(sql);
+      if (sql.includes("FROM papi_payment_attempts") && !sql.includes("JOIN purchases")) {
+        statement.first = async () => ({
+          status: "paid", payment_status: "SUCCESS", payment_method: "MVOLA",
+          papi_payment_reference: paymentReference, provider_fee_mga: 500
+        });
+      }
+      return statement;
+    };
+    const { response } = await invoke({ db, payload: callback({ paymentStatus: "SUCCESS", fee }) });
+    assert.equal(response.status, fee === 500 ? 200 : 409);
+    assert.equal(db.state.batches.length, 0);
+  }
+});
+
+for (const [label, value] of [
+  ["array", [reference]], ["misplaced separators", "AN-" + "-".repeat(36)],
+  ["wrong UUID version", reference.replace("-4111-", "-1111-")],
+  ["wrong UUID variant", reference.replace("-8111-", "-7111-")]
+]) {
+  test("signed webhook refuses invalid merchant reference before D1: " + label, async () => {
+    let reads = 0;
+    const db = { prepare() { reads++; throw new Error("unexpected read"); } };
+    const result = await invoke({ payload: callback({merchantPaymentReference:value}), db });
+    assert.equal(reads, 0);
+    assert.equal(result.response.status, 422);
+    assert.equal(result.calls.length, 0);
+  });
+}

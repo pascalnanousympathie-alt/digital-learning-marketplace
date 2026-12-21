@@ -84,6 +84,7 @@ Statut : BROUILLON. Cette acceptation technique n'autorise aucun scan tant que l
     processorReview: Object.freeze({
       status: "pending",
       processor: "GitHub Actions hosted runners",
+      executionBackend: "github-hosted",
       approvalVariable: "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEWED",
       referenceVariable: "PRIVATE_MEDIA_SCAN_PROCESSOR_REVIEW_ID",
       checklist: Object.freeze([

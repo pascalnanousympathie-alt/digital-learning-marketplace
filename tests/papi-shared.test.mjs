@@ -73,7 +73,7 @@ test("Papi payment-link creation uses fixed HTTPS API, exact Token header and no
   });
   assert.equal(captured.url, "https://app.papi.mg/engine/api/payment-links");
   assert.equal(captured.options.method, "POST");
-  assert.equal(captured.options.redirect, "error");
+  assert.equal(captured.options.redirect, "manual");
   assert.equal(captured.options.headers.Token, env.PAPI_SANDBOX_API_KEY);
   const body = JSON.parse(captured.options.body);
   assert.equal(body.amount, 12000);
@@ -310,7 +310,7 @@ test("ANQA read-only receipt proof blocks provider POST with an unrelated, live 
   const proof=await verifyAnqaShop(scoped,async(url,options)=>{
     assert.equal(url,"https://app.papi.mg/engine/api/payment-links/ANQA-20261213-01");
     assert.equal(options.method,"GET");
-    assert.equal(options.redirect,"error");
+    assert.equal(options.redirect,"manual");
     assert.equal(options.body,undefined);
     return Response.json({data:{...receipt,paymentLink:manual}});
   });
@@ -336,4 +336,32 @@ test("ANQA read-only receipt proof blocks provider POST with an unrelated, live 
   });
   assert.deepEqual(result,{shopVerified:true,sandboxVerified:true,referenceVerified:true,
     signingSecretFormatVerified:true,signingSecretVerified:false,checkoutPerformed:false});
+});
+
+test("Papi refuses all redirect responses before consuming a body or issuing another request", async () => {
+  for (const variant of [
+    ...[300,301,302,303,304,305,306,307,308,399].map(status => ({status})),
+    {status:200,redirected:true}, {status:0,type:"opaqueredirect"}
+  ]) {
+    let calls=0, cancelled=false;
+    await assert.rejects(readPapiPaymentLink(env,reference,async (_,init)=>{
+      calls++;
+      assert.equal(init.redirect,"manual");
+      return {...variant,body:{cancel(){cancelled=true;}}};
+    }), {message:"papi_redirect_refused"});
+    assert.equal(calls,1);
+    assert.equal(cancelled,true);
+  }
+});
+
+test("invalid merchant reference cannot reach the provider via creation or read-back", async () => {
+  let calls = 0;
+  const transport = () => { calls++; throw new Error("unexpected transport"); };
+  const invalid = "AN-" + "a".repeat(36);
+  await assert.rejects(readPapiPaymentLink(env,invalid,transport), /papi_reference_invalid/);
+  await assert.rejects(createPapiPaymentLink(env,{
+    amount:12000,reference:invalid,clientName:"Client",description:"Test",provider:"MVOLA",
+    publicBaseUrl:"https://fixture.invalid"
+  },transport), /papi_checkout_fields_invalid/);
+  assert.equal(calls,0);
 });

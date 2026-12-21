@@ -208,7 +208,7 @@ export async function runPrivateMediaScan({env=process.env, fetchImpl=fetch, run
       downloaded.filePath
     ]);
     const clamOutput = `${clam.stdout || ""}\n${clam.stderr || ""}`;
-    const status = interpretClamAvResult(clam.code ?? 0, clamOutput);
+    const status = interpretClamAvResult(clam.code, clamOutput, downloaded.filePath);
     const mediaMetadata = await detectMediaMetadata(downloaded.filePath, claim.mimeType, status, run);
     // A long download/scan must not let signatures age past the 24-hour limit.
     parseClamAvVersion(versionResult.stdout);

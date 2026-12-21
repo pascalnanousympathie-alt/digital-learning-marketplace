@@ -67,3 +67,22 @@ test("public catalogue fails closed when the D1 binding is absent", async () => 
   });
   assert.equal(response.status, 503);
 });
+
+test("catalogue validates refinement parameters and never interpolates arbitrary SQL",async()=>{
+ for(const query of ["format=unknown","sort=price-asc%3BSELECT","duration=bad","budget=-1","budget=1.5","budget=100000001","budget=1e3"]){
+  const DB=makeDb();
+  const response=await onRequestGet({request:new Request("https://marketplace.test/api/products?"+query),env:{DB}});
+  assert.equal(response.status,400,query);assert.equal(DB.calls.length,0,query);
+ }
+ const DB=makeDb();
+ const response=await onRequestGet({request:new Request("https://marketplace.test/api/products?format=mixed&duration=medium&budget=15000&sort=price-asc&limit=1&offset=2"),env:{DB}});
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).refinementVersion,1);
+ const {sql,args}=DB.calls[0];
+ assert.match(sql,/p.price_mga <= \?/);
+ assert.match(sql,/HAVING video_count > 0 AND document_count > 0/);
+ const total = "COALESCE(SUM(CASE WHEN m.media_type = 'video' THEN m.duration_seconds ELSE 0 END), 0)";
+ assert.ok(sql.includes(total+" > 1800 AND "+total+" <= 7200"));
+ assert.match(sql,/ORDER BY p.price_mga ASC, p.created_at DESC, p.id ASC/);
+ assert.deepEqual(args,[15000,1,2]);
+});

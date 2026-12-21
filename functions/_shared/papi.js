@@ -5,6 +5,12 @@ const MAX_CALLBACK_BYTES = 8 * 1024;
 const PROVIDERS = new Set(["MVOLA", "ORANGE_MONEY", "AIRTEL_MONEY", "BRED"]);
 const encoder = new TextEncoder();
 
+// Checkout builds AN- plus the UUID v4 from crypto.randomUUID().
+export function validMerchantReference(value) {
+  return typeof value === "string" &&
+    /^AN-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
 async function readBoundedBytes(stream, maxBytes, declaredLength = null) {
   if (declaredLength !== null) {
     if (!/^\d+$/.test(declaredLength) || !Number.isSafeInteger(Number(declaredLength))) {
@@ -99,7 +105,9 @@ async function papiRequest(env, method, path, body, fetchImpl = fetch) {
   }
   const response = await fetchImpl(API_ORIGIN + "/engine/api" + path, {
     method,
-    redirect: "error",
+    // workerd 2026-12-02 rejects redirect mode "error" before dispatch.
+    // Never follow Location or forward the Token to another request.
+    redirect: "manual",
     headers: {
       "Accept": "application/json",
       "Token": env.PAPI_SANDBOX_API_KEY,
@@ -108,6 +116,11 @@ async function papiRequest(env, method, path, body, fetchImpl = fetch) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(10000)
   });
+  if (response.redirected || response.type === "opaqueredirect" ||
+      (response.status >= 300 && response.status < 400)) {
+    try { await response.body?.cancel(); } catch { /* fail closed */ }
+    throw new Error("papi_redirect_refused");
+  }
   return readJsonResponse(response);
 }
 
@@ -173,7 +186,7 @@ export async function createPapiPaymentLink(env, {
   publicBaseUrl
 }, fetchImpl = fetch) {
   if (!Number.isSafeInteger(amount) || amount < 300 ||
-      typeof reference !== "string" || !/^AN-[0-9a-f-]{36}$/i.test(reference) ||
+      !validMerchantReference(reference) ||
       typeof clientName !== "string" || !clientName.trim() ||
       typeof description !== "string" || !description.trim() || description.length > 255 ||
       !PROVIDERS.has(provider)) {
@@ -215,7 +228,7 @@ export async function createPapiPaymentLink(env, {
 }
 
 export async function readPapiPaymentLink(env, merchantReference, fetchImpl = fetch) {
-  if (typeof merchantReference !== "string" || !/^AN-[0-9a-f-]{36}$/i.test(merchantReference)) {
+  if (!validMerchantReference(merchantReference)) {
     throw new Error("papi_reference_invalid");
   }
   const payload = await papiRequest(

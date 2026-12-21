@@ -459,3 +459,5 @@ html[data-theme="dark"] .launcher-icon-activity,html[data-theme="dark"] .launche
 .seller-workspace-notifications{border-top:1px solid var(--line);padding-top:12px}
 .seller-notification{margin-top:8px}
 #seller-workspace[hidden],#seller-draft-resume[hidden],#seller-draft-save[hidden]{display:none!important}
+
+@media(min-width:981px){.refinement-fields{grid-template-columns:repeat(4,minmax(0,1fr))}}

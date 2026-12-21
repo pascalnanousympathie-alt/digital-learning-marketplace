@@ -140,12 +140,24 @@ export function buildB2DownloadUrl(downloadUrl, bucketName, objectKey) {
   return `${base.origin}/file/${encodeURIComponent(bucketName)}/${encodedKey}`;
 }
 
-export function interpretClamAvResult(exitCode, output) {
+export function interpretClamAvResult(exitCode, output, expectedFile) {
   const text = String(output || "");
   if (/Heuristics\.Limits\.Exceeded|Heuristics\.Encrypted/i.test(text)) {
     throw new Error("ClamAV could not inspect all content within configured limits.");
   }
-  if (exitCode === 0 && !/\bFOUND\b/i.test(text)) return "clean";
+  // Single-object jobs must never accept another file's report or a partial scan.
+  const lines = text.split(/\r?\n/).filter(line => line.trim());
+  if (expectedFile !== undefined) {
+    const prefix = expectedFile + ": ";
+    if (!expectedFile || lines.length !== 1 || !lines[0].startsWith(prefix)) {
+      throw new Error("ClamAV did not report exactly one matching object.");
+    }
+    const verdict = lines[0].slice(prefix.length);
+    if (exitCode === 0 && verdict === "OK") return "clean";
+    if (exitCode === 1 && /^\S+ FOUND$/.test(verdict)) return "infected";
+    throw new Error("ClamAV returned an invalid object verdict.");
+  }
+  if (exitCode === 0 && lines.length === 1 && /^.+: OK$/.test(lines[0])) return "clean";
   if (exitCode === 1 && /\bFOUND\b/i.test(text)) return "infected";
   throw new Error("ClamAV returned an incomplete or invalid result.");
 }

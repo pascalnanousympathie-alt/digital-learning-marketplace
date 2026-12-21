@@ -21,7 +21,7 @@ const response=(data,status=200)=>new Response(JSON.stringify(data),{status,head
 function harness({selectedFile=file, override={}, changeSession=false, newUpload=false, partFailure=null, receiptOverride={}, receiptFailure=false, receiptChangesSession=false}={}){
   const calls=[],progress=[],hashProgress=[];
   let session=true, lostPart=false;
-  const context=vm.createContext({
+  const context=vm.createContext({currentUser:null,
     Blob,crypto:webcrypto,selectedFile,mediaId,productId,
     authHeaders:()=>({Authorization:"Bearer synthetic"}),
     assertSession:()=>{if(!session)throw new Error("Compte changé");},
@@ -163,7 +163,7 @@ test("optional cover is uploaded with explicit verified cover role; mismatched r
   const manifest=[digest(Buffer.from(await selectedFile.arrayBuffer()))];
   for(const wrongRole of [false,true]){
     const calls=[];
-    const context=vm.createContext({Blob,crypto:webcrypto,selectedFile,mediaId,productId,authHeaders:()=>({}),
+    const context=vm.createContext({currentUser:null,Blob,crypto:webcrypto,selectedFile,mediaId,productId,authHeaders:()=>({}),
       fetch:async(path,options)=>{
         const body=typeof options.body==="string"?JSON.parse(options.body):options.body;
         calls.push({path,method:options.method,body});

@@ -29,6 +29,7 @@ async function withFixture(callback) {
   policy.status = "approved";
   for (const record of Object.values(policy.records)) record.status = "approved";
   policy.records.processorReview.executionBackend = "local-controlled-host";
+  policy.records.processorReview.processor = "Synthetic private host";
   const env = {
     CLAMAV_DATABASE_DIRECTORY: database,
     SCANNER_LOCAL_TEMP_ROOT: temporary,
@@ -54,7 +55,8 @@ async function withFixture(callback) {
     assert.deepEqual(args, ["-version"]);
     return { code: 0, output: "ffprobe version 8.0.1 Copyright test fixture\n" };
   };
-  const options = { env, policy, probe, memoryReader: async () => memory, diskReader: async () => 8 * GiB };
+  const options = { env, policy, probe, memoryReader: async () => memory,
+    processMemoryReader: () => 6 * GiB, diskReader: async () => 8 * GiB };
   try { return await callback({ root, database, temporary, policy, env, calls, options }); }
   finally { await rm(root, { recursive: true, force: true }); }
 }
@@ -79,7 +81,7 @@ test("offline preflight uses only bounded explicit-DB version probes and never c
     assert.equal(result.scannerReady, false);
     assert.equal(result.engineVerdict, "unverified");
     assert.equal(result.b2Authorization, "not-checked-offline");
-    assert.deepEqual(result.blockers, ["fullEngineVerdictVerified", "localRunOnceImplemented"]);
+    assert.deepEqual(result.blockers, ["fullEngineVerdictVerified"]);
     for (const name of ["networkRequests", "queueClaims", "callbacks", "sellerFilesRead", "remoteMutations"]) {
       assert.equal(result[name], 0);
     }
@@ -304,5 +306,65 @@ test("the CLI rejects run-once or arbitrary arguments before doing any host prob
     assert.equal(JSON.parse(result.stdout).error, "unsupported_arguments");
     assert.equal(result.stdout.includes("private-argument"), false);
     assert.deepEqual(await readdir(temporary), ["existing-user-file.txt"]);
+  });
+});
+
+test("a container below the RAM budget cannot qualify on host MemAvailable alone", async () => {
+  await withFixture(async ({ options }) => {
+    const threshold = LOCAL_PREFLIGHT_BUDGET.minimumAvailableMemoryBytes;
+    for (const available of [0, 512 * 1024 ** 2, threshold - 1, threshold, 8 * GiB]) {
+      const result = await runLocalScannerPreflight({ ...options, processMemoryReader: () => available });
+      assert.equal(result.checks.memoryBudgetAvailable, available >= threshold);
+      assert.equal(result.resources.memory.availableBytes, memory.availableBytes);
+      assert.equal(result.resources.memory.effectiveAvailableBytes, Math.min(available, memory.availableBytes));
+      assert.equal(result.scannerReady, false);
+    }
+  });
+});
+
+test("missing or malformed process memory never falls back to host capacity", async () => {
+  await withFixture(async ({ options }) => {
+    for (const processMemoryReader of [() => undefined, () => NaN, () => -1,
+      () => { throw new Error("private process detail"); }]) {
+      const result = await runLocalScannerPreflight({ ...options, processMemoryReader });
+      assert.equal(result.checks.memoryMetricsAvailable, false);
+      assert.equal(result.checks.memoryBudgetAvailable, false);
+      assert.equal(JSON.stringify(result).includes("private process detail"), false);
+    }
+  });
+});
+
+test("explicit engine check requires an identical database and clean/EICAR without authorizing jobs", async () => {
+  await withFixture(async ({options,temporary,env})=>{
+    env.MEDIA_SCAN_CALLBACK_SECRET="do-not-inherit";
+    env.B2_READONLY_APPLICATION_KEY="do-not-inherit";
+    let scans=0;
+    const scan=async(command,args,nativeEnv)=>{
+      assert.equal(nativeEnv.TMPDIR,temporary);
+      assert.equal(nativeEnv.TZ,"UTC");
+      assert.equal(JSON.stringify(nativeEnv).includes("do-not-inherit"),false);
+      assert.equal(command,"clamscan");
+      if(args.includes("--version"))return {code:0,output:version};
+      scans++;
+      const [clean,eicar]=args.slice(-2);
+      assert.ok(clean.startsWith(temporary+"/"));
+      assert.match(await readFile(eicar,"utf8"),/EICAR/);
+      return {code:1,output:clean+": OK\n"+eicar+": Eicar-Test-Signature FOUND"};
+    };
+    const version=freshVersion();
+    const probe=async(cmd,...args)=>cmd==="clamscan"?{code:0,output:version}:options.probe(cmd,...args);
+    const opts={...options,probe,verifyEngine:true,engineCommand:scan};
+    const report=await runLocalScannerPreflight(opts);
+    assert.equal(report.engineVerdict,"synthetic-pass");
+    assert.equal(report.scannerReady,false);
+    assert.equal(report.checks.localRunOnceImplemented,true);
+    assert.deepEqual(report.blockers,[]);
+    const changed=await runLocalScannerPreflight({...opts,engineCommand:(cmd,args,nativeEnv)=>args.includes("--version")?
+      {code:0,output:version.replace("28208","28209")}:scan(cmd,args,nativeEnv)});
+    assert.equal(changed.checks.fullEngineVerdictVerified,false);
+    const low=await runLocalScannerPreflight({...opts,diskReader:async()=>1});
+    assert.equal(low.checks.fullEngineVerdictVerified,false);
+    assert.equal(scans,2);
+    assert.deepEqual(await readdir(temporary),["existing-user-file.txt"]);
   });
 });

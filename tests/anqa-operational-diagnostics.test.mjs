@@ -14,7 +14,7 @@ function setup({apiValue=api,signingValue=signing,apiError=false,signingError=fa
   ANQA_SIGNING_SECRET:{get(){if(signingError)throw Error(signing);return signingValue;}}};
  const fetchImpl=async(url,options)=>{
   calls++;assert.equal(url,"https://app.papi.mg/engine/api/payment-links/ANQA-20261213-01");
-  assert.equal(options.method,"GET");assert.equal(options.redirect,"error");
+  assert.equal(options.method,"GET");assert.equal(options.redirect,"manual");
   if(transport)throw Error(api+signing);
   return new Response(typeof body==="string"?body:JSON.stringify(body),{status});
  };
@@ -50,4 +50,18 @@ test("default service-binding refusal stays generic; cached arbitrary diagnostic
  assert.equal(out.diagnostic,"verification_internal_error");assert.equal(out.ok,false);
  assert.equal(JSON.stringify(out).includes(api),false);assert.equal(JSON.stringify(out).includes(signing),false);
  assert.equal(s.calls,0);
+});
+
+test("timeouts and aborts are distinct from a generic transport failure, without a retry", async () => {
+  for (const [name, expected] of [["TimeoutError","provider_timeout"],["AbortError","provider_aborted"],["TypeError","provider_transport_failed"]]) {
+    const {env}=setup();
+    let calls=0;
+    const result=await runManagedVerification(event,step,env,async()=>{
+      calls++;
+      throw new DOMException("sensitive synthetic message",name);
+    });
+    assert.equal(calls,1);
+    assert.deepEqual(result,{ok:false,checkoutPerformed:false,signingSecretVerified:false,
+      eventAccepted:true,stepCompleted:true,diagnostic:expected});
+  }
 });

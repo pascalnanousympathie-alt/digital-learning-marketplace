@@ -38,6 +38,20 @@ export async function authenticateRequest(request, env, { requireTurnstile = fal
 
   const displayName = (identity.name || identity.email || "Member").trim().slice(0, 80);
 
+  const loadUser = () => env.DB.prepare(`
+    SELECT id, display_name AS displayName, role, kyc_status AS kycStatus
+    FROM users
+    WHERE auth_subject = ?
+    LIMIT 1
+  `).bind(identity.sub).first();
+
+  // Returning Candidate members need no enrollment write. Keep the conflict
+  // guard below for concurrent first logins, then read the authoritative role.
+  if (candidateEnrollment) {
+    const existing = await loadUser();
+    if (existing) return existing;
+  }
+
   // Create only a member account. Existing database roles are never taken from the token.
   // In the isolated candidate, only the challenged /api/me login may
   // enroll an account. A direct call to a private endpoint cannot register.
@@ -49,12 +63,7 @@ export async function authenticateRequest(request, env, { requireTurnstile = fal
     `).bind(crypto.randomUUID(), identity.sub, displayName).run();
   }
 
-  const user = await env.DB.prepare(`
-    SELECT id, display_name AS displayName, role, kyc_status AS kycStatus
-    FROM users
-    WHERE auth_subject = ?
-    LIMIT 1
-  `).bind(identity.sub).first();
+  const user = await loadUser();
 
   if (!user) {
     if (candidate) throw new AuthTokenError("Candidate login required.");

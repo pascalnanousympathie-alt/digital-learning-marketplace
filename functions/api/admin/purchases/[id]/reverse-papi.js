@@ -286,8 +286,9 @@ export async function onRequestPost({ request, env, params }) {
         (id, actor_user_id, action, resource_type, resource_id, metadata_json)
       SELECT ?, ?, ?, 'purchase', ?, ?
       WHERE EXISTS (
-        SELECT 1 FROM purchases
-        WHERE id = ? AND status = ?
+        SELECT 1 FROM purchases p
+        JOIN purchase_reversals r ON r.purchase_id = p.id
+        WHERE p.id = ? AND p.status = ? AND r.id = ?
       )
     `).bind(
       crypto.randomUUID(), admin.id,
@@ -305,7 +306,8 @@ export async function onRequestPost({ request, env, params }) {
         commissionsReversed: commissions.length
       }),
       purchaseId,
-      kind === "refund" ? "refunded" : "chargeback"
+      kind === "refund" ? "refunded" : "chargeback",
+      reversalId
     ));
 
     let results;

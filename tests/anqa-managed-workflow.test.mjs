@@ -18,7 +18,7 @@ function setup({providerStatus=200,wrongReceipt=false,failSecrets=false}={}) {
   requests++;
   assert.equal(url,"https://app.papi.mg/engine/api/payment-links/ANQA-20261213-01");
   assert.equal(options.method,"GET");
-  assert.equal(options.redirect,"error");
+  assert.equal(options.redirect,"manual");
   assert.equal(options.body,undefined);
   assert.equal(options.headers.Token,api);
   return new Response(JSON.stringify({data:{merchantPaymentReference:"ANQA-20261213-01",

@@ -15,7 +15,7 @@ test("seller upload submits the current notice and consent versions for its synt
   const file = new File(["%PDF-1.7"], "synthetic.pdf", { type: "application/pdf" });
   const response = body => ({ ok: true, json: async () => body });
   const context = vm.createContext({
-    Blob, selectedFile: file, authHeaders: () => ({}),
+    currentUser:null, Blob, selectedFile: file, authHeaders: () => ({}),
     fetch: async (path, options) => {
       assert.ok(path.startsWith("/api/products/synthetic-product/media"));
       const body = typeof options.body === "string" ? JSON.parse(options.body) : options.body;
