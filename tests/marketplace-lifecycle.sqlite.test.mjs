@@ -559,7 +559,16 @@ test("authenticated marketplace lifecycle: approval, sandbox purchases, three co
     await approve(actor.admin, adminProduct.id, 409);
     const video = attachFixture(adminProduct.id, "video");
     await approve(actor.admin, adminProduct.id, 409);
+    const inspectionFlag=async()=>{
+      const queue=await call(moderation,"/api/admin/moderation",{who:actor.admin});
+      assert.equal(queue.scanPolicyApproved,false);
+      const file=queue.items.find(item=>item.id===adminProduct.id).media.find(m=>m.id===video.id);
+      assert.equal(Object.hasOwn(file,"sha256"),false);
+      return file.inspectionVerified;
+    };
+    assert.equal(await inspectionFlag(),0);
     await attestSyntheticFixture(video);
+    assert.equal(await inspectionFlag(),1);
     const checked=(await deposits(actor.admin,"?id="+adminProduct.id)).items[0];
     const receiptQuery="?id="+adminProduct.id+"&mediaId="+video.id;
     const receipt=await deposits(actor.admin,receiptQuery);

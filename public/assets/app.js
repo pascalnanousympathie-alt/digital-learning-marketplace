@@ -1,5 +1,6 @@
+import { mountConsent } from "./seller-media-consent.js";
 import { bindPageNavigation } from "./page-navigation.js?v=20261215-navigation-v1";
-import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData, validateSellerFileSelection, sellerDepositLabel } from "./domain.js?v=20261212-seller-plan-v1";
+import { getContentStats, formatBytes, formatDuration, formatWalletUnits, computeCommissionSplit, isPublicProduct, canAttemptMediaApproval, buildReferralUrl, normalizeCatalogueItem, tokenUnitsFromDisplay, encodeErc20TransferData, validateSellerFileSelection, sellerDepositLabel } from "./domain.js?v=20261221-inspection-v1";
 
 const member = { name:"", referralCode:"" };
 let idToken = null;
@@ -41,6 +42,7 @@ let activeProduct = null;
 let checkoutState = null;
 let papiCheckoutState = null;
 let papiSandboxPaymentsEnabled = false;
+let consentDecisionsEnabled = false;
 let verifiedMultipartResumeEnabled = false;
 let productCoversEnabled = false;
 let sellerSubmissionPlanEnabled = false;
@@ -238,6 +240,7 @@ async function initializeGoogleSignIn() {
     sellerSubmissionPlanEnabled = response.ok && config.sellerSubmissionPlanEnabled === true && verifiedMultipartResumeEnabled;
     sellerWorkspaceEnabled = response.ok && config.sellerWorkspaceEnabled === true;
     candidateMetadataOnly = response.ok && config.candidateMetadataOnly === true;
+    consentDecisionsEnabled = sellerWorkspaceEnabled && !candidateMetadataOnly && config.mediaConsentDecisionsEnabled === true;
     if(candidateMetadataOnly){
       updateSellerFormLock();
       renderCandidateSpace();
@@ -1392,6 +1395,10 @@ async function renderSellerDeposits({append=false}={}) {
         button.addEventListener("click",()=>loadSellerPlan(item.id,region,button));
         card.append(button,region);
       }
+      if(typeof consentDecisionsEnabled!=="undefined" && consentDecisionsEnabled){
+        const session=currentUser;
+        mountConsent(card,item.id,api,()=>Boolean(idToken)&&currentUser===session&&currentUser?.id===owner);
+      }
       if(item.rejectionReason){
         const reason=document.createElement("p");reason.textContent="Motif : "+item.rejectionReason;card.append(reason);
       }
@@ -1782,15 +1789,17 @@ function renderModeration() {
   }
   if (scannerWarning) scannerWarning.hidden = true;
   list.innerHTML = '<div class="empty-state">Chargement de la file sécurisée…</div>';
-  Promise.all([
+  return Promise.all([
     api("/api/admin/moderation"),
     api("/api/health").catch(() => null)
-  ]).then(([{ items = [] }, health]) => {
+  ]).then(([{ items = [], scanPolicyApproved }, health]) => {
     const scannerState = ["github-actions-queue", "configured"].includes(health?.mediaScanDispatch)
       ? "configured" : "not-configured";
     if (scannerWarning && scannerWarningText) {
       scannerWarning.hidden = false;
-      if (!health) {
+      if (scanPolicyApproved !== true) {
+        scannerWarningText.textContent = "Analyse privée indisponible. Les validations de confidentialité et de consentement sont requises avant tout envoi.";
+      } else if (!health) {
         scannerWarningText.textContent = "Le statut de la file GitHub Actions est indisponible. Par prudence, les fichiers restent privés et l’approbation est bloquée.";
       } else if (scannerState !== "configured") {
         scannerWarningText.textContent = "File GitHub Actions non configurée : les fichiers restent privés. Configurez le secret Runner et le secret callback Preview avant de mettre une analyse en file.";
@@ -1801,7 +1810,7 @@ function renderModeration() {
     document.querySelector("#pending-count").textContent = items.length;
     list.innerHTML = items.length ? items.map(product => {
       const productMedia = Array.isArray(product.media) ? product.media : [];
-      const canApprove = canAttemptMediaApproval(product.media, scannerState);
+      const canApprove = scanPolicyApproved === true && canAttemptMediaApproval(product.media, scannerState);
       const media = productMedia.map(file => {
         const safe = ["application/pdf", "video/mp4", "video/webm"].includes(file.mimeType) && file.reviewStatus === "pending";
         const label = file.cover===1||file.cover===true ? "Image de couverture" : file.mimeType === "application/pdf" ? "PDF" : file.mimeType === "video/mp4" ? "Vidéo MP4" : file.mimeType === "video/webm" ? "Vidéo WebM" : "Fichier non prévisualisable";
@@ -1811,11 +1820,11 @@ function renderModeration() {
         const inspectionState = file.scanStatus || "";
         const scanLabel = jobState === "running" ? "Analyse en cours"
           : jobState === "pending" ? "En attente GitHub Actions"
-          : inspectionState === "clean" ? "Analyse clean"
+          : inspectionState === "clean" ? (file.inspectionVerified === 1 ? "Inspection validée" : "Attestation incomplète")
           : inspectionState === "infected" ? "Fichier infecté"
           : inspectionState === "error" ? "Échec — à relancer"
           : "Pas encore analysé";
-        const canQueueScan = currentUser?.role === "admin" &&
+        const canQueueScan = scanPolicyApproved === true && currentUser?.role === "admin" &&
           scannerState === "configured" && file.reviewStatus === "pending" &&
           ["", "pending", "error"].includes(inspectionState) &&
           !["pending", "running"].includes(jobState);
@@ -1829,7 +1838,9 @@ function renderModeration() {
       }).join("");
       const approvalTitle = canApprove
         ? "L’approbation reste soumise à une inspection clean durable vérifiée par le serveur."
-        : "Approbation désactivée : binding du scanner absent ou statut indisponible.";
+        : scanPolicyApproved !== true ? "Approbation bloquée. Politique de traitement non validée."
+        : scannerState !== "configured" ? "Approbation bloquée. Scanner indisponible."
+        : "Un contenu hors couverture et une inspection complète de chaque fichier sont requis.";
       const approveButton = '<button class="btn-small approve" data-approve="' + escapeHtml(product.id) + '" title="' + escapeHtml(approvalTitle) + '"' + (canApprove ? "" : " disabled") + '>Approuver</button>';
       const rejectButton = '<button class="btn-small reject" data-reject="' + escapeHtml(product.id) + '">Refuser</button>';
       const seller = escapeHtml(product.seller);
@@ -2673,7 +2684,7 @@ document.querySelector("#moderation-list").addEventListener("click", async event
   const approve = event.target.closest("[data-approve]");
   const reject = event.target.closest("[data-reject]");
   const button = approve || reject;
-  if (!button) return;
+  if (!button || button.disabled) return;
   const reason = reject ? window.prompt("Motif obligatoire du refus (5 à 1000 caractères) :") : "";
   if (reject && (!reason || reason.trim().length < 5)) { notify("Refus annulé : motif requis."); return; }
   try {

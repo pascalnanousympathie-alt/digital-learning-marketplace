@@ -20,6 +20,14 @@ export async function onRequestGet({ env }) {
       verifiedMultipartResumeEnabled = true;
     } catch { /* Remain disabled until the operator prepares the schema. */ }
   }
+  const workspace = await sellerWorkspaceReady(env);
+  let decisions = false;
+  if (workspace && !env.ACADEMIE_RUNTIME_MODE && env.MEDIA_CONSENT_DECISIONS_ENABLED === "true") {
+    try {
+      await env.DB.prepare("SELECT request_id FROM media_consent_decisions LIMIT 0").all();
+      decisions = true;
+    } catch { /* No optional schema yet. */ }
+  }
   return Response.json({
     googleClientId,
     turnstileSiteKey,
@@ -28,7 +36,8 @@ export async function onRequestGet({ env }) {
     verifiedMultipartResumeEnabled,
     productCoversEnabled: verifiedMultipartResumeEnabled && await coverUploadReady(env),
     sellerSubmissionPlanEnabled: verifiedMultipartResumeEnabled && await sellerPlanReady(env),
-    sellerWorkspaceEnabled: await sellerWorkspaceReady(env),
+    sellerWorkspaceEnabled: workspace,
+    ...(decisions ? {mediaConsentDecisionsEnabled:true} : {}),
     ...(candidateAuthMode(env)?{candidateMetadataOnly:true}:{})
   }, {
     headers: {

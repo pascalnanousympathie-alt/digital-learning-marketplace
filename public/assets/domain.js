@@ -86,7 +86,10 @@ export function isPublicProduct(product) {
 // for every media item before it can approve the product.
 export function canAttemptMediaApproval(media, scannerBindingState) {
   if (!Array.isArray(media)) return false;
-  return media.length === 0 || scannerBindingState === "configured";
+  return scannerBindingState === "configured" &&
+    media.some(file => file && file.cover !== 1 && file.cover !== true) &&
+    media.every(file => file?.inspectionVerified === 1 && file.scanStatus === "clean" &&
+      !["pending", "running"].includes(file.scanJobStatus));
 }
 
 export function setMediaReviewStatus(media = [], status) {
